@@ -34,6 +34,8 @@ class KeyRecoveryRequest(db.Model):
     cert_id = db.Column(db.Integer, nullable=False, index=True)
     cert_refid = db.Column(db.String(64))
     cert_cn = db.Column(db.String(255))
+    # SHA-256 of the certificate asked for (upgrade step 213): the request opens that key and no other
+    cert_sha256 = db.Column(db.String(64))
 
     reason = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(16), nullable=False, default=STATUS_PENDING, index=True)
