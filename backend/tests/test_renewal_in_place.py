@@ -626,10 +626,8 @@ class TestRefusals:
             assert _state(app, good)['renewed_times'] == 1
         finally:
             with app.app_context():
-                for cid in (bad, good):
-                    row = db.session.get(Certificate, cid)
-                    if row:
-                        row.template_id = None
+                # The renewed one's earlier version was issued from it too
+                Certificate.query.filter_by(template_id=tpl_id).update({'template_id': None})
                 db.session.delete(db.session.get(CertificateTemplate, tpl_id))
                 db.session.commit()
 

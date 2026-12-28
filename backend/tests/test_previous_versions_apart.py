@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import pytest
 
-from models import Certificate, KeyRecoveryRequest, db
+from models import CA, Certificate, KeyRecoveryRequest, db
 from models.discovered_certificate import DiscoveredCertificate
 from models.email_notification import NotificationConfig, NotificationLog
 from services import expiry_alert_service
@@ -13,6 +13,7 @@ from services.cert import versions
 from services.cert_service import CertificateService
 from services.notification.scheduler import NotificationSchedulerMixin
 from services.notification.sender import NotificationSenderMixin
+from tests.test_import_issuer_signature import _gen, _leaf as external_leaf
 from tests.test_previous_versions import _versions, default  # noqa: F401  (fixture)
 from tests.test_renewal_in_place import _renew, _state, ca, leaf, rows  # noqa: F401
 from utils.datetime_utils import utc_now
@@ -154,6 +155,19 @@ def test_the_expired_event_follows_the_same_rule(app, leaf):  # noqa: F811
         assert expiry_alert_service.count_expired_between(*window) == counted - 1
 
 
+def test_the_expired_event_says_it_was_replaced(app, leaf, monkeypatch):  # noqa: F811
+    cid = leaf('apart-expired.renew.test', days=10)
+    _renew(app, cid, validity_days=365)
+    [version] = _versions(app, cid)
+    sent = {}
+    monkeypatch.setattr('services.webhook_service.emit_cert_expired', lambda cert, **_kw: sent.update({cert.get('id'): cert}))
+    with app.app_context():
+        end = db.session.get(Certificate, version['id']).valid_to
+        assert expiry_alert_service._emit_expiry_webhooks(expiring=False, now=end + timedelta(minutes=1))
+    assert sent[version['id']]['previous_version_of'] == {'id': cid, 'name': 'apart-expired.renew.test'}
+    assert sent[version['id']]['replaced_at']
+
+
 # --------------------------------------------------------------- discovery
 
 def test_discovery_recognises_the_replaced_certificate(app, leaf):  # noqa: F811
@@ -232,7 +246,7 @@ def test_lifting_a_hold_lifts_what_was_held_with_it(app, auth_client, leaf):  # 
 
 # --------------------------------------------------------------- import
 
-def test_importing_again_reaches_the_right_row(app, leaf):  # noqa: F811
+def test_importing_again_reaches_the_right_row(app, ca, leaf):  # noqa: F811
     import base64
     from cryptography import x509
     from services.import_service import find_existing_certificate
@@ -244,3 +258,8 @@ def test_importing_again_reaches_the_right_row(app, leaf):  # noqa: F811
             cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
             found = find_existing_certificate({'subject': row.subject, 'issuer': row.issuer}, cert)
             assert found.id == row.id
+        # One of the same names under another key belongs to the record, not to what it replaced
+        record = db.session.get(Certificate, cid)
+        issuer = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, ca['id']).crt))
+        namesake, _key = external_leaf(record.subject_cn, issuer, _gen())
+        assert find_existing_certificate({'subject': record.subject, 'issuer': record.issuer}, namesake).id == cid
