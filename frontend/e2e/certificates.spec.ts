@@ -103,11 +103,14 @@ test('the old certificate of a renewal stays valid, its revocation planned, canc
   const panel = await openInInspector(page, cert.common_name)
   await panel.getByRole('button', { name: 'Renew', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: `Renew ${cert.common_name}` })
-  // Without a deployment, the default says it keeps the old one
-  await expect(dialog.getByTestId('old-certificate-effect')).toContainText('without a deployment')
+  // Without a deployment nothing proves the new one is in use: it starts on keeping the old one
+  await expect(dialog.getByLabel('Previous version')).toHaveValue('keep')
+  await expect(dialog.getByTestId('old-certificate-effect')).toContainText('It stays valid until')
   await dialog.getByLabel('Previous version').selectOption({ label: 'Revoke it after a number of days' })
   await dialog.getByRole('button', { name: 'Renew the certificate' }).click()
-  await page.getByRole('dialog', { name: 'Renewal complete' }).getByRole('button', { name: 'Close', exact: true }).click()
+  const result = page.getByRole('dialog', { name: 'Renewal complete' })
+  await expect(result.getByTestId('result-previous')).toContainText('Will be revoked on')
+  await result.getByRole('button', { name: 'Close', exact: true }).click()
 
   const [old] = await api.get(`/certificates/${cert.id}/versions`)
   expect([old.serial_number, old.revoked, old.old_certificate_policy]).toEqual([cert.serial_number, false, 'after_days'])

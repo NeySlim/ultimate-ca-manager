@@ -33,7 +33,7 @@ import { isOnHold, downloadBlob } from '../lib/utils'
 import { holdsNoKey } from '../lib/caSelection'
 import { canExportPrivateKey } from '../lib/exportPermissions'
 import { keyKept } from '../pages/certificates/certificateSources'
-import { leftValidWarnings, localOnlyRevocationWarning, previousRevokedText } from '../lib/revocationOutcome'
+import { localOnlyRevocationWarning, previousRevokedText, warnLeftValid } from '../lib/revocationOutcome'
 import { downloadExport } from '../lib/exportDownload'
 import { confirmMscaRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
@@ -147,13 +147,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     }
   }
 
-  // The server's message, shown as the warning of a CA not told, says it already
-  const tellBeside = (res, said) => {
-    if (said && said === res?.message) return
-    const revoked = previousRevokedText(res?.data, t)
-    if (revoked) showSuccess(revoked)
-    leftValidWarnings(res?.data, t).forEach((line) => showWarning(line))
-  }
+  const revokedText = (res, text) => [text, previousRevokedText(res?.data, t)].filter(Boolean).join('. ')
 
   const handleRevokeConfirm = async (reason, options) => {
     // The deletion asked with this revocation goes with it alone: refused or held, it is forgotten
@@ -181,8 +175,8 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
         else {
           const localOnly = localOnlyRevocationWarning(res, t)
           if (localOnly) showWarning(localOnly)
-          else showSuccess(t('messages.success.other.revoked'))
-          tellBeside(res, localOnly)
+          else showSuccess(revokedText(res, t('messages.success.other.revoked')))
+          warnLeftValid(res?.data, t, showWarning)
         }
       } else {
         const res = await certificatesService.revoke(id, reason, options)
@@ -191,13 +185,13 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
         else {
           const localOnly = localOnlyRevocationWarning(res, t)
           if (localOnly) showWarning(localOnly)
-          else showSuccess(relatedRevoked != null
+          else showSuccess(revokedText(res, relatedRevoked != null
             ? t('revocation.revokedWithRelated', { id: relatedRevoked })
-            : t('messages.success.other.revoked'))
+            : t('messages.success.other.revoked')))
           if (res?.data?.related_not_revoked != null) {
             showWarning(t('revocation.relatedRevokeFailed', { id: res.data.related_not_revoked }))
           } else if (options?.revokeRelated && relatedRevoked == null) showWarning(t('revocation.relatedNotRevoked'))
-          tellBeside(res, localOnly)
+          warnLeftValid(res?.data, t, showWarning)
         }
       }
       if (queued) {

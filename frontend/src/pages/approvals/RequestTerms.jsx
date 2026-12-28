@@ -151,7 +151,7 @@ export function EarlierVersions({ summary }) {
   const rows = [...(summary?.previous_certificates || []), ...(summary?.related_certificate?.previous_certificates || [])]
   if (!rows.length) return null
   return (
-    <div className="notice warn" data-testid="approval-previous-versions"><Icon name="archive" />
+    <div className="notice warn" style={{ marginTop: 12 }} data-testid="approval-previous-versions"><Icon name="archive" />
       <div className="notice-lines">
         <p>{t('approvals.work.detail.previousVersions')}</p>
         {rows.map((row) => (

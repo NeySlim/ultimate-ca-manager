@@ -33,6 +33,17 @@ beforeEach(() => {
   render(<ActionsHarness entity={CERT} permissions={ALLOW} afterMutation="refresh" />)
 })
 
+describe('what a revocation says beside its certificate', () => {
+  it('names the previous versions revoked with it, and keeps on screen what stays valid', async () => {
+    certificatesService.revoke.mockResolvedValue({ data: { previous_revoked: [{ id: 22, serial_number: '26' }],
+      previous_not_revoked: [{ id: 23, serial_number: '27', retried: false }] } })
+    fireEvent.click(screen.getByText('Revoke'))
+    await confirm()
+    await waitFor(() => expect(says.showSuccess).toHaveBeenCalledWith(expect.stringMatching(/Previous versions revoked with it: 1A$/)))
+    expect(says.showWarning).toHaveBeenCalledWith('Previous versions still valid, not revoked: 1B. Revoke them by hand.', 0)
+  })
+})
+
 describe('revoke, then delete', () => {
   it('deletes once the revocation is through', async () => {
     await askBoth()

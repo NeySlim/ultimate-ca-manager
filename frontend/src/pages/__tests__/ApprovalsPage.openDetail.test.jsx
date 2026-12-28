@@ -155,7 +155,7 @@ describe('ApprovalsPage — opening what an approval issued', () => {
     renderPage()
     await clickApproveOrReject('approve')
     await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('approvals.revocationPerformed. previousVersions.revokedToo'))
-    expect(showWarning).toHaveBeenCalledWith('revocation.sameKey')
+    expect(showWarning).toHaveBeenCalledWith('revocation.sameKey', 0)
     showWarning.mockRestore(); showSuccess.mockRestore()
   })
 

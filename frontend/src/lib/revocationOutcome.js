@@ -9,6 +9,12 @@ const serials = (rows, t) => listed(rows.map((row) => serialHex(row.serial_numbe
 export const previousRevokedText = (data, t) => (data?.previous_revoked?.length
   ? t('previousVersions.revokedToo', { serials: serials(data.previous_revoked, t) }) : null)
 
+/** Says what a revocation leaves valid, in one message that stays until it is closed: it asks for an action. */
+export function warnLeftValid(data, t, showWarning) {
+  const lines = leftValidWarnings(data, t)
+  if (lines.length) showWarning(lines.join(' '), 0)
+}
+
 /** What a revocation leaves valid: previous versions it failed on, other certificates of a compromised key. */
 export function leftValidWarnings(data, t) {
   const failed = data?.previous_not_revoked || []

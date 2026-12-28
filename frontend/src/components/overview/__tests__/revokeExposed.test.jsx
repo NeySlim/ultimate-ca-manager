@@ -47,7 +47,7 @@ describe('an exposed key, from the overview', () => {
     expect(await revokeInstead()).toHaveValue('keyCompromise')
     fireEvent.click(document.querySelector('[data-confirm-revoke]'))
     await waitFor(() => expect(certificatesService.revoke).toHaveBeenCalledWith(21, 'keyCompromise', undefined))
-    await waitFor(() => expect(says.showWarning).toHaveBeenCalledWith('Other certificates still valid use this key: twin (#30). Revoke them too.'))
+    await waitFor(() => expect(says.showWarning).toHaveBeenCalledWith('Other certificates still valid use this key: twin (#30). Revoke them too.', 0))
     expect(nav).not.toHaveBeenCalled()
   })
 })

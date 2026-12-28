@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNotification } from '../contexts'
 import { casService, certificatesService, csrsService, templatesService, usersService } from '../services'
-import { bulkLocalOnlyRevocationWarning, bulkUnpublishedWarnings, leftValidWarnings } from '../lib/revocationOutcome'
+import { bulkLocalOnlyRevocationWarning, bulkUnpublishedWarnings, warnLeftValid } from '../lib/revocationOutcome'
 import { leavesFirst, refusedItems } from '../lib/bulkOutcome'
 import { RevokeDialog } from '../pages/certificates/dialogs/RevokeDialog'
 import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDialogs'
@@ -111,7 +111,7 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
     const localOnly = revokes ? bulkLocalOnlyRevocationWarning(data, t, action === 'revoke' ? reason : undefined) : null
     if (localOnly) showWarning(localOnly)
     bulkUnpublishedWarnings(data, t).forEach((line) => showWarning(line))
-    leftValidWarnings(data, t).forEach((line) => showWarning(line))
+    warnLeftValid(data, t, showWarning)
     // Users deleted whose mTLS certificates could not be revoked: those stay valid
     if (action === 'delete' && data?.unrevoked?.length > 0 && result?.message) showWarning(result.message)
     if (notRevoked.length > 0) {
