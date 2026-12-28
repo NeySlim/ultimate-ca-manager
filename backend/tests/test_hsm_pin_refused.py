@@ -18,7 +18,7 @@ def _audited(app, action, provider_id):
     from models.audit_log import AuditLog
     with app.app_context():
         return [(row.success, row.details) for row in AuditLog.query.filter_by(
-            action=action, resource_id=str(provider_id), resource_type='hsm_provider')]
+            action=action, resource_id=str(provider_id), resource_type='hsm_provider').order_by(AuditLog.id)]
 
 
 @pytest.fixture
