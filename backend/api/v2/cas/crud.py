@@ -891,8 +891,11 @@ def get_ca(ca_id):
         cert_count = list_prefetch.count_by_issuer_cn(
             list_prefetch.issuer_counts(), ca_data['common_name'])
     ca_data['certs'] = cert_count
-    # Certificates replaced by a same-key reissue (RFC 5280 §4.1.2.2), kept for export
-    ca_data['previous_certificates'] = [row.to_dict() for row in ca.previous_certificates]
+    # The certificates it carried before, valid until their end unless revoked
+    from services.ca import cross_certs
+    with cross_certs.without_storing():
+        ca_data['previous_certificates'] = [
+            {**row.to_dict(), 'issuer_held': cross_certs.issuer_of(row) is not None} for row in ca.previous_certificates]
 
     # Get CRL status
     crl_status = 'Not Generated'
@@ -1377,12 +1380,14 @@ def announce_ca_revoked(ca, username, reason):
 def revoke_ca(ca_id):
     """Revoke an intermediate CA from its parent (#343).
 
-    Body (JSON): ``{reason: <RFC 5280 reason name>, invalidity_date?: ISO 8601}``.
+    Body (JSON): ``{reason: <RFC 5280 reason name>, invalidity_date?: ISO 8601,
+    certificates?: [SHA-256 fingerprint]}``.
     The serial is published on the parent's CRL and answered ``revoked`` by
     the parent's OCSP responder; the CA can no longer sign. Permanent.
+    ``certificates`` names the other certificates of its key (GET .../key-certificates) revoked with it;
+    without it a compromise revokes every one UCM can, another reason none.
     """
-    from datetime import timedelta
-    from utils.datetime_utils import utc_now, to_naive_utc
+    from services.cabf import CabfRefused
     from utils.revocation_reasons import normalize_revocation_reason, invalid_reason_message
 
     ca = db.session.get(CA, ca_id)
@@ -1400,35 +1405,33 @@ def revoke_ca(ca_id):
     refused = comment_error(data)
     if refused:
         return error_response(refused, 400)
+    from services.ca import key_certificates
+    try:
+        certificates = _fingerprints(data.get('certificates'))
+    except ValueError as e:
+        return error_response(str(e), 400)
     if ca.revoked:
-        if not data.get('reason'):
-            return error_response('CA is already revoked', 409)
+        if not data.get('reason') or certificates:
+            count = sum(e.action == key_certificates.REVOKE for e in key_certificates.still_valid(ca))
+            return error_response('CA is already revoked' + (
+                f'; {count} other certificate(s) of its key can still be revoked: POST '
+                f'/api/v2/cas/{ca_id}/key-certificates/revoke' if count else ''), 409)
         reason = normalize_revocation_reason(data.get('reason'))
         if reason is None:
             return error_response(invalid_reason_message(data.get('reason')), 400)
         return _give_revocation_reason(ca, reason, data)
-    reason = normalize_revocation_reason(data.get('reason', 'unspecified'))
-    if reason is None:
-        return error_response(invalid_reason_message(data.get('reason')), 400)
-
-    invalidity_at = None
-    invalidity_raw = data.get('invalidity_date') or data.get('invalidity_at')
-    if invalidity_raw:
-        try:
-            raw = str(invalidity_raw).strip().replace('Z', '+00:00')
-            invalidity_at = to_naive_utc(datetime.fromisoformat(raw))
-        except (ValueError, TypeError, OverflowError) as e:
-            return error_response(f'Invalid invalidity_date: {e}', 400)
-        if invalidity_at > utc_now() + timedelta(minutes=5):
-            return error_response('invalidity_date cannot be in the future', 400)
+    try:
+        reason, invalidity_at = _revocation_terms(data)
+    except ValueError as e:
+        return error_response(str(e), 400)
 
     # Refused at once when no revocation could honour it, then queued when a
     # policy requires approval for revocations under the parent (fail closed).
     # A CA the parent already revoked, by a record or its served CRL, is left to revoke_ca (409, flag restored)
     if not (ca.is_revoked or ca.listed_revoked):
-        from services.cabf import CabfRefused
         try:
             parent = CAService.revocation_issuer(ca, reason)
+            chosen, left = key_certificates.choose(ca, reason, certificates)
         except CabfRefused:
             raise  # the app handler answers 400 with the requirements
         except ValueError as e:
@@ -1437,7 +1440,7 @@ def revoke_ca(ca_id):
             from services.approval_gate import approval_payload, queue_ca_revocation
             policy, approval = queue_ca_revocation(
                 g.current_user, ca, parent, reason=reason, invalidity_at=invalidity_at,
-                comment=data.get('approval_comment'))
+                comment=data.get('approval_comment'), certificates=certificates, chosen=chosen, left=left)
         except Exception as e:
             logger.error(f"Policy evaluation failed for revocation of CA {ca_id}: {e}", exc_info=True)
             return error_response('Policy evaluation failed; the CA was not revoked', 500)
@@ -1448,24 +1451,145 @@ def revoke_ca(ca_id):
     username = g.current_user.username if hasattr(g, 'current_user') else 'system'
     try:
         ca, warnings = CAService.revoke_ca(
-            ca_id, reason=reason, username=username, invalidity_at=invalidity_at
+            ca_id, reason=reason, username=username, invalidity_at=invalidity_at, certificates=certificates
         )
+    except CabfRefused:
+        db.session.rollback()
+        raise
     except ValueError as e:
         db.session.rollback()
         # A CA already revoked, by its flag or by the parent's record, is a conflict, not a bad request
         return error_response(str(e), 409 if 'already revoked' in str(e) else 400)
     except Exception as e:
         db.session.rollback()
+        if is_deadlock(getattr(e, '__cause__', None) or e):
+            return error_response(DEADLOCK_RETRY, 409)
         logger.error(f"Failed to revoke CA {ca_id}: {e}", exc_info=True)
         return error_response('Failed to revoke CA', 500)
 
+    outcome = ca.key_certificates
+    codes = list(getattr(ca, 'revocation_warning_codes', []) or [])
     ca_dict = announce_ca_revoked(ca, username, reason)
-    message = 'CA revoked'
-    if warnings:
-        message = 'CA revoked, but not fully published: ' + ' '.join(warnings)
-    return success_response(data={**ca_dict, 'warnings': warnings,
-                                  'warning_codes': list(getattr(ca, 'revocation_warning_codes', []) or [])},
-                            message=message)
+    return success_response(data={**ca_dict, 'warnings': warnings, 'warning_codes': codes,
+                                  'key_certificates': outcome},
+                            message=_revocation_message('CA revoked', warnings, outcome))
+
+
+def _revocation_message(done, warnings, outcome):
+    """What was revoked, what is not published yet, and the certificates of the key still valid."""
+    from services.ca.key_certificates import told
+    if outcome['revoked']:
+        done += f", with {len(outcome['revoked'])} other certificate(s) of its key"
+    message = done + (', but not fully published: ' + ' '.join(warnings) if warnings else '')
+    if outcome['still_valid']:
+        message = message.rstrip('.') + '. Still valid with the same key: ' + ', '.join(
+            told(e) for e in outcome['still_valid'])
+    return message
+
+
+def _revocation_terms(data):
+    """``(reason, invalidity_at)`` a revocation body asks for; ValueError when either is not valid."""
+    from datetime import timedelta
+    from utils.datetime_utils import utc_now, to_naive_utc
+    from utils.revocation_reasons import normalize_revocation_reason, invalid_reason_message
+    reason = normalize_revocation_reason(data.get('reason', 'unspecified'))
+    if reason is None:
+        raise ValueError(invalid_reason_message(data.get('reason')))
+    invalidity_raw = data.get('invalidity_date') or data.get('invalidity_at')
+    if not invalidity_raw:
+        return reason, None
+    try:
+        invalidity_at = to_naive_utc(datetime.fromisoformat(str(invalidity_raw).strip().replace('Z', '+00:00')))
+    except (ValueError, TypeError, OverflowError) as e:
+        raise ValueError(f'Invalid invalidity_date: {e}') from e
+    if invalidity_at > utc_now() + timedelta(minutes=5):
+        raise ValueError('invalidity_date cannot be in the future')
+    return reason, invalidity_at
+
+
+def _fingerprints(value):
+    """The SHA-256 fingerprints a body lists, lower case without separators; None when it lists none."""
+    if value is None:
+        return None
+    if not isinstance(value, list) or len(value) > 1000 or not all(isinstance(f, str) for f in value):
+        raise ValueError('certificates must be a list of SHA-256 fingerprints')
+    return [f.replace(':', '').strip().lower() for f in value]
+
+
+@bp.route('/api/v2/cas/<int:ca_id>/key-certificates/revoke', methods=['POST'])
+@require_auth(['write:cas'])
+@require_json_body
+def revoke_key_certificates(ca_id):
+    """Revoke certificates of a CA's key beside the one it holds: a replaced one, a cross-certificate, or
+    what stayed valid when the CA was revoked. Approval policies apply as on the revocation of the CA.
+
+    Body: ``{certificates: [SHA-256 fingerprint], reason, invalidity_date?, approval_comment?}``.
+    """
+    from services.ca import key_certificates
+    from services.cabf import CabfRefused
+    ca = db.session.get(CA, ca_id)
+    if ca is None:
+        return error_response('CA not found', 404)
+    data = request.json
+    refused = comment_error(data)
+    if refused:
+        return error_response(refused, 400)
+    try:
+        certificates = _fingerprints(data.get('certificates'))
+        if not certificates:
+            raise ValueError('certificates is required')
+        reason, invalidity_at = _revocation_terms(data)
+    except ValueError as e:
+        return error_response(str(e), 400)
+    try:
+        chosen, left = key_certificates.choose(ca, reason, certificates)
+        concerned = chosen + key_certificates.missing_reasons(ca, reason, certificates)
+        from services.approval_gate import approval_payload, queue_ca_revocation
+        policy, approval = (None, None) if not concerned else queue_ca_revocation(
+            g.current_user, ca, None, reason=reason, invalidity_at=invalidity_at,
+            comment=data.get('approval_comment'), certificates=certificates, chosen=concerned, left=left)
+    except CabfRefused:
+        raise  # the app handler answers 400 with the requirements
+    except ValueError as e:
+        return error_response(str(e), 400)
+    except Exception as e:
+        logger.error(f"Policy evaluation failed for the certificates of the key of CA {ca.id}: {e}", exc_info=True)
+        return error_response('Policy evaluation failed; nothing was revoked', 500)
+    if approval is not None:
+        return success_response(data=approval_payload(policy, approval),
+                                message='CA revocation submitted for approval')
+    username = g.current_user.username if hasattr(g, 'current_user') else 'system'
+    try:
+        ca, warnings = CAService.revoke_key_certificates(ca.id, certificates, reason, username, invalidity_at)
+    except CabfRefused:
+        db.session.rollback()
+        raise
+    except ValueError as e:
+        db.session.rollback()
+        return error_response(str(e), 409 if 'already revoked' in str(e) else 400)
+    except Exception as e:
+        db.session.rollback()
+        if is_deadlock(e):
+            return error_response(DEADLOCK_RETRY, 409)
+        logger.error(f"Failed to revoke certificates of the key of CA: {e}", exc_info=True)
+        return error_response('Failed to revoke the certificates', 500)
+    outcome, codes = ca.key_certificates, ca.revocation_warning_codes
+    return success_response(
+        data={**ca.to_dict(), 'warnings': warnings, 'warning_codes': codes, 'key_certificates': outcome},
+        message=_revocation_message(f"{len(outcome['revoked'])} certificate(s) of the CA key revoked", warnings,
+                                    {**outcome, 'revoked': []}))
+
+
+@bp.route('/api/v2/cas/<int:ca_id>/key-certificates', methods=['GET'])
+@require_auth(['read:cas'], ca_scoped=True)
+def key_certificates_of_ca(ca_id):
+    """The other certificates of this CA's key UCM knows: replaced ones, cross-certificates, copies held as
+    another CA, each with its state and who can revoke it."""
+    from services.ca import key_certificates
+    ca = ca_scope.usable_ca(ca_id, 'read:cas')
+    # A copy held as a CA outside the caller's scope is not shown
+    return success_response(data=[entry for e in key_certificates.others(ca)
+                                  if (entry := e.to_dict())['ca_id'] is not None])
 
 
 def _give_revocation_reason(ca, reason, data):

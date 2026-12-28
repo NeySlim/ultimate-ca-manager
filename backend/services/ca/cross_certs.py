@@ -241,11 +241,29 @@ def attach_certificate(ca: CA, cert: x509.Certificate, username: str = 'system',
 
 
 def _apply_persisted_revocation(row):
-    """A cross-certificate its issuer revoked before it was detached stays revoked."""
+    """A cross-certificate its issuer revoked before it was attached, by its record or in the CRL
+    uploaded for it, arrives revoked."""
     issuer = CA.query.filter_by(refid=row.issuer_caref).first() if row.issuer_caref else None
-    record = published_record(row, issuer) if issuer is not None else None
-    if record is not None:
-        row.revoked, row.revoked_at, row.revoke_reason = True, record.revoked_at, record.revoke_reason
+    if issuer is None:
+        return
+    record = published_record(row, issuer)
+    facts = (record.revoked_at, record.revoke_reason) if record is not None else external_revocation(
+        issuer, int(row.serial_number))
+    if facts is not None:
+        row.revoked, (row.revoked_at, row.revoke_reason) = True, facts
+
+
+def external_revocation(issuer: CA, serial: int):
+    """``(revoked_at, reason)`` when the CRL uploaded for *issuer* revokes *serial* for good, else None."""
+    from services.crl.external import _permanent, _reason_name
+    from services.crl_service import CRLService
+    entry = CRLService.get_external_revocation(issuer.id, serial)
+    return (entry[0] or utc_now(), _reason_name(entry[1])) if _permanent(entry) else None
+
+
+def stop_serving(ca: CA) -> None:
+    """A revoked CA serves no cross-certificate, nor takes one up again with its next certificate. No commit."""
+    CACrossCertificate.query.filter_by(ca_id=ca.id, served=True).update({'served': False}, synchronize_session='fetch')
 
 
 def _serve(ca, row):
@@ -294,14 +312,18 @@ def certificate_of(row: CACrossCertificate) -> x509.Certificate:
     return cert
 
 
-def published_record(row: CACrossCertificate, issuer: CA):
+def published_record(row, issuer: CA):
     """The issuer's revocation record for *row*'s serial, or None."""
+    return record_of_serial(issuer, int(row.serial_number))
+
+
+def record_of_serial(issuer: CA, serial: int):
     from models.revoked_serial import RevokedSerial
     from utils.cert_issuer import same_key_refids
     from utils.serial_format import canonical_serial
     return RevokedSerial.query.filter(
         RevokedSerial.caref.in_(same_key_refids(issuer)),
-        RevokedSerial.serial_number == canonical_serial(int(row.serial_number))).first()
+        RevokedSerial.serial_number == canonical_serial(serial)).order_by(RevokedSerial.id).first()
 
 
 def _close_pending_requests(row, username):
@@ -313,6 +335,10 @@ def _close_pending_requests(row, username):
 def revoke(row: CACrossCertificate, reason: str = 'unspecified', username: str = 'system',
            invalidity_at=None) -> List[str]:
     """Revoke the cross-certificate at its issuer (CRL and OCSP); the CA it certifies stays valid."""
+    from services.import_service import lock_ca_row
+    # One revocation at a time per certified CA: its own takes the same lock and may cover this row
+    lock_ca_row(row.ca_id)
+    db.session.refresh(row)
     issuer = issuer_of(row)
     if issuer is None:
         raise CrossCertError('The issuing CA is not held here: revoke it at that issuer', 400, 'issuer_not_held')
@@ -328,11 +354,13 @@ def revoke(row: CACrossCertificate, reason: str = 'unspecified', username: str =
         # The issuer already publishes it: keep its date and reason, and only record that here
         row.revoked, row.revoked_at, row.revoke_reason, row.served = (
             True, existing.revoked_at, existing.revoke_reason, False)
+        _mark_replaced_copy(row)
         _close_pending_requests(row, username)
         db.session.flush()
         return ['The issuing CA already published this revocation: its date and reason were kept.']
     now = utc_now()
     row.revoked, row.revoked_at, row.revoke_reason, row.served = True, now, reason, False
+    _mark_replaced_copy(row)
     from services.cert.local_revocation import note_publication
     record = RevokedSerial(caref=issuer.refid, serial_number=row.serial_number, revoked_at=now,
                            revoke_reason=reason, invalidity_at=invalidity_at,
@@ -343,7 +371,14 @@ def revoke(row: CACrossCertificate, reason: str = 'unspecified', username: str =
     db.session.commit()
     from models.ca import clear_request_caches
     clear_request_caches()
-    return _publish_revocation(issuer, row, username)
+    return [text for _code, text in publish_revocations(issuer, [row.serial_number], username)]
+
+
+def _mark_replaced_copy(row):
+    """The same certificate kept among those the CA replaced carries the same revocation."""
+    from models.ca_previous_certificate import CAPreviousCertificate
+    for kept in CAPreviousCertificate.query.filter_by(fingerprint_sha256=row.fingerprint_sha256).all():
+        kept.revoked, kept.revoked_at, kept.revoke_reason = True, row.revoked_at, row.revoke_reason
 
 
 def reason_record(row: CACrossCertificate, reason: str):
@@ -371,13 +406,16 @@ def give_reason(row: CACrossCertificate, reason: str, username: str = 'system') 
     revocation date stays (reason_record refuses any other)."""
     issuer, record = reason_record(row, reason)
     row.revoke_reason = record.revoke_reason = reason
+    _mark_replaced_copy(row)
     db.session.commit()
     from models.ca import clear_request_caches
     clear_request_caches()
-    return _publish_revocation(issuer, row, username)
+    return [text for _code, text in publish_revocations(issuer, [row.serial_number], username)]
 
 
-def _publish_revocation(issuer, row, username):
+def publish_revocations(issuer: CA, serials, username: str) -> List[Tuple[str, str]]:
+    """The CRL of *issuer* signed again and its cached OCSP answers for *serials* dropped, after the commit;
+    returns ``(code, warning)`` for what relying parties do not see yet."""
     from services.ca.parent_confirmation import readable
     warnings = []
     # The issuer is named only within the caller's read:cas scope
@@ -387,14 +425,15 @@ def _publish_revocation(issuer, row, username):
         try:
             CRLService.generate_crl(issuer.id, username=username)
         except Exception as e:
-            logger.warning(f"CRL of CA {issuer.descr} not regenerated after revoking a cross-certificate: {e}")
-            warnings.append(f"The CRL of {shown} could not be regenerated: "
-                            "the CRL currently served does not list this certificate yet.")
+            logger.warning(f"CRL of CA {issuer.descr} not regenerated after revoking a CA certificate: {e}")
+            warnings.append(('other_crl_not_regenerated', f"The CRL of {shown} could not be regenerated: "
+                             "the CRL currently served does not list this certificate yet."))
     else:
-        warnings.append(f"CDP is disabled on {shown}: "
-                        "relying parties learn the revocation through OCSP only.")
+        warnings.append(('other_cdp_disabled', f"CDP is disabled on {shown}: "
+                         "relying parties learn the revocation through OCSP only."))
     from services.ocsp_service import OCSPService
-    OCSPService.invalidate_cached_responses(row.serial_number, ca_id=issuer.id)
+    for serial in serials:
+        OCSPService.invalidate_cached_responses(serial, ca_id=issuer.id)
     return warnings
 
 

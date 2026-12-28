@@ -379,21 +379,65 @@ def _reason_only_title(reason_only):
     return 'Revocation reason request' if reason_only else None
 
 
+def _held_ca_revocation(ca, parent, chosen) -> Optional[CertificatePolicy]:
+    """The most demanding of the policies of every CA whose CRL the revocation goes to, and of those of *ca*
+    and of the copies of it revoked."""
+    scopes = {_ca_revocation_scope(parent, ca) if parent is not None else (ca.id,)}
+    for entry in chosen:
+        scopes.add(issuer_scope(entry.issuer) + tuple(row.id for kind, row in entry.rows if kind == 'ca'))
+    found = {}
+    for scope in sorted(scopes):
+        policy = _held_revocation(scope, None, lambda: (_ca_names(ca), [], ()))
+        if policy:
+            found[policy.id] = policy
+    return PolicyEvaluationService.most_demanding(
+        sorted(found.values(), key=lambda p: (100 if p.priority is None else p.priority, p.id)))
+
+
+def nothing_left_to_revoke(left, ca_revoked: bool = True):
+    """The *naming* filter of ``resolve_moot_requests`` for the revocation requests of a CA: whether one asks
+    nothing more, *left* being the certificates of its key that stay valid."""
+    import json
+    left = {entry.fingerprint for entry in left}
+
+    def moot(approval):
+        data = json.loads(approval.request_data)
+        if not ca_revoked and data.get('others_only') is not True:
+            return False
+        return not left.intersection(o.get('fingerprint_sha256') for o in data.get('other_certificates') or [])
+    return moot
+
+
+def _certificates_told(entries) -> list:
+    """The certificates of a CA's key as a request keeps them for its approvers."""
+    kept = ('fingerprint_sha256', 'kind', 'serial_number', 'issuer', 'valid_to', 'action')
+    return [{k: v for k, v in entry.to_dict().items() if k in kept} for entry in entries]
+
+
 def queue_ca_revocation(user, ca, parent, *, reason: str, invalidity_at=None,
-                        comment: Optional[str] = None, reason_only: bool = False
+                        comment: Optional[str] = None, reason_only: bool = False,
+                        certificates=None, chosen=(), left=()
                         ) -> Tuple[Optional[CertificatePolicy], Optional[ApprovalRequest]]:
     """Queue the revocation of an intermediate CA, held by the policies of the
     ``parent`` whose CRL will carry it and by those scoped on the CA itself
     (every certificate it issued falls with it); ``(None, None)`` when none
-    requires approval. ``reason_only``: the reason of one already revoked (give_revocation_reason)."""
+    requires approval. ``reason_only``: the reason of one already revoked (give_revocation_reason).
+    ``certificates``: the other certificates of the key asked by fingerprint (None: the rule of
+    key_certificates.choose, at the approval), ``chosen`` and ``left`` what that means today; *parent*
+    None revokes those alone."""
     from utils.datetime_utils import utc_isoformat
     return _queue_revocation(
         user, 'ca_revocation',
-        lambda: _held_revocation(_ca_revocation_scope(parent, ca), None, lambda: (_ca_names(ca), [], ())),
+        lambda: _held_ca_revocation(ca, parent, chosen),
         comment=comment, title=_reason_only_title(reason_only),
         asked=lambda: {'target_ca_id': ca.id, 'serial_number': ca_certificate_serial(ca),
-                       'ca_id': parent.id, 'cn': ca.common_name, 'names': ca_names(ca), 'reason': reason,
+                       'ca_id': parent.id if parent is not None else chosen[0].issuer.id,
+                       'cn': ca.common_name, 'names': ca_names(ca), 'reason': reason,
                        'invalidity_at': utc_isoformat(invalidity_at) if invalidity_at else None,
+                       **({'others_only': True} if parent is None else {}),
+                       **({} if reason_only else {
+                           'certificates': certificates, 'other_certificates': _certificates_told(chosen),
+                           'certificates_left': _certificates_told(left)}),
                        **({'reason_only': True} if reason_only else {})})
 
 

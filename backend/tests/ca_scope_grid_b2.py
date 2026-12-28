@@ -56,6 +56,8 @@ B2_GRID = {
     ('GET', '/api/v2/cas/<int:ca_id>/delete-tree'): SCOPED,
     ('POST', '/api/v2/cas/<int:ca_id>/delete-tree'): SCOPED,
     ('POST', '/api/v2/cas/<int:ca_id>/revoke'): GLOBAL_ONLY,
+    ('GET', '/api/v2/cas/<int:ca_id>/key-certificates'): SCOPED,
+    ('POST', '/api/v2/cas/<int:ca_id>/key-certificates/revoke'): GLOBAL_ONLY,
     ('POST', '/api/v2/cas/<int:ca_id>/offline'): GLOBAL_ONLY,
     ('POST', '/api/v2/cas/<int:ca_id>/restore'): GLOBAL_ONLY,
     # cas/export.py

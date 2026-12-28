@@ -140,7 +140,7 @@ def _link_approval(approval, certificate_id):
         raise RuntimeError('Failed to link approval to certificate')
 
 
-def _close_duplicate_requests(approval, key, target_id):
+def _close_duplicate_requests(approval, key, target_id, naming=None):
     """The other pending requests for the same target (another operator
     queued the same signing or renewal) are approved along with this one,
     by this approver (one past its deadline is closed as expired instead).
@@ -154,7 +154,7 @@ def _close_duplicate_requests(approval, key, target_id):
     duplicates = resolve_moot_requests(
         approval.request_type, key, target_id, outcome='approved',
         username=getattr(user, 'username', None) or 'system', user_id=getattr(user, 'id', None),
-        reason=f'Approved with request #{approval.id}', commit=False)
+        reason=f'Approved with request #{approval.id}', commit=False, naming=naming)
     for duplicate in duplicates:  # what was issued is this request's certificate, not the one they asked for
         approval_terms.keep(duplicate, approval_terms.stored(approval))
     return [dup.id for dup in duplicates]
@@ -218,7 +218,8 @@ def _approval_target_gone(approval):
         ca = _row(CA, data.get('target_ca_id'))
         if ca is None:
             return 'The CA to revoke no longer exists'
-        if ca_certificate_serial(ca) != data.get('serial_number'):
+        # The other certificates of its key are named by fingerprint, whatever it holds now
+        if data.get('others_only') is not True and ca_certificate_serial(ca) != data.get('serial_number'):
             return 'The CA certificate changed since the request; request its revocation again'
         return None
     cert = _row(Certificate, data.get('certificate_id'))
@@ -510,7 +511,10 @@ def _revoke_approved_certificate(approval, data):
 
 
 def _revoke_approved_ca(approval, data):
-    """Revoke the intermediate CA an approved 'ca_revocation' request names."""
+    """Revoke the intermediate CA an approved 'ca_revocation' request names, and the other certificates of
+    its key asked with it; those no longer held are left out."""
+    from services.approval_gate import nothing_left_to_revoke
+    from services.ca import key_certificates
     from services.ca_service import CAService
     from api.v2.cas.crud import announce_ca_revoked
     # The CA row is read afresh and locked (PostgreSQL): two approvals of
@@ -524,19 +528,34 @@ def _revoke_approved_ca(approval, data):
         reason, _ = _approved_revocation_params(data)
         ca = CAService.give_revocation_reason(ca.id, reason, username=_requester_name(approval, data))
         return {'id': None, 'ca_id': ca.id, 'cn': data.get('cn'), 'revoked': True, 'reason': reason}
-    if ca.is_revoked:
-        return {'id': None, 'ca_id': ca.id, 'cn': data.get('cn'),
-                'revoked': True, 'already_revoked': True}
     reason, invalidity_at = _approved_revocation_params(data)
-    _close_duplicate_requests(approval, 'target_ca_id', ca.id)
+    certificates = data.get('certificates')
     username = _requester_name(approval, data)
+    others_only = data.get('others_only') is True
+    if others_only or ca.is_revoked:
+        # Revoked meanwhile: what the request asked beside it is still revoked
+        if certificates is None:
+            certificates = [entry.get('fingerprint_sha256') for entry in data.get('other_certificates') or []]
+        chosen, left = key_certificates.choose(ca, reason, certificates, tolerant=True)
+        if not chosen and not key_certificates.missing_reasons(ca, reason, certificates):
+            return {'id': None, 'ca_id': ca.id, 'cn': data.get('cn'),
+                    'revoked': True, 'already_revoked': True}
+        _close_duplicate_requests(approval, 'target_ca_id', ca.id,
+                                  naming=nothing_left_to_revoke(left, ca_revoked=ca.is_revoked))
+        ca, warnings = CAService.revoke_key_certificates(ca.id, certificates, reason, username, invalidity_at,
+                                                         tolerant=True)
+        logger.info(f"Certificates of the key of CA {ca.id} revoked via approval #{approval.id}")
+        return {'id': None, 'ca_id': ca.id, 'cn': data.get('cn'), 'revoked': True, 'reason': reason,
+                'warnings': warnings, 'key_certificates': ca.key_certificates}
+    _chosen, left = key_certificates.choose(ca, reason, certificates, tolerant=True)
+    _close_duplicate_requests(approval, 'target_ca_id', ca.id, naming=nothing_left_to_revoke(left))
     ca, warnings = CAService.revoke_ca(ca.id, reason=reason, username=username,
-                                       invalidity_at=invalidity_at)
-    ca_id = ca.id
+                                       invalidity_at=invalidity_at, certificates=certificates, tolerant=True)
+    ca_id, outcome = ca.id, ca.key_certificates
     announce_ca_revoked(ca, username, reason)
     logger.info(f"CA {ca_id} revoked via approval #{approval.id}")
     return {'id': None, 'ca_id': ca_id, 'cn': data.get('cn'), 'revoked': True,
-            'reason': reason, 'warnings': warnings}
+            'reason': reason, 'warnings': warnings, 'key_certificates': outcome}
 
 
 def _revoke_approved_cross_certificate(approval, data):
