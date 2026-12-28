@@ -8,7 +8,7 @@ import MicrosoftCAPanel from '../panels/MicrosoftCAPanel'
 import { mscaService } from '../../../services'
 
 describe('MicrosoftCAPanel', () => {
-  it.each([[['write:settings', 'admin:settings', 'read:certificates'], false], [['write:settings', 'admin:settings', 'write:certificates'], true]])(
+  it.each([[['write:settings', 'admin:system', 'read:certificates'], false], [['write:settings', 'admin:system', 'write:certificates'], true]])(
     'with %j, offers a file: %s', async (held, offered) => {
       mscaService.getAll = vi.fn().mockResolvedValue({ data: [] })
       render(<MemoryRouter><MicrosoftCAPanel hasPermission={(p) => held.includes(p)} /></MemoryRouter>)
