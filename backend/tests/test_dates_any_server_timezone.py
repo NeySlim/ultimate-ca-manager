@@ -335,7 +335,8 @@ def test_trust_store_entries_keep_the_dates_of_their_certificate(auth_client, zo
         db.session.commit()
 
 
-def test_a_revoked_certificate_stays_on_the_crl_until_it_expires(auth_client, zone, root, monkeypatch):
+def test_a_revoked_certificate_leaves_the_crl_once_one_signed_after_its_end_listed_it(
+        auth_client, zone, root, monkeypatch):
     """RFC 5280 s3.3: west of UTC an entry left the CRL hours before the end of its certificate."""
     from services.crl import query
     from services.ca_service import CAService
@@ -345,8 +346,10 @@ def test_a_revoked_certificate_stays_on_the_crl_until_it_expires(auth_client, zo
     cert = Certificate.query.filter_by(subject_cn=cn).one()
     cert_id, held = cert.id, _load(cert.crt)
     _ok(auth_client.post(f'/api/v2/certificates/{cert_id}/revoke', json={'reason': 'keyCompromise'}))
-    for minutes, listed in ((-30, True), (30, False)):
-        at = (held.not_valid_after_utc + timedelta(minutes=minutes)).replace(tzinfo=None)
+    # The last CRL signed, then the one asked, in minutes from the end of the certificate
+    for signed, minutes, listed in ((-60, -30, True), (-30, 30, True), (30, 60, False)):
+        last, at = ((held.not_valid_after_utc + timedelta(minutes=m)).replace(tzinfo=None) for m in (signed, minutes))
+        monkeypatch.setattr(query, 'last_signed_at', lambda _ca_id: last)
         monkeypatch.setattr(query, 'utc_now', lambda: at)
         entries = query.CRLQueryMixin.get_revoked_certificates(root['id'])
         assert (held.serial_number in {query.resolve_record_serial(e) for e in entries}) is listed, minutes
@@ -375,6 +378,8 @@ def test_once_the_dates_are_right_the_next_crl_lists_the_certificate_again(app, 
         db.session.commit()
         at = (held.not_valid_after_utc - timedelta(hours=1)).replace(tzinfo=None)
         monkeypatch.setattr(query, 'utc_now', lambda: at)
+        # The last CRL was signed two hours before the end: past the shifted one
+        monkeypatch.setattr(query, 'last_signed_at', lambda _ca_id: at - timedelta(hours=1))
 
         def scheduled_crl():
             CRLMetadata.query.filter_by(ca_id=root['id']).update({'next_update': utc_now() - timedelta(minutes=1)})
