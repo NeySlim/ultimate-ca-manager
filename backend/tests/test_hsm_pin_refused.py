@@ -70,17 +70,18 @@ def test_the_provider_says_why_and_since_when(app, auth_client, refused):
 
 
 def test_the_pin_is_nowhere(app, auth_client, client, module, caplog):  # noqa: F811
-    secret = f'zq{uuid.uuid4().hex[:10]}'
+    # Four digits turn up in a log by chance: a serial number, a duration
+    secret, new = (f'zq{uuid.uuid4().hex[:10]}' for _ in range(2))
     module.change_pin(secret)
     caplog.set_level('DEBUG')
     provider_id, ca = hsm_ca(auth_client, module, pin=secret)
-    module.change_pin('9999')
+    module.change_pin(new)
     ask_ocsp(app, client, ca['id'])
     answers = [issue(auth_client, ca['id']).data,
                auth_client.post(f'/api/v2/hsm/providers/{provider_id}/retry').data,
                json.dumps(_provider(auth_client, provider_id)).encode()]
     assert not any(secret.encode() in answer for answer in answers)
-    assert secret not in caplog.text and '9999' not in caplog.text
+    assert secret not in caplog.text and new not in caplog.text
     assert secret not in str(_audited(app, 'hsm_provider_suspended', provider_id))
 
 

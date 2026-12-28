@@ -765,6 +765,7 @@ class SCEPService:
                         renewal_of=signer_cert if renewal else None,
                     )
                 except Exception as e:
+                    db.session.rollback()
                     if stored := self._stored_meanwhile(transaction_id):
                         # Sent again during the signature and issued by the other: not a refusal
                         return answer_stored(stored), 200
@@ -804,6 +805,7 @@ class SCEPService:
                 try:
                     db.session.flush()
                 except Exception as e:
+                    db.session.rollback()
                     if stored := self._stored_meanwhile(transaction_id):
                         return answer_stored(stored), 200
                     logger.error(f"SCEP: DB flush failed during auto-approve: {e}")
@@ -1404,8 +1406,7 @@ class SCEPService:
         return SCEPRequest.query.filter_by(transaction_id=transaction_id, ca_refid=self.ca_refid).first()
 
     def _stored_meanwhile(self, transaction_id):
-        """After a failed issuance, whose work is undone: the same transaction another request stored, or None."""
-        db.session.rollback()
+        """After an issuance that failed and was undone: the same transaction stored by another request, or None."""
         try:
             return self._stored(transaction_id)
         except SQLAlchemyError as e:  # the first failure is the one to answer

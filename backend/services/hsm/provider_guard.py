@@ -290,6 +290,9 @@ class _Turn:
         self._turn = _login_turn(use, seconds)
         self.connection = self._turn.__enter__()
 
+    def outlive(self):
+        self.outlives = True
+
     def end(self):
         turn, self._turn = self._turn, None
         if turn is not None:
@@ -382,8 +385,8 @@ def _run_in(lane, slot, use, hsm, work, limit, stretch, retry_of, own_login):
             if use.cause != CREDENTIALS_REFUSED and utc_now() - since > _ROW_LATE:
                 use._record_suspension(since)  # whoever met the refusal ended before writing the row
             raise HsmSuspended(f"HSM '{use.name}' is suspended: {SUSPENDED}")
-        if turn is not None:
-            turn.outlives = in_turn and (since is not None or use.accepted != use.digest)
+        if turn is not None and in_turn and (since is not None or use.accepted != use.digest):
+            turn.outlive()
         ending = turn.end_after if turn is not None and turn.outlives else lambda late: late
         result = None
         try:
