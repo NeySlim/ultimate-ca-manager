@@ -256,6 +256,7 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
     previous = CAPreviousCertificate(
         ca_id=ca.id, crt=base64.b64encode(old.public_bytes(serialization.Encoding.PEM)).decode(),
         fingerprint_sha256=hashlib.sha256(old_der).hexdigest(), serial_number=str(serial),
+        issuer=old.issuer.rfc4514_string(),
         valid_from=to_naive_utc(old.not_valid_before_utc), valid_to=to_naive_utc(old.not_valid_after_utc),
         reason='serial_reissue', replaced_at=now, replaced_by=username)
     # The unique fingerprint fires at this flush (a racing reissue, a row already kept), not at the commit

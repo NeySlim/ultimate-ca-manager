@@ -440,7 +440,7 @@ def lock_ca_row(ca_id):
 
 
 def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=None, encrypted_prv=None, name=None,
-                          replace_cross=False, refuse_offline=True):
+                          replace_cross=False, refuse_offline=True, username='system'):
     """Apply an imported CA certificate to its existing record; returns whether the stored key was unbound.
 
     The stored key is checked before anything is changed, then the CA row is locked until the
@@ -499,6 +499,8 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     old_serial = stored_certificate_serial(existing_ca)
     # A name given since the first import is the operator's: only one given now replaces it
     existing_ca.descr = name or existing_ca.descr or cert_info['cn']
+    from services.ca import previous_certs
+    previous_certs.keep(existing_ca, cert, previous_certs.IMPORTED, username)
     existing_ca.crt = base64.b64encode(cert_pem).decode('utf-8')
     if key_pem:
         existing_ca.prv = encrypted_prv

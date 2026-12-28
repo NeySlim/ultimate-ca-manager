@@ -12,6 +12,8 @@ from models.ca_previous_certificate import CAPreviousCertificate
 
 PG_URL = os.getenv('UCM_TEST_PG_URL')
 TABLE = CAPreviousCertificate.__table__
+# Added by step 215 (tests/test_migration_215_ca_previous_certificate_issuer.py)
+LATER = {'issuer', 'issuer_caref', 'revoked', 'revoked_at', 'revoke_reason'}
 CAS = "CREATE TABLE certificate_authorities (id INTEGER PRIMARY KEY)"
 ROW = ("INSERT INTO ca_previous_certificates (ca_id, crt, fingerprint_sha256, serial_number, replaced_at) "
        "VALUES (1, 'crt', 'f', '0', '2026-11-28 10:00:00')")
@@ -48,8 +50,8 @@ def test_the_columns_are_those_of_the_model():
         conn.execute(text(CAS))
         _migration().upgrade(conn)
         _migration().upgrade(conn)
-        assert {c['name'] for c in inspect(conn).get_columns(TABLE.name)} == {c.name for c in TABLE.columns}
-        assert {i['name'] for i in inspect(conn).get_indexes(TABLE.name)} >= {i.name for i in TABLE.indexes}
+        assert {c['name'] for c in inspect(conn).get_columns(TABLE.name)} == {c.name for c in TABLE.columns} - LATER
+        assert 'ix_ca_previous_certificates_ca_id' in {i['name'] for i in inspect(conn).get_indexes(TABLE.name)}
     engine.dispose()
 
 
@@ -72,7 +74,7 @@ def test_postgres_creates_the_table_once():
         columns = {r[0] for r in conn.execute(text(
             "SELECT column_name FROM information_schema.columns WHERE table_schema = :s AND table_name = :t"),
             {'s': schema, 't': TABLE.name})}
-        assert columns == {c.name for c in TABLE.columns}
+        assert columns == {c.name for c in TABLE.columns} - LATER
         conn.execute(text("DELETE FROM certificate_authorities"))
         assert conn.execute(text("SELECT count(*) FROM ca_previous_certificates")).scalar() == 0
     finally:

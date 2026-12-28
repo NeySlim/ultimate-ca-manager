@@ -137,14 +137,16 @@ def without_storing():
         _read_only.reset(token)
 
 
-def issuer_of(row: CACrossCertificate, store: Optional[bool] = None) -> Optional[CA]:
-    """The held CA that signed *row*; a missing or dangling link is resolved by signature and, unless *store* is False, stored."""
+def issuer_of(row, store: Optional[bool] = None) -> Optional[CA]:
+    """The held CA that signed *row*, a cross-certificate or a replaced certificate (none for a self-signed
+    one); a missing or dangling link is resolved by signature and, unless *store* is False, stored."""
     if row.issuer_caref:
         linked = CA.query.filter_by(refid=row.issuer_caref).first()
         if linked is not None:
             return _prefer_self_signed(linked)
+    from utils.cert_issuer import is_self_signed
     cert = _load_record(row)
-    if cert is None or row.ca is None:
+    if cert is None or row.ca is None or is_self_signed(cert):
         return None
     try:
         issuer, _ = _resolve_issuer(cert, row.ca)
@@ -156,12 +158,13 @@ def issuer_of(row: CACrossCertificate, store: Optional[bool] = None) -> Optional
     return issuer
 
 
-def rows_of_issuer(issuer: CA, variants) -> List[CACrossCertificate]:
-    """Cross-certificates *issuer* (or a record of its key) signed, among those with one of the serial *variants*."""
+def rows_of_issuer(issuer: CA, variants, model=CACrossCertificate) -> list:
+    """Rows of *model* (cross-certificates, or replaced certificates) *issuer* (or a record of its key)
+    signed, among those with one of the serial *variants*."""
     from utils.cert_issuer import same_key_refids
     refids = set(same_key_refids(issuer))
     found, relinked = [], False
-    for row in CACrossCertificate.query.filter(CACrossCertificate.serial_number.in_(list(variants))).all():
+    for row in model.query.filter(model.serial_number.in_(list(variants))).order_by(model.id).all():
         if row.issuer_caref in refids:
             found.append(row)
         elif row.issuer == issuer.subject:

@@ -36,6 +36,16 @@ def _revoked_child_cas(ca, now) -> list:
     ).all()
 
 
+def _revoked_other_certificates(refids, now) -> list:
+    """Revoked cross-certificates and replaced certificates of CAs the key of *refids* signed, listed from
+    their own rows too: their record can be missing, as for a child CA."""
+    from models.ca_cross_certificate import CACrossCertificate
+    from models.ca_previous_certificate import CAPreviousCertificate
+    return [row for model in (CACrossCertificate, CAPreviousCertificate) for row in model.query.filter(
+        model.issuer_caref.in_(refids), model.revoked.is_(True),
+        _not_expired(model.valid_to, now)).order_by(model.id).all()]
+
+
 _TRUE_WORDS = frozenset({'true', '1', 'yes', 'on'})
 
 
@@ -87,7 +97,8 @@ class CRLQueryMixin:
     @staticmethod
     def get_revoked_certificates(ca_id: int, delta: bool = False) -> list:
         """Revoked entries the full CRL (or with ``delta``, the delta CRL) of this CA
-        carries; the revoked child CAs come from ``_revoked_child_cas``."""
+        carries; the revoked child CAs come from ``_revoked_child_cas``, the other
+        certificates of a CA's key from ``_revoked_other_certificates``."""
         ca = db.session.get(CA, ca_id)
         if not ca:
             raise ValueError(f"CA with id {ca_id} not found")
@@ -112,7 +123,9 @@ class CRLQueryMixin:
         # Gravest record of a serial first, as persisted_revocation answers OCSP
         persisted = sorted((r for r in records if r.valid_to is not None and r.valid_to > now),
                            key=revocation_order)
-        return live + CRLQueryMixin._filter_orphan_serials(persisted, live)
+        entries = live + CRLQueryMixin._filter_orphan_serials(persisted, live)
+        # After the records, which carry the invalidity date
+        return entries + CRLQueryMixin._filter_orphan_serials(_revoked_other_certificates(refids, now), entries)
 
     @staticmethod
     def _filter_orphan_serials(revoked_serials: List, live_records: List) -> List:
