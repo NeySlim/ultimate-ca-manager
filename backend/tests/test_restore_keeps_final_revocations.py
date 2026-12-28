@@ -1,0 +1,203 @@
+"""A replacing restore over a live instance loses no definitive revocation made since the archive: the
+certificate or CA it puts back stays revoked, the record of one it removes stays, the report names them
+and the next CRL lists them under a higher number (RFC 5280 §3.3, §5.2.3). SQLite and PostgreSQL."""
+import base64
+from datetime import datetime
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+
+from models import db
+from tests.test_restore_recorded_revocations import _record
+from tests.test_restore_replace_dependents import (  # noqa: F401  (fixture)
+    _authority_row, _certificate_row, _orphans, _restore, _snapshot, _user, target,
+)
+
+SINCE = datetime(2026, 2, 3, 4, 5, 6)
+
+
+def _revoke(row, reason='keyCompromise', record=True):
+    row.revoked, row.revoke_reason, row.revoked_at = True, reason, SINCE
+    if record:
+        made = _record(row, reason)
+        made.revoked_at = SINCE
+    db.session.flush()
+
+
+def _serial(row):
+    return x509.load_pem_x509_certificate(base64.b64decode(row.crt)).serial_number
+
+
+def _next_crl(refid):
+    from models import CA
+    from services.crl import CRLService
+    ca = CA.query.filter_by(refid=refid).one()
+    row = CRLService.generate_crl(ca.id)
+    return row.crl_number, {e.serial_number for e in x509.load_der_x509_crl(row.crl_der)}
+
+
+def _named(results):
+    kept = results['kept_revocations']
+    return kept['count'], ' '.join(kept['names'])
+
+
+@pytest.mark.parametrize('record', [True, False], ids=['recorded', 'row alone'])
+def test_a_certificate_the_archive_holds_valid_stays_revoked(target, record):
+    from models import Certificate
+    _user('keeps-admin')
+    issuer = _authority_row('keeps-ca')
+    row = _certificate_row('keeps-put-back', issuer)
+    serial = _serial(row)
+    blob = _snapshot()
+    _revoke(row, record=record)
+    db.session.commit()
+    before, _ = _next_crl('keeps-ca')
+
+    results = _restore(blob)
+
+    row = Certificate.query.filter_by(refid='keeps-put-back').one()
+    assert (row.revoked, row.revoke_reason, row.revoked_at) == (True, 'keyCompromise', SINCE)
+    count, names = _named(results)
+    assert count == 1 and format(serial, 'x') in names and 'keeps-put-back' in names
+    number, listed = _next_crl('keeps-ca')
+    assert number > before and serial in listed
+
+
+@pytest.mark.parametrize('record', [True, False], ids=['recorded', 'row alone'])
+def test_a_certificate_the_archive_does_not_hold_leaves_its_revocation(target, record):
+    from models import Certificate, RevokedSerial
+    _user('leaves-admin')
+    issuer = _authority_row('leaves-ca')
+    blob = _snapshot()
+    row = _certificate_row('leaves-since', issuer)
+    serial = _serial(row)
+    _revoke(row, record=record)
+    db.session.commit()
+
+    results = _restore(blob)
+
+    assert Certificate.query.filter_by(refid='leaves-since').count() == 0
+    kept = RevokedSerial.query.filter_by(caref='leaves-ca').one()
+    assert (kept.revoke_reason, kept.revoked_at, kept.certificate_id) == ('keyCompromise', SINCE, None)
+    assert _named(results)[0] == 1 and 'leaves-since' in _named(results)[1]
+    assert serial in _next_crl('leaves-ca')[1]
+    assert _orphans() == []
+
+
+def test_a_ca_the_archive_holds_valid_stays_revoked(target):
+    from models import CA, RevokedSerial
+    from services.ca.ca_operations import CAOperationsMixin
+    from tests.test_restore_replace_dependents import _stored_certificate, _stored_key
+    from tests.test_revocation_external_crl_ca import _ca_cert, _key
+    _user('sub-admin')
+    root, root_key, root_cert = _authority_row('sub-root')
+    key = _key()
+    cert = _ca_cert('Restored Sub', key, root_cert, root_key)
+    sub = CA(refid='sub-ca', descr='sub-ca', url_slug='sub-ca', caref=root.refid, crt=_stored_certificate(cert),
+             prv=_stored_key(key), subject=cert.subject.rfc4514_string(), issuer=cert.issuer.rfc4514_string(),
+             serial_number=str(cert.serial_number), valid_to=cert.not_valid_after_utc.replace(tzinfo=None))
+    db.session.add(sub)
+    blob = _snapshot()
+    CAOperationsMixin.revoke_ca(sub.id, reason='cessationOfOperation')
+
+    results = _restore(blob)
+
+    sub = CA.query.filter_by(refid='sub-ca').one()
+    assert sub.revoked is True and sub.revoke_reason == 'cessationOfOperation' and sub.is_revoked
+    assert RevokedSerial.query.filter_by(caref='sub-root', serial_number=str(cert.serial_number)).count() == 1
+    assert _named(results)[0] == 1 and 'sub-ca' in _named(results)[1]
+    assert cert.serial_number in _next_crl('sub-root')[1]
+
+
+def test_a_ca_whose_row_lost_its_flag_takes_its_issuer_record_back(target):
+    """The archive holds the sub-CA valid and the instance holds only its record: revoked then deleted."""
+    from models import CA, AuditLog, RevokedSerial
+    from tests.test_restore_replace_dependents import _stored_certificate
+    from tests.test_revocation_external_crl_ca import _ca_cert, _key
+    _user('gone-sub-admin')
+    root, root_key, root_cert = _authority_row('gone-sub-root')
+    cert = _ca_cert('Deleted Sub', _key(), root_cert, root_key)
+    sub = CA(refid='gone-sub', descr='gone-sub', url_slug='gone-sub', caref=root.refid,
+             crt=_stored_certificate(cert), subject=cert.subject.rfc4514_string(),
+             issuer=cert.issuer.rfc4514_string(), serial_number=str(cert.serial_number),
+             valid_to=cert.not_valid_after_utc.replace(tzinfo=None))
+    db.session.add(sub)
+    blob = _snapshot()
+    db.session.delete(sub)
+    db.session.add(RevokedSerial(caref=root.refid, serial_number=str(cert.serial_number), revoked_at=SINCE,
+                                 revoke_reason='cACompromise', valid_to=cert.not_valid_after_utc.replace(tzinfo=None)))
+    db.session.commit()
+
+    _restore(blob)
+
+    sub = CA.query.filter_by(refid='gone-sub').one()
+    assert (sub.revoked, sub.revoke_reason, sub.revoked_at) == (True, 'cACompromise', SINCE)
+    assert AuditLog.query.filter_by(action='ca_revoked', resource_id=str(sub.id)).count() == 1
+
+
+def test_a_cross_certificate_revoked_since_stays_so(target):
+    from models import CA
+    from models.ca_cross_certificate import CACrossCertificate
+    _user('cross-admin')
+    issuer, _, _ = _authority_row('cross-issuer')
+    own, _, _ = _authority_row('cross-own')
+    cross = CACrossCertificate(ca_id=own.id, crt=own.crt, fingerprint_sha256='c' * 64, subject=own.subject,
+                               issuer=issuer.subject, issuer_caref=issuer.refid, serial_number='909090',
+                               valid_to=issuer.valid_to, served=True)
+    db.session.add(cross)
+    blob = _snapshot()
+    cross.revoked, cross.revoked_at, cross.revoke_reason, cross.served = True, SINCE, 'keyCompromise', False
+    db.session.commit()
+
+    _restore(blob)
+
+    own = CA.query.filter_by(refid='cross-own').one()
+    cross = CACrossCertificate.query.filter_by(ca_id=own.id).one()
+    assert (cross.revoked, cross.revoke_reason, cross.served) == (True, 'keyCompromise', False)
+
+
+def test_a_milder_record_of_the_archive_does_not_lower_the_reason_here(target):
+    from models import RevokedSerial
+    _user('milder-admin')
+    issuer = _authority_row('milder-ca')
+    row = _certificate_row('milder', issuer)
+    record = _record(row, 'superseded')
+    blob = _snapshot()
+    record.revoke_reason, record.revoked_at = 'keyCompromise', SINCE
+    db.session.commit()
+
+    results = _restore(blob)
+
+    record = RevokedSerial.query.filter_by(caref='milder-ca').one()
+    assert (record.revoke_reason, record.revoked_at) == ('keyCompromise', SINCE)
+    assert results['kept_revocations']['count'] == 0  # the archive knows the certificate is revoked
+
+
+def test_a_hold_and_a_removed_ca_follow_the_archive(target):
+    from models import CA, RevokedSerial
+    _user('follows-admin')
+    issuer = _authority_row('follows-ca')
+    row = _certificate_row('follows-hold', issuer)
+    blob = _snapshot()
+    _revoke(row, 'certificateHold')
+    late = _authority_row('follows-late')
+    _revoke(_certificate_row('follows-late-leaf', late))
+    db.session.commit()
+
+    results = _restore(blob)
+
+    assert CA.query.filter_by(refid='follows-late').count() == 0
+    assert RevokedSerial.query.count() == 0
+    assert results['kept_revocations'] == {'count': 0, 'names': [], 'gone': [{'ca': 'follows-late', 'count': 1}]}
+
+
+def test_the_message_the_report_and_the_audit_name_them():
+    from services.backup.restore_report import restore_audit_details, restore_info_lines, with_restore_warnings
+    results = {'sections_carried': ['certificates'], 'kept_revocations': {
+        'count': 7, 'names': ['a', 'b', 'c', 'd', 'e'], 'gone': [{'ca': 'Late CA', 'count': 2}]}}
+    line = '7 revocation(s) made since the backup were kept: a; b; c; d; e and 2 more'
+    gone = 'CAs removed by the restore, with their revocations: Late CA (2)'
+    for text in (with_restore_warnings('Restored.', results), restore_audit_details('f', results),
+                 '\n'.join(restore_info_lines(results))):
+        assert line in text and gone in text
