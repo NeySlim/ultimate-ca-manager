@@ -343,7 +343,7 @@ def test_a_refused_reason_zero_is_also_dropped():
 def test_a_renewal_in_place_records_the_old_key_on_the_old_serial(bench, create_ca):
     _under_a_ca_held_here(bench, create_ca)
     assert bench.renew()[0]
-    record = RevokedSerial.query.filter_by(serial_number=bench.old_serial, certificate_id=bench.cert_id).one()
+    record = RevokedSerial.query.filter_by(serial_number=bench.old_serial, certificate_id=bench.replaced().id).one()
     assert record.public_key_sha256 == public_key_sha256(bench.key.public_key())
     record_id = record.id
     # Deleting the row (now the new certificate) leaves the old serial with the old key

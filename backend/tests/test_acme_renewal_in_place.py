@@ -138,6 +138,11 @@ class Bench:
         db.session.expire_all()
         return db.session.get(Certificate, self.cert_id)
 
+    def replaced(self):
+        """The certificate the renewal replaced, a row of its own."""
+        db.session.expire_all()
+        return Certificate.query.filter_by(version_of_id=self.cert_id, serial_number=self.old_serial).one()
+
     def cleanup(self):
         db.session.rollback()
         ids = [self.parent_id] + self.extra_orders
@@ -179,7 +184,7 @@ def test_a_renewal_writes_the_new_certificate_into_the_same_row(bench):
     key = _stored_key(row)
     assert _pub(key) == _pub(leaf) != _pub(bench.key)  # a new key, the certificate's
     assert row.renewed_times == 1 and row.valid_to == leaf.not_valid_after_utc.replace(tzinfo=None)
-    assert Certificate.query.filter_by(descr=bench.name).count() == 1
+    assert Certificate.query.filter_by(descr=bench.name, archived=False).count() == 1
 
     parent = bench.parent()
     assert parent.certificate_id == bench.cert_id and parent.status == 'issued'
@@ -187,6 +192,17 @@ def test_a_renewal_writes_the_new_certificate_into_the_same_row(bench):
     assert parent.expires_at == row.valid_to and parent.renewal_failures == 0
     # The order the renewal opened is gone, with its pending key
     assert AcmeClientOrder.query.filter(AcmeClientOrder.id.in_(bench.extra_orders)).count() == 0
+
+
+def test_the_replaced_certificate_keeps_its_key_and_is_not_revoked(bench):
+    assert bench.renew()[0]
+    old = bench.replaced()
+    assert base64.b64decode(old.crt) == bench.old_pem and _pub(_stored_key(old)) == _pub(bench.key)
+    assert old.archived and not old.revoked and old.version_of_id == bench.cert_id
+    assert (old.old_certificate_policy, old.planned_revocation_at) == ('keep', None)
+    assert not bench.client.revoke_certificate.called
+    # Revoked by hand later, the CA that issued it is told under this order's account
+    assert bench.parent().names_replaced(old)
 
 
 def test_a_deployment_bound_to_the_certificate_is_queued_by_the_renewal(bench):
@@ -261,9 +277,23 @@ def test_revocation_on_renewal_records_the_old_serial_under_a_ca_held_here(bench
     row.caref = ca['refid']
     db.session.commit()
     bench.renew()
-    record = RevokedSerial.query.filter_by(certificate_id=bench.cert_id).one()
+    assert RevokedSerial.query.filter_by(certificate_id=bench.cert_id).count() == 0
+    record = RevokedSerial.query.filter_by(certificate_id=bench.replaced().id).one()
     assert (record.caref, record.serial_number, record.revoke_reason) == (ca['refid'], bench.old_serial, 'superseded')
     assert not bench.row().revoked
+
+
+def test_revocation_on_renewal_waits_for_the_deployment_that_can_prove_it(bench, revoke_on_renewal):
+    target = DeployTarget(name=f't-{uuid.uuid4().hex[:8]}', host='h.example', username='u', private_key='k')
+    db.session.add(target)
+    db.session.flush()
+    db.session.add(DeployBinding(target_id=target.id, certificate_id=bench.cert_id, cert_path='/srv/c.pem',
+                                 reload_command='true'))
+    db.session.commit()
+    assert bench.renew()[0]
+    old = bench.replaced()
+    assert not old.revoked and old.old_certificate_policy == 'after_deployment'
+    assert not bench.client.revoke_certificate.called
 
 
 # ---- the key is kept before the finalize request ------------------------------------------
