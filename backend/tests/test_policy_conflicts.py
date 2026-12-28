@@ -387,7 +387,10 @@ def test_the_gate_of_each_protocol_takes_the_verified_certificate(app, create_ca
 def _gate(protocol, ca, csr, renewed):
     if protocol == 'est':
         from api.est_protocol import _approval_gate
-        return _approval_gate(ca, csr, 'reenroll', _tag(), renewal_of=renewed)
+        from services.est_presented import NotCarried
+        with contextlib.suppress(NotCarried):  # refused before the policies
+            return _approval_gate(ca, csr, 'reenroll', _tag(), renewal_of=renewed)
+        return None
     if protocol == 'scep':
         from services.scep.scep_service import SCEPService
         request = types.SimpleNamespace(id=None, transaction_id=_tag(), client_ip=None)

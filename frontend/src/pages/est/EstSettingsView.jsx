@@ -29,12 +29,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const flatLabels = (labels) => Object.fromEntries(Object.entries(labels || {}).map(([label, v]) => [label, (v && typeof v === 'object') ? (v.ca_refid || '') : v]))
 const draftOf = (c) => ({
   enabled: !!c.enabled, ca_id: c.ca_id != null ? String(c.ca_id) : '', validity: durationFromStored(c.validity_days, c.validity_seconds),
-  response_include_chain: !!c.response_include_chain, username: c.username || '', password: '',
+  response_include_chain: !!c.response_include_chain, certificate_names: c.certificate_names || 'own', username: c.username || '', password: '',
 })
 
 // The duration apart: its two fields go together
 const bodyOf = (d, labels) => ({
   enabled: d.enabled, ca_id: d.ca_id ? parseInt(d.ca_id, 10) : null, response_include_chain: d.response_include_chain,
+  certificate_names: d.certificate_names,
   username: d.username.trim(), password: d.password, labels,
 })
 
@@ -136,8 +137,11 @@ export default function EstSettingsView({ config: read, cas, onSaved }) {
           { key: 'validity', label: t('est.validityDays'), hint: t('est.validityDaysHelp'), duration: true, disabled: idle,
             error: tried ? durationErrorText(draft.validity, t) : '' },
           { key: 'response_include_chain', label: t('est.responseIncludeChain'), hint: t('est.responseIncludeChainHelp'), checkbox: true, disabled: idle },
+          { key: 'certificate_names', label: t('est.certificateNames'), hint: t('est.certificateNamesHelp'), disabled: idle,
+            options: [['own', t('est.namesOwn')], ['any', t('est.namesAny')]] },
         ],
       }],
+      children: draft.certificate_names === 'any' && <Notice tone="warn" id="est-any-names">{t('est.namesAnyWarning')}</Notice>,
     },
     {
       id: 'labels', label: t('est.labels'), icon: 'branch', desc: t('est.labelsDesc'), error: labelErrors && t('est.labelsRepeated'),

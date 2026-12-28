@@ -6,6 +6,7 @@
     "ca_id": 1,
     "ca_name": "EST RFC 7030 CA",
     "ca_refid": "1ed707b2-1f10-43a7-a890-9ef1d4b93888",
+    "certificate_names": "own",
     "csrattrs_legacy_encoding": false,
     "enabled": true,
     "ignore_challenge_password": false,

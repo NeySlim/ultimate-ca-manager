@@ -195,6 +195,29 @@ describe('the EST page', () => {
     await waitFor(() => expect(est.updateConfig).toHaveBeenCalledWith({ labels: { plant: 'ca-2' } }))
   })
 
+  it('says the names a certificate may request, its own unless "any" is saved, and warns before "any" is saved', async () => {
+    const r = renderAtUrl(<ESTPage />, '/est-config')
+    await screen.findByRole('region', { name: 'common.est' })
+    expect(factRow('est.certificateNames').querySelector('dd')).toHaveTextContent(/^est\.namesOwn$/)
+    r.unmount()
+    at('/est-config?tab=config', ESTPage)
+    const names = await screen.findByRole('combobox', { name: 'est.certificateNames' })
+    expect(names).toHaveValue('own')
+    expect(names).toHaveAccessibleDescription('est.certificateNamesHelp')
+    expect(screen.queryByText('est.namesAnyWarning')).toBeNull()
+    fireEvent.change(names, { target: { value: 'any' } })
+    expect(screen.getByText('est.namesAnyWarning')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(est.updateConfig).toHaveBeenCalledWith({ certificate_names: 'any' }))
+  })
+
+  it('shows on its sheet that any name is accepted', async () => {
+    est.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, certificate_names: 'any', labels: {} } })
+    at('/est-config', ESTPage)
+    await screen.findByRole('region', { name: 'common.est' })
+    expect(factRow('est.certificateNames').querySelector('dd')).toHaveTextContent(/^est\.namesAny$/)
+  })
+
   it('reads an enrollment in seconds in its unit, sends another unit as validity_seconds only, days with the seconds cleared (#477)', async () => {
     est.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, validity_days: 1, validity_seconds: 14400, labels: {} } })
     at('/est-config?tab=config', ESTPage)

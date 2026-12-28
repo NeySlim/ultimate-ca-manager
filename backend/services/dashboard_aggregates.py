@@ -858,7 +858,8 @@ def _scep_health(session, start, dates):
 
 
 def _est_health(session, start, dates):
-    """EST audits only its server-side key generation; enrolments are counted as issued rows."""
+    """EST audits its server-side key generation and what it refuses to a client certificate;
+    enrolments are counted as issued rows."""
     issued = and_(Certificate.source == 'est', holds_certificate(), current_condition())
     failed = and_(AuditLog.action.startswith('est_', autoescape=True), AuditLog.success.is_(False))
     ok_rows = _by_day(session, Certificate.created_at, start, issued)

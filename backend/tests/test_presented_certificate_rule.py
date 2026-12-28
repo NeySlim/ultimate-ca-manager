@@ -65,7 +65,7 @@ class TestEstEnrolmentOverMtls:
 
     def test_valid_certificate_still_enrols(self, client, app, est_config):
         leaf, key = _enrol(client, 'mtls-ok.example.test')
-        csr, _ = _csr('second.example.test')
+        csr, _ = _csr('mtls-ok.example.test')
         r = _post_csr(client, 'simpleenroll', csr,
                       client_cert_pem=leaf.public_bytes(serialization.Encoding.PEM).decode())
         assert r.status_code == 200, r.data

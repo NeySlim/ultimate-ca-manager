@@ -21,7 +21,7 @@ from pyasn1_alt_modules import rfc2986, rfc4055, rfc5280, rfc5652, rfc5751, rfc5
 
 import fips_mode
 from models import Certificate
-from tests.test_est_rfc7030 import _multipart_parts, _post_csr, _unpad_aes_cbc
+from tests.test_est_rfc7030 import _multipart_parts, _post_csr, _unpad_aes_cbc, any_names  # noqa: F401
 from tests.test_est_serverkeygen_cms import (  # noqa: F401 (fixtures)
     ASYMMETRIC_ID, est_ca, est_cas, expected_key_package_signer, needs_openssl,
     openssl_verify_signed_by,
