@@ -893,7 +893,7 @@
     "range_one": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
     "range_other": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
     "range_zero": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
-    "searchPlaceholder": "名称、描述、颁发机构、序列号…",
+    "searchPlaceholder": "Name, alternative name, authority, serial number…",
     "searchLabel": "搜索证书",
     "noMatchTitle": "没有匹配的证书",
     "noMatchHint": "请修改搜索内容或移除当前筛选条件。",
@@ -1273,7 +1273,7 @@
       "parent_crl_not_regenerated": "无法重新生成父 CA 的 CRL：当前提供的 CRL 尚未列出此 CA。请检查父 CA 并重新生成其 CRL。",
       "parent_cdp_disabled": "父 CA 已禁用 CDP：没有 CRL 发布此吊销，依赖方只能通过 OCSP 获知。",
       "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
-      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, relying parties learn it through OCSP only."
+      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, clients learn it through OCSP only."
     },
     "certificateOnly": "仅证书",
     "certificateOnlyBanner": "此 CA 仅持有其证书，没有私钥：无法签发证书或 CRL，也无法转为离线。导入其私钥后即可签名。",
@@ -1984,9 +1984,20 @@
         "revoked": "Revoked"
       },
       "revokeTitle": "Revoke the replaced certificate",
-      "revokeWarning": "Clients stop trusting this older certificate. The CA keeps its current one.",
+      "revokeWarning": "Clients stop trusting this replaced certificate. The CA keeps its current one.",
       "revoked": "Replaced certificate revoked"
-    }
+    },
+    "offlineCrl": {
+      "ends": "Its CRL ends on {{date}}, and UCM cannot sign the next one while the CA is offline: after that date, clients that check revocation may refuse what it issued.",
+      "ended": "Its CRL ended on {{date}}, and UCM cannot sign the next one while the CA is offline: clients that check revocation may refuse what it issued.",
+      "none": "This CA has no CRL, and UCM cannot sign one while it is offline: clients that check revocation may refuse what it issued.",
+      "publishFirst": "Publish a long CRL first",
+      "publish": "Publish the CRL",
+      "hint": "It also becomes the validity of the next CRLs of this CA.",
+      "published": "CRL published, valid until {{date}}",
+      "failed": "The CRL could not be published"
+    },
+    "trustRoot": "Have the root trusted"
   },
   "csrs": {
     "uploadCSR": "上传 CSR",
@@ -2604,7 +2615,7 @@
     "http01DownloadFile": "下载挑战文件",
     "verifyChallenge": "验证挑战",
     "recordAdded": "I have added the record",
-    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the authority until you do.",
+    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the CA until you do.",
     "forceVerify": "强制验证",
     "dnsResolverMode": "DNS-01 解析器",
     "dnsResolverModeAuto": "自动：依次使用已列出的、权威的、公共的解析器，最后用系统解析器",
@@ -2645,7 +2656,7 @@
     "allowLoopbackUpstream": "允许回环 ACME CA",
     "allowLoopbackUpstreamDesc": "允许 ACME 流量访问 127.0.0.1，用于同机部署的 Pebble/step-ca。云元数据仍被阻止。",
     "revokeOnRenewal": "续期后吊销旧证书",
-    "revokeOnRenewalDesc": "签发新证书时自动以 'superseded' 为由吊销上一张证书",
+    "revokeOnRenewalDesc": "The previous version is revoked, with the reason superseded, once its deployments use the new one, or at once when none of them can prove it.",
     "renewalPolicy": "续期策略",
     "revokeExistingSuperseded_one": "同时吊销 {{count}} 个已被替代的现有证书",
     "revokeExistingSuperseded_other": "同时吊销 {{count}} 个已被替代的现有证书",
@@ -4555,7 +4566,7 @@
     "backupLost": "备份在完成前中断：请重新开始",
     "backupReady": "归档 {{filename}} 已就绪",
     "createBackup": "创建备份",
-    "createBackupDesc": "创建包含所有数据的备份（数据库、证书、CA、用户、配置）。备份将使用您的密码加密。",
+    "createBackupDesc": "Certificates, CAs, private keys, users and settings, encrypted with your password. Not in the archive: the keys held in an HSM and the audit log.",
     "creating": "创建中…",
     "currentCertificate": "当前证书",
     "currentVersion": "当前版本",
@@ -4839,7 +4850,7 @@
     "majorUpgradeInitiated": "已开始升级到 UCM {{version}}。服务即将重新启动。",
     "majorUpgradeDocker": "容器：如需升级，请部署镜像 {{image}}（更改镜像标签并重新创建容器，或使用它运行 helm upgrade）。",
     "expiryCheckResult": "检查完成：已发送 {{count}} 条提醒",
-    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
+    "expiryCheckUndelivered": "Alerts sent: {{count}}. Not delivered to {{list}}",
     "expiryCheckSkipped": "未运行检查：另一个节点正在运行",
     "theme": "主题",
     "timezone": "时区",
@@ -5441,6 +5452,7 @@
     "backupNever": "尚无备份：如果此服务器丢失，其密钥和证书也会丢失",
     "backupNoneProven": "没有可验证的已存备份：请创建新备份",
     "backupLast": "上次备份：{{ago}}",
+    "backupLocalNote": "The archives are kept on this server and are lost with it: download the ones you keep to another place.",
     "backupNotPlanned": "自动备份已关闭。",
     "backupLastFailed": "上次自动备份失败：{{reason}}",
     "restoreFromFile": "从文件恢复",
@@ -9147,7 +9159,7 @@
       "deploy_delivery": "证书部署",
       "ad_connector_health": "Active Directory 健康状况",
       "session_cleanup": "会话清理",
-      "previous_certificates": "Replaced certificates"
+      "previous_certificates": "Previous versions of certificates"
     },
     "colNote": "上次结果",
     "imminent": "即将",
@@ -11081,7 +11093,8 @@
     "title": "删除“{{name}}”？",
     "effect": {
       "certificate": "将从 UCM 中移除，连同 UCM 保存的私钥。此操作无法撤消。",
-      "ca": "将从 UCM 中移除，连同 UCM 保存的私钥：之后无法再用它签名。",
+      "ca": "将从 UCM 中移除，连同 UCM 保存的私钥。此操作无法撤消。",
+      "caHsm": "Removed from UCM. Its key stays in the HSM, where it can still sign: delete it on the HSM page to destroy it.",
       "truststore": "UCM 验证证书链时不再信任它。",
       "template": "签发时不再提供。若仍有证书或注册配置使用它，将被拒绝。",
       "sshCa": "将连同其私钥、主机和注册令牌一并移除。若仍有证书，将被拒绝。",
@@ -11103,7 +11116,8 @@
       "user": "Its open approval requests are cancelled; decided requests stay, under its name.",
       "certificate": "The approval requests about it stay.",
       "group": "A group that approves the requests of a policy is not deleted: choose another one in the policy first."
-    }
+    },
+    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it."
   },
   "forbiddenPage": {
     "title": "您无权访问此页面",
@@ -11120,7 +11134,7 @@
     "keep": "Keep it until its end",
     "kept": "The previous version stays valid until its end",
     "mark": "Replaced",
-    "mscaKept": "The old certificate stays valid until {{date}}, unless you revoke it.",
+    "mscaKept": "The previous version stays valid until {{date}}, unless you revoke it.",
     "state": {
       "revoked": "Revoked on {{date}}",
       "held": "On hold since {{date}}",
@@ -11131,7 +11145,7 @@
       "waiting": "Valid until {{date}}, or revoked once the new certificate is deployed"
     },
     "choice": {
-      "label": "Old certificate",
+      "label": "Previous version",
       "after_deployment": "Revoke it once the new one is deployed",
       "after_days": "Revoke it after a number of days",
       "keep": "Keep it until its end",

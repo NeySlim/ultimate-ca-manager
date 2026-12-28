@@ -9,16 +9,16 @@ import { restoreLegacyCeilingExceeded, restoreMaxBytes } from './restoreLimits'
 
 const FREQUENCIES = { daily: 'settings.daily', weekly: 'settings.weekly', monthly: 'settings.monthly' }
 
-/** [tone, icon, sentence] of the newest archive; null until the schedule is read. */
+/** [tone, icon, sentence] of the newest archive; null until the schedule is read. Never "good": UCM cannot tell whether a copy left the server. */
 function lastBackup(schedule, t) {
   if (schedule.stored_count === undefined) return null
   if (!schedule.stored_count) return ['bad', 'warning', t('settings.backupNever')]
   const age = schedule.last_archive_age_seconds
   if (typeof age !== 'number') return ['warn', 'warning', t('settings.backupNoneProven')]
-  return ['good', 'check', t('settings.backupLast', { ago: relativeAgo(new Date(Date.now() - age * 1000), t, { minutes: true }) })]
+  return ['', 'archive', t('settings.backupLast', { ago: relativeAgo(new Date(Date.now() - age * 1000), t, { minutes: true }) })]
 }
 
-export default function BackupStatus({ schedule, limits, canCreate, canRestore, running, onCreate, onRestoreFile }) {
+export default function BackupStatus({ schedule, shared = false, limits, canCreate, canRestore, running, onCreate, onRestoreFile }) {
   const { t } = useTranslation()
   const [fileError, setFileError] = useState(null)
   const input = useRef(null)
@@ -39,7 +39,9 @@ export default function BackupStatus({ schedule, limits, canCreate, canRestore, 
   return (
     <div className="backup-status" data-testid="backup-status">
       <div className="backup-state">
-        {last && <p className={`backup-last ${last[0]}`}><Icon name={last[1]} /><strong>{last[2]}</strong></p>}
+        {last && <p className={`backup-last ${last[0]}`.trim()}><Icon name={last[1]} /><strong>{last[2]}</strong></p>}
+        {/* An archive beside what it protects goes with it (the cluster's store has its own note) */}
+        {!shared && schedule.stored_count > 0 && <p data-testid="backup-local">{t('settings.backupLocalNote')}</p>}
         {last && (
           <p className="muted">
             {schedule.enabled ? t('settings.backupPlanned', { frequency: t(FREQUENCIES[schedule.frequency] || FREQUENCIES.daily).toLowerCase(), count: schedule.retention_days }) : t('settings.backupNotPlanned')}

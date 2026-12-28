@@ -46,7 +46,6 @@
 .atl .backup-state p{margin:0}
 .atl .backup-last{display:flex;align-items:center;gap:8px;font-size:var(--fs-h3)}
 .atl .backup-last .icon{width:18px;height:18px;flex:none}
-.atl .backup-last.good .icon{color:var(--good)}
 .atl .backup-last.warn{color:var(--warn)}
 .atl .backup-last.bad{color:var(--bad)}
 .atl .restore-details{margin:12px 0 0;font-size:var(--fs-text)}

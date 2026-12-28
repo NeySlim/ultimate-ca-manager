@@ -893,7 +893,7 @@
     "range_one": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
     "range_other": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
     "range_zero": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
-    "searchPlaceholder": "名前、説明、発行者、シリアル番号…",
+    "searchPlaceholder": "Name, alternative name, authority, serial number…",
     "searchLabel": "証明書を検索",
     "noMatchTitle": "一致する証明書がありません",
     "noMatchHint": "検索条件を変更するか、有効なフィルターを解除してください。",
@@ -1273,7 +1273,7 @@
       "parent_crl_not_regenerated": "親 CA の CRL を再生成できませんでした。現在配信中の CRL にはこの CA がまだ含まれていません。親 CA を確認し、CRL を再生成してください。",
       "parent_cdp_disabled": "親 CA で CDP が無効です。この失効を公開する CRL がなく、クライアントは OCSP でのみ知ることができます。",
       "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
-      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, relying parties learn it through OCSP only."
+      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, clients learn it through OCSP only."
     },
     "certificateOnly": "証明書のみ",
     "certificateOnlyBanner": "この CA は証明書のみを保持し、秘密鍵がありません。証明書や CRL に署名することも、オフラインにすることもできません。署名できるようにするには秘密鍵をインポートしてください。",
@@ -1984,9 +1984,20 @@
         "revoked": "Revoked"
       },
       "revokeTitle": "Revoke the replaced certificate",
-      "revokeWarning": "Clients stop trusting this older certificate. The CA keeps its current one.",
+      "revokeWarning": "Clients stop trusting this replaced certificate. The CA keeps its current one.",
       "revoked": "Replaced certificate revoked"
-    }
+    },
+    "offlineCrl": {
+      "ends": "Its CRL ends on {{date}}, and UCM cannot sign the next one while the CA is offline: after that date, clients that check revocation may refuse what it issued.",
+      "ended": "Its CRL ended on {{date}}, and UCM cannot sign the next one while the CA is offline: clients that check revocation may refuse what it issued.",
+      "none": "This CA has no CRL, and UCM cannot sign one while it is offline: clients that check revocation may refuse what it issued.",
+      "publishFirst": "Publish a long CRL first",
+      "publish": "Publish the CRL",
+      "hint": "It also becomes the validity of the next CRLs of this CA.",
+      "published": "CRL published, valid until {{date}}",
+      "failed": "The CRL could not be published"
+    },
+    "trustRoot": "Have the root trusted"
   },
   "csrs": {
     "uploadCSR": "CSRをアップロード",
@@ -2604,7 +2615,7 @@
     "http01DownloadFile": "チャレンジファイルをダウンロード",
     "verifyChallenge": "チャレンジを検証",
     "recordAdded": "I have added the record",
-    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the authority until you do.",
+    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the CA until you do.",
     "forceVerify": "強制検証",
     "dnsResolverMode": "DNS-01 リゾルバ",
     "dnsResolverModeAuto": "自動: 指定リゾルバ、権威、パブリック、システムの順",
@@ -2645,7 +2656,7 @@
     "allowLoopbackUpstream": "ループバック ACME CA を許可",
     "allowLoopbackUpstreamDesc": "同一ホストの Pebble/step-ca 向けに 127.0.0.1 への ACME 通信を許可します。クラウドメタデータは引き続きブロックされます。",
     "revokeOnRenewal": "更新後に古い証明書を失効させる",
-    "revokeOnRenewalDesc": "新しい証明書の発行時に前の証明書を'superseded'の理由で自動的に失効させます",
+    "revokeOnRenewalDesc": "The previous version is revoked, with the reason superseded, once its deployments use the new one, or at once when none of them can prove it.",
     "renewalPolicy": "更新ポリシー",
     "revokeExistingSuperseded_one": "置き換え済みの既存の証明書 {{count}} 件も失効させる",
     "revokeExistingSuperseded_other": "置き換え済みの既存の証明書 {{count}} 件も失効させる",
@@ -4555,7 +4566,7 @@
     "backupLost": "バックアップが途中で停止しました：もう一度開始してください",
     "backupReady": "アーカイブ {{filename}} の準備ができました",
     "createBackup": "バックアップを作成",
-    "createBackupDesc": "すべてのデータ（データベース、証明書、CA、ユーザー、設定）を含むバックアップを作成。パスワードで暗号化されます。",
+    "createBackupDesc": "Certificates, CAs, private keys, users and settings, encrypted with your password. Not in the archive: the keys held in an HSM and the audit log.",
     "creating": "作成中...",
     "currentCertificate": "現在の証明書",
     "currentVersion": "現在のバージョン",
@@ -4839,7 +4850,7 @@
     "majorUpgradeInitiated": "UCM {{version}} へのアップグレードを開始しました。まもなくサービスが再起動します。",
     "majorUpgradeDocker": "コンテナ：アップグレードするには、イメージ {{image}} をデプロイしてください（イメージのタグを変更してコンテナを再作成するか、それを指定して helm upgrade を実行します）。",
     "expiryCheckResult": "チェック完了: {{count}} 件のアラートを送信しました",
-    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
+    "expiryCheckUndelivered": "Alerts sent: {{count}}. Not delivered to {{list}}",
     "expiryCheckSkipped": "チェックは実行されませんでした: 別のノードが実行中です",
     "theme": "テーマ",
     "timezone": "タイムゾーン",
@@ -5441,6 +5452,7 @@
     "backupNever": "バックアップがありません：このサーバーを失うと、鍵と証明書も失われます",
     "backupNoneProven": "検証できるバックアップがありません：新しく作成してください",
     "backupLast": "最後のバックアップ：{{ago}}",
+    "backupLocalNote": "The archives are kept on this server and are lost with it: download the ones you keep to another place.",
     "backupNotPlanned": "自動バックアップはオフです。",
     "backupLastFailed": "最後の自動バックアップに失敗しました：{{reason}}",
     "restoreFromFile": "ファイルから復元",
@@ -9147,7 +9159,7 @@
       "deploy_delivery": "証明書のデプロイ",
       "ad_connector_health": "Active Directoryの状態",
       "session_cleanup": "セッションのクリーンアップ",
-      "previous_certificates": "Replaced certificates"
+      "previous_certificates": "Previous versions of certificates"
     },
     "colNote": "前回の結果",
     "imminent": "まもなく",
@@ -11081,7 +11093,8 @@
     "title": "「{{name}}」を削除しますか？",
     "effect": {
       "certificate": "UCM が保持する秘密鍵とともに UCM から削除されます。元に戻せません。",
-      "ca": "UCM が保持する秘密鍵とともに UCM から削除され、以後は何も署名できません。",
+      "ca": "UCM が保持する秘密鍵とともに UCM から削除されます。元に戻せません。",
+      "caHsm": "Removed from UCM. Its key stays in the HSM, where it can still sign: delete it on the HSM page to destroy it.",
       "truststore": "UCM は証明書チェーンの検証でこれを信頼しなくなります。",
       "template": "発行時に選べなくなります。証明書または登録プロファイルが使用中の場合は拒否されます。",
       "sshCa": "秘密鍵、ホスト、登録トークンとともに削除されます。証明書が残っている間は拒否されます。",
@@ -11103,7 +11116,8 @@
       "user": "Its open approval requests are cancelled; decided requests stay, under its name.",
       "certificate": "The approval requests about it stay.",
       "group": "A group that approves the requests of a policy is not deleted: choose another one in the policy first."
-    }
+    },
+    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it."
   },
   "forbiddenPage": {
     "title": "このページへのアクセス権がありません",
@@ -11120,7 +11134,7 @@
     "keep": "Keep it until its end",
     "kept": "The previous version stays valid until its end",
     "mark": "Replaced",
-    "mscaKept": "The old certificate stays valid until {{date}}, unless you revoke it.",
+    "mscaKept": "The previous version stays valid until {{date}}, unless you revoke it.",
     "state": {
       "revoked": "Revoked on {{date}}",
       "held": "On hold since {{date}}",
@@ -11131,7 +11145,7 @@
       "waiting": "Valid until {{date}}, or revoked once the new certificate is deployed"
     },
     "choice": {
-      "label": "Old certificate",
+      "label": "Previous version",
       "after_deployment": "Revoke it once the new one is deployed",
       "after_days": "Revoke it after a number of days",
       "keep": "Keep it until its end",

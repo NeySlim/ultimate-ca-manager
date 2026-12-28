@@ -21,6 +21,7 @@ vi.mock('../../contexts', () => ({
 }))
 vi.mock('../../services', () => ({
   casService: { takeOffline: vi.fn() },
+  crlService: { getForCA: vi.fn().mockResolvedValue({ data: null }) },
 }))
 
 import { TakeOfflineModal } from '../cas/TakeOfflineModal'

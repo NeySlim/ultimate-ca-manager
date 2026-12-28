@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CommandBlock } from '../../components/atelier/CommandBlock'
 import { TextLink } from '../../components/atelier/Btn'
 import { Pill } from '../../components/atelier/Pill'
+import { TrustRootLink } from './TrustRootLink'
 import { nameOfCA } from './caTree'
 import { POINTERS, pointerActive, pointerReport } from './pkiSetup'
 
@@ -54,6 +55,7 @@ export function PkiWizardCheck({ report, rootId, rootTargets, createdRoot, point
       <section className="field full" data-testid="pki-wizard-next-steps">
         <h4>{t(`${P}nextSteps`)}</h4>
         <ul className="wizard-forms">
+          <li><TrustRootLink /></li>
           <li><TextLink to="/certificates?action=create" onClick={close}>{t(`${P}issueCert`)}</TextLink></li>
           <li><TextLink to="/acme?tab=config" onClick={close}>{t(`${P}enableProtocol`)}</TextLink></li>
           <li>

@@ -3,26 +3,86 @@
  * user-supplied password.
  *
  * Two-step flow:
- *   1. confirm  — explain what taking offline does + warn about file_exported
+ *   1. confirm  — explain what taking offline does, until when its CRL holds,
+ *                 and publish a longer one while the key still signs
  *   2. form     — choose mode + enter password (twice) + submit
  *
  * On success:
  *   - password_protected: closes, shows toast, parent refreshes
  *   - file_exported:      triggers .key download, closes, shows toast
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { casService } from '../../services'
+import { casService, crlService } from '../../services'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks/usePermission'
 import { canExportPrivateKey } from '../../lib/exportPermissions'
-import { downloadBlob } from '../../lib/utils'
+import { downloadBlob, extractData, formatDate } from '../../lib/utils'
+import { serverMs } from '../../lib/serverTime'
 import { AtelierDialog, Icon } from '../atelier'
+
+const CRL_DAYS = [90, 180, 365]
+// Under this, the CRL may end before the next ceremony
+const SOON_MS = 90 * 86400000
+
+/** Until when the CRL of the CA holds, as nobody can sign the next one offline; and a longer one, for who may publish. */
+function OfflineCrl({ ca, canPublish }) {
+  const { t } = useTranslation()
+  const { showSuccess, showError } = useNotification()
+  const [crl, setCrl] = useState(undefined)     // undefined: not read; null: none
+  const [days, setDays] = useState(365)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    crlService.getForCA(ca.id).then((r) => { if (live) setCrl(extractData(r) || null) }).catch(() => {})
+    return () => { live = false }
+  }, [ca.id])
+
+  const publish = async () => {
+    setBusy(true)
+    try {
+      await crlService.configureCrl(ca.id, { validity_days: days })
+      const signed = extractData(await crlService.regenerate(ca.id))
+      setCrl(signed)
+      showSuccess(t('cas.offlineCrl.published', { date: formatDate(signed.next_update) }))
+      window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'crl' } }))
+    } catch (err) {
+      showError(err?.message || t('cas.offlineCrl.failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (crl === undefined) return null
+  const left = crl?.next_update ? serverMs(crl.next_update) - Date.now() : null
+  const soon = left === null || left < SOON_MS
+  const said = left === null ? 'none' : left > 0 ? 'ends' : 'ended'
+  return (
+    <>
+      <p className={soon ? 'notice warn' : 'notice'} style={{ marginTop: 14 }} data-testid="offline-crl">
+        <Icon name={soon ? 'warning' : 'clock'} /><span>{t(`cas.offlineCrl.${said}`, { date: crl?.next_update ? formatDate(crl.next_update) : '' })}</span>
+      </p>
+      {canPublish && (
+        <div className="field full">
+          <label htmlFor="offline-crl-days">{t('cas.offlineCrl.publishFirst')}</label>
+          <div className="settings-actions">
+            <select id="offline-crl-days" value={days} disabled={busy} aria-describedby="hint-offline-crl-days" onChange={(e) => setDays(Number(e.target.value))}>
+              {CRL_DAYS.map((d) => <option key={d} value={d}>{t('crlOcsp.days', { count: d })}</option>)}
+            </select>
+            <button type="button" className="btn" data-write="" disabled={busy} onClick={publish} data-testid="offline-crl-publish">{t('cas.offlineCrl.publish')}</button>
+          </div>
+          <small id="hint-offline-crl-days">{t('cas.offlineCrl.hint')}</small>
+        </div>
+      )}
+    </>
+  )
+}
 
 export function TakeOfflineModal({ open, onClose, ca, onSuccess }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
-  const { canWrite, hasPermission } = usePermission()
+  const { canWrite, canRead, hasPermission } = usePermission()
   // file_exported hands the key over: offered only where the server allows it
   const canExportKey = canExportPrivateKey('ca', { canWrite, hasPermission })
 
@@ -91,6 +151,7 @@ export function TakeOfflineModal({ open, onClose, ca, onSuccess }) {
             <li className="small">{t('cas.offlineExplain.bullet2')}</li>
             <li className="small">{t('cas.offlineExplain.bullet3')}</li>
           </ul>
+          {canRead('crl') && <OfflineCrl ca={ca} canPublish={canWrite('crl')} />}
           <div className="modal-actions">
             <button type="button" className="btn" onClick={handleClose}>{t('common.cancel')}</button>
             <button type="button" className="btn primary" onClick={() => setStep('form')}>{t('common.continue')}</button>

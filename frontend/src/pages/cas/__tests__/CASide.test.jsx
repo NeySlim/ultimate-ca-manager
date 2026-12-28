@@ -137,6 +137,14 @@ describe('CASide: the mockup caSide()', () => {
     expect(row('cas.side.issuer')).toHaveTextContent('cas.side.crossIssuedBy Issuing')
   })
 
+  it('links a root, and only a root, to the guide on having it trusted', () => {
+    renderSide(1)
+    expect(within(row('cas.side.issuer')).getByTestId('trust-root-link')).toHaveAttribute('href', '/guide/cas#cas-have-the-root-trusted')
+    document.body.innerHTML = ''
+    renderSide(2)
+    expect(screen.queryByTestId('trust-root-link')).toBeNull()
+  })
+
   it('names the cross-certificates an authority issued', () => {
     const { onPick } = renderSide(2, { crossLinks: [{ from: 2, to: 1 }] })
     fireEvent.click(within(row('cas.side.crossIssued')).getByRole('button', { name: 'Root' }))

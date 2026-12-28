@@ -369,7 +369,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       ? await showConfirm(t('certificates.deleteUnrevocable'), {
         title: t('confirmDelete.title', { name: title }), confirmText: t('common.delete'), variant: 'danger',
       })
-      : await askDeletion(showConfirm, t, isUserCert ? 'clientCertificate' : type, title)
+      : await askDeletion(showConfirm, t, isUserCert ? 'clientCertificate' : isCA && data.uses_hsm ? 'caHsm' : type, title)
     if (!confirmed) return
     try {
       onMutate?.()
@@ -583,7 +583,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           <RestoreModal open={restoreOpen} onClose={() => setRestoreOpen(false)} ca={data} onSuccess={settle} />
           <UploadCACertModal open={uploadCertOpen} onClose={() => setUploadCertOpen(false)} ca={data} onSuccess={settle} />
           {caTree && (
-            <DeleteCATreeDialog ca={data} tree={caTree} onClose={() => setCaTree(null)} onDeleted={handleTreeDeleted} onMutate={onMutate} />
+            <DeleteCATreeDialog ca={data} tree={caTree} hsm={[data, ...(cas || [])].some((c) => c?.uses_hsm)} onClose={() => setCaTree(null)} onDeleted={handleTreeDeleted} onMutate={onMutate} />
           )}
           {caDuplicate && (
             <CreateCAModal open cas={cas || []} initialData={caDuplicate} onClose={() => setCaDuplicate(null)}

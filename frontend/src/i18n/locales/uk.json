@@ -901,7 +901,7 @@
     "range_many": "{{start}}–{{end}} з {{count, number}} сертифікатів",
     "range_zero": "{{start}}–{{end}} з {{count, number}} сертифікатів",
     "range_other": "{{start}}–{{end}} з {{count, number}} сертифіката",
-    "searchPlaceholder": "Назва, опис, ЦС, серійний номер…",
+    "searchPlaceholder": "Name, alternative name, authority, serial number…",
     "searchLabel": "Пошук сертифіката",
     "noMatchTitle": "Жоден сертифікат не підходить",
     "noMatchHint": "Змініть пошук або зніміть активні фільтри.",
@@ -1301,7 +1301,7 @@
       "parent_crl_not_regenerated": "CRL батьківського ЦС не вдалося перегенерувати: поточний CRL ще не містить цей ЦС. Перевірте батьківський ЦС і перегенеруйте його CRL.",
       "parent_cdp_disabled": "CDP вимкнено на батьківському ЦС: жоден CRL не публікує це відкликання, клієнти дізнаються про нього лише через OCSP.",
       "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
-      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, relying parties learn it through OCSP only."
+      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, clients learn it through OCSP only."
     },
     "certificateOnly": "Лише сертифікат",
     "certificateOnlyBanner": "Цей ЦС має лише свій сертифікат, без приватного ключа: він не може підписувати сертифікати чи CRL і не може бути переведений в офлайн. Імпортуйте його приватний ключ, щоб він міг підписувати.",
@@ -2070,9 +2070,20 @@
         "revoked": "Revoked"
       },
       "revokeTitle": "Revoke the replaced certificate",
-      "revokeWarning": "Clients stop trusting this older certificate. The CA keeps its current one.",
+      "revokeWarning": "Clients stop trusting this replaced certificate. The CA keeps its current one.",
       "revoked": "Replaced certificate revoked"
-    }
+    },
+    "offlineCrl": {
+      "ends": "Its CRL ends on {{date}}, and UCM cannot sign the next one while the CA is offline: after that date, clients that check revocation may refuse what it issued.",
+      "ended": "Its CRL ended on {{date}}, and UCM cannot sign the next one while the CA is offline: clients that check revocation may refuse what it issued.",
+      "none": "This CA has no CRL, and UCM cannot sign one while it is offline: clients that check revocation may refuse what it issued.",
+      "publishFirst": "Publish a long CRL first",
+      "publish": "Publish the CRL",
+      "hint": "It also becomes the validity of the next CRLs of this CA.",
+      "published": "CRL published, valid until {{date}}",
+      "failed": "The CRL could not be published"
+    },
+    "trustRoot": "Have the root trusted"
   },
   "csrs": {
     "uploadCSR": "Завантажити CSR",
@@ -2710,7 +2721,7 @@
     "http01DownloadFile": "Завантажити файл виклику",
     "verifyChallenge": "Перевірити виклик",
     "recordAdded": "I have added the record",
-    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the authority until you do.",
+    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the CA until you do.",
     "forceVerify": "Примусово перевірити",
     "dnsResolverMode": "Резолвери DNS-01",
     "dnsResolverModeAuto": "Автоматично: зазначені, авторитетні, публічні, потім системний",
@@ -2751,7 +2762,7 @@
     "allowLoopbackUpstream": "Дозволити ЦС ACME на loopback",
     "allowLoopbackUpstreamDesc": "Дозволяє трафік ACME до 127.0.0.1 для розміщеного поруч Pebble/step-ca. Метадані хмари залишаються заблокованими.",
     "revokeOnRenewal": "Відкликати старий сертифікат після оновлення",
-    "revokeOnRenewalDesc": "Автоматично відкликати попередній сертифікат з причиною 'superseded' при видачі нового",
+    "revokeOnRenewalDesc": "The previous version is revoked, with the reason superseded, once its deployments use the new one, or at once when none of them can prove it.",
     "renewalPolicy": "Політика оновлення",
     "revokeExistingSuperseded_one": "Також відкликати {{count}} уже замінений сертифікат",
     "revokeExistingSuperseded_few": "Також відкликати {{count}} уже замінені сертифікати",
@@ -4757,7 +4768,7 @@
     "backupLost": "Резервне копіювання перервалося до завершення: запустіть його знову",
     "backupReady": "Архів {{filename}} готовий",
     "createBackup": "Створити резервну копію",
-    "createBackupDesc": "Створіть резервну копію всіх даних (база даних, сертифікати, ЦС, користувачі, конфігурація). Резервну копію буде зашифровано вашим паролем.",
+    "createBackupDesc": "Certificates, CAs, private keys, users and settings, encrypted with your password. Not in the archive: the keys held in an HSM and the audit log.",
     "creating": "Створення...",
     "currentCertificate": "Поточний сертифікат",
     "currentVersion": "Поточна версія",
@@ -5041,7 +5052,7 @@
     "majorUpgradeInitiated": "Перехід на UCM {{version}} розпочато. Службу невдовзі буде перезапущено.",
     "majorUpgradeDocker": "Контейнер: щоб оновитися, розгорніть образ {{image}} (змініть тег образу й створіть контейнер заново або виконайте helm upgrade з ним).",
     "expiryCheckResult": "Перевірку завершено: надіслано сповіщень: {{count}}",
-    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
+    "expiryCheckUndelivered": "Alerts sent: {{count}}. Not delivered to {{list}}",
     "expiryCheckSkipped": "Перевірку не виконано: її виконує інший вузол",
     "theme": "Тема",
     "timezone": "Часовий пояс",
@@ -5653,6 +5664,7 @@
     "backupNever": "Резервної копії немає: із втратою сервера зникнуть його ключі та сертифікати",
     "backupNoneProven": "Жодну збережену копію не вдалося перевірити: створіть нову",
     "backupLast": "Остання копія {{ago}}",
+    "backupLocalNote": "The archives are kept on this server and are lost with it: download the ones you keep to another place.",
     "backupNotPlanned": "Автоматичне копіювання вимкнено.",
     "backupLastFailed": "Останнє автоматичне копіювання не вдалося: {{reason}}",
     "restoreFromFile": "Відновити з файлу",
@@ -9543,7 +9555,7 @@
       "deploy_delivery": "Розгортання сертифікатів",
       "ad_connector_health": "Стан Active Directory",
       "session_cleanup": "Очищення сеансів",
-      "previous_certificates": "Replaced certificates"
+      "previous_certificates": "Previous versions of certificates"
     },
     "colNote": "Останній результат",
     "imminent": "незабаром",
@@ -11695,7 +11707,8 @@
     "title": "Видалити «{{name}}»?",
     "effect": {
       "certificate": "Видаляється з UCM разом із закритим ключем, який зберігає UCM. Скасувати не можна.",
-      "ca": "Видаляється з UCM разом із закритим ключем, який зберігає UCM: підписати ним більше нічого не можна.",
+      "ca": "Видаляється з UCM разом із закритим ключем, який зберігає UCM. Скасувати не можна.",
+      "caHsm": "Removed from UCM. Its key stays in the HSM, where it can still sign: delete it on the HSM page to destroy it.",
       "truststore": "UCM більше не довіряє йому під час перевірки ланцюжка сертифікатів.",
       "template": "Більше не пропонується під час видачі. Відхиляється, доки його використовує сертифікат або профіль реєстрації.",
       "sshCa": "Видаляється разом із закритим ключем, хостами та токенами реєстрації. Відхиляється, доки в нього є сертифікати.",
@@ -11717,7 +11730,8 @@
       "user": "Its open approval requests are cancelled; decided requests stay, under its name.",
       "certificate": "The approval requests about it stay.",
       "group": "A group that approves the requests of a policy is not deleted: choose another one in the policy first."
-    }
+    },
+    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it."
   },
   "forbiddenPage": {
     "title": "У вас немає доступу до цієї сторінки",
@@ -11734,7 +11748,7 @@
     "keep": "Keep it until its end",
     "kept": "The previous version stays valid until its end",
     "mark": "Replaced",
-    "mscaKept": "The old certificate stays valid until {{date}}, unless you revoke it.",
+    "mscaKept": "The previous version stays valid until {{date}}, unless you revoke it.",
     "state": {
       "revoked": "Revoked on {{date}}",
       "held": "On hold since {{date}}",
@@ -11745,7 +11759,7 @@
       "waiting": "Valid until {{date}}, or revoked once the new certificate is deployed"
     },
     "choice": {
-      "label": "Old certificate",
+      "label": "Previous version",
       "after_deployment": "Revoke it once the new one is deployed",
       "after_days": "Revoke it after a number of days",
       "keep": "Keep it until its end",

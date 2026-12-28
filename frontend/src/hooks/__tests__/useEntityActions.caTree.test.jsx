@@ -42,6 +42,8 @@ describe('deleting a CA', () => {
     render(<ActionsHarness type="ca" entity={CA} permissions={BOTH} />)
     clickDelete()
     expect(await screen.findByTestId('ca-delete-tree-dialog')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('ca-delete-tree-option'))
+    expect(screen.queryByTestId('ca-delete-tree-hsm')).toBeNull()
     expect(svc.cas.deleteTreePreview).toHaveBeenCalledWith(9)
     expect(notify.showConfirm).not.toHaveBeenCalled()
   })
@@ -53,6 +55,20 @@ describe('deleting a CA', () => {
     await waitFor(() => expect(notify.showConfirm).toHaveBeenCalled())
     expect(notify.showConfirm.mock.calls[0][0]).toBe('confirmDelete.effect.ca')
     expect(screen.queryByTestId('ca-delete-tree-dialog')).toBeNull()
+  })
+
+  it('says that the key of a CA in an HSM stays there, alone or with its tree', async () => {
+    svc.cas.deleteTreePreview.mockResolvedValue({ data: { id: 9, name: 'Lab Root', sub_cas: 0, certificates: 0, blockers: [] } })
+    const { unmount } = render(<ActionsHarness type="ca" entity={{ ...CA, uses_hsm: true }} permissions={BOTH} />)
+    clickDelete()
+    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalled())
+    expect(notify.showConfirm.mock.calls[0][0]).toBe('confirmDelete.effect.caHsm')
+    unmount()
+    svc.cas.deleteTreePreview.mockResolvedValue({ data: { id: 9, name: 'Lab Root', sub_cas: 1, certificates: 0, blockers: [] } })
+    render(<ActionsHarness type="ca" entity={{ ...CA, uses_hsm: true }} permissions={BOTH} />)
+    clickDelete()
+    fireEvent.click(await screen.findByTestId('ca-delete-tree-option'))
+    expect(screen.getByTestId('ca-delete-tree-hsm')).toHaveTextContent('confirmDelete.hsmKeysStay')
   })
 
   it('asks nothing of the tree without delete:certificates, and keeps the plain question', async () => {
