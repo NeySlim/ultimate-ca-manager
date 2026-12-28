@@ -263,10 +263,11 @@ def test_the_runner_applies_it_to_a_database_file(tmp_path):
     conn = sqlite3.connect(path)
     assert 'AUTOINCREMENT' in _table_sql(conn).upper()
     # Step 167, later in the same upgrade, takes auth_source out of users and adds, last,
-    # has_sso_identity: this schema has no provider columns, so no account gets a row
+    # has_sso_identity: this schema has no provider columns, so no account gets a row; step 217
+    # adds approvals_void_before after it
     assert conn.execute("SELECT COUNT(*) FROM user_sso_identities").fetchone() == (0,)
     assert conn.execute(f"SELECT * FROM {TABLE} ORDER BY id").fetchall() == \
-        [row[:3] + row[4:] + (0,) for row in _USERS]
+        [row[:3] + row[4:] + (0, None) for row in _USERS]
     assert sorted(r[0] for r in conn.execute("SELECT name FROM _migrations")) == \
         migration_runner.fresh_registry_names()
 
