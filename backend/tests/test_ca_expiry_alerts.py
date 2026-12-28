@@ -6,7 +6,7 @@ from email import message_from_string
 
 import pytest
 
-from models import CA, SystemConfig, db
+from models import CA, Certificate, SystemConfig, db
 from models.email_notification import NotificationConfig, NotificationLog
 from services.notification.scheduler import EXPIRY_WEBHOOKS_MARK_KEY
 from services.notification_service import NotificationService
@@ -46,11 +46,14 @@ def events(app, monkeypatch):
 
 @pytest.fixture
 def only_these_cas(app, expiry_config):  # noqa: F811
-    """Every CA already there is out of the alerts for the test, and the webhook mark is an hour old."""
+    """Every CA and certificate already there is out of the alerts for the test, and the webhook mark
+    is an hour old."""
     with app.app_context():
         far = utc_now() + timedelta(days=9000)
         kept = {ca.id: ca.valid_to for ca in CA.query.all()}
         CA.query.update({'valid_to': far}, synchronize_session=False)
+        ends = dict(db.session.query(Certificate.id, Certificate.valid_to).filter(Certificate.valid_to.isnot(None)))
+        Certificate.query.filter(Certificate.valid_to.isnot(None)).update({'valid_to': far}, synchronize_session=False)
         mark = SystemConfig.query.filter_by(key=EXPIRY_WEBHOOKS_MARK_KEY).first()
         old_mark = mark.value if mark else None
         if mark is None:
@@ -64,6 +67,8 @@ def only_these_cas(app, expiry_config):  # noqa: F811
         CA.query.filter(CA.id.notin_(list(kept))).delete(synchronize_session=False)
         for ca_id, valid_to in kept.items():
             CA.query.filter_by(id=ca_id).update({'valid_to': valid_to})
+        for cert_id, valid_to in ends.items():
+            Certificate.query.filter_by(id=cert_id).update({'valid_to': valid_to})
         NotificationConfig.query.filter_by(type='ca_expiring').delete()
         NotificationLog.query.filter_by(type='ca_expiring').delete()
         mark = SystemConfig.query.filter_by(key=EXPIRY_WEBHOOKS_MARK_KEY).first()
