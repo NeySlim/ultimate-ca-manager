@@ -357,7 +357,12 @@ In the same section, once a mail server is ready to send, enable automatic certi
 
 - Toggle notifications on/off
 - Select warning thresholds (90, 60, 30, 14, 7, 3, 1 days before expiry)
-- **Check Now** triggers an immediate scan of all certificates
+- Select the thresholds of the CAs apart (365, 180, 90, 30, 14, 7 and 1 days). A CA is announced only at the thresholds shorter than its lifetime, and the CAs due at the same time share one message
+- **Check Now** triggers an immediate scan of all certificates and CAs, and names the addresses the mail server refused
+
+Each threshold is announced once. An address the mail server refuses is told again at the next pass, without a second message to the others.
+
+The same recipients are told, once, when auto-renewal fails for a certificate (unless **Automatic renewal** names its own addresses), when a queued deployment fails its last attempt, and when the renewal of a public certificate has failed five times. These failures also stay in **To handle**, on the Overview, with their cause, until they are settled. So do alerts that reach nobody: no recipient, no mail server, or a refused address.
 
 The `certificate.expired` webhooks of a pass cover what expired since the previous pass, at most 30 days back: after a longer outage the older expiries are not announced and the log gives their number. A first pass covers the last day.
 

@@ -74,7 +74,9 @@ def get_queue():
     (warning) or already expired (critical), only for a caller holding ``read:truststore``
     (otherwise neither listed nor counted). ``manual_renewal_due`` leaves out what auto-renewal, the enrolling
     client, UCM's ACME client or the OCSP responder task renews, and what a later
-    identical certificate supersedes.
+    identical certificate supersedes. Critical too, what UCM gave up on, with its ``cause``:
+    ``auto_renewal_failed``, ``deploy_failed``, ``crl_deploy_failed``, ``acme_client_order_failed``;
+    ``alert_email_failing`` says alerts reach nobody (critical) or not everybody.
     """
     limit = parse_request_limit(DASHBOARD_MAX_ROWS, DASHBOARD_MAX_ROWS)
     kinds = [k for k in request.args.getlist('kind') if k] or None

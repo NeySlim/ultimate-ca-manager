@@ -76,7 +76,7 @@ def name_causes(session, items, deploys_seen) -> None:
             item.update(cause=None, targets=[], deliveries=[])
         for owner, name, error, delivery in session.execute(statement.with_only_columns(
                 object_id, DeployTarget.name, DeployDelivery.last_error, DeployDelivery.id)
-                .where(object_id.in_(list(objects))).order_by(DeployDelivery.id.desc())):
+                .where(object_id.in_(list(objects))).order_by(DeployTarget.name, DeployDelivery.id)):
             item = objects[owner]
             if len(item['deliveries']) < MAX_NAMED:
                 item['cause'] = item['cause'] or error

@@ -233,6 +233,8 @@ Proactive email notifications before certificates expire.
 - 7 days before expiry
 - 1 day before expiry
 
+CAs have their own schedule: 365, 180, 90, 30, 14, 7 and 1 days before expiry (`ca_alert_days`), kept to the days shorter than the lifetime of the CA.
+
 #### Configuration
 ```bash
 # Get settings

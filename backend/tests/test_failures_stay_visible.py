@@ -291,6 +291,21 @@ def test_two_servers_are_one_row_one_mail_and_two_events(app, auth_client, scope
         ('deployment.failed', n, 'Connection refused', scoped.cert1, scoped.ref1) for n in (name1, name2)]
 
 
+@pytest.mark.parametrize('body,told', [
+    ({'enabled': False}, []), ({'enabled': True, 'recipients': ['servers@example.com']}, ['servers@example.com'])])
+def test_a_kind_of_message_can_be_switched_off_or_sent_elsewhere(app, auth_client, servers, relay, mails, body, told):  # noqa: F811
+    r = auth_client.patch('/api/v2/settings/notifications', json={'notification_type': 'deploy_failed', **body})
+    assert r.status_code == 200, r.data
+    try:
+        servers.push(servers.server('web')[0])
+        servers.run()
+        assert [to for to, *_ in mails] == ([told] if told else [])
+    finally:
+        with app.app_context():
+            NotificationConfig.query.filter_by(type='deploy_failed').delete()
+            db.session.commit()
+
+
 def test_what_ends_a_failed_deployment(app, auth_client, scoped, servers):  # noqa: F811
     binding, _name = servers.server('web')
     old, last = servers.push(binding), servers.push(binding)
