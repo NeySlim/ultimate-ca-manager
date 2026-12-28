@@ -43,9 +43,17 @@ class CACrossCertificate(db.Model):
         return bool(self.valid_from and self.valid_from > utc_now())
 
     @property
+    def withdrawn(self):
+        """Revoked, or certifying a CA whose own certificate is revoked or on hold: presented in no chain,
+        since the key would stay accepted through it (RFC 5280 §3.3)."""
+        if self.revoked:
+            return True
+        return self.ca is not None and (self.ca.is_revoked or self.ca.issuer_crl_listing() is not None)
+
+    @property
     def servable(self):
-        """Only an unrevoked cross-certificate inside its validity period may be served or offered."""
-        return not self.revoked and not self.expired and not self.not_yet_valid
+        """Only a cross-certificate that is not withdrawn, inside its validity period, may be served or offered."""
+        return not self.expired and not self.not_yet_valid and not self.withdrawn
 
     def to_dict(self):
         return {
@@ -65,6 +73,7 @@ class CACrossCertificate(db.Model):
             'revoke_reason': self.revoke_reason,
             'expired': self.expired,
             'not_yet_valid': self.not_yet_valid,
+            'servable': self.servable,
             'created_at': utc_isoformat(self.created_at),
             'created_by': self.created_by,
         }

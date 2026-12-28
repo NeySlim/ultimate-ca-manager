@@ -2,7 +2,8 @@
 
 A cross-certificate carries the CA's subject and key under another issuer. It
 sits beside the CA's own certificate, never in place of it. At most one per CA
-is served; a revoked, expired or not yet valid one is kept and exportable but never served.
+is served; a revoked, expired or not yet valid one, or one of a revoked CA, is kept and exportable
+but never served.
 """
 import base64
 import hashlib
@@ -246,7 +247,8 @@ def _apply_persisted_revocation(row):
 
 def _serve(ca, row):
     if not row.servable:
-        raise CrossCertError('A revoked, expired or not yet valid cross-certificate cannot be served', 409, 'not_servable')
+        raise CrossCertError('A revoked, expired or not yet valid cross-certificate, or one of a revoked CA, '
+                             'cannot be served', 409, 'not_servable')
     for other in CACrossCertificate.query.filter(CACrossCertificate.ca_id == ca.id,
                                                  CACrossCertificate.id != row.id).all():
         other.served = False
@@ -275,7 +277,7 @@ def list_for(ca: CA) -> List[CACrossCertificate]:
 
 
 def served_for(ca: CA) -> Optional[CACrossCertificate]:
-    """The cross-certificate this CA serves now; never a revoked, expired or not yet valid one."""
+    """The cross-certificate this CA serves now: a servable one, so none once the CA is revoked."""
     for row in CACrossCertificate.query.filter_by(ca_id=ca.id, served=True).order_by(CACrossCertificate.id).all():
         if row.servable:
             return row
