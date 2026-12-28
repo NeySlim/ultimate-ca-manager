@@ -5,7 +5,7 @@ from utils.datetime_utils import utc_now
 
 class AutoRenewalFailure(db.Model):
     """Holds for the certificate the row carries under ``serial_number`` only: any renewal, whoever
-    makes it, ends the failure without a write here (services/failure_alerts.py)."""
+    makes it, ends the failure without a write here (services/auto_renewal_failures.py)."""
     __tablename__ = 'auto_renewal_failures'
 
     id = db.Column(db.Integer, primary_key=True)
