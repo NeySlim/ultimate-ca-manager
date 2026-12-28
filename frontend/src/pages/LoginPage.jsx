@@ -646,7 +646,7 @@ export default function LoginPage() {
       if (error.message?.includes('cancelled') || error.message?.includes('abort') || error.name === 'NotAllowedError') {
         showInfo(t('auth.securityKeyCancelled'))
       } else {
-        setFormError(t('auth.page.unlockPasskeyRefused'))
+        setFormError(t('auth.page.unlockPasskeyRefused', { username: shortName((lockedRef.current?.username || username || '').trim()) }))
       }
     } finally {
       setLoading(false)
@@ -891,7 +891,7 @@ export default function LoginPage() {
   const heldMethods = held ? serverLock.methods || [] : []
   const unlockCertButton = alt('unlock-cert', 'key', t('auth.page.unlockCertificate'), t('auth.page.unlockCertificateDetail'), handleUnlockCertificate)
   const unlockKeyButton = alt('unlock-key', 'chip', t('auth.page.unlockPasskey'),
-    loading && statusMessage === t('auth.touchSecurityKey') ? statusMessage : t('auth.page.unlockPasskeyDetail'), handleUnlockPasskey)
+    loading && statusMessage === t('auth.touchSecurityKey') ? statusMessage : t('auth.page.unlockPasskeyDetail', { username: keyAccount }), handleUnlockPasskey)
 
   let alternatives
   if (held) {
