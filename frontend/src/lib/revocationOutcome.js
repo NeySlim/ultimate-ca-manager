@@ -30,11 +30,15 @@ export function bulkLocalOnlyRevocationWarning(data, t, reason) {
   return t('revocation.bulkRevokedLocallyOnly', { count: ids.length, ids: ids.map(id => `#${id}`).join(', ') })
 }
 
-// The certificates of a bulk revocation no client learns of yet, one line per authority and cause
+// The certificates of a bulk revocation no client learns of yet, one line per cause: it names no authority
 export function bulkUnpublishedWarnings(data, t) {
-  return (data?.unpublished || []).filter((group) => group.status !== 'local').map((group) => {
-    const { cause, todo } = causeOf(group.cause, t)
-    return t('revocation.publication.bulk', { count: group.ids.length, cause, todo })
+  const counts = new Map()
+  for (const group of data?.unpublished || []) {
+    if (group.status !== 'local') counts.set(group.cause, (counts.get(group.cause) || 0) + group.ids.length)
+  }
+  return [...counts].map(([code, count]) => {
+    const { cause, todo } = causeOf(code, t)
+    return t('revocation.publication.bulk', { count, cause, todo })
   })
 }
 

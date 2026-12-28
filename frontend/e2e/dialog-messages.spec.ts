@@ -1,4 +1,4 @@
-import { test, expect, createCA, uid } from './support/fixtures'
+import { test, expect, createCA, issueCert, uid } from './support/fixtures'
 import { hearOnly } from './support/live'
 import type { Locator, Page } from '@playwright/test'
 
@@ -144,4 +144,26 @@ test('a message in a long dialog keeps clear of its foot when a refusal makes th
   await expect(toast).toContainText(told)
   const gap = () => dialog.evaluate((d) => Math.round(d.querySelector('.dialog-notice')!.closest('.modal-actions')!.getBoundingClientRect().top - d.querySelector('#toast')!.getBoundingClientRect().bottom))
   await expect.poll(gap, { timeout: 2000 }).toBeGreaterThanOrEqual(8)
+})
+
+// The warning says what is left to do: neither the deletion's success nor the event of the revocation replaces it
+test('a revocation not published says so for its whole time, though the certificate is deleted next', async ({ page, api }) => {
+  const ca = await createCA(api)
+  const cn = `${uid('kept')}.example.com`
+  const cert = await issueCert(api, ca.id, { cn })
+  await api.post(`/cas/${ca.id}/offline`, { password: 'E2e-offline-Pass-9z!', mode: 'password_protected' })
+  await hearOnly(page, (event) => event.includes(cn))
+  await page.goto(`/certificates?item=${cert.id}`)
+  await page.locator('#inspector').getByRole('button', { name: /^Other actions/ }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  const revoke = page.locator('dialog[data-testid=confirm-dialog]').getByRole('button', { name: /Revoke, then delete/i })
+  await revoke.or(page.locator('[data-confirm-revoke]')).first().waitFor()
+  if (await revoke.isVisible()) await revoke.click()
+  await page.locator('[data-confirm-revoke]').click()
+  const toast = page.locator('#toast.visible')
+  await expect(toast).toContainText('The revocation is not published')
+  await expect.poll(async () => (await api.get(`/certificates?search=${encodeURIComponent(cn)}`)).length ?? 0).toBe(0)
+  await page.waitForTimeout(2000)
+  await expect(toast).toContainText('The revocation is not published')
+  await expect(toast).toContainText('Successfully deleted', { timeout: 8000 })
 })
