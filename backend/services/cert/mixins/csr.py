@@ -632,7 +632,8 @@ class CSRMixin:
             emit_ca_created(new_ca.to_dict(), actor=username)
             return new_ca
         else:
-            AuditService.log_certificate('csr_signed', certificate, f'Signed CSR: {certificate.descr}')
+            AuditService.log_certificate('csr_signed', certificate, f'Signed CSR: {certificate.descr}, '
+                                         f'CA: {ca.id}, serial: {certificate.serial_number}')
             # Save signed certificate
             cert_path = cert_cert_path(certificate)
             with open(cert_path, 'wb') as f:

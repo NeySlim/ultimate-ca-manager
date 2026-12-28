@@ -519,15 +519,20 @@ def expire_stale_requests(commit: bool = True, notify: bool = False) -> int:
     ).with_for_update(skip_locked=True).all()]
     if not stale_ids:
         return 0
-    count = db.session.query(ApprovalRequest).filter(
-        ApprovalRequest.id.in_(stale_ids), ApprovalRequest.status == 'pending',
+    # One update each: of two nodes closing the same request, only the one that did audits it
+    expired = [i for i in stale_ids if db.session.query(ApprovalRequest).filter(
+        ApprovalRequest.id == i, ApprovalRequest.status == 'pending',
     ).update({ApprovalRequest.status: 'expired', ApprovalRequest.resolved_at: now},
-             synchronize_session='fetch')
+             synchronize_session='fetch') == 1]
+    count = len(expired)
+    for approval in ApprovalRequest.query.filter(ApprovalRequest.id.in_(expired)) if expired else ():
+        _stage_audit(**audit_entry(approval, 'approval_expired', 'Expired without a decision', username='system'))
     if count and commit:
         from utils.db_transaction import safe_commit
         ok, _err = safe_commit(logger, "Failed to expire stale approval requests")
         if not ok:
             return 0
+        record_cancellations()
     if count:
         logger.info("Expired %s stale approval request(s)", count)
         if commit:
@@ -586,6 +591,42 @@ def _staged_within(tx, ended) -> bool:
     return False
 
 
+def _stage_audit(**entry) -> None:
+    """An audit entry about a request, written by ``record_cancellations`` once the change is committed."""
+    session = db.session()
+    tx = session.get_nested_transaction() or session.get_transaction()
+    session.info.setdefault(_UNCOMMITTED, []).append((tx, entry))
+
+
+def audit_entry(approval, action, details, *, username=None, success=True) -> dict:
+    """The audit entry of *approval*: what it asks for, its CA and its number, whoever acted."""
+    naming = approval.naming()
+    ca = approval.ca_id
+    about = f"{naming['request_type']} request for {naming['request_summary']['label'] or 'unknown'}"
+    return dict(action=action, resource_type='approval', resource_id=str(approval.id),
+                resource_name=f'Approval #{approval.id}',
+                details=f"{details} ({about}{f', CA #{ca}' if ca is not None else ''}, "
+                        f"requested by {naming['requester_username'] or 'system'})",
+                success=success, username=username)
+
+
+def close_unvoted(approval, status, *, reason=None, actor=None, actor_id=None) -> None:
+    """Close *approval* without a vote, in the caller's transaction, audited once committed. *reason*
+    stays in the log of the request."""
+    import json
+    from utils.datetime_utils import utc_isoformat, utc_now
+    if reason:
+        approval.approvals = json.dumps([*approval.votes_now(), {
+            'action': 'cancel', 'user_id': actor_id, 'username': actor, 'comment': reason,
+            'timestamp': utc_isoformat(utc_now())}])
+    approval.status = status
+    approval.resolved_at = utc_now()
+    _stage_audit(**audit_entry(
+        approval, f'approval_{status}',
+        f"{'Expired without a decision' if status == 'expired' else 'Cancelled'}{f': {reason}' if reason else ''}",
+        username=actor or 'system'))
+
+
 @event.listens_for(Session, 'after_rollback')
 def _cancellations_rolled_back(session):
     if not session.in_nested_transaction():
@@ -608,16 +649,12 @@ def _cancellations_transaction_end(session, transaction):
 
 
 def record_cancellations() -> None:
-    """Audit the requests a direct action cancelled, once that action is
+    """Audit the requests closed beside an action, once that action is
     committed: after the commit here, after each request for the callers
-    that own their transaction. A cancellation rolled back is never audited."""
+    that own their transaction. A change rolled back is never audited."""
     from services.audit_service import AuditService
-    for approval_id, request_type, actor, reason in db.session.info.pop(_CANCELLED, []):
-        AuditService.log_action(
-            action='approval_cancelled', resource_type='approval', resource_id=str(approval_id),
-            resource_name=f'{request_type} request #{approval_id}',
-            details=f'Cancelled: its requester acted directly ({reason})',
-            success=True, username=actor)
+    for entry in db.session.info.pop(_CANCELLED, []):
+        AuditService.log_action(**entry)
 
 
 def _acted_by_requester(approval, user_id, username) -> bool:
@@ -654,18 +691,17 @@ def _resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: s
         if approval_is_expired(approval):
             # Past its expiry and not yet noticed: it expired, the action
             # neither approved nor rejected it
-            approval.status = 'expired'
-            approval.resolved_at = utc_now()
+            close_unvoted(approval, 'expired')
             logger.info("Approval request #%s expired before %s", approval.id, reason.lower())
             continue
         if outcome == 'approved' and _acted_by_requester(approval, user_id, username):
             # Nobody approves their own request: it is withdrawn, without a vote
             approval.status = 'cancelled'
             approval.resolved_at = utc_now()
-            session = db.session()
-            tx = session.get_nested_transaction() or session.get_transaction()
-            session.info.setdefault(_UNCOMMITTED, []).append(
-                (tx, (approval.id, approval.request_type, username, reason)))
+            _stage_audit(action='approval_cancelled', resource_type='approval', resource_id=str(approval.id),
+                         resource_name=f'{approval.request_type} request #{approval.id}',
+                         details=f'Cancelled: its requester acted directly ({reason})',
+                         success=True, username=username)
             logger.info("Approval request #%s cancelled by its requester: %s", approval.id, reason)
             continue
         approval.add_approval(user_id=user_id, username=username,
@@ -678,6 +714,9 @@ def _resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: s
             # What was issued is what the action made, not what this request asked
             from services import approval_terms
             approval_terms.keep(approval, approval_terms.of_issued(approval))
+        _stage_audit(**audit_entry(approval, f'approval_{outcome}',
+                                   f"{'Approved' if outcome == 'approved' else 'Rejected'} by {username}: {reason}",
+                                   username=username))
         resolved.append(approval)
         logger.info("Approval request #%s resolved as %s: %s", approval.id, outcome, reason)
     if touched and commit:

@@ -144,3 +144,5 @@ def single_transaction(report=None):
         _inside.reset(inside_token)
         session.commit = real_commit
         session.rollback = real_rollback
+    from services.approval_gate import record_cancellations
+    record_cancellations()  # the requests cancelled with the accounts the restore removed

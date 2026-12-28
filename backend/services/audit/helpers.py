@@ -18,6 +18,13 @@ class AuditHelpersMixin:
         )
 
     @staticmethod
+    def log_created(cert, ca, cn, note: str = '', user_id: int = None):
+        """The one entry of a certificate issued from the form, direct or approved."""
+        return AuditCoreLoggingMixin.log_action(
+            action='certificate_created', resource_type='certificate', resource_id=str(cert.id), resource_name=cn,
+            details=f'CA: {ca.id} ({ca.descr}), CN: {cn}, serial: {cert.serial_number}{note}', user_id=user_id)
+
+    @staticmethod
     def log_ca(action: str, ca, details: str = None, success: bool = True, username: str = None):
         name = getattr(ca, 'descr', None) or getattr(ca, 'subject', None) or f'CA #{ca.id}'
         return AuditCoreLoggingMixin.log_action(

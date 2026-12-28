@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 
 from models import CA, Certificate, db
 from services import protocol_approval
+from services.approval_evidence import DELETED_CERTIFICATE
 from services.approval_names import same_names
 from services.protocol_approval import ProtocolRequestGone
 from utils.validity import stored_validity
@@ -205,7 +206,7 @@ def request_for(request_id, ca, identity):
     if approval is None or approval.request_type != 'wstep_request':
         return None
     data = protocol_approval.request_data(approval)
-    if data.get('identity') != identity:
+    if data.get('identity') != identity or data.get(DELETED_CERTIFICATE):
         return None
     if ca is not None and getattr(held_ca(data), 'id', None) != ca.id:
         return None

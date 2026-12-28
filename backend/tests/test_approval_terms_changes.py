@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509.oid import ExtendedKeyUsageOID as E
 
 from api.v2 import policies
-from models import CA, Certificate, CertificateTemplate, db
+from models import CA, Certificate, CertificateTemplate, User, db
 from models.policy import ApprovalRequest, CertificatePolicy
 from services import approval_terms
 from tests.ca_scope_b2_support import MARK, scoped  # noqa: F401
@@ -216,7 +216,8 @@ def test_a_request_held_before_is_told_and_still_approved(app, auth_client, seco
     _as_before(app, approval_id)
     with app.app_context():  # a vote of 3.13 says nothing of the terms: it stands
         row = db.session.get(ApprovalRequest, approval_id)
-        row.approvals = json.dumps([{'user_id': 99999, 'username': 'before', 'action': 'approve', 'comment': None,
+        admin = User.query.filter_by(username='admin').one()
+        row.approvals = json.dumps([{'user_id': admin.id, 'username': 'admin', 'action': 'approve', 'comment': None,
                                      'timestamp': '2026-12-01T00:00:00Z'}])
         db.session.commit()
     listed = auth_client.get('/api/v2/approvals').get_json()['data']

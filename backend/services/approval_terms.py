@@ -477,13 +477,15 @@ def differing(outcome: Outcome, certificate) -> list:
 def signing_as_approved(approval):
     """``signing_only`` for a certificate issued after its approval (EST server key generation)."""
     from services.approval_gate import stored_ca
+    from services.audit.on_behalf import carrying_out
     from services.protocol_approval import request_data
     data = request_data(approval) if approval is not None else {}
     terms = data.get(STORED)
     if not terms:
-        yield
+        with carrying_out(approval):
+            yield
         return
-    with signing_only(Outcome(terms, None, (_Read(issuer_of(stored_ca(data)), {}, terms),))):
+    with signing_only(Outcome(terms, None, (_Read(issuer_of(stored_ca(data)), {}, terms),))), carrying_out(approval):
         yield
 
 

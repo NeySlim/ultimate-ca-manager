@@ -887,6 +887,10 @@ def apply_sso_account(provider, decision):
         raise
 
     logger.info(f"Created SSO user: {username} with role {d.role}")
+    AuditService.log_action(
+        action='user_create', resource_type='user', resource_id=str(user.id), resource_name=username,
+        username=username, details=f"Created at first sign-in through SSO provider {provider.name!r} (role: {d.role}"
+                                   f"{f', custom role: {d.custom_role.name}' if d.custom_role is not None else ''})")
     return user, None
 
 

@@ -422,8 +422,8 @@ def test_the_approval_audit_says_the_hour_floor_raised_the_template(app, client,
             assert not any(k.startswith('_') for k in body['certificate']), body['certificate']
             with app.app_context():
                 row = AuditLog.query.filter_by(action='approval_approved', resource_id=str(approval_id)).one()
-            assert row.details.endswith(f'; template "{name}" asks 15 minute(s), raised to the 1 hour(s) '
-                                        'floor of Windows enrollment'), row.details
+            assert (f'; template "{name}" asks 15 minute(s), raised to the 1 hour(s) '
+                    'floor of Windows enrollment') in row.details, row.details
     finally:
         with app.app_context():
             delete_templates(template_ids_named(name))

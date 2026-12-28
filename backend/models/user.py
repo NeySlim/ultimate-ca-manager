@@ -94,6 +94,8 @@ class User(db.Model):
     # Whether the account has a row in user_sso_identities, for ix_users_email_local only:
     # written by sync_sso_flags alone, in the transaction that changes the rows.
     has_sso_identity = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # When the account was last disabled or enabled: the approval votes it gave before no longer count
+    approvals_void_before = db.Column(db.DateTime, nullable=True)
 
     # Relationships
     custom_role = db.relationship('CustomRole', foreign_keys=[custom_role_id], lazy='select')
@@ -487,9 +489,17 @@ class UserSSOIdentity(db.Model):
         }
 
 
+def _votes_void(user, active, was_active, _initiator):
+    # Every route that disables or enables an account goes through here: neither leaves an earlier vote
+    if was_active in (True, False) and bool(active) is not was_active:
+        user.approvals_void_before = utc_now()
+
+
 def _listen():
     from sqlalchemy import event
     from sqlalchemy.orm import Session
+    if not event.contains(User.active, 'set', _votes_void):
+        event.listen(User.active, 'set', _votes_void, active_history=True)
     if not event.contains(Session, 'before_flush', _accounts_touched):
         event.listen(Session, 'before_flush', _accounts_touched)
         event.listen(Session, 'after_flush', _flags_synced)

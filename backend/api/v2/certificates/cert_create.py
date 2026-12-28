@@ -770,15 +770,9 @@ def create_certificate():
         # Audit log
         for row in [db_cert] + ([db_pq] if db_pq is not None else []):
             try:
-                AuditService.log_action(
-                    action='certificate_created',
-                    resource_type='certificate',
-                    resource_id=str(row.id),
-                    resource_name=data['cn'],
-                    details=f"CA: {ca.id}, CN: {data['cn']}"
-                            + (f", hybrid pair ({row.hybrid_role})" if row.hybrid_role else ''),
-                    user_id=g.current_user.id if hasattr(g, 'current_user') else None
-                )
+                AuditService.log_created(
+                    row, ca, data['cn'], f', hybrid pair ({row.hybrid_role})' if row.hybrid_role else '',
+                    user_id=g.current_user.id if hasattr(g, 'current_user') else None)
             except Exception:
                 pass
 

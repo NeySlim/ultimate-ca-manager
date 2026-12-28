@@ -573,7 +573,8 @@ class LifecycleMixin:
         from services.audit_service import AuditService
         from services.approval_gate import record_cancellations, notify_rejected
         AuditService.log_certificate(
-            'cert_revoked', certificate, f'Revoked certificate: {name} - Reason: {reason}',
+            'cert_revoked', certificate, f'Revoked certificate: {name} - Reason: {reason}, serial: {serial}'
+            f"{f', CA: {ca_id}' if ca_id is not None else ''}",
             username=_audit_actor(username))
         record_cancellations()
 
@@ -682,7 +683,7 @@ class LifecycleMixin:
         from models import RevokedSerial, DeployBinding, DeployDelivery
         from models.acme_models import AcmeOrder, AcmeClientOrder
         from models.msca import MSCARequest
-        from models.policy import ApprovalRequest
+        from services.approval_evidence import release_certificates
         from services.approval_gate import resolve_moot_requests, request_snapshots
 
         cert_id = certificate.id
@@ -704,8 +705,7 @@ class LifecycleMixin:
                     commit=False)
             csr_snapshots = request_snapshots(closed_csr)
             cert_snapshots = request_snapshots(closed_cert)
-            ApprovalRequest.query.filter(ApprovalRequest.certificate_id == cert_id).delete(
-                synchronize_session='fetch')
+            release_certificates([cert_id])
             # SQLite runs no ON DELETE CASCADE: the EST key generator and SCEP RA pointers go explicitly
             from models.est_signer_cert import EstSignerCert
             from models.scep_ra_cert import ScepRaCert

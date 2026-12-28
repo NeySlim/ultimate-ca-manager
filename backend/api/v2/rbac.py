@@ -13,6 +13,7 @@ from auth.permissions import (
 from services import rbac_scope
 from models import db
 from models.rbac import CustomRole, RolePermission
+from services.audit.changes import changes, content
 from services.audit_service import AuditService
 import logging
 
@@ -87,6 +88,10 @@ def _overlap_side(permissions, sent):
     if sent or not rbac_scope.holds_write_cas(permissions):
         return permissions
     return [p for p in permissions if p != 'read:cas']
+
+
+def _state(role) -> dict:
+    return {'name': role.name, 'description': role.description, 'permissions': list(role.permissions or [])}
 
 
 def _scope_details(role, before=None) -> str:
@@ -218,7 +223,8 @@ def create_custom_role():
         resource_type='rbac_role',
         resource_id=role.id,
         resource_name=role.name,
-        details=f'Created custom role: {role.name}; {_scope_details(role)}; {_parent_details(role)}',
+        details=f'Created custom role: {role.name}; {content(_state(role))}; {_scope_details(role)}; '
+                f'{_parent_details(role)}',
         success=True
     )
     
@@ -248,7 +254,7 @@ def update_custom_role(role_id):
     err = _validate_scope(data, cleaned, role)
     if err:
         return err
-    scope_before, parent_before = _scope_details(role), _parent_name(role)
+    before, scope_before, parent_before = _state(role), _scope_details(role), _parent_name(role)
 
     if 'name' in cleaned and cleaned['name'].lower() != role.name.lower():
         clash = CustomRole.query.filter(
@@ -291,7 +297,8 @@ def update_custom_role(role_id):
         resource_type='rbac_role',
         resource_id=role.id,
         resource_name=role.name,
-        details=f'Updated custom role: {role.name}; {_scope_details(role, scope_before)}; '
+        details=f'Updated custom role: {role.name}; {changes(before, _state(role))}; '
+                f'{_scope_details(role, scope_before)}; '
                 f'{_parent_details(role, parent_before)}',
         success=True
     )
@@ -321,7 +328,7 @@ def delete_custom_role(role_id):
             f"Role is used by the role mapping of SSO provider(s): {', '.join(cited)}. "
             "Update the mapping first.", 409, details={'providers': cited})
     
-    role_name = role.name
+    role_name, state = role.name, _state(role)
     rbac_scope.drop_holder('rbac_role', role_id)
     db.session.delete(role)
     try:
@@ -336,7 +343,7 @@ def delete_custom_role(role_id):
         resource_type='rbac_role',
         resource_id=role_id,
         resource_name=role_name,
-        details=f'Deleted custom role: {role_name}',
+        details=f'Deleted custom role: {role_name}; {content(state)}',
         success=True
     )
     

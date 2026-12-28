@@ -8,7 +8,7 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from utils import issuance_defaults, key_algorithms, notices as notices_mod
-from models import db, CA, Certificate
+from models import db, CA, Certificate, User
 from models.policy import CertificatePolicy, ApprovalRequest, OPERATIONS, RELATED_REFUSED, legacy_operations
 from models.certificate_template import CertificateTemplate
 from datetime import datetime, timedelta
@@ -23,6 +23,9 @@ from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested
                                   template_key_usage_flags)
 from utils.revocation_reasons import revocable
 from utils.serial_format import names_certificate
+from services.approval_gate import audit_entry, record_cancellations
+from services.audit.changes import changes, content, policy_state
+from services.audit.on_behalf import carrying_out
 from services.audit_service import AuditService
 from services.policy_notifications import validated_emails
 from security.encryption import encrypt_private_key
@@ -116,10 +119,11 @@ def _expire_request(approval, notify=True):
     if (lock_pending(ApprovalRequest, approval.id) or approval).status != 'pending':
         db.session.commit()
         return
-    approval.status = 'expired'
-    approval.resolved_at = utc_now()
+    from services.approval_gate import close_unvoted
+    close_unvoted(approval, 'expired')
     ok, _err = safe_commit(logger, "Failed to expire request")
     if ok:
+        record_cancellations()
         from services.protocol_approval import propagate_closed
         propagate_closed([approval], notify=notify)
 
@@ -326,7 +330,7 @@ def _issue_approved_csr(approval, data):
             cert_type=data.get('cert_type') or 'server_cert',
             extra_ekus=data.get('extra_ekus'),
             allow_sensitive_ekus=True,
-            username=approval.requester.username if approval.requester else 'system',
+            username=approval.requester_name() or 'system',
             extra_san=general_names_from_buckets(data['extra_san']) if data.get('extra_san') else None,
             policy_template_id=data.get('template_id'),
             notices=sign_notices,
@@ -420,8 +424,8 @@ def _issue_approved_protocol_request(approval, data):
 
 def _requester_name(approval, data):
     """Who asked: the requester, the scheduler for its own requests."""
-    if approval.requester:
-        return approval.requester.username
+    if approval.requester_name():
+        return approval.requester_name()
     from services.approval_names import shown_fields  # the issue form's body names nobody
     return shown_fields(approval.request_type, data).get('requested_by') or 'system'
 
@@ -921,7 +925,7 @@ def _issue_approved_certificate(approval):
     from services.cert.unique_subject import refuse_taken_subject
     if data.get('override_unique_subject') is not True:  # before the CT logs, again under the lock
         refuse_taken_subject(ca, new_cert, source='approval', locked=False,
-                             requester=approval.requester.username if approval.requester else 'system')
+                             requester=approval.requester_name() or 'system')
     new_cert, _ = apply_ct_policy(new_cert, ca_cert, ca_key)
     cert_pem = new_cert.public_bytes(serialization.Encoding.PEM).decode('utf-8')
     key_pem = private_key_to_pem(new_key).decode('utf-8')
@@ -977,7 +981,7 @@ def _issue_approved_certificate(approval):
         source='approval',
         template_id=template.id if template else None,
         template_overrides=template_overrides,
-        created_by=approval.requester.username if approval.requester else 'system'
+        created_by=approval.requester_name() or 'system'
     )
     db.session.add(db_cert)
     # Counted in the same transaction: a lost claim below rolls the count back too
@@ -1010,6 +1014,7 @@ def _issue_approved_certificate(approval):
 
     if overridden is not None:
         audit_override(ca, db_cert, overridden, db_cert.created_by)
+    AuditService.log_created(db_cert, ca, data['cn'])
     # The event the issue form fires, once the row is committed
     from services.webhook_service import emit_cert_issued
     emit_cert_issued(db_cert.to_dict(), ca_refid=ca.refid, actor=db_cert.created_by)
@@ -1400,7 +1405,7 @@ def create_policy():
         resource_type='policy',
         resource_id=policy.id,
         resource_name=policy.name,
-        details=f'Created policy: {policy.name}',
+        details=f'Created policy: {policy.name}; {content(policy_state(policy))}',
         success=True
     )
     
@@ -1429,6 +1434,7 @@ def update_policy(policy_id):
     refused, warnings, pool = _approval_feasibility(_approval_state(data, policy), policy, data)
     if refused:
         return refused
+    before = policy_state(policy)
 
     # Update fields
     if 'name' in data:
@@ -1473,7 +1479,7 @@ def update_policy(policy_id):
         resource_type='policy',
         resource_id=policy.id,
         resource_name=policy.name,
-        details=f'Updated policy: {policy.name}',
+        details=f'Updated policy: {policy.name}; {changes(before, policy_state(policy))}',
         success=True
     )
     
@@ -1513,10 +1519,14 @@ def delete_policy(policy_id):
             f"Cannot delete policy with {undelivered} approved requests not yet delivered", 400)
     
     try:
-        # Clean up completed/rejected approval requests
-        ApprovalRequest.query.filter_by(policy_id=policy_id).delete()
-        
-        policy_name = policy.name
+        # Its decided requests stay, under its name
+        from services.approval_evidence import release_policy
+        release_policy(policy)
+        if ApprovalRequest.query.filter_by(policy_id=policy_id).count():
+            db.session.rollback()  # queued since the count above, before the write lock was taken
+            return error_response("Cannot delete policy with pending approval requests", 400)
+
+        policy_name, state = policy.name, policy_state(policy)
         db.session.delete(policy)
         db.session.commit()
         
@@ -1525,7 +1535,7 @@ def delete_policy(policy_id):
             resource_type='policy',
             resource_id=policy_id,
             resource_name=policy_name,
-            details=f'Deleted policy: {policy_name}',
+            details=f'Deleted policy: {policy_name}; {content(state)}',
             success=True
         )
         
@@ -1549,6 +1559,10 @@ def toggle_policy(policy_id):
     try:
         db.session.commit()
         status = "enabled" if policy.is_active else "disabled"
+        AuditService.log_action(
+            action='update', resource_type='policy', resource_id=policy.id, resource_name=policy.name,
+            details=f"{status.capitalize()} policy: {policy.name}; "
+                    f"{changes({'active': not policy.is_active}, {'active': bool(policy.is_active)})}")
         return success_response(data={**policy.to_dict(pool), 'warnings': warnings}, message=f"Policy {status}")
     except Exception as e:
         db.session.rollback()
@@ -1586,8 +1600,15 @@ def _scope_refusal(approval):
 
 def _has_voted(approval, user_id, digest=None):
     """Whether *user_id*'s vote still counts: an approval of other terms than *digest* may be given again."""
+    from services.approval_votes import void_reason
     return approval is not None and user_id is not None and any(
-        v.get('user_id') == user_id for v in approval.get_approvals() if not approval.outdated(v, digest))
+        v.get('user_id') == user_id and not approval.outdated(v, digest) and not void_reason(approval, v)
+        for v in approval.get_approvals())
+
+
+def _requester_disabled(approval) -> bool:
+    """A request waits while the account that made it is disabled: nothing is carried out for it."""
+    return approval.requester is not None and not approval.requester.active
 
 
 def _decision_rights(user, approval, member_of=None, digest=None):
@@ -1607,7 +1628,8 @@ def _decision_rights(user, approval, member_of=None, digest=None):
         return {'approve': 'already_voted', 'reject': 'already_voted'}
     # A requester may withdraw (reject) their request, never approve it
     own = user_id is not None and approval.requester_id == user_id
-    return {'approve': 'own_request' if own else None, 'reject': None}
+    held = 'requester_disabled' if _requester_disabled(approval) else None
+    return {'approve': 'own_request' if own else held, 'reject': None}
 
 
 def _reads_second(approval, related, live=True):
@@ -1782,7 +1804,7 @@ def _issued_by_this_vote(user, request_id):
     approval = db.session.get(ApprovalRequest, request_id)
     if approval is None or approval.status != 'pending' or _decision_rights(user, approval)['approve']:
         return None
-    votes = sum(1 for v in approval.get_approvals() if v.get('action') == 'approve')
+    votes = sum(1 for v in approval.votes_now() if v.get('action') == 'approve' and not v.get('void'))
     return approval if votes + 1 >= (approval.required_approvals or 1) else None
 
 
@@ -1811,13 +1833,30 @@ def issue_error_text(e) -> str:
     return GENERIC_ISSUE_ERROR
 
 
+def _vote_refused(approval, message, status):
+    """Refuse a vote, audited: nothing of it is kept, and the row is released."""
+    entry = audit_entry(approval, 'approval_vote_refused', f'Vote refused: {message}', success=False)
+    db.session.rollback()
+    AuditService.log_action(**entry)
+    return error_response(message, status)
+
+
+def _voter_refusal(user, approval):
+    """``(message, status)`` when the current user may not vote on *approval*, read under its lock."""
+    if user is not None and getattr(user, 'id', None) is not None and not db.session.query(
+            User.id).filter(User.id == user.id, User.active.is_(True)).first():
+        return 'Your account is disabled', 403
+    allowed, reason = _user_can_act_on_approval(user, approval)
+    return None if allowed else (reason or 'Not authorized to act on this request', 403)
+
+
 def _approve_locked(request_id, comment, user, user_id, username, outcome, as_read):
     approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
         return error_response('Approval request not found', 404)
     refused = _scope_refusal(approval)
     if refused:
-        return refused
+        return refused if refused[1] == 404 else _vote_refused(approval, ca_scope.NOT_IN_SCOPE, 403)
 
     if approval.status != 'pending':
         return error_response(f"Request is already {approval.status}", 400)
@@ -1827,24 +1866,27 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
         _expire_request(approval)
         return error_response("Request has expired", 410)
 
-    # Group-membership gate: enforce policy.approval_group_id
-    allowed, reason = _user_can_act_on_approval(user, approval)
-    if not allowed:
-        return error_response(reason or "Not authorized to act on this request", 403)
+    refusal = _voter_refusal(user, approval)
+    if refusal:
+        return _vote_refused(approval, *refusal)
 
     # Prevent self-approval
     if user_id and approval.requester_id == user_id:
-        return error_response("Cannot approve your own request", 403)
+        return _vote_refused(approval, "Cannot approve your own request", 403)
 
     # Idempotency: same user must not vote twice (covers double-click,
     # multiple tabs, replay). Anonymous/system votes (user_id is None)
     # bypass this check — these only happen for backfill/automation.
     if _has_voted(approval, user_id, outcome.digest):
-        return error_response('You have already voted on this request', 409)
+        return _vote_refused(approval, 'You have already voted on this request', 409)
 
     if approval.unreadable():
-        return error_response('What this request asks for cannot be read, so it cannot be approved: '
-                              'reject it, and have it made again', 409)
+        return _vote_refused(approval, 'What this request asks for cannot be read, so it cannot be approved: '
+                                       'reject it, and have it made again', 409)
+
+    if _requester_disabled(approval):
+        return _vote_refused(approval, 'The account that made this request is disabled: the request waits '
+                                       'until the account is enabled, or can be rejected', 409)
 
     gone = _approval_target_gone(approval) or _requester_out_of_scope(approval)
     if gone:
@@ -1876,7 +1918,7 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
     of_second = False  # the refusal is the one of the second certificate of a pair
     if approval.status == 'approved' and approval.request_data and approval.certificate_id is None:
         try:
-            with approval_terms.signing_only(outcome):
+            with approval_terms.signing_only(outcome), carrying_out(approval):
                 issued_cert = _issue_approved_certificate(approval)
                 if (issued_cert or {}).get('deferred') and not outcome.terms:
                     raise signature_watch.NotAsRead(None)  # issued later: by then nothing would say what was read
@@ -1936,15 +1978,13 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
     # What the protocol's own issuance entry would add (the WSTEP hour floor)
     audit_details = (issued_cert or {}).pop('_audit_details', '')
 
-    AuditService.log_action(
-        action='approval_issue_failed' if issue_error else 'approval_approved',
-        resource_type='approval',
-        resource_id=str(request_id),
-        resource_name=f'Approval #{request_id}',
-        details=(f'Approval vote by {username} not kept: {issue_error}' if issue_error
-                 else f'Approved by {username} (status: {approval.status}){audit_details}'),
-        success=not issue_error,
-    )
+    AuditService.log_action(**audit_entry(
+        approval, 'approval_issue_failed' if issue_error else 'approval_approved',
+        f'Approval vote by {username} not kept: {issue_error}' if issue_error
+        else f"Approved by {username} (status: {approval.status}){audit_details}"
+             f"{f', comment: {comment}' if comment else ''}",
+        success=not issue_error))
+    record_cancellations()  # the requests this one closed with it
 
     # Snapshot before emitting: bus subscribers may commit and expire the
     # ORM instance, so re-reading approval afterwards could raise.
@@ -2006,7 +2046,7 @@ def _reject_locked(request_id, comment, user, user_id, username, outcome):
         return error_response('Approval request not found', 404)
     refused = _scope_refusal(approval)
     if refused:
-        return refused
+        return refused if refused[1] == 404 else _vote_refused(approval, ca_scope.NOT_IN_SCOPE, 403)
 
     if approval.status != 'pending':
         return error_response(f"Request is already {approval.status}", 400)
@@ -2015,12 +2055,12 @@ def _reject_locked(request_id, comment, user, user_id, username, outcome):
         _expire_request(approval)
         return error_response("Request has expired", 410)
 
-    allowed, reason = _user_can_act_on_approval(user, approval)
-    if not allowed:
-        return error_response(reason or "Not authorized to act on this request", 403)
+    refusal = _voter_refusal(user, approval)
+    if refusal:
+        return _vote_refused(approval, *refusal)
 
     if _has_voted(approval, user_id, outcome.digest):
-        return error_response('You have already voted on this request', 409)
+        return _vote_refused(approval, 'You have already voted on this request', 409)
 
     approval.add_approval(
         user_id=user_id,
@@ -2033,6 +2073,7 @@ def _reject_locked(request_id, comment, user, user_id, username, outcome):
     ok, _err = safe_commit(logger, "Failed to reject request")
     if not ok:
         return _err
+    AuditService.log_action(**audit_entry(approval, 'approval_rejected', f'Rejected by {username}: {comment}'))
 
     result = approval.to_dict()
     if approval.status == 'rejected':

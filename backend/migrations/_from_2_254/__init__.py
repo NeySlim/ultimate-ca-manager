@@ -33,7 +33,7 @@ STEPS = (
     '204_acme_device_attestation', '205_ca_tag', '206_roles_under_built_in_roles',
     '207_key_recovery_expiry', '208_acme_client_account_ids', '209_webhook_payload_template',
     '210_certificate_most_specific_name', '211_dates_shifted_by_the_server_zone',
-    '212_ca_revocations_shifted_by_the_server_zone',
+    '212_ca_revocations_shifted_by_the_server_zone', '217_approval_evidence',
 )
 
 

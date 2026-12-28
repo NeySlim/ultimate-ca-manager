@@ -6,6 +6,7 @@ from models import db, AuditLog
 from utils.datetime_utils import utc_now
 from utils.trusted_proxy import client_ip
 from .chain import append_entry, verify_chain
+from .on_behalf import with_approval
 from .staging import fit_to_columns, forward_to_syslog, syslog_copy
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,9 @@ class AuditCoreLoggingMixin:
         audit_log = None
         try:
             in_request = has_request_context()
+            if isinstance(details, dict):
+                details = json.dumps(details)
+            details, username = with_approval(details, username)
 
             if username is None and in_request and hasattr(g, 'current_user') and g.current_user:
                 username = g.current_user.username
@@ -79,8 +83,6 @@ class AuditCoreLoggingMixin:
 
             if isinstance(resource_name, dict):
                 resource_name = json.dumps(resource_name)
-            if isinstance(details, dict):
-                details = json.dumps(details)
 
             audit_log = AuditLog(
                 timestamp=utc_now(),

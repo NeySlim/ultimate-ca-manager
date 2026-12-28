@@ -26,6 +26,7 @@ from utils.datetime_utils import utc_now
 from utils.nul_text import NUL, escape_nul
 from utils.trusted_proxy import client_ip
 from .chain import append_entry
+from .on_behalf import with_approval
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +142,7 @@ def stage_audit_entry(purge_from=None, **fields):
     try:
         fields.setdefault('timestamp', utc_now())
         fields.setdefault('success', True)
+        fields['details'], fields['username'] = with_approval(fields.get('details'), fields.get('username'))
         entry = AuditLog(**fields)
 
         if has_request_context():
