@@ -69,6 +69,7 @@ B2_GRID = {
     ('GET', '/api/v2/cas/<int:ca_id>/csr'): SCOPED,
     ('POST', '/api/v2/cas/<int:ca_id>/certificate'): GLOBAL_ONLY,
     ('POST', '/api/v2/cas/<int:ca_id>/crl'): GLOBAL_ONLY,
+    ('GET', '/api/v2/cas/<int:ca_id>/crl/missing'): GLOBAL_ONLY,
     ('POST', '/api/v2/cas/<int:ca_id>/renew-csr'): GLOBAL_ONLY,
     # cas/import_.py
     ('POST', '/api/v2/cas/import'): GLOBAL_ONLY,
