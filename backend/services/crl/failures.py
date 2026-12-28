@@ -30,10 +30,10 @@ def failure_cause(ca, exc) -> str:
     from fips_mode import FipsRestricted
     from services.crl.generation import CRLSigningKeyMismatch
     from services.crl.register import RegisterIncomplete
-    from services.hsm.base_provider import HsmError
+    from services.hsm.base_provider import HsmError, HsmWrongKey
     from sqlalchemy.exc import SQLAlchemyError
     from utils.encryption import SecretUnreadable
-    if isinstance(exc, CRLSigningKeyMismatch):
+    if isinstance(exc, (CRLSigningKeyMismatch, HsmWrongKey)):
         return KEY_MISMATCH
     if isinstance(exc, SecretUnreadable):
         return KEY_UNREADABLE
@@ -59,8 +59,19 @@ def state_block(ca) -> Optional[str]:
 
 
 def signing_block(ca) -> Optional[str]:
-    """Why no CRL of *ca* is signed now: its state, else the cause of its last failure, else None."""
-    return state_block(ca) or ca.crl_failure
+    """Why no CRL of *ca* is signed now: its state, else the cause of its last failure, else the outage on
+    record of the module holding its key, else None."""
+    return state_block(ca) or ca.crl_failure or _module_block(ca)
+
+
+def _module_block(ca) -> Optional[str]:
+    """HSM_UNREACHABLE while the provider of the key is suspended or failing (services/hsm/provider_guard.py)."""
+    if not ca.uses_hsm:
+        return None
+    from models.hsm import HsmKey, HsmProvider
+    cause = db.session.query(HsmProvider.failure_cause).join(HsmKey, HsmKey.provider_id == HsmProvider.id).filter(
+        HsmKey.id == ca.hsm_key_id).scalar()
+    return HSM_UNREACHABLE if cause else None
 
 
 def note_failure(ca_id: int, exc) -> None:
