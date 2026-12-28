@@ -9,6 +9,7 @@ from fips_mode import FipsRestricted
 from services.hsm.base_provider import (HsmConfigError, HsmConnectionError, HsmError,
                                         HsmKeyNotFoundError, HsmWrongKey)
 from services.hsm.key_binding import HsmKeyBound
+from services.hsm.provider_guard import told
 from utils.ha import HaRestricted
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.pagination import parse_request_pagination
@@ -50,7 +51,7 @@ _HSM_ERRORS = (
 def _hsm_error_response(e):
     for kind, status, message in _HSM_ERRORS:
         if isinstance(e, kind):
-            return error_response(message, status)
+            return error_response(told(e, message) if kind is HsmConnectionError else message, status)
     return error_response('The HSM refused the operation', 502)
 
 

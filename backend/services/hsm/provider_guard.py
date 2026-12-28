@@ -379,6 +379,11 @@ def sentence(error) -> str:
     return known.format(name=getattr(error, 'provider_name', None) or '', holder=getattr(error, 'holder', 'this CA'))
 
 
+def told(error, otherwise: str) -> str:
+    """``sentence`` where the cause says more than *otherwise*, the text of a route for an outage."""
+    return sentence(error) if error.cause in _SENTENCES and error.cause != 'unreachable' else otherwise
+
+
 def status_of(error) -> int:
     return 503 if isinstance(error, HsmConnectionError) else 409
 

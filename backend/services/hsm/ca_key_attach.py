@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from models import CA, db
 from models.hsm import HsmKey, HsmProvider
 from services.hsm import HsmService, key_binding, provider_guard
-from services.hsm.base_provider import HsmCredentialsRefused, HsmError, HsmSecretUnreadable, HsmWrongKey
+from services.hsm.base_provider import HsmError, HsmSecretUnreadable, HsmWrongKey
 from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
@@ -98,8 +98,8 @@ def _token_keys(provider):
         raise AttachRefused(str(e))
     except (HsmError, OSError, RuntimeError) as e:
         logger.warning(f"HSM provider {provider.name} unreachable while matching a CA key: {e}")
-        cause = provider_guard.sentence(e) if isinstance(e, HsmCredentialsRefused) else ''
-        raise AttachRefused(cause or 'The HSM provider could not be reached', 502)
+        unreachable = 'The HSM provider could not be reached'
+        raise AttachRefused(provider_guard.told(e, unreachable) if isinstance(e, HsmError) else unreachable, 502)
 
 
 def _holder_of(spki):
@@ -162,7 +162,8 @@ def _prove(ca, cert, key_row):
         raise AttachRefused('The HSM key did not produce a signature the CA certificate verifies')
     except HsmError as e:
         logger.warning(f"HSM key {key_row.label!r} could not sign the attachment proof: {e}")
-        raise AttachRefused('The HSM key could not sign: the HSM provider refused or could not be reached', 502)
+        raise AttachRefused(provider_guard.told(
+            e, 'The HSM key could not sign: the HSM provider refused or could not be reached'), 502)
     except Exception as e:
         logger.warning(f"HSM key {key_row.label!r} could not sign the attachment proof: {e}")
         raise AttachRefused('The HSM key did not produce a signature the CA certificate verifies')

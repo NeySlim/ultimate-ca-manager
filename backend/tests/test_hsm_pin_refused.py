@@ -154,6 +154,20 @@ def test_a_test_with_a_wrong_pin_suspends(auth_client, module):  # noqa: F811
     assert module.logins() == 1
 
 
+def test_a_route_with_words_of_its_own_names_the_refusal_too(app, auth_client, module):  # noqa: F811
+    provider_id, _ca = hsm_ca(auth_client, module)
+    r = auth_client.post(f'/api/v2/hsm/providers/{provider_id}/keys', json={
+        'label': f'ssh-{uuid.uuid4().hex[:6]}', 'algorithm': 'EC-P256', 'purpose': 'signing'})
+    assert r.status_code == 201, r.data
+    module.change_pin('9999')
+    body = {'descr': f'SSH {uuid.uuid4().hex[:6]}', 'ca_type': 'user', 'hsm_key_id': r.get_json()['data']['id'],
+            'allow_any_principal': True}
+    r = auth_client.post('/api/v2/ssh/cas', json=body)
+    assert r.status_code == 503 and 'refused its PIN' in r.get_json()['message'], r.data
+    r = auth_client.post('/api/v2/ssh/cas', json=body)
+    assert r.status_code == 503 and 'is suspended' in r.get_json()['message'], r.data
+
+
 @pytest.mark.parametrize('pin, suspended', [('9999', False), ('1234', True)])
 def test_a_restore_that_brings_another_pin_lifts_it(app, auth_client, module, refused, pin, suspended):  # noqa: F811
     from services.backup import BackupService
