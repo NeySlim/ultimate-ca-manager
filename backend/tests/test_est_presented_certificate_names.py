@@ -203,6 +203,16 @@ def test_names_compare_as_the_rfc_says(app, client, est_config):  # noqa: F811
     assert _sans(_issued(_ask(client, 'simpleenroll', _csr('Router-51.DEVICE.test', sans=asked), device))) == asked
 
 
+def test_a_uri_compares_its_scheme_and_host_without_case_only(app, client, est_config):  # noqa: F811
+    """RFC 5280 §7.4: scheme and host without case, the rest as it is."""
+    uri = x509.UniformResourceIdentifier
+    device = _device(app, est_config['id'], sans=[uri('https://plant.test/Unit/51')])
+    asked = [uri('HTTPS://Plant.TEST/Unit/51')]
+    assert _sans(_issued(_ask(client, 'simpleenroll', _csr(sans=asked), device))) == asked
+    r = _ask(client, 'simpleenroll', _csr(sans=[uri('https://plant.test/unit/51')]), device)
+    assert r.status_code == 403, r.data
+
+
 def test_the_common_name_may_be_a_name_of_the_san(app, client, est_config):  # noqa: F811
     device = _device(app, est_config['id'], cn='Unit 51', sans=[x509.DNSName('alias.device.test')])
     cert = _issued(_ask(client, 'simpleenroll', _csr('alias.device.test'), device))
@@ -290,6 +300,11 @@ def test_a_certificate_without_usages_is_unrestricted(app, client, est_config): 
     """RFC 5280 §4.2.1.12: no extended key usage restricts nothing."""
     bare = _bare(app, est_config['id'], CN)
     assert _ekus(_issued(_ask(client, 'simpleenroll', _csr(), bare))) == {SERVER, CLIENT}
+
+
+def test_a_certificate_with_any_usage_is_unrestricted(app, client, est_config):  # noqa: F811
+    held = _bare(app, est_config['id'], CN, ekus=[ExtendedKeyUsageOID.ANY_EXTENDED_KEY_USAGE])
+    assert _ekus(_issued(_ask(client, 'simpleenroll', _csr(ekus=[SERVER]), held))) == {SERVER}
 
 
 def test_a_certificate_with_nothing_but_reserved_usages_gets_nothing(app, client, est_config):  # noqa: F811
