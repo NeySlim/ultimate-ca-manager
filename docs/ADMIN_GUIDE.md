@@ -702,6 +702,16 @@ The selection bar of the list deletes CAs without this option. The API is
 
 ---
 
+## HSM outages
+
+A CA on an HSM key depends on its module. UCM keeps the outage of one module away from everything else.
+
+- **PIN or credentials refused.** The first refusal suspends the provider on every node, across restarts. OCSP answers `tryLater`, issuance and CRL generation answer `503`, and the last CRL stays published. The suspension ends with a new PIN, token, account or address, or with a successful **Retry**. The audit log records `hsm_provider_suspended`, `hsm_provider_retried` and `hsm_provider_recovered`.
+- **Slow or unreachable module.** A call is given up after its time limit (`call_timeout` of the provider, 15 seconds by default). UCM then waits 30 seconds before it tries again, and up to 5 minutes if the outage lasts. A test from the HSM page tries at once. PKCS#11 allows one call at a time here, so a call that never returns holds its module until UCM is restarted. The audit log records `hsm_provider_unavailable`.
+- **Another key in the module.** UCM verifies each signature with the public key of the CA before it issues anything. After a token was restored or replaced, a different key under the same identifier gives "The key in the module is not the key of this CA", and nothing is issued or published.
+
+Raise the time limit for a module that is slow by nature, such as a smart card or a distant service. Several calls wait their turn on a PKCS#11 module: a low limit also shortens that wait.
+
 ## CA/Browser Forum mode
 
 ### What the mode does
