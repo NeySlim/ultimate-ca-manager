@@ -346,6 +346,8 @@ function keysTheConsoleUses() {
   for (const f of files) {
     const code = fs.readFileSync(path.join(srcDir, f), 'utf8')
     for (const [, k] of code.matchAll(/['"`]([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)['"`]/g)) keys.add(k)
+    // A file that names its namespace once: const P = 'previousVersions.'
+    for (const [, p] of code.matchAll(/^const \w+ = '([A-Za-z0-9_.]+\.)'/gm)) prefixes.add(p)
     for (const [, p] of code.matchAll(/`([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*\.)\$\{/g)) prefixes.add(p)
   }
   return { keys, prefixes }

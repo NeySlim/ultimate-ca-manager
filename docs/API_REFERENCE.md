@@ -1655,7 +1655,8 @@ OCSP). The message of the answer says the same, and a revocation that is not pub
 `revocation_not_published`. The bulk revocation gives `unpublished`, one entry per CA and cause with the `ids`
 of its certificates. `ca_id` and `ca_name` are `null` for a caller who may not read the CA.
 
-<a id="compromised-keys"></a>**Compromised keys.** The key of a certificate, a CA, a cross-certificate or an SSH certificate
+### Compromised Keys
+The key of a certificate, a CA, a cross-certificate or an SSH certificate
 revoked with `keyCompromise` or `cACompromise` is never certified again (RFC 5280 §5.3.1, BR 4.9.12 and
 6.1.1.3), even once that certificate is deleted, its local revocation lifted or a backup restored. The key of
 the CA refuses when it signs, whatever the path: CSR, bulk signing, renewal, intermediate
