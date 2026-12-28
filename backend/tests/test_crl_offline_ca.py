@@ -46,9 +46,11 @@ def offline_ca_with_key(app, auth_client):
     yield root_key, root_cert, ca
 
     with app.app_context():
-        from models import CA, db
+        from models import CA, RevokedSerial, db
         from models.crl import CRLMetadata
         CRLMetadata.query.filter_by(ca_id=ca['id']).delete()
+        # The uploaded entries are revocations of the CA
+        RevokedSerial.query.filter_by(caref=ca['refid']).delete()
         row = db.session.get(CA, ca['id'])
         if row:
             db.session.delete(row)
