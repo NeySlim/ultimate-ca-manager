@@ -60,7 +60,7 @@ export function TemplatePreviewModal({ open, onClose, template }) {
   const restricted = template.max_path_length !== undefined || template.require_cn || !template.allow_any_cn
 
   return (
-    <AtelierDialog title={t('templates.preview')} subtitle={`${t('templates.previewFor')}: ${template.name}`} onClose={onClose} testId="template-preview-dialog">
+    <AtelierDialog title={t('templates.preview')} subtitle={t('table.filterChip', { label: t('templates.previewFor'), value: template.name })} onClose={onClose} testId="template-preview-dialog">
       <p className="notice"><Icon name="eye" /><span>{t('templates.previewDescription')}</span></p>
       <div className="review-summary">
         <h3>{t('templates.sampleCertificate')} <Pill tone="good" label={t('common.valid')} /></h3>
@@ -72,7 +72,7 @@ export function TemplatePreviewModal({ open, onClose, template }) {
           <div className="ca-badges">
             {!template.allow_any_cn && <Pill tone="warn" label={t('templates.fixedCN')} />}
             {template.require_cn && <Pill tone="muted" label={t('templates.cnRequired')} />}
-            {template.max_path_length !== undefined && template.max_path_length >= 0 && <Pill tone="muted" label={`${t('common.pathLength')}: ${template.max_path_length}`} />}
+            {template.max_path_length !== undefined && template.max_path_length >= 0 && <Pill tone="muted" label={t('table.filterChip', { label: t('common.pathLength'), value: template.max_path_length })} />}
             {template.basic_constraints === 'ca' && <Pill tone="muted" label={t('common.caCertificate')} />}
           </div>
         </section>

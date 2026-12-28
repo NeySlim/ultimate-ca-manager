@@ -88,7 +88,7 @@ describe('a failure UCM gave up on', () => {
     api.retryDelivery.mockResolvedValue({})
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'overview.queue.retry www.example.com' }))
-    expect(detail()).toBe('web01, web02: Connection refused')
+    expect(detail()).toBe('table.filterChip:web01, web02,Connection refused')
     await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('overview.queue.redeployed:www.example.com'))
     expect(api.retryDelivery.mock.calls).toEqual([[21], [22]])
   })

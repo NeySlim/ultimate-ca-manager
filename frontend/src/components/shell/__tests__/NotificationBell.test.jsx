@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
 }))
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k, o) => (o && o.state && o.count == null ? `${k}|${o.state}` : o && o.count != null ? `${k}|${o.count}${o.state ? `|${o.state}` : ''}` : tStub(k, o)), i18n: { language: 'en' } }),
+  useTranslation: () => ({ t: (k, o) => (k === 'table.filterChip' ? `${o.label}: ${o.value}` : o && o.state && o.count == null ? `${k}|${o.state}` : o && o.count != null ? `${k}|${o.count}${o.state ? `|${o.state}` : ''}` : tStub(k, o)), i18n: { language: 'en' } }),
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 vi.mock('../../../services/overview.service', () => ({ overviewService: { getQueue: m.getQueue } }))

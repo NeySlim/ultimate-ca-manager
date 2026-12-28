@@ -77,7 +77,7 @@ export function UploadCRLModal({ open, onClose, ca, onSuccess }) {
   }
 
   const title = useMemo(
-    () => `${t('cas.uploadCrlTitle')}: ${ca?.common_name || ca?.descr || `CA #${ca?.id}`}`,
+    () => t('table.filterChip', { label: t('cas.uploadCrlTitle'), value: ca?.common_name || ca?.descr || `CA #${ca?.id}` }),
     [t, ca]
   )
 

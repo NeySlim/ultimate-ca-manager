@@ -257,6 +257,7 @@ class ImportConflict(ValueError):
     """The record cannot be updated from the imported certificate; nothing was changed."""
     code = None
     problem_type = None
+    held = None  # the CA that has this very certificate already
 
     @property
     def details(self):
@@ -1027,7 +1028,9 @@ def attach_to_revoke(cert, username='system'):
     try:
         return ca, cross_certs.attach_certificate(ca, cert, username, commit=False)
     except cross_certs.CrossCertError as err:
-        raise ImportConflict(err.message) from err
+        conflict = ImportConflict(err.message)
+        conflict.held = ca if err.code == 'duplicate' else None
+        raise conflict from err
 
 
 def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='system'):

@@ -55,7 +55,7 @@ export function RestoreModal({ open, onClose, ca, onSuccess }) {
   }
 
   const title = useMemo(
-    () => `${t('cas.restore')}: ${ca?.common_name || ca?.descr || `CA #${ca?.id}`}`,
+    () => t('table.filterChip', { label: t('cas.restore'), value: ca?.common_name || ca?.descr || `CA #${ca?.id}` }),
     [t, ca]
   )
 
