@@ -12,6 +12,7 @@ from utils.response import success_response
 from utils.cert_status import current_condition, names_serial, pending_condition
 from utils.pagination import parse_request_limit
 from utils.datetime_utils import utc_now
+from utils.san_search import san_search_terms
 from utils.serial_format import serial_search_forms
 
 bp = Blueprint('search', __name__)
@@ -64,6 +65,7 @@ def global_search():
         Certificate.serial_number.ilike(search_pattern, escape='\\'),
         Certificate.serial_number.in_(serial_search_forms(query)),
         Certificate.comment.ilike(search_pattern, escape='\\'),
+        *san_search_terms(query),
     ]
     # The rules of the lists: a pending request as the CSR list (a limited reader finds its own),
     # any other row by its CA, archived ones too

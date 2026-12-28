@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives.serialization import load_der_public_key
 
 from flask import has_request_context, request
 from sqlalchemy.exc import IntegrityError
@@ -42,10 +43,16 @@ from utils.foreign_algorithms import comparable_spki
 from utils.cert_issuer import signing_ca_for
 from .validator import ImportValidator, ValidationResult
 from utils import key_algorithms
+from utils.cooperative import give_turn
 from utils.datetime_utils import utc_now
 from utils.key_type import unsignable_csr_key, weak_ca_key_refusal
 
 logger = logging.getLogger(__name__)
+
+
+def _weak_ca_key(key_obj: Optional[ParsedObject]) -> Optional[str]:
+    """``weak_ca_key_refusal`` of a matched key, on its public half: the private one is not read again."""
+    return weak_ca_key_refusal(load_der_public_key(key_obj.spki)) if key_obj else None
 
 
 def _stored_cert(ca):
@@ -479,7 +486,9 @@ class SmartImporter:
         bundle_roots = [o for o in ca_objects if o.is_self_signed and o.ski]
         from services.import_service import relink_parent_caref  # imported late: import_service imports this package
 
+        keys = KeyMatcher.keys_by_object(objects, matching)
         for ca_obj in ca_objects:
+            give_turn()
             counterpart = self._cross_counterpart(ca_obj, bundle_roots)
             if counterpart is not None:
                 cn = self._get_cn(ca_obj)
@@ -502,7 +511,7 @@ class SmartImporter:
                 continue
 
             # Before the duplicate check: a CA holding a renewal request has this SKI already
-            completed = self._complete_pending_ca(ca_obj, objects, matching, result, username, labels)
+            completed = self._complete_pending_ca(ca_obj, keys.get(id(ca_obj)), result, username, labels)
             if completed is not None:
                 subject_to_refid[ca_obj.subject] = completed.refid
                 if completed.ski:
@@ -533,24 +542,15 @@ class SmartImporter:
             caref = relink_parent_caref(x509.load_pem_x509_certificate(ca_obj.raw_pem.encode()), None)
 
             # Find matching private key
-            prv = None
-            refused = None
-            for key_idx, cert_idx in matching.get("matched_pairs", []):
-                if objects[cert_idx] == ca_obj:
-                    key_obj = objects[key_idx]
-                    weak = weak_ca_key_refusal(key_obj.raw_pem)
-                    if weak:
-                        refused = weak
-                        break
-                    prv = _encrypt_prv(key_obj.raw_pem)
-                    result.keys_matched += 1
-                    break
-            
+            key_obj = keys.get(id(ca_obj))
+            refused = _weak_ca_key(key_obj)
             if refused:
                 cn = self._get_cn(ca_obj)
                 result.warnings.append(f"Skipped CA '{cn}': {refused}")
                 result.warning_details.append({'code': 'ca_key_refused', 'subject': ca_obj.subject, 'reason': refused})
                 continue
+            prv = _encrypt_prv(key_obj.raw_pem) if key_obj else None
+            result.keys_matched += bool(key_obj)
 
             # Create CA
             refid = secrets.token_hex(8)
@@ -610,7 +610,7 @@ class SmartImporter:
         db.session.flush()
         result.unverifiable_parents = parent_confirmation.notices([ca for ca in unlinked if not ca.caref] + proposed)
     
-    def _complete_pending_ca(self, ca_obj, objects, matching, result, username, labels):
+    def _complete_pending_ca(self, ca_obj, key_obj, result, username, labels):
         """The CA waiting here for this certificate, once installed on it (#504); None when no
         CA of the caller's write:cas scope waits for its key, or when the certificate is a
         cross-certificate of a CA already holding one. A refusal refuses the import."""
@@ -632,8 +632,7 @@ class SmartImporter:
         stored = _record_identity(pending)[0] if pending.crt else None
         if stored is not None and refused_as_cross_certificate(pending, stored, cert):
             return None
-        key_obj = next((objects[k] for k, c in matching.get("matched_pairs", []) if objects[c] == ca_obj), None)
-        refused = key_obj is not None and weak_ca_key_refusal(key_obj.raw_pem)
+        refused = _weak_ca_key(key_obj)
         if refused:
             raise _ItemRefused(f"CA '{cn}' not installed on '{pending.descr}': {refused}")
         had_key, waiting_name = pending.has_private_key, pending.descr
@@ -725,7 +724,9 @@ class SmartImporter:
         # Get leaf certificates (not CAs)
         cert_objects = [o for o in objects if o.type == ObjectType.CERTIFICATE and not _is_ca_import_target(o)]
         
+        keys = KeyMatcher.keys_by_object(objects, matching)
         for cert_obj in cert_objects:
+            give_turn()
             # Check duplicate via (serial_number, issuer) + SHA-256 fingerprint (#85)
             if skip_duplicates:
                 from services.smart_import.validator import find_existing_cert_by_identity
@@ -751,15 +752,10 @@ class SmartImporter:
                 continue
 
             # Find matching private key
-            prv = None
-            key_pem = None
-            for key_idx, cert_idx in matching.get("matched_pairs", []):
-                if objects[cert_idx] == cert_obj:
-                    key_obj = objects[key_idx]
-                    key_pem = key_obj.raw_pem.encode()
-                    prv = encrypt_private_key(base64.b64encode(key_pem).decode())
-                    result.keys_matched += 1
-                    break
+            key_obj = keys.get(id(cert_obj))
+            key_pem = key_obj.raw_pem.encode() if key_obj else None
+            prv = _encrypt_prv(key_obj.raw_pem) if key_obj else None
+            result.keys_matched += bool(key_obj)
 
             # A certificate issued elsewhere for a CSR pending here completes
             # that record, which keeps its private key (#341)
@@ -832,19 +828,17 @@ class SmartImporter:
         
         csr_objects = [o for o in objects if o.type == ObjectType.CSR]
         
+        keys = KeyMatcher.keys_by_object(objects, matching)
         for csr_obj in csr_objects:
+            give_turn()
             cn = self._get_cn(csr_obj)
             if not cn or cn == "Unknown":
                 cn = csr_obj.san_dns[0] if csr_obj.san_dns else "CSR"
             
             # Find matching private key
-            prv = None
-            for csr_idx, key_idx in matching.get("csr_key_pairs", []):
-                if objects[csr_idx] == csr_obj:
-                    key_obj = objects[key_idx]
-                    prv = _encrypt_prv(key_obj.raw_pem)
-                    result.keys_matched += 1
-                    break
+            key_obj = keys.get(id(csr_obj))
+            prv = _encrypt_prv(key_obj.raw_pem) if key_obj else None
+            result.keys_matched += bool(key_obj)
             
             # Create certificate entry for CSR (without crt)
             import json

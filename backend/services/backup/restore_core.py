@@ -17,6 +17,7 @@ from compliance_profiles import is_valid as is_valid_profile
 from utils.port_zero import strip_port_zero_from_stored
 from utils.signing_hash import SIGNATURE_SCHEMES
 from models.acme_models import AcmeAccount
+from models.compromised_key import kept_by_the_caller
 from services.file_regen_service import (
     advance_generation, insert_file_writes_suspended, keep_named_paths, record_removal_candidates,
     removals_listed, unwritable_dirs,
@@ -645,7 +646,7 @@ class RestoreCoreMixin:
 
         aligned = []
         try:
-            with single_transaction(results), insert_file_writes_suspended():
+            with single_transaction(results), insert_file_writes_suspended(), kept_by_the_caller():
                 # Every file the rows have now; what they still name afterwards is struck out
                 generation = advance_generation() if carried else None
                 if generation is not None:
@@ -719,6 +720,10 @@ class RestoreCoreMixin:
                 # another account; the sessions they guard are revoked after any restore
                 from models.second_factor_failure import SecondFactorFailure
                 db.session.execute(db.delete(SecondFactorFailure))
+                # An archive older than the register brings revoked rows whose keys it does not list
+                from utils.compromised_backfill import keep_revoked_keys
+                db.session.flush()
+                keep_revoked_keys(db.session.connection())
                 # Before the warnings are reported: a keytab it cannot serve is one of them
                 keytab_published = self._publish_restored_keytab(backup_data, plan)
                 results['left_out'] = list(plan.left_out)

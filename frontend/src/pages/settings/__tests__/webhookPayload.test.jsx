@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 
 vi.mock('../../../services', () => ({
+  casService: { getAll: vi.fn(async () => ({ data: [] })) },
   settingsService: { getWebhooks: vi.fn(), createWebhook: vi.fn(), updateWebhook: vi.fn() },
 }))
 const notify = { showSuccess: vi.fn(), showError: vi.fn() }

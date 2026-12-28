@@ -1221,6 +1221,9 @@ class SCEPService:
             requested_extensions(csr)  # an empty SAN, an extension that cannot be read
         except RequestRejected as e:
             return str(e)
+        from services.compromised_keys import COMPROMISED_CSR, key_revoked_as_compromised
+        if key_revoked_as_compromised(csr.public_key()):
+            return COMPROMISED_CSR
         _, policy_violations = self._policy_signing_hash(csr)
         if policy_violations:
             return 'Policy violation: ' + '; '.join(policy_violations)

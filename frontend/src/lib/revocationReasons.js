@@ -11,6 +11,9 @@ export const REVOCATION_REASONS = [
   'aACompromise',
 ]
 
+// The key of what is revoked for one of these is refused from then on (services/compromised_keys.py)
+export const COMPROMISES = ['keyCompromise', 'cACompromise']
+
 // BR 7.2.2: what a CA in the CA/Browser Forum mode publishes (services/cabf/revocation.py)
 export const CABF_SUBSCRIBER_REASONS = ['keyCompromise', 'affiliationChanged', 'superseded', 'cessationOfOperation',
   'privilegeWithdrawn']

@@ -8,6 +8,9 @@ still-pending request (500). The classifier keys off certsrv's
 locale-independent HTML markers (element ids + numeric disposition codes).
 """
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from services.msca.requests import MicrosoftCARequestsMixin as R
 from services.msca_service import MicrosoftCAService
@@ -28,6 +31,13 @@ FR_POLL_DENIED = (
     '<DT ID=locDispLabel><B>Disposition :</B></DT><DD>\n\t\t2 '
     '<LocID ID=locDispSpacer>-</LocID>'
 )
+
+
+def _csr_pem():
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, 'pending.example.com')])
+    return x509.CertificateSigningRequestBuilder().subject_name(name).sign(
+        key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM).decode()
 
 
 class _CertsrvErr(Exception):
@@ -109,7 +119,7 @@ class TestSubmitAndPollLocalized:
                             staticmethod(lambda c: None))
 
         with app.app_context():
-            csr_pem = '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n'
+            csr_pem = _csr_pem()
             result = MicrosoftCAService.submit_csr(msca_id, csr_pem, 'WebServer')
             assert result['status'] == 'pending'
             assert result['ms_request_id'] == 25
@@ -126,7 +136,7 @@ class TestSubmitAndPollLocalized:
         monkeypatch.setattr(MicrosoftCAConnectionMixin, '_cleanup_client',
                             staticmethod(lambda c: None))
         with app.app_context():
-            csr_pem = '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n'
+            csr_pem = _csr_pem()
             result = MicrosoftCAService.submit_csr(msca_id, csr_pem, 'WebServer')
             row = db.session.get(MSCARequest, result['request_id'])
             assert row.to_dict()['disposition_message'] == 'Pending approval on the CA'

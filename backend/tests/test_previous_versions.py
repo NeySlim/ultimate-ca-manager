@@ -181,7 +181,7 @@ def test_a_key_recorded_as_compromised_is_revoked_not_renewed(app, leaf, rows): 
         from services.cert_service import CertificateService
         CertificateService.revoke_certificate(twin, 'keyCompromise', username='admin')
     refused = _refusal(app, cid)
-    assert refused.status == 409 and 'compromised' in refused.message and 'revoke it' in refused.message
+    assert refused.status == 409 and 'compromised' in refused.message and 'revoke this certificate' in refused.message
     assert _versions(app, cid) == []
 
 

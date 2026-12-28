@@ -12,7 +12,7 @@ from fips_mode import FipsRestricted
 from models.ca_parent_lock import PARENT_GONE, ParentGone
 from services.smart_import import SmartImporter
 from services.smart_import.archive import ARCHIVE_EXTENSIONS, ArchiveOpener, ArchiveRefused
-from services.smart_import.parser import ImportParts
+from services.smart_import.parser import ImportParts, too_many_objects
 from services.audit_service import AuditService
 from utils.response import success_response, error_response
 from utils.certificate_readability import UnreadableCertificate
@@ -93,6 +93,10 @@ def _content(data, missing):
             return None, error_response(str(e), e.status)
     if _content_too_large(content):
         return None, error_response("Content exceeds maximum import size", 413)
+    refused = too_many_objects(text for _name, text in content) if isinstance(content, ImportParts) \
+        else too_many_objects([content])
+    if refused:
+        return None, error_response(refused, 413)
     return content, None
 
 
@@ -117,10 +121,10 @@ def _open_archives(parts):
 
 
 @bp.route('/api/v2/import/analyze', methods=['POST'])
-@require_auth(['read:certificates'])
+@require_auth(['write:certificates'])
 def analyze_import():
     """
-    Analyze content for import without actually importing.
+    Analyze content for import without actually importing. It costs what the import costs: same permission.
 
     Request body: `content` (one string, PEM/PKCS#12/JKS text or base64), or
     `parts` (not both), a list of `name` (a file name, or null) and `content`

@@ -69,7 +69,7 @@ On an instance without any certificate, an administrator first sees three steps:
 
 Open **Certificates** > **Certificates**.
 
-**Issuing.** Click **Issue**, fill in the common name, subject alternative names, issuing CA, template and validity, then review and confirm. When one of your CAs or templates is the only one you may use, it is already chosen; on an instance without a CA the form leads to **Set up a PKI**. The result offers **Download** and, for administrators, **Deploy**. Certificates can also be imported (PEM, DER or PKCS#12). A hybrid pair (a classical certificate and an ML-DSA one, RFC 9763) is issued from the same form. A validity has no ceiling of ten years: it lasts at least 60 seconds and ends before 31 December 9999. Under a CA without expiry, **Without expiry** issues a certificate whose expiry reads "No expiry" (notAfter 9999-12-31, RFC 5280); only its revocation ends it.
+**Issuing.** Click **Issue**, fill in the common name, subject alternative names, issuing CA, template and validity, then review and confirm. The common name of a server certificate is also its DNS name: a name with a dot always, a single word such as `nas` when no alternative name is given; the form and the review show it. When one of your CAs or templates is the only one you may use, it is already chosen; on an instance without a CA the form leads to **Set up a PKI**. The result offers **Download** and, for administrators, **Deploy**. Certificates can also be imported (PEM, DER or PKCS#12). A hybrid pair (a classical certificate and an ML-DSA one, RFC 9763) is issued from the same form. A validity has no ceiling of ten years: it lasts at least 60 seconds and ends before 31 December 9999. Under a CA without expiry, **Without expiry** issues a certificate whose expiry reads "No expiry" (notAfter 9999-12-31, RFC 5280); only its revocation ends it.
 
 **Exporting.** Select a certificate and use **Export** in its details: PEM, DER, PKCS#12 or JKS. Set a password for PKCS#12.
 
@@ -96,7 +96,7 @@ The details of a certificate list its **Previous versions** with their serial, t
 
 While nothing proves the new certificate is in use, UCM goes on watching the old one: the expiry alert names it "Previous version of", and discovery marks a server that still serves it.
 
-**Revoking.** Open the certificate, choose **Revoke** in its ⋯ menu, then a reason. The window names the certificate and says who will refuse it: clients that read the CRL, that ask the OCSP responder, or UCM alone. A revocation is permanent, except with the reason Certificate Hold, which **Remove Hold** lifts. When clients do not learn of it yet, because the issuing CA is offline or its CRL could not be signed, the message, the certificate and the To handle queue say so, with the cause and what to do.
+**Revoking.** Open the certificate, choose **Revoke** in its ⋯ menu, then a reason. The window names the certificate and says who will refuse it: clients that read the CRL, that ask the OCSP responder, or UCM alone. A revocation is permanent, except with the reason Certificate Hold, which **Remove Hold** lifts. With the reason Key compromise or CA compromise, UCM never certifies that key again: request the replacement with a new key. When clients do not learn of it yet, because the issuing CA is offline or its CRL could not be signed, the message, the certificate and the To handle queue say so, with the cause and what to do.
 
 **Deleting.** A valid certificate whose revocation would be published is not deleted as it is: UCM offers **Revoke, then delete**, so that clients stop accepting it. In a selection, the valid ones are named and stay until they are revoked.
 
@@ -244,7 +244,7 @@ An EAB credential limits the accounts registered with it: the domains they may o
 
 ### Public Certificates
 
-Open **Enrollment** > **Public certificates** to obtain certificates from a public CA such as Let's Encrypt, ZeroSSL or HARICA: UCM is then the ACME client. **Request Certificate** places an order. The tabs are **Orders** (a DNS-01 order's DNS provider can be changed from its details, or on several ticked orders with **Change DNS provider**; the next renewal uses it), **CA accounts**, **DNS providers**, **Domains**, **ACME Proxy**, **Certificates** and **Settings**.
+Open **Enrollment** > **Public certificates** to obtain certificates from a public CA such as Let's Encrypt, ZeroSSL or HARICA: UCM is then the ACME client. **Request Certificate** places an order. With manual DNS, the order shows the TXT record to create and waits: once the record is there, **I have added the record** checks it, then UCM carries the order to the certificate. Nothing is sent to the CA before, and there is no time limit on UCM's side. The tabs are **Orders** (a DNS-01 order's DNS provider can be changed from its details, or on several ticked orders with **Change DNS provider**; the next renewal uses it), **CA accounts**, **DNS providers**, **Domains**, **ACME Proxy**, **Certificates** and **Settings**.
 
 The proxy obtains public certificates for your own ACME clients. **Set up the proxy** sets it up in four steps (DNS provider, domains, upstream CA account, clients), described in the [Admin Guide](ADMIN_GUIDE.md#acme-proxy-setup-dialog); see [ACME proxy clients](integrations/acme-proxy-clients.md) for the clients.
 
@@ -289,6 +289,8 @@ When a policy requires approval, an ACME finalize, an EST enrollment, a SCEP req
 ### SSH CAs and SSH Certificates
 
 **SSH** is one entry of the menu, with three tabs: **Authorities**, **Certificates** and **Hosts**. Under **Authorities**, create user and host CAs (Ed25519, ECDSA or RSA 4096, or on an RSA or NIST ECDSA key of an HSM provider) and download a setup script that makes sshd trust the CA and a key revocation list. Under **Certificates**, issue certificates by signing a public key you paste, or by generating a key pair, with principals, a validity and extensions.
+
+The setup script of a user CA adds its key to the ones sshd already trusts, so several CAs can be trusted on one server, and never replaces a key. It writes its lines at the top of `sshd_config`, outside any `Match` block, then checks them with `sshd -t` and `sshd -T`; when a check fails it puts the previous files back and ends with an error. When the server already trusts a CA, the script leaves `AuthorizedPrincipalsFile` as it is. `--dry-run` (`-DryRun` on Windows) shows what would change.
 
 In the detail of an SSH certificate or an SSH CA, the serial number and the fingerprints sit in a chip with a copy button that copies the whole value, as do a critical option's command or addresses.
 

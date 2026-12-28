@@ -274,9 +274,10 @@ export function isCnIp(cn) {
 
 /**
  * Auto-included SAN rows for Issue Certificate (mirrors backend auto_san_buckets_from_cn).
+ * `sansGiven`: the request names a SAN of its own; without one, a CN of one label names a server too.
  * @returns {{ type: string, value: string }[]}
  */
-export function getAutoSansFromCn({ cn, certType, subjectEmail }) {
+export function getAutoSansFromCn({ cn, certType, subjectEmail, sansGiven = true }) {
   const value = (cn || '').trim()
   if (!value) return []
 
@@ -288,6 +289,8 @@ export function getAutoSansFromCn({ cn, certType, subjectEmail }) {
       items.push({ type: 'dns', value: value.endsWith('.') ? value.slice(0, -1) : value })
     } else if (isCnIp(value)) {
       items.push({ type: 'ip', value })
+    } else if (!sansGiven && isValidDnsName(value.replace(/\.$/, '')) && /^[\x00-\x7f]*$/.test(value)) {
+      items.push({ type: 'dns', value: value.replace(/\.$/, '') })
     }
   }
   if (['email', 'combined'].includes(type) && isCnEmail(value)) {

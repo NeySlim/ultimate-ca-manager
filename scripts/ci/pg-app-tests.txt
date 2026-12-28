@@ -241,6 +241,8 @@ tests/test_migration_208*.py
 tests/test_migration_209*.py
 tests/test_migration_210*.py
 tests/test_migration_213*.py
+tests/test_migration_220*.py
+tests/test_compromised_key*.py
 tests/test_builtin_role_parent.py
 tests/test_ca_tag.py
 tests/test_webhook_payload_template.py
@@ -285,3 +287,4 @@ tests/test_hsm_pin_refused.py
 tests/test_migration_218*.py
 tests/test_strict_request_fields.py
 tests/test_settings_unusable_values.py
+tests/test_search_alternative_names.py

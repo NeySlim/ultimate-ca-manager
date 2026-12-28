@@ -18,6 +18,7 @@ from sqlalchemy import or_ as db_or
 
 from .parser import ParsedObject, ObjectType
 from .chain_builder import ChainInfo, find_ca_by_ski
+from utils.cooperative import give_turn
 from utils.csr_diagnostics import weak_csr_hash_error
 from utils.key_type import unsignable_csr_key
 
@@ -141,10 +142,12 @@ class ImportValidator:
         result = ValidationResult()
         
         for obj in objects:
+            give_turn()
             self._validate_object(obj, result, check_duplicates)
         
         if chains:
             for chain in chains:
+                give_turn()
                 self._validate_chain(chain, result)
         
         return result

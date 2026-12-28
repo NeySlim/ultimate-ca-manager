@@ -91,3 +91,43 @@ def test_the_name_constraints_rule_stays_the_inclusive_one():
     # hostname for the SAN-granting rule.
     assert bool(_DNS_LIKE_CN.match('10.0.0.1')) is True
     assert cn_looks_like_hostname('10.0.0.1') is False
+
+
+# --- a CN of one label (nas): clients match a server by its SAN only (RFC 9110 4.3.4, RFC 9525 6.3)
+
+@pytest.mark.parametrize('cn,cert_type,dns', [
+    ('nas', 'server', ['nas']), ('NAS-01.', 'server', ['NAS-01']), ('nas', 'combined', ['nas']),
+    ('nas', 'client', []), ('nas', 'email', []), ('nas', 'code_signing', []),
+    ('John Doe', 'server', []), ('my_host', 'server', []), ('1234', 'server', []), ('café', 'server', []), ('*', 'server', []),
+])
+def test_a_one_label_cn_names_a_server_only_without_san(cn, cert_type, dns):
+    assert auto_san_buckets_from_cn(cn, cert_type, sans_given=False)['san_dns'] == dns
+    assert auto_san_buckets_from_cn(cn, cert_type, sans_given=True)['san_dns'] == []
+
+
+@pytest.mark.parametrize('more,names', [
+    ({}, ['nas']), ({'email': 'ops@example.com'}, ['nas']), ({'san_ip': ['192.0.2.7']}, []),
+    ({'san_dns': ['nas.example.com']}, ['nas.example.com']), ({'san': ['uri:https://nas.example.com']}, []), ({'cert_type': 'client'}, []),
+])
+def test_the_certificate_carries_the_name_of_its_server(auth_client, create_ca, more, names):
+    from cryptography import x509
+    ca = create_ca(cn='CN rule CA one label')
+    r = auth_client.post('/api/v2/certificates', json={
+        'cn': 'nas', 'ca_id': ca['id'], 'cert_type': 'server', 'validity_days': 30, **more})
+    assert r.status_code == 201, r.data
+    row = r.get_json()['data']
+    pem = auth_client.get(f"/api/v2/certificates/{row['id']}").get_json()['data']['pem']
+    try:
+        found = x509.load_pem_x509_certificate(pem.encode()).extensions.get_extension_for_class(
+            x509.SubjectAlternativeName).value.get_values_for_type(x509.DNSName)
+    except x509.ExtensionNotFound:
+        found = []
+    assert found == names
+
+
+def test_the_name_constraints_of_the_ca_judge_it(auth_client, create_ca):
+    """The name it now carries is held to them, like any other."""
+    ca = create_ca(cn='CN rule CA constrained', nameConstraintsPermitted=[{'type': 'dns', 'value': 'example.com'}])
+    r = auth_client.post('/api/v2/certificates', json={
+        'cn': 'nas', 'ca_id': ca['id'], 'cert_type': 'server', 'validity_days': 30})
+    assert r.status_code == 400 and 'nas' in r.get_json()['message']

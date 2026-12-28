@@ -2612,6 +2612,9 @@ class AcmeProxyService:
         csr = x509.load_pem_x509_csr(csr_pem.encode(), default_backend())
         # Checked here: the upstream CA may answer a mismatch with unauthorized, the proxy's own fault
         _require_csr_matches_order(csr, local_order)
+        from services.compromised_keys import COMPROMISED_CSR, key_revoked_as_compromised
+        if key_revoked_as_compromised(csr.public_key()):
+            raise ProxyBadCsrError(COMPROMISED_CSR)
         csr_der = csr.public_bytes(serialization.Encoding.DER)
         csr_b64 = base64.urlsafe_b64encode(csr_der).rstrip(b'=').decode()
 

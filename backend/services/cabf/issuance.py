@@ -112,7 +112,7 @@ def _onion_violations(certificate) -> List[Requirement]:
 
 
 def compromised_key_violations(public_key) -> List[Requirement]:
-    from services.acme.compromised_keys import key_revoked_as_compromised
+    from services.compromised_keys import key_revoked_as_compromised
     if key_revoked_as_compromised(public_key):
         return [Requirement('6.1.1.3', 'cabf.compromised_key',
                             'the key was revoked as compromised: the subscriber sends a new key')]

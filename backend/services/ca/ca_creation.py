@@ -488,6 +488,9 @@ class CACreationMixin:
         )
         with _discarding_new_hsm_key(hsm_provider_id, hsm_key):
             use_hsm = hsm_key is not None
+            if use_hsm:  # an existing key: a root would sign its own certificate with it
+                from services.compromised_keys import refuse_compromised_key
+                refuse_compromised_key(private_key.public_key())
             if not caref:
                 private_key = bind_signature_scheme(private_key, signature_scheme)
             if cabf_root:

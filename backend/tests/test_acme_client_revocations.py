@@ -12,7 +12,7 @@ import pytest
 from models import CA, RevokedSerial, WebhookDelivery, db
 from models.acme_models import AcmeClientOrder
 from services import acme_renewal_service as renew_mod
-from services.acme import compromised_keys
+from services import compromised_keys
 from services.cert_service import CertificateService
 from services.webhook_service import WebhookEndpoint, WebhookService
 from tests.test_acme_renewal_in_place import Bench, _restore_config, _set_config
@@ -280,22 +280,20 @@ def test_a_record_older_than_the_column_learns_the_key_at_deletion(bench, create
     db.session.commit()
 
 
-def test_a_key_that_cannot_be_read_never_fails_the_revocation(bench, create_ca):
+def test_a_key_this_provider_cannot_load_is_kept_by_its_bytes(bench, create_ca):
     _under_a_ca_held_here(bench, create_ca)
-    with patch('utils.spki_digest.x509.load_pem_x509_certificate', side_effect=RuntimeError('FIPS provider')):
+    with patch('utils.spki_digest.serialization.load_der_public_key', side_effect=RuntimeError('FIPS provider')):
         CertificateService.revoke_certificate(bench.cert_id, reason='keyCompromise', username='admin')
     record = RevokedSerial.query.filter_by(certificate_id=bench.cert_id).one()
-    assert record.public_key_sha256 is None
-    # The row is still there: the comparison of the certificate rows answers
+    assert record.public_key_sha256 == public_key_sha256(bench.key.public_key())
     assert compromised_keys.key_revoked_as_compromised(bench.key.public_key())
 
 
-def test_a_row_that_fails_to_load_says_nothing_of_the_key(bench):
-    row = bench.row()
-    row.revoked, row.revoke_reason = True, 'keyCompromise'
-    db.session.commit()
-    with patch.object(compromised_keys, '_row_public_key_der', side_effect=RuntimeError('FIPS provider')):
-        assert compromised_keys.key_revoked_as_compromised(bench.key.public_key()) is False
+def test_a_certificate_that_cannot_be_read_never_fails_the_revocation(bench, create_ca):
+    _under_a_ca_held_here(bench, create_ca)
+    with patch('utils.spki_digest.x509.load_pem_x509_certificate', side_effect=RuntimeError('unreadable')):
+        CertificateService.revoke_certificate(bench.cert_id, reason='keyCompromise', username='admin')
+    assert RevokedSerial.query.filter_by(certificate_id=bench.cert_id).one().public_key_sha256 is None
 
 
 def test_a_backup_carries_the_key_digest(app, bench, create_ca):

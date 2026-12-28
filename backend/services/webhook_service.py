@@ -336,6 +336,8 @@ class WebhookService:
             logger.error(f"Webhook enqueue skipped ({event_type}): {e}")
             return
 
+        if ca_refid is None:  # as the WebSocket rooms read it: a certificate names its CA
+            ca_refid = (payload.get('certificate') or {}).get('caref')
         now = cluster_utc_now()  # next_attempt_at is a lease: one clock for every node
         payload_json = json.dumps(payload, default=_json_default)
         ts = utc_isoformat(now)
@@ -344,7 +346,8 @@ class WebhookService:
             subscribed = endpoint.get_events()
             if event_type not in subscribed and '*' not in subscribed:
                 continue
-            if endpoint.ca_filter and ca_refid and endpoint.ca_filter != ca_refid:
+            # An event of no known CA may be another client's: a filtered endpoint never gets it
+            if endpoint.ca_filter and endpoint.ca_filter != ca_refid:
                 continue
             db.session.add(WebhookDelivery(
                 endpoint_id=endpoint.id,
@@ -654,16 +657,48 @@ def emit_ca_expired(ca: dict):
     _emit(WebhookService.CA_EXPIRED, {'ca': ca}, ca.get('refid'))
 
 
+def _ca_refid_of(read, *args):
+    """The refid *read* finds, None when it cannot: an event is announced even then."""
+    try:
+        # A savepoint: a failed lookup must not leave the caller's transaction aborted (PostgreSQL)
+        with db.session.begin_nested():
+            return read(*args)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"CA of a webhook event not read: {e}")
+        return None
+
+
+def _certificate_ca_refid(certificate_id):
+    from models import Certificate
+    row = db.session.get(Certificate, certificate_id) if certificate_id else None
+    return row.caref if row else None
+
+
+def _request_ca_refid(request: dict):
+    """The CA an approval request is about, as its approvers are scoped: the one it names (by refid
+    even once deleted), the CA to revoke, else the CA of its certificate."""
+    from models import ApprovalRequest, CA
+    from services.approval_gate import stored_ca
+    from utils.row_id import row_of
+    row = row_of(ApprovalRequest, request.get('id'))
+    data = (row._stored() if row else None) or {}
+    if data.get('ca_refid'):
+        return str(data['ca_refid'])
+    ca = row_of(CA, data.get('target_ca_id')) or stored_ca(data)
+    return ca.refid if ca else _certificate_ca_refid(row.certificate_id if row else None)
+
+
 def emit_csr_submitted(csr: dict, actor: str = None):
-    _emit(WebhookService.CSR_SUBMITTED, {'csr': csr}, None, _meta(actor))
+    _emit(WebhookService.CSR_SUBMITTED, {'csr': csr}, csr.get('caref'), _meta(actor))
 
 
 def emit_csr_approved(csr: dict, actor: str = None):
-    _emit(WebhookService.CSR_APPROVED, {'csr': csr}, None, _meta(actor))
+    _emit(WebhookService.CSR_APPROVED, {'csr': csr}, _ca_refid_of(_request_ca_refid, csr), _meta(actor))
 
 
 def emit_csr_rejected(csr: dict, reason: str = None, actor: str = None):
-    _emit(WebhookService.CSR_REJECTED, {'csr': csr, 'reason': reason}, None, _meta(actor, reason=reason))
+    _emit(WebhookService.CSR_REJECTED, {'csr': csr, 'reason': reason}, _ca_refid_of(_request_ca_refid, csr),
+          _meta(actor, reason=reason))
 
 
 def emit_template_created(template: dict, actor: str = None):
@@ -698,7 +733,7 @@ def emit_acme_renewal_failed(order: dict, failures: int, error: str, retry_daily
     _emit(
         WebhookService.ACME_RENEWAL_FAILED,
         {'order': order, 'renewal_failures': failures, 'error': error, 'retry_daily': retry_daily},
-        None,
+        _ca_refid_of(_certificate_ca_refid, order.get('certificate_id')),
         _meta('system'),
     )
 
@@ -707,7 +742,7 @@ def emit_acme_revocation_failed(order: dict, serial: str, error: str, attempts: 
     _emit(
         WebhookService.ACME_REVOCATION_FAILED,
         {'order': order, 'serial_number': serial, 'error': error, 'attempts': attempts},
-        None,
+        _ca_refid_of(_certificate_ca_refid, order.get('certificate_id')),
         _meta('system'),
     )
 

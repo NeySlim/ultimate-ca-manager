@@ -14,6 +14,7 @@ from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.exceptions import UnsupportedAlgorithm
+from utils.cooperative import give_turn
 from utils.cert_issuer import UnsupportedIssuerKey, find_ca_by_ski, verify_certificate_signature
 
 from .parser import ParsedObject, ObjectType
@@ -128,6 +129,7 @@ class ChainBuilder:
         
         # Validate each chain
         for chain in chains:
+            give_turn()
             self._validate_chain(chain)
         
         return chains

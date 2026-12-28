@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Btn, EmptyBlock, Pill } from '../../components/atelier'
 import ObjectList from '../../components/settings/ObjectList'
-import { webhookEventLabel } from './WebhookForm'
+import { webhookCaName, webhookEventLabel } from './WebhookForm'
 import WebhookDeliveriesModal from './WebhookDeliveriesModal'
 
-export default function WebhooksSection({ webhooks, webhooksLoading, webhookTesting, handleWebhookCreate, handleWebhookEdit, handleWebhookToggle, handleWebhookTest, setWebhookConfirmDelete, hasPermission }) {
+export default function WebhooksSection({ webhooks, cas = null, webhooksLoading, webhookTesting, handleWebhookCreate, handleWebhookEdit, handleWebhookToggle, handleWebhookTest, setWebhookConfirmDelete, hasPermission }) {
   const { t } = useTranslation()
   const [deliveriesFor, setDeliveriesFor] = useState(null)
   // Test, enable and edit write a webhook (write:settings), deleting one is delete:settings
@@ -16,6 +16,7 @@ export default function WebhooksSection({ webhooks, webhooksLoading, webhookTest
     const all = labels(row)
     return all.length ? `${all.slice(0, 3).join(', ')}${all.length > 3 ? ` +${all.length - 3}` : ''}` : '—'
   }
+  const caName = (row) => (row.ca_filter ? webhookCaName(t, cas, row.ca_filter) : t('webhooks.caFilterAll'))
   const deliveries = (row) => ({ id: 'deliveries', icon: 'clock', label: t('webhooks.deliveries.open'), onClick: () => setDeliveriesFor(row) })
   const actions = (row) => ({
     main: canWrite ? { id: 'test', icon: 'send', label: t('webhooks.test'), disabled: webhookTesting === row.id, onClick: () => handleWebhookTest(row) } : deliveries(row),
@@ -29,10 +30,11 @@ export default function WebhooksSection({ webhooks, webhooksLoading, webhookTest
   return (
     <>
       <ObjectList scope="webhooks" icon="bell" label={t('webhooks.title')} rows={webhooks} loading={webhooksLoading}
-        words={(row) => [row.name, row.url, ...(row.events || []), ...labels(row)]} searchLabel={t('webhooks.searchPlaceholder')}
+        words={(row) => [row.name, row.url, caName(row), ...(row.events || []), ...labels(row)]} searchLabel={t('webhooks.searchPlaceholder')}
         columns={[
           { id: 'url', label: t('webhooks.url'), cell: (row) => <span className="mono">{row.url}</span>, title: (row) => row.url, kind: 'text', priority: 2, grow: true, sort: 'url', by: (row) => row.url },
           { id: 'events', label: t('webhooks.events'), cell: events, title: (row) => labels(row).join(', ') || undefined, kind: 'text', priority: 3, sort: 'events', by: (row) => (row.events || []).length },
+          { id: 'ca', label: t('common.ca'), cell: caName, title: caName, kind: 'text', priority: 4, sort: 'ca', by: caName },
         ]}
         status={(row) => <Pill tone={row.enabled ? 'good' : 'muted'} label={t(row.enabled ? 'common.enabled' : 'common.disabled')} />} stateRank={(row) => (row.enabled ? 0 : 1)}
         actions={actions} onOpen={canWrite ? handleWebhookEdit : undefined}

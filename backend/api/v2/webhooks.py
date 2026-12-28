@@ -228,6 +228,27 @@ def _validate_custom_headers(headers):
     return True, None
 
 
+def _ca_filter(data, stored=None):
+    """(refid or None, error response) of ``ca_filter``: a CA by its refid or its id. A filter that names
+    no CA would silence the webhook without a word; the one already *stored* is kept."""
+    from models import CA
+    from utils.row_id import row_of
+    wanted = data.get('ca_filter')
+    if isinstance(wanted, str):
+        wanted = wanted.strip()
+    if wanted in (None, '') or wanted == stored:
+        return wanted or None, None
+    ca = None
+    if isinstance(wanted, int) and not isinstance(wanted, bool):
+        ca = row_of(CA, wanted)
+    elif isinstance(wanted, str):
+        ca = CA.query.filter_by(refid=wanted).first()
+    if ca is None:
+        return None, error_response('ca_filter must be the refid or the id of a CA, or null', 400,
+                                    {'field': 'ca_filter'})
+    return ca.refid, None
+
+
 def _payload_template(data):
     """(template to store, error response) of the request's ``payload_template``."""
     try:
@@ -274,7 +295,7 @@ def _name_taken(name, except_id=None):
 
 _WEBHOOK_BODY = Body({
     'name': text(100), 'url': text(500), 'secret': CHECKED_SECRET, 'events': CHECKED,
-    'ca_filter': nullable(text(100)), 'enabled': BOOL, 'custom_headers': CHECKED_SECRET,
+    'ca_filter': CHECKED, 'enabled': BOOL, 'custom_headers': CHECKED_SECRET,
     'payload_template': CHECKED, 'auth_type': CHECKED, 'auth_token': nullable(text(secret=True)),
     'auth_username': nullable(text(255)), 'auth_header_name': nullable(text(100)),
 }, read_only=('id', 'last_success', 'last_failure', 'failure_count', 'created_at', 'auth_token_set',
@@ -333,12 +354,16 @@ def create_webhook():
     if err:
         return err
 
+    ca_filter, err = _ca_filter(data)
+    if err:
+        return err
+
     endpoint = WebhookEndpoint(
         name=data['name'],
         url=url,
         secret=encrypt_if_needed(secret_value),
         events=json.dumps(events),
-        ca_filter=data.get('ca_filter'),
+        ca_filter=ca_filter,
         enabled=data.get('enabled', True),
         custom_headers=json.dumps(custom_headers),
         payload_template=payload_template,
@@ -379,6 +404,9 @@ def update_webhook(endpoint_id):
     payload_template, err = _payload_template(data)
     if err:
         return err
+    ca_filter, err = _ca_filter(data, endpoint.ca_filter)
+    if err:
+        return err
 
     # The auth token and custom headers are sent; the HMAC secret only signs.
     # Switching authentication off clears the token.
@@ -415,7 +443,7 @@ def update_webhook(endpoint_id):
             return error_response(err, 400)
         endpoint.events = json.dumps(data['events'])
     if 'ca_filter' in data:
-        endpoint.ca_filter = data['ca_filter']
+        endpoint.ca_filter = ca_filter
     if 'enabled' in data:
         endpoint.enabled = data['enabled']
     if 'custom_headers' in data:

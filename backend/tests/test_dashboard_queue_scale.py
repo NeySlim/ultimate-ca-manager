@@ -58,11 +58,24 @@ def _old_superseded(now):
         newer.san_ip.is_not_distinct_from(Certificate.san_ip),
         newer.id != Certificate.id, newer.valid_to > now + timedelta(days=EXPIRY_WINDOW_DAYS),
         holds_certificate(newer), newer.revoked.is_(False), _old_not_archived(newer)).exists())
-    return and_(Certificate.subject_cn.isnot(None), Certificate.subject_cn != '', exists)
+    # Over ACME, under no CA of UCM, the names alone say it, with or without a CN
+    later = aliased(Certificate)
+    by_name = select(later.id).where(
+        later.caref.is_(None), Certificate.caref.is_(None), later.id != Certificate.id,
+        later.source == 'acme_client', Certificate.source == 'acme_client',
+        or_(and_(Certificate.subject_cn != '', later.subject_cn == Certificate.subject_cn),
+            and_(later.subject_cn.is_(None), Certificate.subject_cn.is_(None), Certificate.san_dns.isnot(None))),
+        later.san_dns.is_not_distinct_from(Certificate.san_dns), later.san_ip.is_not_distinct_from(Certificate.san_ip),
+        later.valid_to > Certificate.valid_to, holds_certificate(later), later.revoked.is_(False),
+        _old_not_archived(later)).exists()
+    return or_(and_(Certificate.subject_cn.isnot(None), Certificate.subject_cn != '', exists), by_name)
 
 
 def _old_client_renewed():
-    return and_(Certificate.source.isnot(None), Certificate.source.in_(da.CLIENT_RENEWED_SOURCES), _old_no_key())
+    through_proxy = and_(Certificate.source == 'acme_client', select(AcmeClientOrder.id).where(
+        AcmeClientOrder.certificate_id == Certificate.id, AcmeClientOrder.is_proxy_order.is_(True)).exists())
+    return and_(_old_no_key(), or_(
+        and_(Certificate.source.isnot(None), Certificate.source.in_(da.CLIENT_RENEWED_SOURCES)), through_proxy))
 
 
 def _old_live_until(now, days):
@@ -251,6 +264,22 @@ def _varied(rows):
         name = f'scale-sup-{case}'
         c[name] = _cert(rows, name, 6, caref=ok.refid, subject=subject, san_dns=san)
         _cert(rows, name + '-new', 300, caref=ok.refid, subject=subject, san_dns=san)
+    # Under no CA of UCM: the names tell, with a CN or without, whatever the subject and the source
+    for cn in ('scale-out.test', None, ''):
+        for case, kw in (('plain', {}), ('other_dn', {'subject': 'CN=x,O=B'}), ('sooner', {'_days': 4}),
+                         ('soon', {'_days': 8}), ('revoked', {'revoked': True}), ('local', {'caref': ok.refid}),
+                         ('other_san', {'san_dns': '["other.scale.test"]'}), ('imported', {'source': 'import'})):
+            kw = dict(kw)
+            days = kw.pop('_days', 80)
+            base = {'subject': 'CN=x', 'san_dns': f'["{case}-{cn}.scale.test"]', 'subject_cn': cn and case + cn,
+                    'source': 'acme_client'}
+            _cert(rows, f'scale-out-{case}-{cn}', 6, **base)
+            _cert(rows, f'scale-out-{case}-{cn}-new', days, **dict(base, **kw))
+    # The ACME proxy: the client keeps the key; with a key it is no such certificate
+    for days in (3, 20):
+        for prv in (None, 'k'):
+            cert = _cert(rows, f'scale-proxy-{days}-{prv}', days, source='acme_client', prv=prv)
+            rows.add(AcmeClientOrder(domains='["scale.test"]', status='valid', is_proxy_order=True, certificate_id=cert.id))
     # UCM's ACME client: an issued order with renewal on, or not
     for status, renew in (('issued', True), ('issued', False), ('pending', True)):
         cert = _cert(rows, f'scale-acme-{status}-{renew}', 10, caref=ok.refid, source='acme_client', prv='k')

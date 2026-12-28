@@ -27,8 +27,9 @@ from services.cert.related_pair import revocation_partner
 from api.v2.certificates.cert_lifecycle import _related_choice_refusal
 from utils.export_options import json_boolean
 from services.audit_service import AuditService
+from services.compromised_keys import told
 from services.deletion_blockers import (
-    certificate_deletion_blockers, first_blocker, parse_bulk_ids,
+    MAX_EXPORT_IDS, certificate_deletion_blockers, first_blocker, parse_bulk_ids,
 )
 from utils.response import success_response, error_response
 from utils.datetime_utils import utc_now
@@ -263,7 +264,7 @@ def bulk_renew_certificates():
         except FipsRestricted as refusal:  # the CA/Browser Forum mode's text names each requirement
             db.session.rollback()
             logger.info("Bulk renewal of certificate %s refused: %s", cert_id, refusal)
-            results['failed'].append({'id': cert_id, 'error': str(refusal)})
+            results['failed'].append({'id': cert_id, 'error': told(refusal)})
         except Exception as e:
             db.session.rollback()
             logger.error("Bulk renewal of certificate %s failed: %s", cert_id, e, exc_info=True)
@@ -334,7 +335,7 @@ def bulk_delete_certificates():
 def bulk_export_certificates():
     """Export selected certificates"""
 
-    ids, ids_error = parse_bulk_ids(request.get_json())
+    ids, ids_error = parse_bulk_ids(request.get_json(), MAX_EXPORT_IDS)
     if ids_error:
         return ids_error
     data = request.get_json()
@@ -343,7 +344,7 @@ def bulk_export_certificates():
     # An id outside the caller's CAs is absent, as an id that names nothing
     certs = issued_certificates(
         Certificate.query.filter(Certificate.id.in_(ids)), scope=scope_of('read:certificates'), versions=True
-    ).all()
+    ).with_entities(Certificate.id, Certificate.crt).all()
 
     if not certs:
         return error_response('No certificates found', 404)

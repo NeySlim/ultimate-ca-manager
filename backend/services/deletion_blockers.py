@@ -29,6 +29,8 @@ from utils.revocation_reasons import HOLD_REASONS
 # of per-item transactions and audit entries. 100 is the cap the CA bulk routes
 # have always published; the other bulk routes had none at all.
 MAX_BULK_IDS = 100
+# An export only reads: one file holds what the lists export at most (EXPORT_MAX of the interface)
+MAX_EXPORT_IDS = 10_000
 
 
 @dataclass(frozen=True)
@@ -52,8 +54,8 @@ def first_blocker(blockers: Iterator[DeletionBlocker]) -> Optional[DeletionBlock
     return next(iter(blockers), None)
 
 
-def parse_bulk_ids(data):
-    """Validate the `{ids: [...]}` body shared by every bulk route.
+def parse_bulk_ids(data, most=MAX_BULK_IDS):
+    """Validate the `{ids: [...]}` body shared by every bulk route, of *most* ids.
 
     Returns `(ids, None)` or `(None, flask_response)`. The messages are the
     ones the CA bulk routes already returned -- the other routes accepted
@@ -67,9 +69,9 @@ def parse_bulk_ids(data):
     ids = data['ids']
     if not isinstance(ids, list):
         return None, error_response('ids must be an array', 400)
-    if len(ids) > MAX_BULK_IDS:
+    if len(ids) > most:
         return None, error_response(
-            f'Too many ids (max {MAX_BULK_IDS} per request)', 400)
+            f'Too many ids (max {most} per request)', 400)
     return ids, None
 
 

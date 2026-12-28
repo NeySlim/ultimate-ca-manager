@@ -112,11 +112,11 @@ def ca_names(ca) -> list:
 def form_names(data: dict) -> list:
     """The entries of a request of the issue form, from the very fields its approval issues, those its
     CN brings (a host name is also a DNS name) included."""
-    from utils.san_parse import auto_san_buckets_from_cn
+    from utils.san_parse import auto_san_buckets_from_cn, gives_sans
     sans = [f'{kind}:{v}' for field, kind in _SAN_FIELDS for v in _texts(data.get(field))]
     email = data.get('email')
     if isinstance(data.get('cn'), str) and data['cn']:
-        brought = auto_san_buckets_from_cn(data['cn'], data.get('cert_type', 'server'))
+        brought = auto_san_buckets_from_cn(data['cn'], data.get('cert_type', 'server'), sans_given=gives_sans(data))
         sans += [f'{kind}:{v}' for field, kind in _SAN_FIELDS for v in _allowed(data.get('template_id'), brought).get(field) or ()]
     if isinstance(email, str) and email and f'Email:{email}' not in sans:
         sans.append(f'Email:{email}')

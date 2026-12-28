@@ -10,7 +10,7 @@ import pytest
 from tests.deploy_leftovers import delete_leftovers
 from tests.test_msca_inventory import _make_cert, _make_msca
 from tests.test_msca_localized_pending import (FR_POLL_DENIED, FR_SUBMIT_PENDING, _CertsrvErr,
-                                               _FakeClient, _make_conn)
+                                               _csr_pem, _FakeClient, _make_conn)
 from tests.test_msca_pending_completion import _Client, _check, _pending, _sync, ca  # noqa: F401
 
 _cleanup = pytest.fixture(autouse=True)(delete_leftovers)
@@ -45,7 +45,7 @@ def test_the_signing_answer_says_what_the_request_says(app, monkeypatch):
     msca_id = _make_conn(app)
     _client(monkeypatch, _FakeClient(on_get_cert=_CertsrvErr('An unknown error occured', FR_SUBMIT_PENDING)))
     with app.app_context():
-        csr_pem = '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n'
+        csr_pem = _csr_pem()
         result = MicrosoftCAService.submit_csr(msca_id, csr_pem, 'WebServer')
         stored = db.session.get(MSCARequest, result['request_id']).disposition_message
     assert result['message'] == PENDING_MESSAGE == stored

@@ -15,6 +15,7 @@ from html import escape as html_escape
 from sqlalchemy import func
 from sqlalchemy.orm.exc import ObjectDeletedError
 
+from fips_mode import FipsRestricted
 from models import db, Certificate, SystemConfig
 from services import auto_renewal_failures
 from services.cert import versions
@@ -229,6 +230,11 @@ class AutoRenewalService:
             logger.warning(f"Auto-renewal of cert {cert_id} refused: {e.message}")
             AutoRenewalService._log_failure(cert_id, common_name, e.message)
             return False, e.message
+        except FipsRestricted as e:  # a compromised key, what the CA/Browser Forum mode refuses: said as such
+            db.session.rollback()
+            logger.warning(f"Auto-renewal of cert {cert_id} refused: {e}")
+            AutoRenewalService._log_failure(cert_id, common_name, str(e))
+            return False, str(e)
         except Exception as e:
             db.session.rollback()
             logger.error(f"Auto-renewal of cert {cert_id} failed: {e}", exc_info=True)

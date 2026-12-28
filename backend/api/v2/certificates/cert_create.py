@@ -365,12 +365,12 @@ def create_certificate():
         # for every role. What administrators bypass above is the approval
         # workflow, not the issuance rules an operator configured for the CA.
         from services.policy_service import PolicyEvaluationService
-        from utils.san_parse import auto_san_buckets_from_cn
+        from utils.san_parse import auto_san_buckets_from_cn, gives_sans
         from services.template_service import allowed_implicit_buckets
         requested_dns = list(data.get('san_dns') or [])
         implicit_dns = allowed_implicit_buckets(template, auto_san_buckets_from_cn(
             data.get('cn') or '', data.get('cert_type', 'server'),
-            subject_email=data.get('email'),
+            subject_email=data.get('email'), sans_given=gives_sans(data),
         )).get('san_dns') or []
         policies = PolicyEvaluationService.applicable_policies(
             ca.id, data.get('template_id'), data.get('cn'), requested_dns)
@@ -533,7 +533,7 @@ def create_certificate():
                 san_list.append(build_upn_other_name(upn))
 
         # Auto-add CN as SAN based on cert type
-        from utils.san_parse import auto_san_buckets_from_cn
+        from utils.san_parse import auto_san_buckets_from_cn, gives_sans
 
         cn = data['cn']
         from services.template_service import allowed_implicit_buckets
@@ -541,6 +541,7 @@ def create_certificate():
             cn,
             cert_type,
             subject_email=data.get('email'),
+            sans_given=gives_sans(data),
         ))
         for key in ('san_dns', 'san_ip', 'san_email'):
             existing = set(data.get(key) or [])

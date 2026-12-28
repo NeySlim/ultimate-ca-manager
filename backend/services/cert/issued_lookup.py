@@ -21,6 +21,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.serialization import Encoding
 
 from models import CA, Certificate, RevokedSerial, db
+from models.compromised_key import remember_if_compromised
 from utils.datetime_utils import utc_isoformat, utc_now
 from utils.serial_format import canonical_serial, serial_variants
 
@@ -352,6 +353,7 @@ def _mark_while_recorded(row: Certificate, record) -> bool:
     if done:
         for field, value in values.items():
             set_committed_value(row, field, value)
+        remember_if_compromised(row)
     return bool(done)
 
 

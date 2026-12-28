@@ -18,6 +18,7 @@ export default function RequestCertificateDialog({ data, onClose, onRequested })
     try {
       const { data: answer = {} } = await acmeService.requestCertificate(body)
       if (answer.challenge_warning) showWarning(answer.challenge_warning)
+      else if (answer.manual_dns) showInfo(t('acme.certificateRequestByHand'))
       else if (answer.auto_polling) showInfo(t('acme.certificateRequestAutoPolling'))
       else showSuccess(t('acme.certificateRequestCreated'))
       onRequested(answer.order)

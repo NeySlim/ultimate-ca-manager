@@ -20,6 +20,7 @@ from services.msca.kerberos import MSCAKerberosError, forget as forget_kerberos,
 from services.msca.requests import (MSCASignedElsewhere, SIGNED_MEANWHILE_MESSAGE, SUPERSEDED,
                                     SUPERSEDED_MESSAGE, msca_may_write_clause, supersede)
 from services.audit import AuditService
+from services.compromised_keys import told
 from utils.datetime_utils import utc_now
 from utils.db_transaction import safe_commit
 import fips_mode
@@ -1180,7 +1181,7 @@ def sign_csr(msca_id, csr_id):
     except ValueError as e:
         logger.error(f"Validation error signing CSR via MS CA: {e}", exc_info=True)
         _audit('msca.sign', msca, f"template={template} csr_id={csr_id} error={e}", success=False)
-        return error_response(str(e), 400)
+        return error_response(told(e), 400)
     except Exception as e:
         logger.error(f"Failed to sign CSR via MS CA: {e}", exc_info=True)
         _audit('msca.sign', msca, f"template={template} csr_id={csr_id} error={e}", success=False)

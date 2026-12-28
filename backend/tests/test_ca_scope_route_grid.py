@@ -64,7 +64,7 @@ MODULES = frozenset({
     'api.v2.sso.saml_routes', 'api.v2.sso.saml_sp', 'api.v2.system.database', 'api.v2.system.https',
     'api.v2.system.security',
     'api.v2.templates', 'api.v2.truststore', 'api.v2.tsa', 'api.v2.user_certificates',
-    'api.v2.users.crud', 'api.v2.users.mtls', 'api.v2.windows_profiles',
+    'api.v2.users.crud', 'api.v2.users.mtls', 'api.v2.webhooks', 'api.v2.windows_profiles',
 })
 # Authenticated by their protocol, never by an account of UCM, or sign-in flows
 PROTOCOL_MODULES = frozenset({

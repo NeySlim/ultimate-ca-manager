@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { settingsService } from '../../../services'
+import { casService, settingsService } from '../../../services'
 import { useNotification } from '../../../contexts'
 import { useInFlight } from '../../../hooks/useInFlight'
 import { reportSilentFailure } from '../../../lib/silentFailure'
@@ -12,6 +12,7 @@ export default function WebhooksPanel({ hasPermission }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const [webhooks, setWebhooks] = useState([])
+  const [cas, setCas] = useState(null)
   const [loading, setLoading] = useState(true)
   const [testing, setTesting] = useState(null)
   const [editing, setEditing] = useState(null) // a webhook, or {} for a new one
@@ -24,6 +25,7 @@ export default function WebhooksPanel({ hasPermission }) {
     } catch (error) { reportSilentFailure('loadWebhooks', error) } finally { setLoading(false) }
   }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => { casService.getAll().then((r) => setCas(r.data || [])).catch((error) => reportSilentFailure('loadCAs', error)) }, [])
 
   const save = async (data) => {
     try {
@@ -62,10 +64,10 @@ export default function WebhooksPanel({ hasPermission }) {
 
   return (
     <>
-      <WebhooksSection webhooks={webhooks} webhooksLoading={loading} webhookTesting={testing} handleWebhookCreate={() => setEditing({})}
+      <WebhooksSection webhooks={webhooks} cas={cas} webhooksLoading={loading} webhookTesting={testing} handleWebhookCreate={() => setEditing({})}
         handleWebhookEdit={setEditing} handleWebhookToggle={toggle} handleWebhookTest={test} setWebhookConfirmDelete={setRemoving} hasPermission={hasPermission} />
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? t('webhooks.editWebhook') : t('webhooks.addWebhook')} size="lg">
-        <WebhookForm webhook={editing?.id ? editing : null} onSave={save} onCancel={() => setEditing(null)} />
+        <WebhookForm webhook={editing?.id ? editing : null} cas={cas} onSave={save} onCancel={() => setEditing(null)} />
       </Modal>
       <ConfirmModal open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={remove} title={t('webhooks.deleteTitle')}
         message={t('webhooks.deleteConfirm', { name: removing?.name })} confirmLabel={t('common.delete')} variant="danger" loading={deleting} />

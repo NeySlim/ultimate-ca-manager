@@ -54,6 +54,13 @@ def certificate_detail(cert):
 
     data.update(_versions_view(cert))
 
+    # Its client keeps the key and renews it (ACME, the ACME proxy, SCEP, EST, WSTEP); what replaced it
+    from services.dashboard_aggregates import client_renews, replacement_of
+    # A previous version is renewed by nobody, and names its current certificate (current_version)
+    data['client_renews'] = not cert.version_of_id and client_renews(cert)
+    newer = None if cert.version_of_id else replacement_of(cert)
+    data['replaced_by_id'] = newer.id if newer is not None and covers_certificate(newer, 'read:certificates') else None
+
     from utils.cert_extensions import load_certificate
     data.update(certificate_content(load_certificate(cert.crt)))
 
@@ -80,8 +87,8 @@ def certificate_detail(cert):
 
 # Keys of the detail that describe a stored row rather than its certificate (null for a file's prefill)
 RECORD_FIELDS = ('related_on_hold_id', 'revocation_published', 'revocation_publication', 'ocsp_answers_revocation',
-                 'local_revocation_lift', 'chain_status', 'ct_scts', 'current_version', 'previous_versions',
-                 'old_certificate_default')
+                 'local_revocation_lift', 'client_renews', 'replaced_by_id', 'chain_status', 'ct_scts',
+                 'current_version', 'previous_versions', 'old_certificate_default')
 
 
 def _versions_view(cert):

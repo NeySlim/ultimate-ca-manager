@@ -23,6 +23,8 @@ MAX_NESTING = 4
 MAX_PYTHON_LAYER = 512 * 1024
 # EVP_PBE_scrypt's default maxmem: OpenSSL refuses a costlier scrypt before deriving
 SCRYPT_MAX_MEM = 32 * 1024 * 1024
+# N * r * p, the work of a scrypt: memory alone lets p multiply it without end
+SCRYPT_MAX_WORK = 1 << 21
 
 _PBKDF2_HASHES = {'sha1': hashes.SHA1, 'sha224': hashes.SHA224, 'sha256': hashes.SHA256,
                   'sha384': hashes.SHA384, 'sha512': hashes.SHA512,
@@ -271,8 +273,8 @@ def _pbes2(algorithm, ciphertext) -> _Scheme:
 
 
 def scrypt_refused(n, r, p) -> bool:
-    """True for scrypt parameters OpenSSL refuses or that need more than SCRYPT_MAX_MEM."""
-    if n < 2 or n & (n - 1) or r < 1 or p < 1:
+    """True for scrypt parameters OpenSSL refuses, or above SCRYPT_MAX_MEM or SCRYPT_MAX_WORK."""
+    if n < 2 or n & (n - 1) or r < 1 or p < 1 or n * r * p > SCRYPT_MAX_WORK:
         return True
     return 128 * r * (n + 2) + 128 * r * p > SCRYPT_MAX_MEM
 
@@ -287,7 +289,7 @@ def _pbes2_kdf(kdf, key_size, label):
         r, par = p['block_size'].native, p['parallelization_parameter'].native
         if scrypt_refused(n, r, par):
             raise LayerUnsupported(f'PKCS#12 scrypt with N={n}, r={r}, p={par} needs more memory '
-                                   'than OpenSSL allows')
+                                   'than OpenSSL allows, or more time than this instance gives it')
         derive = lambda secret: Scrypt(salt, key_size, n, r, par).derive(secret)  # noqa: E731
     elif kdf['algorithm'].native == 'pbkdf2':
         p = kdf['parameters']

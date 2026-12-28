@@ -4,6 +4,7 @@ from sqlalchemy import or_, update
 from sqlalchemy.orm.attributes import set_committed_value
 
 from models import db
+from models.compromised_key import remember_if_compromised
 from models.ssh import SSHCertificateAuthority, SSHCertificate
 from services.ssh_ca_service import SSHCAService
 from utils.datetime_utils import utc_now
@@ -40,6 +41,7 @@ class SSHCertificateManagementMixin:
             raise ValueError("Certificate is already revoked")
         for name, value in (('revoked', True), ('revoked_at', now), ('revoke_reason', reason)):
             set_committed_value(cert, name, value)
+        remember_if_compromised(cert)
         # The KRL revokes a non-zero serial, and the key ID of a serial 0 certificate under its CA
         # (ssh-keygen -k): every certificate it revokes is revoked; `revoked_with` names only those
         # this revocation turned from valid to revoked, `revoked_through` the KRL entry of each

@@ -457,9 +457,7 @@ def publish_revocations(issuer: CA, serials, username: str) -> List[Tuple[str, s
 
 def announce(ca: CA, action: str, row: CACrossCertificate, username: str, changes=None):
     """Audit entry and webhook; the CA snapshot is taken before the emit (subscribers may commit)."""
-    from services.approval_gate import record_cancellations
     from services.audit_service import AuditService
-    record_cancellations()  # the requests a revocation closed with it
     AuditService.log_ca(f'ca_cross_certificate_{action}', ca,
                         f'Cross-certificate {action} on CA {ca.descr}: {row.subject} by {row.issuer}',
                         username=username)

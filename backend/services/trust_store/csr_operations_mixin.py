@@ -898,6 +898,8 @@ class CSROperationsMixin:
         key_err = validate_enrollment_csr(csr)
         if key_err:
             raise RequestRejected(f"CSR public key rejected: {key_err}")
+        from services.compromised_keys import refuse_compromised_csr
+        refuse_compromised_csr(csr)
         # A CA in CA/Browser Forum mode reads the key as the CSR encodes it (an RSA-PSS key, BR 7.1.3.1)
         check_request = getattr(ca_private_key, 'cabf_check_request', None)
         if check_request is not None:

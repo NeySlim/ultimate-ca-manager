@@ -3,9 +3,9 @@
  * step reading exactly the request, the draft kept per operation, errors kept in their step.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { LABEL, P, choose, field, openAdvanced, reviewAndIssue, toReview, type } from './issueFormTestUtils'
-import { DRAFT_FIELDS, keepDraft, takeDraft } from '../issue/issueDrafts'
+import { clearDrafts, DRAFT_FIELDS, keepDraft, takeDraft } from '../issue/issueDrafts'
 import { apiContract } from '../../../test/apiContract'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
 
@@ -55,6 +55,38 @@ describe('IssueCertificateForm steps', () => {
     vi.clearAllMocks()
     mocks.templates = []
     mocks.getEffective.mockResolvedValue({ data: { allowed_key_types: null, default_key_type: 'EC-P256' } })
+  })
+
+  it('shows the DNS name a one-label server name gives, in the form then in the review, and sends it', async () => {
+    const { onSubmit } = renderForm()
+    choose(LABEL.ca, '3')
+    type(LABEL.cn, 'nas')
+    expect(screen.getByTestId('auto-sans')).toHaveTextContent('DNS nas')
+    const review = await toReview()
+    expect(review.querySelector('[data-row="sans"]')).toHaveTextContent('DNS : nas')
+    fireEvent.click(screen.getByTestId('issue-submit'))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][0].san_dns).toEqual(['nas'])
+  })
+
+  it('gives a one-label name no DNS name beside a name typed, or under a template without DNS names', async () => {
+    renderForm()
+    choose(LABEL.ca, '3')
+    type(LABEL.cn, 'nas')
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${P}addSan`) }))
+    fireEvent.change(document.querySelector('[id$="san-value-0"]'), { target: { value: 'nas.example.com' } })
+    expect(screen.queryByTestId('auto-sans')).toBeNull()
+    // The template of these tests, without its DNS type
+    cleanup()
+    mocks.templates = [{ ...TEMPLATE, extensions_template: { ...TEMPLATE.extensions_template, san_types: ['ip'] } }]
+    clearDrafts()
+    renderForm()
+    choose(LABEL.ca, '3')
+    type(LABEL.cn, 'nas')
+    expect(screen.getByTestId('auto-sans')).toBeInTheDocument()
+    await waitFor(() => expect(within(field(LABEL.template)).getAllByRole('option').map((o) => o.value)).toContain('7'))
+    choose(LABEL.template, '7')
+    expect(screen.queryByTestId('auto-sans')).toBeNull()
   })
 
   it('reviews before issuing: Issue exists only in the Review step, and going back keeps the entry', async () => {

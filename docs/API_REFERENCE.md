@@ -1117,7 +1117,7 @@ Content-Type: application/json
 }
 ```
 
-Returns the selected CA certificates as `format` `pem` (default) or `p7b`. `X-Exported-Count` holds the number of certificates in the file: unknown ids and unreadable ones are not counted.
+Returns the selected CA certificates as `format` `pem` (default) or `p7b`. `ids` holds at most 10,000. `X-Exported-Count` holds the number of certificates in the file: unknown ids and unreadable ones are not counted.
 
 An unreadable CA certificate (or cross-certificate, named `cross:<id>`) is skipped, logged, and named in `X-Skipped-CAs` (the first 100) with the total in `X-Skipped-CAs-Count`; the others are exported. When none is readable the answer is `404` in both PEM and P7B, with `details.skipped` (the first 100) and `details.skipped_count` (the total).
 
@@ -1330,7 +1330,7 @@ GET /api/v2/certificates?search=example.com
 | `ca_id` | integer | Filter by issuing CA |
 | `ca_tag` | string | Filter, repeatable: the effective tag of the issuing CA (its own, else its nearest tagged ancestor's), whatever the case; empty (`ca_tag=`) for none, certificates without a CA known here included; an unknown tag gives an empty list. Only the CAs the caller reads through `read:cas` answer: a certificate under another CA is left out, whatever the value, the empty one included |
 | `validation_type` | string | Filter, repeatable: `dv`, `ov`, `iv`, `ev` (the CA/Browser Forum validation type each item carries in `validation_type`) or `none`; another value answers `400` |
-| `search` | string | Contained in the subject, issuer, display name (`descr`), comment or serial number, or a whole serial in hex. A [previous version](#previous-versions) is found by its serial only |
+| `search` | string | Contained in the subject, an alternative name (DNS, IP, email, URI, UPN), the issuer, display name (`descr`), comment or serial number, or a whole serial in hex. A [previous version](#previous-versions) is found by its serial only |
 | `sort_by` | string | `subject` (default; the CN, else the description), `subject_cn`, `descr`, `comment`, `issuer`, `valid_to`, `valid_from`, `created_at`, `serial_number`, `key_algo`, `source` (none reads `manual`), `revoked`, `status` (revoked, expired, expiring, valid), `compliance_grade`; see [Sorting](#sorting) |
 | `sort_order` | string | `asc` (default) or `desc` |
 | `page` | integer | Page number (default: 1) |
@@ -1360,7 +1360,9 @@ Content-Type: application/json
 answers `400` `Common Name (cn) is required`, and `common_name` is not read. The names go in
 `san_dns`, `san_ip`, `san_email`, `san_uri` and `san_upn`; without any of them, `san` takes one
 list of entries prefixed `dns:`, `ip:`, `email:`, `uri:` or `upn:` (an entry without a prefix is
-recognised by its form). The other subject fields are `organization`, `organizational_unit`,
+recognised by its form). For a `cert_type` of `server` or `combined`, a `cn` that is a DNS name with a dot
+or an IP address is also added to them; a `cn` of one label (`nas`) is added as a DNS name only when the
+body gives no name of its own, since clients match a server by its SAN (RFC 9110 §4.3.4, RFC 9525). The other subject fields are `organization`, `organizational_unit`,
 `country`, `state` and `locality`. `extra_ekus` (dotted OIDs or names such as `serverAuth`) adds
 Extended Key Usages to those of the template or the certificate type; `extended_key_usage` is not
 read.
@@ -1455,6 +1457,8 @@ Path validation fails under a revoked CA (RFC 5280 §6), while the certificate's
 | `chain[]` | each CA of the path, issuer first, with `revoked` (`true`/`false`), and `revoked_at` and `revoke_reason` when revoked; a trust store anchor is never marked |
 
 Each item of `GET /api/v2/certificates` carries `chain_status` only for this: `{status: "revoked" | "broken", revoked_ca, own_chain}`, else null. Both the list and the detail decide the revocation from the CA the certificate's `caref` names, walked once per CA and request; a certificate without `caref` whose issuer is found by its key is `partial`, never `revoked`, though the link of a revoked issuer is marked. `chain_revoked=true` selects the certificates neither revoked nor expired among them; `GET /api/v2/certificates/stats` and `GET /api/v2/dashboard/stats` count them as `chain_revoked`, out of `valid` and `expiring`, so `valid`, `expiring`, `expired`, `revoked` and `chain_revoked` add up to the total. An expired or revoked certificate under a revoked CA stays counted as expired or revoked. The compliance score and the Prometheus status gauges do not read the chain; the gauge `ucm_certificates_chain_revoked` counts the live certificates of that bucket.
+
+The detail also says who renews the certificate: `client_renews` is true when the client that requested it keeps its key and renews it (ACME, ACME proxy, SCEP, EST, WSTEP), and `replaced_by_id` is the later certificate that replaces it when both were obtained over ACME from another CA (same common name, DNS and IP SANs, live, ending later), else null.
 
 ### Read a Certificate File (Prefill)
 ```http
@@ -1651,6 +1655,17 @@ OCSP). The message of the answer says the same, and a revocation that is not pub
 `revocation_not_published`. The bulk revocation gives `unpublished`, one entry per CA and cause with the `ids`
 of its certificates. `ca_id` and `ca_name` are `null` for a caller who may not read the CA.
 
+<a id="compromised-keys"></a>**Compromised keys.** The key of a certificate, a CA, a cross-certificate or an SSH certificate
+revoked with `keyCompromise` or `cACompromise` is never certified again (RFC 5280 §5.3.1, BR 4.9.12 and
+6.1.1.3), even once that certificate is deleted, its local revocation lifted or a backup restored. The key of
+the CA refuses when it signs, whatever the path: CSR, bulk signing, renewal, intermediate
+CA, cross-certificate, EST, SCEP, WSTEP, ACME, SSH. UCM does not send such a key to a Microsoft CA or to an
+ACME CA either. The API answers `400` with the problem type `urn:ucm:problem:compromised-key` (`409` on
+a renewal, which asks to revoke the certificate and issue another one, `POST /api/v2/acme/client/request` and `POST /api/v2/scep/{request_id}/approve`); the message and `details` (`certificate_id` or `ca_id`, `name`,
+`revoked_at`; a renewal gives the message alone) name what the key was revoked with, for a caller who may read it. Protocol clients get the
+refusal alone: EST `400`, SCEP `badRequest`, WSTEP a sender fault, ACME `badCSR` (RFC 8555 §7.4), the order
+staying `ready` for a CSR with another key.
+
 ### Unhold Certificate (lift certificateHold)
 ```http
 POST /api/v2/certificates/{cert_id}/unhold
@@ -1837,7 +1852,7 @@ Content-Type: application/json
 }
 ```
 
-Returns the selected certificates as `format` `pem` (default) or `p7b`. `X-Exported-Count` holds the number of certificates in the file: unknown ids, certificate requests and unreadable ones are not counted.
+Returns the selected certificates as `format` `pem` (default) or `p7b`. `ids` holds at most 10,000. `X-Exported-Count` holds the number of certificates in the file: unknown ids, certificate requests and unreadable ones are not counted.
 
 An unreadable certificate is skipped, logged, and named in `X-Skipped-Certificates` (its first 100 ids) with the total in `X-Skipped-Certificates-Count`; the others are exported. When no certificate is readable the answer is `404` in both PEM and P7B, with `details.skipped` (the first 100) and `details.skipped_count` (the total).
 
@@ -2012,7 +2027,7 @@ DELETE /api/v2/user-certificates/{id}
 GET /api/v2/csrs
 GET /api/v2/csrs?status=pending&page=1&per_page=50
 ```
-Both CSR lists (this one and the [history](#csr-history-signed-csrs)) take `search` and sort by `sort_by`: `created_at` (default, with `sort_order` `desc`), `id`, `cn`, `requester`, `key_type`, `signed_at`, `valid_to`; see [Sorting](#sorting).
+Both CSR lists (this one and the [history](#csr-history-signed-csrs)) take `search` (subject, alternative names, description, requester) and sort by `sort_by`: `created_at` (default, with `sort_order` `desc`), `id`, `cn`, `requester`, `key_type`, `signed_at`, `valid_to`; see [Sorting](#sorting).
 
 ### Generate CSR
 ```http
@@ -3557,7 +3572,7 @@ A failure adds `cause`, the error recorded (`auto_renewal_failed`, `acme_client_
 
 Each kind needs the read permission of its rows: `read:acme` (`acme_order_failed`, `acme_client_renewal_failed`), `read:approvals` (`approval_pending`), `read:scep` (`scep_request_pending`), `read:key_recovery` (`key_recovery_pending`), `read:cas` (the CRL kinds and `ca_expiring`), `read:certificates` (the certificate and binding kinds) and `read:truststore` (`truststore_expiring`), `read:hsm` (the HSM kinds), `read:settings` (`alert_email_failing`). `auto_renewal_failed` and `deploy_failed` follow `read:certificates`, `crl_deploy_failed` follows `read:cas`, `acme_client_order_failed` follows `read:acme`. Without it the kind is neither listed nor counted; held on some CAs only, it lists the rows of those CAs. `truststore_expiring` has `href_hint` `/truststore/{id}`, the HSM kinds `/hsm?item={id}`.
 
-Certificates counted are issued, not revoked, not archived and, except for `auto_renewal_failed` and `deploy_failed`, not expired. For its renewal a certificate appears under one kind only, by precedence `auto_renewal_blocked` > `auto_renewal_failed` > `renewal_declined` > `manual_renewal_due` > `client_renewal_overdue`. `manual_renewal_due` leaves out what auto-renewal, the enrolling client (ACME, SCEP, EST, WSTEP without a stored key), UCM's ACME client or the delegated OCSP responder task renews, a declined renewal, and a certificate superseded by a live one beyond the 30 days with the same subject, DNS and IP SANs from the same CA.
+Certificates counted are issued, not revoked, not archived and, except for `auto_renewal_failed` and `deploy_failed`, not expired. For its renewal a certificate appears under one kind only, by precedence `auto_renewal_blocked` > `auto_renewal_failed` > `renewal_declined` > `manual_renewal_due` > `client_renewal_overdue`. `manual_renewal_due` leaves out what auto-renewal, the enrolling client (ACME, the ACME proxy, SCEP, EST, WSTEP without a stored key), UCM's ACME client or the delegated OCSP responder task renews, a declined renewal, and a certificate superseded by a live one beyond the 30 days with the same subject, DNS and IP SANs from the same CA. For certificates obtained over ACME from another CA (UCM's ACME client or proxy), the replacement is a live one obtained the same way, with the same common name, DNS and IP SANs, that ends later, whichever CA issued it.
 
 `href_hint` carries the object in the query (`request`, `order`, `ca`) and the tab (`tab`) the page reads; `contracts/queue_links.json` lists them. `GET /api/v2/key-recovery/{id}` (`read:key_recovery`) reads one recovery request like the two reads above.
 
@@ -5185,7 +5200,7 @@ GET /api/v2/search?q=example.com&limit=20
 | `q` | string | Search query (required) |
 | `limit` | integer | Max results per category (default: 5) |
 
-Certificates match on their subject, issuer, display name, serial number and comment.
+Certificates match on their subject, alternative names (DNS, IP, email, URI, UPN), issuer, display name, serial number and comment.
 
 **Response:**
 ```json
@@ -5303,6 +5318,8 @@ Content-Type: application/json
   }
 }
 ```
+
+It needs `write:certificates`, as the import does. One import holds at most 1000 private keys and 5000 PEM blocks (413 above). A PKCS#12 whose key derivations add up to more than 4,000,000 iterations is not opened, and its entry says so.
 
 With `"include_pem": true` each `certificate` object of `data.objects` also carries its `pem`, and each `private_key` object its unencrypted PKCS#8 `pem` once the password opened it (a key still sealed has none). Without it no object has a `pem`.
 
@@ -5557,8 +5574,14 @@ Content-Type: application/json
 }
 ```
 
-A CSR (`key_source: "csr"`) whose key was revoked as compromised is refused with `409` before
-any order is opened at the CA.
+With `dns_provider_id`, UCM creates the TXT records, waits for them and carries the order to its certificate
+alone (`auto_polling: true`). Without it, or with a provider of type `manual`, the DNS is manual (`manual_dns:
+true`): the order stays `pending` with the records to create in `order.challenges`, and nothing is submitted to
+the CA until [Verify Challenge](#verify-challenge) is called, however long it takes and across a restart. An order still
+pending after 7 days is removed once it has expired at the CA.
+
+A CSR (`key_source: "csr"`) whose key was [revoked as compromised](#compromised-keys) is refused with `409`
+before any order is opened at the CA.
 
 `key_type` sets the certificate key UCM generates: `RSA-2048`, `RSA-4096`, `EC-P256`,
 `EC-P384`, `EC-BP256`, `EC-BP384`, or `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` when this build
@@ -5577,9 +5600,15 @@ POST /api/v2/acme/client/orders/{order_id}/verify
 Content-Type: application/json
 
 {
-  "domain": "example.com"
+  "domain": "example.com",
+  "force": false
 }
 ```
+
+Both fields are optional; without `domain`, every name of the order is verified. UCM looks for the TXT record (or the
+HTTP-01 file) first: while it is not visible, the answer carries `dns_not_ready` (or `http_not_ready`) with `missing`,
+and nothing is submitted; `force: true` skips that check. On an order with manual DNS, once every name is submitted
+UCM follows the order and finalizes it: read [Get Order Status](#get-order-status) until `issued`.
 
 ### Get Order Status
 ```http
@@ -6196,14 +6225,31 @@ Content-Type: application/json
   "url": "https://hooks.slack.com/...",
   "secret": "webhook-secret",
   "events": ["certificate.issued", "certificate.expiring"],
-  "ca_filter": "<CA refid>",
+  "ca_filter": "6f1c2b7a9d3e4f50",
   "enabled": true,
   "custom_headers": {
     "X-Custom": "value"
   }
 }
 ```
-`name` and `url` are required. `ca_filter` is the refid of one CA, empty or `null` for every CA. `secret` is generated when omitted. Optional `auth_type` is one of `none`, `bearer`, `basic`, `api_key`, `custom`, with `auth_token` and related fields. `payload_template` (text or `null`, 65,536 characters at most) replaces the body: see [Custom payload](#custom-payload).
+`name` and `url` are required. `secret` is generated when omitted. Optional `auth_type` is one of `none`, `bearer`, `basic`, `api_key`, `custom`, with `auth_token` and related fields. `ca_filter` limits the webhook to one CA, named by its `refid` or its `id` (stored and returned as the `refid`); `null`, the default, sends every event, and a value that names no CA answers `400`. See [Events and their CA](#events-and-their-ca). `payload_template` (text or `null`, 65,536 characters at most) replaces the body: see [Custom payload](#custom-payload).
+
+### Events and their CA
+
+A webhook with a `ca_filter` receives the events of that CA only. An event tied to no CA, or to a CA UCM does not know, is not sent to it.
+
+| Event | CA it belongs to |
+|---|---|
+| `certificate.*` | the CA that issued the certificate; none when its issuer is not in UCM |
+| `ca.*` | the CA itself, not its parent |
+| `deployment.failed` | the CA of the certificate or of the CRL |
+| `crl.updated` | the CA of the CRL |
+| `csr.submitted` | none while the request names no CA: a CSR created or uploaded waits for the CA that will sign it |
+| `csr.approved`, `csr.rejected` | the CA the approval request names, protocols included; the CA to revoke for a CA revocation; otherwise the CA of its certificate |
+| `acme_order.renewal_failed`, `acme_order.revocation_failed` | the CA of the order's certificate when that CA is in UCM, which a public CA usually is not |
+| `acme.preflight`, `template.*`, `system.update_*` | none |
+
+Discovery and SSH send no webhook event.
 
 ### Custom payload
 

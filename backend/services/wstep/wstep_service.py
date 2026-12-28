@@ -33,6 +33,7 @@ from utils.datetime_utils import utc_now
 from utils.validity import SECONDS_PER_DAY, stored_validity
 from utils import key_algorithms
 from utils.issuance_defaults import default_issue_key_type
+from services.compromised_keys import COMPROMISED_CSR, key_revoked_as_compromised
 from utils.key_type import validate_enrollment_csr
 from utils.request_names import RequestRejected
 from utils.no_expiry import NoExpiryTemplate
@@ -203,6 +204,8 @@ def _validate_csr(csr, require_pop=True, allow_naked_subject=False):
         requested_extensions(csr)
     except RequestRejected as e:  # an empty SAN, an extension that cannot be read
         return str(e)
+    if key_revoked_as_compromised(csr.public_key()):
+        return COMPROMISED_CSR
     if not allow_naked_subject and _is_naked_csr(csr):
         return 'CSR subject must include a non-empty CN or a SubjectAltName'
 

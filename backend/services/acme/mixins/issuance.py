@@ -391,6 +391,9 @@ class IssuanceMixin:
     def csr_refusal(self, order, csr) -> Optional[str]:
         """Why *csr* cannot be issued on *order*, judged without signing
         (RFC 8555 §7.4 badCSR); None when it may be."""
+        from services.compromised_keys import COMPROMISED_CSR, key_revoked_as_compromised
+        if key_revoked_as_compromised(csr.public_key()):  # badPublicKey is the account key's (§6.7)
+            return COMPROMISED_CSR
         if order.device_identifier is not None:
             return device_orders.csr_refusal(order, csr)
         # Validate CSR matches order identifiers (RFC 4343: DNS names case-insensitive, RFC 8738: IP identifiers)

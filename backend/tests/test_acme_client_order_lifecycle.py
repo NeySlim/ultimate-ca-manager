@@ -14,7 +14,7 @@ from models.acme_models import AcmeClientOrder
 from models.audit_log import AuditLog
 from services import acme_renewal_service as renew_mod
 from services.acme.acme_client_service import ORDER_GONE
-from services.acme.compromised_keys import COMPROMISED_CSR, CompromisedKey
+from services.compromised_keys import COMPROMISED_CSR, CompromisedKey
 from services.acme.order_lease import OrderLease
 from services.cert_service import CertificateService
 from services.webhook_service import WebhookEndpoint
@@ -93,7 +93,7 @@ def test_a_request_with_a_compromised_csr_is_refused_before_any_order(app, auth_
         answer = auth_client.post('/api/v2/acme/client/request', json={
             'domains': [bench.name], 'email': 'x@example.com', 'challenge_type': 'http-01',
             'key_source': 'csr', 'csr_pem': _csr(bench.key, bench.name)})
-    assert answer.status_code == 409 and answer.get_json()['message'] == COMPROMISED_CSR
+    assert answer.status_code == 409 and answer.get_json()['message'].startswith(COMPROMISED_CSR)
     client.create_order.assert_not_called()
 
 

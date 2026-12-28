@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from auth.ca_scope import hide_unreadable_related, scope_of
 from auth.unified import require_auth
 from utils.response import success_response
+from utils.san_search import san_search_terms
 from utils.serial_format import serial_search_forms
 from utils.pagination import parse_request_pagination, parse_request_sort
 from models import Certificate, CA, db
@@ -191,6 +192,7 @@ def list_certificates():
                 Certificate.serial_number.ilike(f'%{safe_search}%', escape='\\'),
                 # A whole serial typed in hex or colon hex, as the UI shows it
                 Certificate.serial_number.in_(serial_search_forms(search)),
+                *san_search_terms(search),
             )
         )
 

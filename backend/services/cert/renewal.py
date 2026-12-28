@@ -76,8 +76,6 @@ _ISSUER_OWNED_EXTENSION_OIDS = frozenset({
 })
 
 REVOKED_REFUSAL = 'Cannot renew a revoked certificate. Issue a new certificate instead.'
-COMPROMISED_REFUSAL = ('The key of this certificate is recorded as compromised: revoke it and issue a '
-                       'new certificate instead')
 PREVIOUS_REFUSAL = 'This is an earlier certificate of a renewed one: renew the current certificate instead'
 
 
@@ -236,9 +234,11 @@ def check_renewable(cert: Certificate, trigger: str = 'manual') -> None:
     if stored is None:
         raise _unreadable(cert.id, False, link=cert.related_certificate_id is not None)
     # Renewing would leave the certificate of a key others hold in service: it is revoked instead
-    from services.acme.compromised_keys import key_revoked_as_compromised
-    if key_revoked_as_compromised(stored.public_key()):
-        raise RenewalError(COMPROMISED_REFUSAL, 409)
+    from services import compromised_keys
+    try:
+        compromised_keys.refuse_compromised_key(stored.public_key(), compromised_keys.COMPROMISED_RENEWAL)
+    except compromised_keys.CompromisedKey as e:
+        raise RenewalError(compromised_keys.told(e), 409, problem_type=compromised_keys.PROBLEM_TYPE) from e
 
     # The template's SAN types bind the renewed names as they bound the issuance
     template_id = getattr(cert, 'template_id', None)

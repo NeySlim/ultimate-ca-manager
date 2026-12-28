@@ -754,12 +754,12 @@ def _issue_approved_certificate(approval):
     # Policy Rules (#335), re-checked at issuance time against every policy in
     # scope (the approving policy included): key type, DNS SAN cap, validity cap.
     from services.policy_service import PolicyViolation
-    from utils.san_parse import auto_san_buckets_from_cn as _implicit_sans
+    from utils.san_parse import auto_san_buckets_from_cn as _implicit_sans, gives_sans
     _requested_dns = list(data.get('san_dns') or [])
     from services.template_service import allowed_implicit_buckets
     _implicit_dns = allowed_implicit_buckets(template, _implicit_sans(
         data.get('cn') or '', data.get('cert_type', 'server'),
-        subject_email=data.get('email'),
+        subject_email=data.get('email'), sans_given=gives_sans(data),
     )).get('san_dns') or []
     _policies = PolicyEvaluationService.applicable_policies(
         data['ca_id'], data.get('template_id'), data.get('cn'), _requested_dns)
@@ -913,10 +913,11 @@ def _issue_approved_certificate(approval):
             san_list.append(build_upn_other_name(upn))
     
     cn = data['cn']
-    from utils.san_parse import auto_san_buckets_from_cn
+    from utils.san_parse import auto_san_buckets_from_cn, gives_sans
 
     implicit = allowed_implicit_buckets(
-        template, auto_san_buckets_from_cn(cn, cert_type, subject_email=data.get('email')))
+        template, auto_san_buckets_from_cn(cn, cert_type, subject_email=data.get('email'),
+                                           sans_given=gives_sans(data)))
     for dns in implicit.get('san_dns') or []:
         if dns not in data.get('san_dns', []):
             san_list.insert(0, x509.DNSName(dns))
@@ -1898,10 +1899,13 @@ def _issued_by_this_vote(user, request_id):
 def issue_error_text(e) -> str:
     """What an approver is told of an issuance that raised *e*."""
     from services.cert.renewal import RenewalError
+    from services import compromised_keys
     from services.cert.unique_subject import SubjectTaken
     from services.policy_service import PolicyViolation
     from services.protocol_approval import GENERIC_ISSUE_ERROR, is_key_material_error
     from utils.custom_extensions import TemplateConfigError
+    if isinstance(e, compromised_keys.CompromisedKey):
+        return compromised_keys.told(e)
     if isinstance(e, SubjectTaken):
         return e.audited[:1].upper() + e.audited[1:]  # the approver may know the serial
     if isinstance(e, PolicyViolation):
@@ -2016,8 +2020,11 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
             from services.cert.renewal import RenewalError
             from services.cert.related_pair import RelatedCertificateRefused
             from services.cert.unique_subject import SubjectTaken
+            from services import compromised_keys
+            from services.compromised_keys import CompromisedKey
             from services.cabf.errors import CabfRefused, PROBLEM_TYPE as CABF_PROBLEM
-            if isinstance(e, (RelatedCertificateRefused, SubjectTaken, UnissuableRequest, CabfRefused)) or (
+            if isinstance(e, (RelatedCertificateRefused, SubjectTaken, UnissuableRequest, CabfRefused,
+                              CompromisedKey)) or (
                     isinstance(e, RenewalError) and e.status < 500):
                 # A refusal the approver is told about, not a failure
                 logger.warning(f"Certificate for approval #{approval.id} refused: {e}")
@@ -2027,6 +2034,8 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
             if isinstance(e, CabfRefused):
                 # Each violation as the direct route's problem names it (#483)
                 issue_refusal = {'type': CABF_PROBLEM, 'details': e.as_details()}
+            elif isinstance(e, CompromisedKey):
+                issue_refusal = {'type': compromised_keys.PROBLEM_TYPE, 'details': compromised_keys.named(e)}
             issue_error = issue_error_text(e)
             of_second = getattr(e, 'of_related', False)
             db.session.rollback()
