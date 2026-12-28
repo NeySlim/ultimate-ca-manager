@@ -5660,6 +5660,9 @@ as compromised, DNS provider disabled) and `422` otherwise, with the reason; bot
 on the order and emit `acme_order.renewal_failed`. `409` also answers while another renewal or
 finalization of the order runs, and that one is not counted.
 
+Where a policy requires approval to revoke the certificate, only an administrator revokes it by renewing the
+order: for anyone else the replaced certificate is kept, whatever `acme.revoke_on_renewal` says.
+
 ### Register ACME Account
 ```http
 POST /api/v2/acme/client/account

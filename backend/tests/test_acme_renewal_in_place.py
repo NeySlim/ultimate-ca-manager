@@ -101,7 +101,8 @@ class Bench:
     def _create_order(self, **_kwargs):
         return True, 'ok', self.child()
 
-    def renew(self, parent_id=None, wait=None, **kwargs):
+    def renew(self, parent_id=None, wait=None, call=None, **kwargs):
+        """A renewal against the fake CA; *call* makes it another way than the service, by its route."""
         dns = MagicMock()
         dns.create_txt_record.return_value = (True, 'ok')
         dns.delete_txt_record.return_value = (True, 'ok')
@@ -110,7 +111,7 @@ class Bench:
                 patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=self.client), \
                 patch('services.acme.acme_client_service.time.sleep', return_value=None), \
                 patch.object(renew_mod, 'wait_for_challenges', side_effect=waited):
-            return renew_mod.renew_certificate(self.parent(parent_id), **kwargs)
+            return call() if call else renew_mod.renew_certificate(self.parent(parent_id), **kwargs)
 
     def parent(self, parent_id=None):
         return db.session.get(AcmeClientOrder, parent_id or self.parent_id)
