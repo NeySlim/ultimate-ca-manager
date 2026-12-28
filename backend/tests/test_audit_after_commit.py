@@ -61,6 +61,7 @@ NOT_A_ROW = {
     'self', 'cls', 'g', 'request', 'response', 'app', 'current_app',
     'session', 'logger', 'os', 'sys', 'json', 'result', 'results',
     'args', 'kwargs', 'e', 'err', 'exc', 'service', 'client', 'provider_cls',
+    'lane',  # the calls to an HSM, in memory (services/hsm/module_lane.py)
 }
 # complete_external_ca commits the certificate or raises before its caller audits
 COMMITS = {'safe_commit', '_safe_commit', 'commit_or_rollback', 'complete_external_ca'}
