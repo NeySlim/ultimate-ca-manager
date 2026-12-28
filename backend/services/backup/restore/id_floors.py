@@ -138,7 +138,7 @@ def ca_template_floor(table, scalar, rows, has_column, types):
 
 # --- 197: certificates --------------------------------------------------------
 CERTIFICATE_REFERENCES = (
-    ('certificates', 'related_certificate_id'), ('acme_orders', 'certificate_id'),
+    ('certificates', 'related_certificate_id'), ('certificates', 'version_of_id'), ('acme_orders', 'certificate_id'),
     ('acme_client_orders', 'certificate_id'), ('acme_client_orders', 'source_certificate_id'),
     ('msca_requests', 'cert_id'), ('msca_requests', 'csr_id'), ('est_signer_certs', 'certificate_id'),
     ('scep_ra_certs', 'certificate_id'), ('discovered_certificates', 'ucm_certificate_id'),

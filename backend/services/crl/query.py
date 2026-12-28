@@ -1,7 +1,7 @@
 import logging
 from typing import List, Optional
-from sqlalchemy import or_
-from models import db, CA, Certificate
+from sqlalchemy import or_, select
+from models import db, CA, Certificate, KeyRecoveryRequest
 from models.crl import CRLMetadata
 from services.cert.serial_resolution import resolve_record_serial
 from utils.cert_issuer import same_key_refids
@@ -192,6 +192,10 @@ class CRLQueryMixin:
             Certificate.revoked == True,  # noqa: E712
             Certificate.valid_to.isnot(None),
             Certificate.valid_to < utc_now(),
+            # What the key of an earlier version, or one being recovered, encrypted is read with it only
+            or_(Certificate.version_of_id.is_(None), Certificate.prv.is_(None), Certificate.prv == ''),
+            Certificate.id.notin_(select(KeyRecoveryRequest.cert_id).where(
+                KeyRecoveryRequest.status.in_(KeyRecoveryRequest.OPEN_STATUSES))),
         ).order_by(Certificate.id).all()]
         deleted = 0
         for cert_id in cert_ids:
