@@ -366,7 +366,7 @@ Each threshold is announced once. An address the mail server refuses is told aga
 
 The same recipients are told, once, when auto-renewal fails for a certificate (unless **Automatic renewal** names its own addresses), when a queued deployment fails its last attempt, and when the renewal of a public certificate has failed five times. These failures also stay in **To handle**, on the Overview, with their cause, until they are settled. So do alerts that reach nobody: no recipient, no mail server, or a refused address.
 
-The old certificate of a renewed one is alerted too while nothing proves it is out of use: see [Renewed Certificates](#renewed-certificates).
+The previous version of a renewed certificate is alerted too while nothing proves it is out of use: see [Renewed Certificates](#renewed-certificates).
 
 The `certificate.expired` webhooks of a pass cover what expired since the previous pass, at most 30 days back: after a longer outage the older expiries are not announced and the log gives their number. A first pass covers the last day.
 
@@ -470,7 +470,7 @@ The web worker stays near 0.25 GB and the gunicorn master near 0.22 GB. Size the
 
 ### Backup Contents
 
-- All certificates and private keys
+- All certificates, and the private keys UCM stores
 - CA hierarchy, cross-certificates, replaced CA certificates and revocation records
 - Users, groups, roles, API keys, client certificates and settings
 - Templates, policies, SSO, HSM, SMTP, notification, deployment, webhook and ACME configuration
@@ -478,6 +478,10 @@ The web worker stays near 0.25 GB and the gunicorn master near 0.22 GB. Size the
 - ACME client orders, with the key of a finalization in progress, approval requests and key recovery requests
 - The HTTPS certificate and key the server presents
 - Settings that name a CA, a certificate or an ACME account carry that row's identity, and are renumbered on restore. One whose row is not on the target is emptied, or left out when the number is in its name (`scep_challenge_<n>`, `ocsp_responder_cert_<n>`, `cert_scts_<n>`), with a warning
+
+**The keys held in an HSM are not in the archive**, only the record of each one: back the module up with its own tools. A restore on another server needs the same module, or its keys restored in another one; until then, their CAs sign neither certificates nor CRLs.
+
+**An archive is kept on the server it protects** (in HA, in the PostgreSQL database), and is lost with it: download the ones you keep to another place.
 
 Secrets travel decrypted inside the encrypted archive and are encrypted again with the target's keys. Histories (audit log, discovery scans and results, SCEP and Microsoft CA request logs) are not in the archives UCM writes, and a restore leaves them as they are. Live state is not carried either: lockout counters, sessions, CRL and OCSP caches, delivery queues.
 
@@ -705,7 +709,8 @@ removed after the commit.
   deleted, the certificates stay revoked and the answer says how many. Certificates of CAs outside the
   mode are deleted as above.
 - **HSM:** as for a single CA, a key held in an HSM is never destroyed: it stays in the HSM, and
-  UCM keeps its record of the key.
+  UCM keeps its record of the key. It can still sign there, and another CA can use it: delete it on
+  the **HSM** page to destroy it.
 - **Audit:** each CA and certificate deleted has its own entry (`ca_deleted`, `cert_deleted`), and
   the whole one more (`ca_tree_deleted`), all under the account that asked.
 
@@ -892,13 +897,13 @@ does not detect it.
 
 A renewal writes the new certificate into the record, which keeps its identifier, its deployments and its links. The certificate and key it held become a **previous version**: a certificate of its own, archived, with its serial, its dates and its key, encrypted as before.
 
-- **It is not revoked by the renewal.** NIST SP 1800-16B 5.1.12 asks to revoke a replaced certificate once the new one is installed and working. **Old certificate**, under **Enrollment** > **Deployment** > **Automatic renewal**, sets what becomes of it, by default **Revoke it once the new one is deployed**. The same choice is offered at each renewal, and the approver of a renewal reads it.
-- **What counts as deployed.** Every enabled deployment of the record sent the new certificate and its reload command succeeded. UCM then waits one hour, so that open connections end and a failure can still be seen, and revokes the old certificate with the reason `superseded`. An HTTP target, or a target without a reload command, proves nothing: the old certificate stays valid until its end.
-- **When it happens.** A scheduled task, **Replaced certificates**, runs every five minutes on one node. A revocation it could not make is tried again at the next pass, and a CRL the CA could not sign is published by the hourly pass once it can.
-- **ACME client.** For certificates obtained from a public CA, **Revoke old certificate after renewal** decides: on, the old certificate is revoked, there and here, once its deployments use the new one, or at once when none can prove it; off, it is kept until its end. A certificate renewed by a Microsoft CA leaves the old one valid.
+- **It is not revoked by the renewal.** NIST SP 1800-16B 5.1.12 asks to revoke a replaced certificate once the new one is installed and working. **Previous version**, under **Enrollment** > **Deployment** > **Automatic renewal**, sets what becomes of it, by default **Revoke it once the new one is deployed**. The same choice is offered at each renewal, and the approver of a renewal reads it.
+- **What counts as deployed.** Every enabled deployment of the record sent the new certificate and its reload command succeeded. UCM then waits one hour, so that open connections end and a failure can still be seen, and revokes the previous version with the reason `superseded`. An HTTP target, or a target without a reload command, proves nothing: the previous version stays valid until its end.
+- **When it happens.** A scheduled task, **Previous versions of certificates**, runs every five minutes on one node. A revocation it could not make is tried again at the next pass, and a CRL the CA could not sign is published by the hourly pass once it can.
+- **ACME client.** For certificates obtained from a public CA, **Revoke old certificate after renewal** decides: on, the previous version is revoked, there and here, once its deployments use the new one, or at once when none can prove it; off, it is kept until its end. A certificate renewed by a Microsoft CA leaves the old one valid.
 - **Device renewals** (EST, SCEP, WSTEP, the ACME server) are unchanged: the device holds its keys.
-- **How long previous versions live.** Until they are deleted by hand. **Auto-delete expired revoked certificates** removes one that is revoked and expired only when UCM does not hold its key: what was encrypted for an old certificate is read with its key only. Deleting the record keeps its previous versions, archived. Backups carry them.
-- **Expiry alerts.** A previous version is alerted as "Previous version of", with the date it was replaced, until every deployment was seen using the new certificate. A certificate archived by a SCEP, EST or WSTEP renewal is not alerted; the old certificate of a client that renewed over ACME still is.
+- **How long previous versions live.** Until they are deleted by hand. **Auto-delete expired revoked certificates** removes one that is revoked and expired only when UCM does not hold its key: what was encrypted for a previous version is read with its key only. Deleting the record keeps its previous versions, archived. Backups carry them.
+- **Expiry alerts.** A previous version is alerted as "Previous version of", with the date it was replaced, until every deployment was seen using the new certificate. A certificate archived by a SCEP, EST or WSTEP renewal is not alerted; the certificate of a client that renewed over ACME still is.
 - **Exposed key.** Do not renew: revoke the certificate with the reason Key Compromise, then issue another one. UCM refuses to renew a certificate whose key is recorded as compromised.
 
 Serials an earlier version of UCM revoked at a renewal stay revoked.
