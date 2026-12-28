@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
 
-from models import AuditLog, Certificate, SCEPRequest
+from models import AuditLog, Certificate, SCEPRequest, db
 from services.scep.scep_service import SCEPService
 from tests.test_scep_renewal_challenge import ORIGINAL, _csr, _enroll, _message
 from tests.test_scep_rfc8894_operations import _client_identity, _load_ca_material
@@ -21,16 +21,16 @@ def _busy(*_args, **_kwargs):
     raise OperationalError('INSERT INTO busy_table', {}, Exception('database is locked'))
 
 
-@pytest.fixture(params=['the issuance', 'the certificate', 'the request', 'the count'])
+@pytest.fixture(params=['the policies', 'the issuance', 'the certificate', 'the request', 'the count'])
 def busy(request, monkeypatch):
     """Arms a database that answers "locked" at this step of the next issuance."""
     def arm():
         if request.param == 'the issuance':
             monkeypatch.setattr(ct_client, 'apply_ct_policy', _busy)
-        elif request.param in ('the certificate', 'the request'):
+        elif request.param in ('the policies', 'the certificate', 'the request'):
             model = Certificate if request.param == 'the certificate' else SCEPRequest
             # The request is written a first time for the policies, undone, then with its certificate
-            taken = [None] if model is SCEPRequest else []
+            taken = [None] if request.param == 'the request' else []
 
             def insert(*_args):
                 if taken:
@@ -48,6 +48,7 @@ def _refused(app, ca, request, intune=None):
         last = AuditLog.query.order_by(AuditLog.id.desc()).first()
         answer = SCEPService(ca['refid'], challenge_password=ORIGINAL, auto_approve=True,
                              intune_client=intune).process_pkcs_req(request, '127.0.0.1')[0]
+        db.session.rollback()  # as the end of the request does
         told = [e.details for e in AuditLog.query.filter(AuditLog.id > (last.id if last else 0), AuditLog.username == 'scep')]
     assert _status(answer) == '2'
     for said in (answer, *(line.encode() for line in told)):
@@ -68,7 +69,7 @@ def test_intune_hears_of_no_failure(app, create_ca, busy):
         assert Certificate.query.filter_by(caref=ca['refid']).count() == 0
 
 
-def test_the_audit_of_a_renewal_says_it_without_sql(app, create_ca, busy):
+def test_the_audit_of_a_renewal_says_it_without_sql(app, create_ca, busy, request):
     ca = create_ca(cn=f'Busy renewal {uuid.uuid4().hex[:6]}')
     old, new = _rsa(), _rsa()
     with app.app_context():
@@ -76,4 +77,6 @@ def test_the_audit_of_a_renewal_says_it_without_sql(app, create_ca, busy):
         issued = _enroll(row, ca_cert, old, 'busy.renewed.test')
     busy()
     told = _refused(app, ca, _message(ca_cert, issued, old, 17, _csr(new, 'busy.renewed.test')))
+    if 'the policies' in request.node.name:  # nothing was judged yet: no refusal to tell
+        return
     assert len(told) == 1 and 'the database did not record the certificate' in told[0]
