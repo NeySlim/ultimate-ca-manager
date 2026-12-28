@@ -126,6 +126,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - API: `old_certificate` and `old_certificate_days` on renewals, `GET /api/v2/certificates/{id}/versions`, `DELETE /api/v2/certificates/{id}/planned-revocation` and `revoke_previous` on a revocation, whose answer gives `previous_revoked`, `previous_not_revoked` and `same_key_certificates`.
 - API: `GET /api/v2/cas/{id}/key-certificates`, `POST /api/v2/cas/{id}/key-certificates/revoke`, `GET /api/v2/cas/{id}/crl/missing`, and `certificates` on the revocation of a CA. Certificate, CA and CRL answers say whether a revocation is published (`revocation_publication`, `unlisted_revocations`, `signing_block`).
 - API: `POST /api/v2/hsm/providers/{id}/retry`, `certificate_names` in the EST settings, `ca_alert_days` in `/api/v2/system/alerts/expiry`, and the cause of a failure on the rows of the overview queue.
+### Changed
+- Lock screen: now refers to WebAuthn credentials as security keys consistently (#529)
 
 ## [3.13] - 2026-12-27
 
