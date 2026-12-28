@@ -470,6 +470,27 @@ def enrolments_for_certificate(certificate) -> list:
             if getattr(certificate_row_for(row), 'id', None) == certificate.id]
 
 
+def account_refusal(cert: x509.Certificate) -> Optional[str]:
+    """Why the account ``cert`` signs in to may not act, for a protocol that takes it as proof: the
+    account or the enrolment is disabled. None too for a certificate no account enrolled."""
+    from models import User, db
+    der = cert.public_bytes(serialization.Encoding.DER)
+    for row in enrolments_of(cert.serial_number, cert.issuer):
+        enrolled = _load(row.cert_pem)
+        stored = normalized_fingerprint(row.cert_fingerprint)
+        if enrolled is not None:
+            if enrolled.public_bytes(serialization.Encoding.DER) != der:
+                continue
+        elif stored is not None and _fingerprint(der, stored[0]) != stored[1]:
+            continue
+        user = db.session.get(User, row.user_id)
+        if user is None or not user.active:
+            return 'The account of this client certificate is disabled'
+        if not row.enabled:
+            return 'This client certificate is disabled'
+    return None
+
+
 def enrolment_revoked(auth_cert) -> bool:
     """Whether the certificate an enrolment names is revoked here: by its row, or by its CA's
     record of its serial when the row is gone."""

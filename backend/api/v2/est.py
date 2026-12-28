@@ -12,7 +12,8 @@ from utils.cert_status import holds_certificate
 from utils.db_transaction import safe_commit
 from models import db, SystemConfig, CA, AuditLog, Certificate
 from services.audit_service import AuditService
-from services.protocol_activity import protocol_activity
+from services.est_presented import ANY, CERTIFICATE_NAMES_KEY, OWN, certificate_names_policy
+from services.protocol_activity import EST_REFUSALS, protocol_activity
 import json
 import logging
 import re
@@ -77,6 +78,7 @@ def get_est_config():
         'csrattrs_legacy_encoding': get_config('est_csrattrs_legacy_encoding', 'false') == 'true',
         'allow_empty_username': get_config('est_allow_empty_username', 'false') == 'true',
         'ignore_challenge_password': get_config('est_ignore_challenge_password', 'false') == 'true',
+        'certificate_names': certificate_names_policy(),
         'labels': labels,
     })
 
@@ -117,9 +119,13 @@ def update_est_config():
     for field in ('csrattrs_legacy_encoding', 'allow_empty_username', 'ignore_challenge_password'):
         if field in data and not isinstance(data[field], bool):
             return error_response(f'{field} must be a boolean', 400)
+    if 'certificate_names' in data and data['certificate_names'] not in (OWN, ANY):
+        return error_response(f"certificate_names must be '{OWN}' or '{ANY}'", 400,
+                              details={'field': 'certificate_names'})
     refused = _basic_auth_refusal(data)
     if refused:
         return refused
+    names_before = certificate_names_policy()
 
     if 'enabled' in data:
         set_config('est_enabled', 'true' if data['enabled'] else 'false')
@@ -180,6 +186,9 @@ def update_est_config():
         if field in data:
             set_config(f'est_{field}', 'true' if data[field] else 'false')
 
+    if 'certificate_names' in data:
+        set_config(CERTIFICATE_NAMES_KEY, data['certificate_names'])
+
     if 'labels' in data:
         # RFC 7030 §3.2.2 CA labels. Accepts {label: ca_refid} or the enriched
         # {label: {ca_refid: ...}} shape the GET returns, so a client can round
@@ -228,11 +237,14 @@ def update_est_config():
     if not ok:
         return _err
 
+    names_after = certificate_names_policy()
     AuditService.log_action(
         action='est_config_update',
         resource_type='est',
         resource_name='EST Configuration',
-        details='Updated EST configuration',
+        details='Updated EST configuration' + (
+            f": names a certificate may request, '{names_before}' to '{names_after}'"
+            if names_after != names_before else ''),
         success=True
     )
 
@@ -244,7 +256,7 @@ def update_est_config():
 def get_est_stats():
     """Certificates issued over EST, refusals recorded, and the last of each"""
     issued = Certificate.query.filter(Certificate.source == 'est', holds_certificate()).count()
-    refused = AuditLog.query.filter_by(action='est_serverkeygen_denied', success=False).count()
+    refused = AuditLog.query.filter(AuditLog.action.in_(EST_REFUSALS), AuditLog.success.is_(False)).count()
     return success_response(data={
         'total': issued + refused,
         'successful': issued,

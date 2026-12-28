@@ -421,6 +421,23 @@ def _filter_csr_ekus(eku_oids, cert_type, allow_sensitive_ekus, renewal_of=None)
     return kept, dropped
 
 
+def request_ekus(asked, cert_type, renewal_of=None) -> list:
+    """The EKUs a protocol request gets under *cert_type*: those *asked* once capped, else (None)
+    the type's profile and what *renewal_of* carries."""
+    from utils.eku_validation import merge_eku_lists
+    if asked is not None:
+        return _filter_csr_ekus(asked, cert_type, False, renewal_of=renewal_of)[0]
+    return merge_eku_lists(_default_ekus_for_cert_type(cert_type), [
+        oid for oid in _prior_ekus(renewal_of)
+        if oid not in _LEAF_FORBIDDEN_EKU_OIDS and oid not in (_ANY_EKU_OID, _SMARTCARD_LOGON_OID)])
+
+
+def grantable_ekus(held, cert_type) -> list:
+    """Those of *held* a protocol request of *cert_type* may get."""
+    return [oid for oid in held if oid in _CERT_TYPE_ALLOWED_EKUS[cert_type]
+            and oid not in _LEAF_FORBIDDEN_EKU_OIDS]
+
+
 def _capped_basic_constraints(csr_constraints, ca_cert):
     """Clamp a sub-CA's pathLenConstraint to what the parent CA permits.
 
@@ -1198,7 +1215,6 @@ class CSROperationsMixin:
                 )
                 builder = add_ocsp_nocheck_if_responder(builder, merged)
         elif not csr_has_eku:
-            base_eku = _default_ekus_for_cert_type(cert_type)
             # Renewal at par applies to a CSR that requests nothing as well:
             # the type's default profile is not necessarily what the
             # certificate being renewed carries (an EST device_cert enrolment
@@ -1211,14 +1227,7 @@ class CSROperationsMixin:
             # through _filter_csr_ekus: an all-blocked prior set on an
             # unprofiled type would hit its empty-kept fallback and raise,
             # turning a renewal into a hard failure.
-            prior_kept = [
-                oid for oid in _prior_ekus(renewal_of)
-                if oid not in _LEAF_FORBIDDEN_EKU_OIDS
-                and oid not in (_ANY_EKU_OID, _SMARTCARD_LOGON_OID)
-            ]
-            if prior_kept:
-                base_eku = merge_eku_lists(base_eku, prior_kept)
-            merged = merge_eku_lists(base_eku, extra_oids)
+            merged = merge_eku_lists(request_ekus(None, cert_type, renewal_of), extra_oids)
             if merged:
                 builder = builder.add_extension(
                     x509.ExtendedKeyUsage(merged),

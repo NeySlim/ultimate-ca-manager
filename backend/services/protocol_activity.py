@@ -10,6 +10,10 @@ from utils.cert_status import holds_certificate
 from utils.datetime_utils import utc_isoformat
 
 
+# The refusals EST records: a server key generation, then what a client certificate may not obtain
+EST_REFUSALS = ('est_serverkeygen_denied', 'est_enroll_denied')
+
+
 def _last(column, *where):
     return db.session.execute(select(func.max(column)).where(*where)).scalar()
 
@@ -32,7 +36,7 @@ def _scep():
 
 def _est():
     issued = _last(Certificate.created_at, Certificate.source == 'est', holds_certificate())
-    _, refused = _audited(AuditLog.action.startswith('est_serverkeygen', autoescape=True))
+    _, refused = _audited(AuditLog.action.in_(EST_REFUSALS))
     return max((at for at in (issued, refused) if at), default=None), refused
 
 

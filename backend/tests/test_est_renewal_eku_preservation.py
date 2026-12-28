@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID, NameOID
 
 from services.trust_store.trust_store_service import TrustStoreService
-from tests.test_est_rfc7030 import est_config  # noqa: F401  # the EST service under test
+from tests.test_est_rfc7030 import any_names, est_config  # noqa: F401  # the EST service under test
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -338,7 +338,7 @@ def _scep_keeps(app, ca_id, eku):
     return eku in (_issued_ekus(cert) or set())
 
 
-def test_an_est_renewal_keeps_exactly_the_ekus_scep_keeps(app, client, est_config):
+def test_an_est_renewal_keeps_exactly_the_ekus_scep_keeps(app, client, est_config, any_names):
     """device_cert's ceiling is "the same reviewed allow-list SCEP applies": per EKU, a real EST
     re-enrolment and a SCEP issuance (which builds its certificate apart) keep or drop it alike."""
     est = {eku.dotted_string for eku in _CANDIDATE_EKUS if _est_renewal_keeps(client, eku)}

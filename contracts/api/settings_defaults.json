@@ -137,6 +137,7 @@
       "ca_id": null,
       "ca_name": null,
       "ca_refid": "",
+      "certificate_names": "own",
       "csrattrs_legacy_encoding": false,
       "enabled": false,
       "ignore_challenge_password": false,
