@@ -283,6 +283,8 @@ class DeployDelivery(db.Model):
 
     created_at = db.Column(db.DateTime, default=utc_now)
     delivered_at = db.Column(db.DateTime)
+    # When it was given up; NULL on a failure too old at upgrade step 219 to be the last word
+    failed_at = db.Column(db.DateTime)
 
     def get_detail(self):
         try:
@@ -305,4 +307,5 @@ class DeployDelivery(db.Model):
             'triggered_by': self.triggered_by,
             'created_at': utc_isoformat(self.created_at),
             'delivered_at': utc_isoformat(self.delivered_at),
+            'failed_at': utc_isoformat(self.failed_at),
         }

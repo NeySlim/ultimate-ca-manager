@@ -223,3 +223,78 @@ class TestTheTaskIsRegistered:
         source = open(app_module.__file__).read()
         assert 'delivery_retention' in source
         assert 'name="delivery_retention"' in source
+
+
+class TestRowsStillInUse:
+    """A finished row that still answers a question is not  history."""
+
+    REMOVED = 900000  # the id of a deployment that is no longer there
+
+    @pytest.fixture()
+    def binding(self, app):
+        from models import Certificate, DeployBinding, DeployDelivery, DeployTarget
+        with app.app_context():
+            target = DeployTarget(name='retention-target', host='h', username='u', private_key='k')
+            cert = Certificate(refid='retention-binding', descr='retention', crt='x')
+            db.session.add_all([target, cert])
+            db.session.flush()
+            row = DeployBinding(target_id=target.id, certificate_id=cert.id)
+            db.session.add(row)
+            db.session.commit()
+            ids = row.id, target.id, cert.id
+        yield ids[0]
+        with app.app_context():
+            DeployDelivery.query.filter(DeployDelivery.binding_id.in_((ids[0], ids[0] + self.REMOVED))).delete()
+            for model, row_id in zip((DeployBinding, DeployTarget, Certificate), ids):
+                model.query.filter_by(id=row_id).delete()
+            db.session.commit()
+
+    def _push(self, binding_id, status, age_days):
+        from models import DeployDelivery
+        row = DeployDelivery(binding_id=binding_id, binding_type='certificate', event_type='manual', status=status,
+                             created_at=utc_now() - timedelta(days=age_days))
+        db.session.add(row)
+        db.session.commit()
+        return row.id
+
+    def _left(self, binding_id):
+        from models import DeployDelivery
+        return [i for (i,) in db.session.query(DeployDelivery.id).filter_by(binding_id=binding_id)
+                .order_by(DeployDelivery.id)]
+
+    def test_the_last_delivery_of_a_deployment_stays(self, app, binding):
+        with app.app_context():
+            self._push(binding, 'failed', 300)
+            last = self._push(binding, 'failed', 200)
+            gone = self._push(binding + self.REMOVED, 'failed', 200)  # its deployment was removed
+            purge_delivery_history()
+            assert self._left(binding) == [last]
+            assert gone not in self._left(binding + self.REMOVED)
+
+    def test_a_success_stays_while_it_is_the_last_word(self, app, binding):
+        """Purged before the older failure, it would leave the deployment reading as failed."""
+        with app.app_context():
+            self._push(binding, 'failed', 61)
+            done = self._push(binding, 'delivered', 60)
+            purge_delivery_history()
+            assert done in self._left(binding)
+
+    @pytest.mark.parametrize('ends_in,since,kept', [(300, 400, True), (-1, 400, False), (300, 20, False)])
+    def test_a_threshold_told_is_remembered_for_the_running_validity_period(self, app, ends_in, since, kept):
+        from models import CA
+        from models.email_notification import NotificationLog
+        with app.app_context():
+            ca = CA(refid=f'retention-{ends_in}-{since}', descr='retention', crt='x',
+                    valid_from=utc_now() - timedelta(days=since), valid_to=utc_now() + timedelta(days=ends_in))
+            row = NotificationLog(type='ca_expiring', recipient='a@example.test', status='sent', resource_type='ca',
+                                  resource_id=ca.refid, threshold_days=365, sent_at=utc_now() - timedelta(days=60))
+            db.session.add_all([ca, row])
+            db.session.commit()
+            row_id = row.id
+            try:
+                purge_delivery_history()
+                assert (db.session.get(NotificationLog, row_id) is not None) is kept
+            finally:
+                NotificationLog.query.filter_by(id=row_id).delete()
+                CA.query.filter_by(refid=f'retention-{ends_in}-{since}').delete()
+                db.session.commit()
