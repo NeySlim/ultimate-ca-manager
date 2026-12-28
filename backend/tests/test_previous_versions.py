@@ -199,7 +199,7 @@ def test_without_deployment_the_old_certificate_stays_valid(app, ca, leaf, monke
         assert RevokedSerial.query.filter_by(serial_number=old).count() == 0
 
 
-@pytest.mark.parametrize('how', [{'reload_command': None}, {'kind': 'http', 'reload_command': None}])
+@pytest.mark.parametrize('how', [{'reload_command': None}, {'kind': 'http', 'reload_command': 'true'}])
 def test_a_deployment_that_reloads_nothing_proves_nothing(app, leaf, deploy, how):  # noqa: F811
     cid = leaf()
     deploy(cid)
@@ -236,6 +236,35 @@ def test_revoked_once_every_deployment_reloaded_the_new_one(app, ca, leaf, deplo
         assert (record.revoke_reason, record.certificate_id) == ('superseded', version['id'])
         assert AuditLog.query.filter_by(action='cert_revoked', resource_id=str(version['id'])).count() == 1
     assert _state(app, cid)['revoked'] is False
+
+
+def test_a_delivery_of_the_old_certificate_ending_last_proves_nothing(app, leaf, deploy, fake_ssh):  # noqa: F811
+    cid = leaf()
+    binding = deploy(cid)
+    _push(app, cid)
+    _renew(app, cid)
+    with app.app_context():
+        # Read before the renewal, pushed after the one it queued
+        before = DeployDelivery.query.filter_by(binding_id=binding, status='delivered').one()
+        db.session.add(DeployDelivery(binding_id=binding, event_type='manual', status='delivered', attempts=1,
+                                      detail=before.detail))
+        db.session.commit()
+    assert _pass(app)['confirmed'] == 0
+    _push(app, cid)
+    assert _pass(app)['confirmed'] == 1
+
+
+def test_a_delivery_made_before_the_reload_command_proves_nothing(app, leaf, deploy, fake_ssh):  # noqa: F811
+    cid = leaf()
+    binding = deploy(cid)
+    _renew(app, cid)
+    for command in (None, 'systemctl reload web'):
+        with app.app_context():
+            db.session.get(DeployBinding, binding).reload_command = command
+            db.session.commit()
+        if command is None:
+            _push(app, cid)
+    assert _pass(app)['confirmed'] == 0
 
 
 def test_one_deployment_left_behind_holds_the_revocation(app, leaf, deploy, fake_ssh, monkeypatch):  # noqa: F811
