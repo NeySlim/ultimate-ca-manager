@@ -184,3 +184,12 @@ def test_a_description_with_a_control_character_is_refused(app, auth_client, bad
         {'descr': bad, 'private_key': 'not parsed before the description', 'ca_type': 'user'}),
         content_type='application/json')
     assert imp.status_code == 400 and b'control' in imp.data
+
+
+@pytest.mark.parametrize('ca_type', ['user', 'host'])
+def test_the_windows_script_reads_sshd_through_files(ca_type):
+    """sshd.exe that refuses its configuration never ends when PowerShell pipes its errors (seen on
+    Windows 11, PowerShell 5.1): no call may merge or pipe them. Played on Windows by hand only."""
+    script = _generate_setup_script(SimpleNamespace(descr='CA', id=7), PUB, ca_type, '', 'windows')
+    assert '& $SshdExe' not in script and '2>&1' not in script
+    assert '-RedirectStandardError $err' in script and 'WaitForExit(30000)' in script
