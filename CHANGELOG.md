@@ -69,8 +69,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Approvals: the review step of the issue form no longer tells an administrator that an approval will be asked.
 - Approvals: the list reads each policy, account and template once, instead of once per request, and a duration stored as no number no longer makes its answer invalid JSON.
 - EST, SCEP and Windows enrollment: a renewal tells apart two alternative names of type otherName that hold the same value under different types.
+- SCEP: a device that sends its request again while the certificate is being signed receives that certificate instead of a failure.
 - EST: a request held for approval is checked again when it is approved, and closed when its client certificate can no longer be used.
-- HSM: a slow module no longer stops the whole of UCM. Each call has a time limit, requests wait their turn without holding a database connection, and pages, sign-in and the CAs with a software key go on meanwhile.
+- HSM: a slow module no longer stops the whole of UCM. Each call has a time limit, requests wait their turn, most of them without holding a database connection (an approval, and a renewal on PostgreSQL, keep theirs), and pages, sign-in and the CAs with a software key go on meanwhile.
 - HSM: a failure gives its cause (refused PIN, no answer in time, unreachable module, missing key, wrong key) instead of a generic error, and the page shows the new state of a provider after a failed test or sync.
 - HSM: editing a provider created by the API without `tls_skip_verify`, `mount_path`, `location` or `use_managed_identity` asked for its secret again though nothing had changed. A default value sent or left out is now the same.
 - HSM: on a phone, a long error of a provider widened its panel and cut the text on the right.
