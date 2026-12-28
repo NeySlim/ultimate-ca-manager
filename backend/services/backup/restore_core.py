@@ -1439,6 +1439,7 @@ class RestoreCoreMixin:
         """
         plan = plan if plan is not None else RestorePlan.build(backup_data)
 
+        from utils.serial_format import canonical_serial
         written = []
         kept_revocations = self.__dict__.setdefault('_kept_revocations', [])
         archived_refids = {row.get('refid') for row in backup_data.get('certificates', [])}
@@ -1461,7 +1462,12 @@ class RestoreCoreMixin:
 
             # The certificate the archive writes: the record's here, or an earlier one of it
             held = cert and (_give_back_serial(cert, cert_data, archived_refids) or cert)
-            here_state = None if cert is None else SimpleNamespace(
+            # A revocation belongs to its serial: one made on another certificate of the record says nothing here
+            archived_serial = canonical_serial(cert_data.get('serial_number'))
+            if held is not None and archived_serial and held.serial_number \
+                    and canonical_serial(held.serial_number) != archived_serial:
+                held = None
+            here_state = None if held is None else SimpleNamespace(
                 revoked=held.revoked, revoked_at=held.revoked_at,
                 revoke_reason=held.revoke_reason, invalidity_at=held.invalidity_at)
             if cert is None:

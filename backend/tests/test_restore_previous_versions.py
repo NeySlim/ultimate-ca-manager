@@ -111,3 +111,25 @@ def test_the_link_follows_a_record_restored_under_another_id(target):  # noqa: F
     record = Certificate.query.filter_by(refid='version-moved').one()
     assert record.id != taken
     assert Certificate.query.filter_by(refid=version_ref).one().version_of_id == record.id
+
+
+def test_a_replacement_does_not_give_the_old_certificate_the_revocation_of_the_new_one(target):  # noqa: F811
+    """A final revocation belongs to its serial: the certificate the archive brings back was never revoked."""
+    _user('version-other-admin')
+    issuer = _authority_row('version-other-ca')
+    row = _certificate_row('version-other', issuer)
+    db.session.commit()
+    serial = row.serial_number
+    blob = _snapshot()
+    _renewed(row, issuer)
+    revoked = row.serial_number
+    _record(row, 'keyCompromise')
+    row.revoked, row.revoke_reason, row.revoked_at = True, 'keyCompromise', datetime(2026, 3, 4, 5, 6, 7)
+    db.session.commit()
+
+    _restore(blob, mode='replace')
+
+    db.session.expire_all()
+    [only] = Certificate.query.filter(Certificate.caref == 'version-other-ca').all()
+    assert (only.serial_number, only.revoked, only.revoke_reason) == (serial, False, None)
+    assert RevokedSerial.query.filter_by(serial_number=revoked).one().revoke_reason == 'keyCompromise'
