@@ -42,6 +42,7 @@ bp = Blueprint('policies_pro', __name__)
 
 
 from services import approval_terms
+from services.ca import ca_approval
 from utils import signature_watch
 from utils.pending_decision import lock_pending
 from utils.signing_ca import chain_refusal
@@ -196,9 +197,11 @@ def _approval_target_gone(approval):
     if protocol_approval.is_protocol_request(approval):
         return protocol_approval.target_gone(approval)
     if approval.request_type not in ('certificate', 'csr', 'renewal', 'revocation', 'ca_revocation',
-                                     'cross_revocation'):
+                                     'cross_revocation', *ca_approval.REQUEST_TYPES):
         return None
     data = PolicyEvaluationService.get_request_data(approval) or {}
+    if approval.request_type in ca_approval.REQUEST_TYPES:
+        return ca_approval.target_gone(approval.request_type, data)
     if approval.request_type == 'certificate':
         names_ca = data.get('ca_id') is not None or data.get('ca_refid')
         return 'The signing CA no longer exists' if names_ca and _ca_for_request(data) is None else None
@@ -239,14 +242,23 @@ def _approval_target_gone(approval):
 # write:certificates on the request's CA, a scope taken back meanwhile (Q8, #464)
 _DONE_FOR_REQUESTER = ('certificate', 'csr', 'renewal', 'revocation')
 REQUESTER_OUT_OF_SCOPE = 'The requester no longer holds write:certificates on this CA'
+REQUESTER_MANAGES_NO_CA = 'The requester no longer holds write:cas'
 
 
 def _requester_out_of_scope(approval):
     """REQUESTER_OUT_OF_SCOPE when the requester lost the right to the operation on its CA, else None."""
-    if approval.request_type not in _DONE_FOR_REQUESTER or approval.requester is None:
+    if approval.request_type not in (*_DONE_FOR_REQUESTER, *ca_approval.REQUEST_TYPES) or approval.requester is None:
         return None
     from services.policy_service import PolicyEvaluationService
     data = PolicyEvaluationService.get_request_data(approval) or {}
+    makes_a_ca = approval.request_type in ca_approval.REQUEST_TYPES
+    if makes_a_ca or (approval.request_type == 'csr' and data.get('cert_type') == 'intermediate_ca'):
+        from auth.permissions import get_access
+        from auth.unified import has_permission
+        if not has_permission('write:cas', get_access(approval.requester).global_perms):
+            return REQUESTER_MANAGES_NO_CA
+        if makes_a_ca:
+            return None
     if data.get('auth_certificate_id'):
         return None  # asked from the user certificates page, under write:user_certificates
     from auth.permissions import get_access
@@ -597,6 +609,8 @@ def _issue_approved_certificate(approval):
         return _issue_approved_renewal(approval, data)
     if approval.request_type == 'revocation':
         return _revoke_approved_certificate(approval, data)
+    if approval.request_type in ca_approval.REQUEST_TYPES:
+        return ca_approval.issue_approved(approval.request_type, data, _requester_name(approval, data))
     if approval.request_type == 'ca_revocation':
         return _revoke_approved_ca(approval, data)
     if approval.request_type == 'cross_revocation':

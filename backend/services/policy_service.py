@@ -29,7 +29,8 @@ APPROVAL_REQUEST_LIFETIME = timedelta(days=7)
 
 
 _REQUEST_LABELS = {'renewal': 'Renewal', 'revocation': 'Revocation',
-                   'ca_revocation': 'CA revocation', 'cross_revocation': 'Cross-certificate revocation'}
+                   'ca_revocation': 'CA revocation', 'cross_revocation': 'Cross-certificate revocation',
+                   'ca_creation': 'CA creation', 'cross_signing': 'Cross-signing'}
 
 
 class PolicyViolation(ValueError):

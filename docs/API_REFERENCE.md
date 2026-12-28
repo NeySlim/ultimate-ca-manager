@@ -697,6 +697,11 @@ CA above it), during the signature stores nothing and `POST /api/v2/csrs/{csr_id
 SCEP approval answer `409` with the reason. A CA above it that is offline refuses nothing. A CSR deleted
 during its signature answers `409` too.
 
+An intermediate CA is an issuance of its parent: when an approval policy holds the parent's issuances, nothing is
+created and the answer is `200` with `approval_required: true`, `approval_id` and `request_type` `ca_creation` (see
+[Certificate Policies & Approvals](#certificate-policies--approvals)). `approval_comment` goes with the request. A root
+signs itself and is never held; an administrator is not held either.
+
 `keyAlgo` is `RSA` (`keySize` 2048, 3072 or 4096), `ECDSA` or `EC` (`keySize` a curve:
 `prime256v1`, `secp384r1`, `secp521r1`, or a Brainpool curve), `EdDSA` (`keySize` `Ed25519` or
 `Ed448`) or `ML-DSA` (`keySize` 44, 65 or 87, required). A full label such as `RSA-3072`, `EC-P384`,
@@ -1161,7 +1166,8 @@ CA held in UCM with this one and stores the result on the subject CA.
 ```
 `validity_days` (default 1825, ending before 9999-12-31T23:59:59Z) and `path_length` are optional. An issuer in CA/Browser Forum mode
 refuses a subject outside it (`400`, `cabf.cross_subject_not_in_mode`); the refusal names the subject in
-`params.ca`.
+`params.ca`. When an approval policy holds the issuer's issuances, nothing is signed and the answer is `200` with
+`approval_required: true`, `approval_id` and `request_type` `cross_signing`; `approval_comment` goes with the request.
 
 **Findings and repairs** for records damaged before cross-certificates were modelled. Nothing runs by itself:
 ```http
@@ -1633,7 +1639,8 @@ tells that CA); any other certificate of a CA held without its key, or linked to
 without revocation: no revocation would reach a relying party. A revoked certificate carrying
 noRevAvail under a CA UCM signs for is refused with `409` until it expires: no CRL lists it and no
 record survives its row, so the OCSP responder answers revoked from that row.
-`POST /api/v2/certificates/bulk/delete` applies the same rule per id.
+`POST /api/v2/certificates/bulk/delete` applies the same rule per id. The approval requests about the certificate stay:
+they answer `deleted_certificate` (`serial_number`, `name`) in place of `certificate_id`.
 
 ### Certificate Statistics
 ```http
@@ -3198,6 +3205,10 @@ john.doe,john@example.com,John Doe,operator,SecurePass123!
 DELETE /api/v2/users/{user_id}
 ```
 
+The approval requests the account made and the votes it gave stay, under the name it had. Its requests still open are
+cancelled with that reason, and its approvals on the open requests of others no longer count. The number of an account
+is never given to another one.
+
 ### More User Operations
 ```http
 POST /api/v2/users/{user_id}/toggle-active
@@ -3219,7 +3230,7 @@ POST /api/v2/users/password-strength
 - `POST sso-identities/{identity_id}/reset` clears the stable identity of that attachment (the IdP changed it): the next sign-in through the provider with the account's username or verified e-mail binds the new one. An attachment not bound yet is left as it is (`200`, nothing closed). For a provider with accepted tenants, the binding sign-in must come from the expected tenant: by default the tenant of the cleared `<tid>/<sub>` while the provider still accepts it, else none; `{"expected_tenant": "<tid>"}` sets another accepted one (`400` otherwise) and `null` none, also on an attachment not bound yet. Audit action `user_sso_reset`.
 - `DELETE sso-identities/{identity_id}` detaches that provider; the account's other providers keep opening it. When the last one goes the account becomes local, and one without password must set one (`force_password_change`); `409` while a local account already uses its e-mail (e-mail is unique among local accounts). Audit action `user_sso_detach`; `404` for an attachment of another account.
 - Attaching, resetting and detaching close the account's sessions (the caller's own session stays) and give their count in `meta.other_sessions_closed` (`null` when the session store cannot count them); API keys, security keys and mTLS certificates are kept. They need `write:users`, a permission reserved to the administrator role (`403` otherwise), and an API key cannot use them on its owner's account.
-- `bulk/delete` needs `delete:users` and an admin caller, and takes `{"ids": [...]}` (a non-empty list of at most 100). Each user is deleted with the mTLS certificates it enrolled. The result lists `success` ids, `failed` entries (`{id, error}`: own account, last active admin, pending approval requests, not found) and `unrevoked` certificates left valid.
+- `bulk/delete` needs `delete:users` and an admin caller, and takes `{"ids": [...]}` (a non-empty list of at most 100). Each user is deleted with the mTLS certificates it enrolled. The result lists `success` ids, `failed` entries (`{id, error}`: own account, last active admin, not found) and `unrevoked` certificates left valid.
 - `password-policy` and `password-strength` are public: the first returns the password requirements, the second takes `{"password": "..."}` and returns its strength.
 
 ### User mTLS Certificates (admin)
@@ -3289,7 +3300,7 @@ The permissions of every source are united: a permission granted on every CA by 
 - **Importing** a certificate whose issuer is not a CA of the caller's `write:certificates` scope, a CA UCM does not hold included, answers `400` `The certificate was not issued by a CA in your scope`.
 - **Hybrid pairs (RFC 9763)**: revoking a member with its partner, lifting their hold together, renewing a member and the `hybrid-bundle` export need the scope on both members, else `403` `The related certificate is outside your scope`.
 - **Pending CSRs** have no CA: a holder of `read:csrs` on some CAs lists the pending requests it created (`created_by`) and the signed requests of its CAs.
-- **Approvals**: a request is in a scope by its `ca_id`; one with no `ca_id` is for holders on every CA, and so is every `ca_revocation` and `cross_revocation` request. An approve vote on a certificate, CSR, renewal or revocation request whose requester no longer holds `write:certificates` on its CA closes it as rejected, with the comment `The requester no longer holds write:certificates on this CA`.
+- **Approvals**: a request is in a scope by its `ca_id`; one with no `ca_id` is for holders on every CA, and so is every `ca_revocation` and `cross_revocation` request. A `ca_creation` or `cross_signing` request is in the scope of the CA that signs, and its requester must still hold `write:cas` when it is approved. An approve vote on a certificate, CSR, renewal or revocation request whose requester no longer holds `write:certificates` on its CA closes it as rejected, with the comment `The requester no longer holds write:certificates on this CA`.
 - **Certificates without a CA of UCM** (unknown issuer, Microsoft CA, ACME client toward an outside CA, orphan) are for holders on every CA only.
 - **WebSocket**: `read:certificates` held on some CAs opens a socket, which receives the certificate and CA events of the CAs its `read:certificates` and `read:cas` scopes cover.
 
@@ -5086,6 +5097,8 @@ Content-Type: application/json
 DELETE /api/v2/groups/{group_id}
 ```
 
+`409` while the group approves the requests of a policy; `details.policies` names these policies.
+
 ### List Group Members
 ```http
 GET /api/v2/groups/{group_id}/members
@@ -6153,6 +6166,8 @@ With `notify_on_violation`, a refusal by the policy's rules or a request held fo
 
 When a policy requires approval, `POST /certificates/{id}/revoke`, `POST /certificates/bulk/revoke` (under `pending_approval`), `POST /user-certificates/{id}/revoke` and `POST /cas/{id}/revoke` (held by the policies of the parent CA and of the CA itself) answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking; the approval revokes with the stored reason and invalidity date. ACME `revokeCert` answers `403 unauthorized` for such a certificate (it revokes the certificate presented and never its related one), and removing an mTLS enrollment `409` until its certificate is revoked (administrators bypass). A pending request whose requester performs the action directly, or approves a duplicate, is closed as `cancelled`.
 
+`POST /cas` with a parent and `POST /cas/{id}/cross-sign` are issuances of the CA that signs: its issuance policies hold them the same way (`ca_creation`, `cross_signing`), for everyone but an administrator. The CA or the cross-certificate exists once approved, from the options of the request; the key of a new CA is generated at that moment, in software or in the HSM. A policy limited to a CA does not cover the CAs below it.
+
 `acme_renewal_without_approval` (boolean, `false` by default) lets the ACME orders that renew a certificate near its end pass a policy that holds issuance for approval, under the conditions of [ACME renewals without approval](ADMIN_GUIDE.md#acme-renewals-without-approval). It has no effect on a policy without `requires_approval`, without `issuance` among its `operations`, or with `renewal` among them.
 
 The scope and the approval fields are checked (`400`, `details.reason` and `details.field`):
@@ -6186,6 +6201,8 @@ The approval fields are checked as on creation, except that a value sent back as
 DELETE /api/v2/policies/{policy_id}
 ```
 
+`400` while one of its approval requests is open. The decided ones stay, under the name of the policy.
+
 ### Toggle Policy
 ```http
 POST /api/v2/policies/{policy_id}/toggle
@@ -6204,7 +6221,9 @@ GET /api/v2/approvals?status=pending
 GET /api/v2/approvals/{request_id}
 ```
 
-Each request, listed or read, carries `decision_rights`: for `approve` and `reject`, `null` when the signed-in user may take that decision, else the reason the server would refuse it, the first that applies: `no_permission` (the user holds `write:approvals` on no CA), `not_in_scope` (the user holds `write:approvals` on some CAs, not on the request's), `not_in_group` (the policy names an approver group the user is not in; an administrator passes), `already_voted`, `own_request` (approve only: a requester may still reject, to withdraw, their own request), or `unreadable` (approve only: what the request asks for cannot be read).
+Each request, listed or read, carries `decision_rights`: for `approve` and `reject`, `null` when the signed-in user may take that decision, else the reason the server would refuse it, the first that applies: `no_permission` (the user holds `write:approvals` on no CA), `not_in_scope` (the user holds `write:approvals` on some CAs, not on the request's), `not_in_group` (the policy names an approver group the user is not in; an administrator passes), `already_voted`, `own_request` (approve only: a requester may still reject, to withdraw, their own request), `unreadable` (approve only: what the request asks for cannot be read), or `requester_disabled` (approve only: the account that made the request is disabled; `409` until it is enabled).
+
+In `approvals`, an approval of a pending request that no longer counts carries `void`: `account_deleted`, `account_disabled` (disabled since, even if enabled again), `no_permission` or `not_in_group`. `requester_username`, `policy_name` and the names in `approvals` are those of the time: they stay after the account or the policy is deleted.
 
 `request_summary` names the request from what will be issued, renewed or revoked, never from what the requester claims. `names` lists every name as `TYPE:value` (`CN`, `DNS`, `IP`, `Email`, `URI`, `UPN`, and `DirName`, `RegisteredID` or `OtherName(<oid>)`), the common names first; for a CSR they are those the signature would give. `trigger_names` are those the DNS pattern of the policy covers, empty when it has none. `label` is the short name of the request: its `cn`, one name that brought the policy, and how many more (`bob.sandbox.test, db.prod.test +3`). A request queued before 3.13 has no `trigger_names`. `unreadable` is `true` when the stored request cannot be read whole: `names` and `label` then give what it holds, the other fields are absent, and approving it answers `409`, whoever asks; reject it and have it made again.
 
@@ -6213,6 +6232,8 @@ Beside its names, `request_summary` gives what else the certificate would be: `t
 `request_summary.terms` describes the certificate itself, read from its own issuance run up to the signature: `kind` (`ca` or `leaf`), `cert_type` (`null` when the usages make no usual type), `path_length` and `name_constraints` (`permitted`, `excluded`), `subject` (RFC 4514), `names`, `issuer`, `key_type`, `public_key` (SHA-256 of the key certified, `null` when UCM makes one for each issuance), `signature_algorithm`, `extended_key_usage` (list of `{oid, name, sensitive}`), `key_usage` and `key_usage_as_usual` (`false` when it is not the one of a CA or of the type), `ocsp_nocheck`, `tls_features`, `policies` (`oid`, `name`, `cps`), `crl_distribution_points` and `authority_info_access` when they are not the CA's own, `extensions` (every other one: `oid`, `name`, `critical`, `value` in hexadecimal, cut at 1024 digits and followed by the SHA-256 of the whole), `critical` (the extensions marked critical that usually are not), `validity_seconds`, `not_after`, `no_expiry`, `ends_with_ca` (cut at the end of the CA), `fixed_end` and `fixed_start` (an end and a start date asked for, by an ACME order; `not_before` gives the start, `null` otherwise), `template_name` and `digest`. Key identifiers, SCTs and the CA's own addresses and policies, which UCM puts on every certificate, are not listed. A renewal adds `renewal_changes`, the fields that differ from the certificate it renews (empty: identical), and `related`, the terms of the second certificate of a pair, for a caller who may read it.
 
 `GET /api/v2/approvals/{id}` reads the terms of a pending request as of now: `terms_changed` lists the fields that differ from those at the time of the request, `terms_error` says why they cannot be told (a template that no longer reads, a CA that cannot sign), `terms` being then `null`. The CAA records a CA in CA/Browser Forum mode looks up are read when the certificate is signed only. A request of an enrolment protocol whose names or SID come from the directory asks it at each reading. The list gives the terms at the time of the request, `null` for one made or decided before 3.14; read alone, a decided one gives those of its certificate. An approved request keeps the terms of its decision, a rejected one those it was made with. `terms` is `null` for a revocation.
+
+A `ca_creation` or `cross_signing` request adds `description` (the name of the CA in UCM), `key_origin` (`generated`: made in software at the approval, `hsm`: in the provider and under the name `hsm` gives, `here`: the certified CA holds its key in UCM, `outside`: it does not, compare `terms.public_key` with its owner) and, for `cross_signing`, `target_ca_id`, the CA certified.
 
 `related_certificate` is `null` unless a second certificate, of another CA, is renewed or revoked with the first. It then carries `names` and `trigger_names`; `names` is `null` for a caller who does not hold `read:certificates` on that CA, and in the answers to `approve` and `reject`. When both certificates are of the same CA, `names` lists those of both.
 

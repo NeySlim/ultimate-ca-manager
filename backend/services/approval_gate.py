@@ -135,7 +135,8 @@ def request_scope_ca(request_type, data: dict):
 # request names its CA by refid when it recorded one, by id only otherwise (as stored_ca reads it)
 _CA_NAMING_KEYS = (('certificate', 'ca_refid'), ('csr', 'ca_refid'), ('certificate', 'ca_id'), ('csr', 'ca_id'),
                    ('ca_revocation', 'target_ca_id'), ('acme_order', 'ca_refid'), ('est_enroll', 'ca_refid'),
-                   ('scep_request', 'ca_refid'), ('wstep_request', 'ca_refid'))
+                   ('scep_request', 'ca_refid'), ('wstep_request', 'ca_refid'), ('ca_creation', 'ca_refid'),
+                   ('cross_signing', 'ca_refid'), ('cross_signing', 'target_ca_refid'))
 
 
 def _names_no_refid(approval) -> bool:
@@ -152,7 +153,7 @@ def close_requests_of_deleted_ca(ca, username: str, user_id=None) -> list:
     by or act on *ca*, which is being deleted; returns them."""
     closed = {}
     for request_type, key in _CA_NAMING_KEYS:
-        target = ca.refid if key == 'ca_refid' else ca.id
+        target = ca.refid if key.endswith('refid') else ca.id
         by_id_only = key == 'ca_id' and request_type in ('certificate', 'csr')
         for approval in resolve_moot_requests(request_type, key, target, outcome='rejected',
                                               username=username, user_id=user_id,
@@ -415,7 +416,8 @@ def queue_cross_revocation(user, row, issuer, *, reason: str, invalidity_at=None
 
 
 _PAYLOAD_SUBJECTS = {'renewal': 'Certificate renewal', 'revocation': 'Certificate revocation',
-                     'ca_revocation': 'CA revocation', 'cross_revocation': 'Cross-certificate revocation'}
+                     'ca_revocation': 'CA revocation', 'cross_revocation': 'Cross-certificate revocation',
+                     'ca_creation': 'Intermediate CA creation', 'cross_signing': 'Cross-signing'}
 
 
 def approval_payload(policy: CertificatePolicy, approval: ApprovalRequest) -> dict:

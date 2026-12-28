@@ -618,7 +618,8 @@ class CSRMixin:
         # Audit log with centralized service
         from services.audit_service import AuditService
         if new_ca:
-            AuditService.log_ca('ca_created', new_ca, f'Intermediate CA created from signed CSR: {new_ca.descr}')
+            AuditService.log_ca('ca_created', new_ca, f'Intermediate CA created from signed CSR: {new_ca.descr}, '
+                                f'CA: {ca.id} ({ca.descr}), serial: {new_ca.serial_number}')
             # Save CA cert file
             ca_path = ca_cert_path(new_ca)
             with open(ca_path, 'wb') as f:

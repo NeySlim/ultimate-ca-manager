@@ -436,6 +436,10 @@ class ApprovalRequest(db.Model):
             # Revocations: what is revoked, why, from when
             'serial_number': _scalar(rd.get('serial_number')),
             'target_ca_id': _scalar(rd.get('target_ca_id')),
+            # A CA to create or to cross-sign: its name here, and where the key it certifies is
+            'description': _scalar(rd.get('description')),
+            'key_origin': _scalar(rd.get('key_origin')),
+            'hsm': {k: _scalar(rd['hsm'].get(k)) for k in ('provider', 'key')} if isinstance(rd.get('hsm'), dict) else None,
             'reason': _scalar(rd.get('reason')),
             # A reason for a CA or cross-certificate already revoked, nothing revoked anew
             'reason_only': rd.get('reason_only') is True,

@@ -344,10 +344,16 @@ class _RelatedRefused(Exception):
     """What the second certificate of a pair met, its cause."""
 
 
+def refuse_unissuable(issue) -> None:
+    """Raise what *issue* meets before its signature, nothing being signed nor stored."""
+    _until_signed(issue)
+
+
 def _issues(approval) -> bool:
+    from services.ca import ca_approval
     from services.protocol_approval import is_protocol_request
     return bool(approval.request_data) and (
-        approval.request_type in ('certificate', 'csr', 'renewal') or is_protocol_request(approval))
+        approval.request_type in ('certificate', 'csr', 'renewal', *ca_approval.REQUEST_TYPES) or is_protocol_request(approval))
 
 
 def _until_signed(issue) -> Optional[x509.Certificate]:
@@ -370,11 +376,15 @@ def rehearse(approval) -> Outcome:
     from api.v2.policies import _issue_approved_certificate
     from services import protocol_approval
     from services.approval_gate import stored_ca
+    from services.ca import ca_approval
     data = protocol_approval.request_data(approval)
     if approval.request_type == 'renewal':
         return _told(f'Approval #{approval.id}', lambda: _renewal(data, approval))
     if protocol_approval.is_protocol_request(approval):
         run, how = protocol_approval.rehearsed_issuance(approval, data), protocol_approval.how_issued(approval, data)
+    elif approval.request_type in ca_approval.REQUEST_TYPES:
+        run = lambda: _issue_approved_certificate(approval)  # noqa: E731
+        how = {'given_key': ca_approval.given_key(approval.request_type, data)}
     else:  # the key of the issue form is made for each issuance; the one of a CSR is its requester's
         run, how = lambda: _issue_approved_certificate(approval), {'given_key': approval.request_type == 'csr'}
     return rehearse_issuance(f'Approval #{approval.id}', lambda: stored_ca(data), run, **how)
