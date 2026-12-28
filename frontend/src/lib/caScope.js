@@ -115,3 +115,9 @@ export function caIdOf(entity, cas) {
   const ca = (cas || []).find((c) => c.refid === entity.caref)
   return ca ? ca.id : null
 }
+
+/** Whether *ca*, or a listed CA under it, keeps its key in an HSM. */
+export function treeUsesHsm(ca, cas) {
+  const below = caForest(cas).find((row) => row.ca.id === ca?.id)?.below || []
+  return [ca, ...(cas || []).filter((c) => below.includes(c.id))].some((c) => c?.uses_hsm)
+}

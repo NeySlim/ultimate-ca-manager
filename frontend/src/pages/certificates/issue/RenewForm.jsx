@@ -125,7 +125,7 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, o
 
   const key = certificateKeyLabel(certificate, t) || ''
   return (
-    <form onSubmit={submit} noValidate data-testid="renew-form">
+    <form className="renew-form" onSubmit={submit} noValidate data-testid="renew-form">
       <table className="renew-compare">
         <thead><tr><td /><th scope="col">{t(`${R}now`)}</th><th scope="col">{t(`${R}after`)}</th></tr></thead>
         <tbody>

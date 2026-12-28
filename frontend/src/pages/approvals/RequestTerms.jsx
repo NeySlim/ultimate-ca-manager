@@ -62,7 +62,7 @@ export function IssuedTerms({ terms, ca, cn, request }) {
         isCa && keyOf(request, t) && long(t('approvals.terms.keyWhere'), keyOf(request, t)),
         // The key exists already: its fingerprint is what an approver compares with the one its holder gives
         isCa && terms.public_key && { label: t('approvals.terms.keyFingerprint'), value: <span className="mono">{terms.public_key}</span>, long: true },
-        terms.signature_algorithm && [t('approvals.terms.signature'), terms.signature_algorithm.replace(/_/g, ' ')],
+        terms.signature_algorithm && [t('approvals.terms.signature'), terms.signature_algorithm.replace(/_/g, ' ').replace(/^sha\d+ .*/, (name) => name.toUpperCase())],
         (usages.length > 0 || !isCa) && { ...long(t('approvals.terms.usages'), usages.length
           ? <span className="term-usages">{usages.map((u) => (u.sensitive
             ? <Pill key={u.oid} tone="warn" icon="warning" label={usageText(u, t)} /> : <span key={u.oid}>{usageText(u, t)}</span>))}</span>

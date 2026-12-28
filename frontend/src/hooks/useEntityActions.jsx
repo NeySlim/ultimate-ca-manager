@@ -32,6 +32,7 @@ import { certificatesService, casService, userCertificatesService } from '../ser
 import { ENTITY_RESOURCE, entityService, entityTitle } from '../lib/entityDetail'
 import { isOnHold, downloadBlob } from '../lib/utils'
 import { holdsNoKey } from '../lib/caSelection'
+import { treeUsesHsm } from '../lib/caScope'
 import { canExportPrivateKey } from '../lib/exportPermissions'
 import { keyKept } from '../pages/certificates/certificateSources'
 import { localOnlyRevocationWarning, previousRevokedText, warnOfRevocation } from '../lib/revocationOutcome'
@@ -603,7 +604,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           <RestoreModal open={restoreOpen} onClose={() => setRestoreOpen(false)} ca={data} onSuccess={settle} />
           <UploadCACertModal open={uploadCertOpen} onClose={() => setUploadCertOpen(false)} ca={data} onSuccess={settle} />
           {caTree && (
-            <DeleteCATreeDialog ca={data} tree={caTree} hsm={[data, ...(cas || [])].some((c) => c?.uses_hsm)} onClose={() => setCaTree(null)} onDeleted={handleTreeDeleted} onMutate={onMutate} />
+            <DeleteCATreeDialog ca={data} tree={caTree} hsm={treeUsesHsm(data, cas)} onClose={() => setCaTree(null)} onDeleted={handleTreeDeleted} onMutate={onMutate} />
           )}
           {caDuplicate && (
             <CreateCAModal open cas={cas || []} initialData={caDuplicate} onClose={() => setCaDuplicate(null)}

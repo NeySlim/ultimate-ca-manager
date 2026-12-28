@@ -79,7 +79,7 @@ describe('what will be issued', () => {
     show(withTerms({ ...LEAF, signature_algorithm: 'sha384_rsassa_pss', fixed_start: true, not_before: '2027-03-01T08:00:00Z',
       extended_key_usage: [{ oid: '1.3.6.1.4.1.311.20.2.1', name: 'msCertificateRequestAgent', sensitive: true }] }))
     const row = (label) => [...screen.getByTestId('issued-terms').querySelectorAll('.row')].find((r) => r.querySelector('dt').textContent === label)
-    expect(row('Algorithme de signature')).toHaveTextContent('sha384 rsassa pss')
+    expect(row('Algorithme de signature')).toHaveTextContent('SHA384 RSASSA PSS')
     expect(row('Valide à partir du')).toHaveTextContent(/2027/)
     expect(screen.getByText('Agent de demande de certificat')).toHaveClass('badge', 'warn')
   })
