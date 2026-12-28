@@ -226,7 +226,7 @@ class TestTheTaskIsRegistered:
 
 
 class TestRowsStillInUse:
-    """A finished row that still answers a question is not  history."""
+    """A finished row that still answers a question is not history."""
 
     REMOVED = 900000  # the id of a deployment that is no longer there
 

@@ -154,10 +154,10 @@ def _certificate(d, noun='certificate'):
     return _named(noun, _dict(d.get('certificate')), 'common_name', 'descr', 'subject', 'serial_number')
 
 
-def _expiring(d):
+def _expires(d, name, row):
     days = d.get('days_left')
     when = (f"in {days} day{'' if days == 1 else 's'}" if isinstance(days, int) else 'soon')
-    return _after(f"{_certificate(d, 'Certificate')} expires {when}", _day(_dict(d.get('certificate'))), ' ({})')
+    return _after(f"{name} expires {when}", _day(_dict(d.get(row))), ' ({})')
 
 
 def _left_behind(d):
@@ -167,8 +167,12 @@ def _left_behind(d):
     return f"The renewal of {_certificate(d)} left {what} on the previous certificate"
 
 
+def _ca_name(d):
+    return _named('CA', _dict(d.get('ca')), 'descr', 'common_name', 'subject')
+
+
 def _ca(verb):
-    return lambda d: f"{_named('CA', _dict(d.get('ca')), 'descr', 'common_name', 'subject')} was {verb}"
+    return lambda d: f"{_ca_name(d)} was {verb}"
 
 
 def _request(verb):
@@ -222,7 +226,7 @@ _SUMMARIES = {
     'certificate.unheld': lambda d: f'The hold on {_certificate(d)} was lifted',
     'certificate.renewed': lambda d: _after(f"{_certificate(d, 'Certificate')} was renewed",
                                             _day(_dict(d.get('certificate'))), ', valid until {}'),
-    'certificate.expiring': _expiring,
+    'certificate.expiring': lambda d: _expires(d, _certificate(d, 'Certificate'), 'certificate'),
     'certificate.expired': lambda d: _after(f"{_certificate(d, 'Certificate')} expired",
                                             _day(_dict(d.get('certificate'))), ' ({})'),
     'certificate.imported': lambda d: f"{_certificate(d, 'Certificate')} was imported",
@@ -231,6 +235,8 @@ _SUMMARIES = {
     'ca.created': _ca('created'),
     'ca.updated': _ca('updated'),
     'ca.deleted': _ca('deleted'),
+    'ca.expiring': lambda d: _expires(d, _ca_name(d), 'ca'),
+    'ca.expired': lambda d: _after(f'{_ca_name(d)} expired', _day(_dict(d.get('ca'))), ' ({})'),
     'csr.submitted': lambda d: f"{_named('CSR', _dict(d.get('csr')), 'common_name', 'descr', 'subject')} was submitted",
     'csr.approved': _request('approved'),
     'csr.rejected': _request('rejected'),

@@ -596,6 +596,9 @@ def list_events():
                                                'binding on the previous certificate (no key in UCM)',
             'ca.created': 'When a new CA is created',
             'ca.updated': 'When a CA is updated',
+            'ca.expiring': 'When a CA passes one of its expiry thresholds (365, 180, 90, 30, 14, 7 and 1 '
+                           'days unless set otherwise), once each',
+            'ca.expired': 'When a CA has expired',
             'csr.submitted': 'When a CSR is submitted',
             'csr.approved': 'When a CSR is approved',
             'csr.rejected': 'When a CSR is rejected',

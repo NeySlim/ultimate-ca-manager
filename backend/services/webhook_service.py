@@ -269,6 +269,9 @@ class WebhookService:
     CA_CREATED = 'ca.created'
     CA_UPDATED = 'ca.updated'
     CA_DELETED = 'ca.deleted'
+    # Its end, at the thresholds of services/ca/expiry_alerts.py
+    CA_EXPIRING = 'ca.expiring'
+    CA_EXPIRED = 'ca.expired'
     # CSR / approval workflow
     CSR_SUBMITTED = 'csr.submitted'
     CSR_APPROVED = 'csr.approved'
@@ -291,7 +294,7 @@ class WebhookService:
     ALL_EVENTS = [
         CERT_ISSUED, CERT_REVOKED, CERT_UNHELD, CERT_RENEWED, CERT_EXPIRING,
         CERT_EXPIRED, CERT_IMPORTED, CERT_DELETED, CERT_BINDING_LEFT_BEHIND,
-        CA_CREATED, CA_UPDATED, CA_DELETED,
+        CA_CREATED, CA_UPDATED, CA_DELETED, CA_EXPIRING, CA_EXPIRED,
         CSR_SUBMITTED, CSR_APPROVED, CSR_REJECTED,
         TEMPLATE_CREATED, TEMPLATE_UPDATED,
         ACME_PREFLIGHT, ACME_RENEWAL_FAILED, ACME_REVOCATION_FAILED,
@@ -626,6 +629,15 @@ def emit_ca_updated(ca: dict, actor: str = None, changes: dict = None):
 def emit_ca_deleted(ca: dict, actor: str = None):
     refid = ca.get('refid') if isinstance(ca, dict) else None
     _emit(WebhookService.CA_DELETED, {'ca': ca}, refid, _meta(actor))
+
+
+def emit_ca_expiring(ca: dict, days_left: int, threshold_days: int):
+    _emit(WebhookService.CA_EXPIRING, {'ca': ca, 'days_left': days_left, 'threshold_days': threshold_days},
+          ca.get('refid'))
+
+
+def emit_ca_expired(ca: dict):
+    _emit(WebhookService.CA_EXPIRED, {'ca': ca}, ca.get('refid'))
 
 
 def emit_csr_submitted(csr: dict, actor: str = None):

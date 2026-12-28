@@ -3,7 +3,8 @@ from typing import List, Tuple
 from models import db, CA
 from services.email_service import EmailService
 from .templates import NotificationTemplatesMixin
-from ._constants import CERT_EXPIRING, CRL_EXPIRING
+from .listing import listing_message
+from ._constants import CA_EXPIRING, CERT_EXPIRING, CRL_EXPIRING
 from services.scheduler_leader import cluster_utc_now
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,23 @@ class NotificationSenderMixin:
             resource_id=cert.refid,
             threshold_days=threshold_days,
         )
+
+    @staticmethod
+    def send_ca_expiring_notification(items, recipients):
+        """One message for the CAs of *items* (services.ca.expiry_alerts.due), the first to end first."""
+        rows = [(item['ca'].descr or item['ca'].common_name, [
+            f"Expires {item['ca'].valid_to.strftime('%Y-%m-%d')}, in {item['days_remaining']} day(s)",
+            *([] if item['ca'].has_private_key or item['ca'].offline else ['UCM holds no key for it: renew it where it is managed']),
+        ], f"/cas/{item['ca'].id}") for item in items]
+        subject = (f"UCM Alert: CA Expiring in {items[0]['days_remaining']} days - {rows[0][0]}" if len(items) == 1
+                   else f'UCM Alert: {len(items)} certificate authorities are expiring')
+        html, text = listing_message(
+            'CA Expiration Alert', rows,
+            'Every certificate a CA issued stops being trusted when the CA expires. '
+            'Renew it, then replace its certificates, before that date.')
+        return EmailService.send_email(
+            recipients=recipients, subject=subject, body_html=html, body_text=text, notification_type=CA_EXPIRING,
+            resources=[('ca', item['ca'].refid, item['threshold_days']) for item in items])
 
     @staticmethod
     def send_crl_expiring_notification(crl, days_remaining, recipients):

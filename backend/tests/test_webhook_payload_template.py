@@ -384,6 +384,10 @@ SUMMARIES = [
     ('ca.created', lambda: ws.emit_ca_created(CA), 'CA Issuing CA was created'),
     ('ca.updated', lambda: ws.emit_ca_updated(CA), 'CA Issuing CA was updated'),
     ('ca.deleted', lambda: ws.emit_ca_deleted(CA), 'CA Issuing CA was deleted'),
+    ('ca.expiring', lambda: ws.emit_ca_expiring({**CA, 'valid_to': '2027-03-04T00:00:00Z'}, 90, 90),
+     'CA Issuing CA expires in 90 days (2027-03-04)'),
+    ('ca.expired', lambda: ws.emit_ca_expired({**CA, 'valid_to': '2027-03-04T00:00:00Z'}),
+     'CA Issuing CA expired (2027-03-04)'),
     ('csr.submitted', lambda: ws.emit_csr_submitted(CERT), 'CSR www.example.net was submitted'),
     ('csr.approved', lambda: ws.emit_csr_approved(REQUEST), 'Approval request 12 for www.example.net was approved'),
     ('csr.approved', lambda: ws.emit_csr_approved(

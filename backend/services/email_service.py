@@ -137,18 +137,18 @@ def _refusals(answer) -> dict:
     return said
 
 
-def _log_send(recipients, refused, *, subject, body_html, log_clock, notification_type,
-              resource_type, resource_id, threshold_days):
-    """One log row per address, sent or failed with its reason; never raises."""
+def _log_send(recipients, refused, *, subject, body_html, log_clock, notification_type, resources):
+    """One log row per address and object, sent or failed with its reason; never raises."""
     logged_at = _log_instant(log_clock)
     for recipient in recipients:
         why = refused.get(recipient)
-        db.session.add(NotificationLog(
-            type=notification_type, recipient=recipient, subject=subject,
-            body_preview=body_html[:500] if body_html else "",
-            status='failed' if why else 'sent', error_message=why,
-            resource_type=resource_type, resource_id=resource_id,
-            threshold_days=threshold_days, sent_at=logged_at))
+        for resource_type, resource_id, threshold_days in resources:
+            db.session.add(NotificationLog(
+                type=notification_type, recipient=recipient, subject=subject,
+                body_preview=body_html[:500] if body_html else "",
+                status='failed' if why else 'sent', error_message=why,
+                resource_type=resource_type, resource_id=resource_id,
+                threshold_days=threshold_days, sent_at=logged_at))
     try:
         db.session.commit()
     except Exception as e:
@@ -231,6 +231,7 @@ class EmailService:
         release_session: bool = False,
         attachments: Optional[List[tuple]] = None,
         log_clock=None,
+        resources: Optional[List[tuple]] = None,
     ) -> tuple[bool, str]:
         """
         Send email to recipients
@@ -249,6 +250,8 @@ class EmailService:
             log_clock: dates the log rows (default this host's utc_now), called with
                 db.engine, never the session; a caller whose window is read on another
                 clock passes that clock (cluster_utc_now)
+            resources: ``(resource_type, resource_id, threshold_days)`` of each object a grouped
+                message is about, each logged; default the one named above
 
         Returns:
             SendResult: (success, message), success when one address at least was served;
@@ -343,8 +346,8 @@ class EmailService:
 
             # The mail did go out: a logging failure must not flip the result
             _log_send(recipients, refused, subject=subject, body_html=body_html, log_clock=log_clock,
-                      notification_type=notification_type, resource_type=resource_type,
-                      resource_id=resource_id, threshold_days=threshold_days)
+                      notification_type=notification_type,
+                      resources=resources or [(resource_type, resource_id, threshold_days)])
 
             served = len(recipients) - len(refused)
             message = f"Email sent to {served} recipient(s)"
@@ -362,8 +365,8 @@ class EmailService:
             logger.error(f"Failed to send email: {error_msg}")
 
             _log_send(recipients, failed, subject=subject, body_html=body_html, log_clock=log_clock,
-                      notification_type=notification_type, resource_type=resource_type,
-                      resource_id=resource_id, threshold_days=threshold_days)
+                      notification_type=notification_type,
+                      resources=resources or [(resource_type, resource_id, threshold_days)])
             return SendResult(False, f"Failed to send email: {error_msg}", failed)
     
     @staticmethod

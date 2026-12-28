@@ -166,10 +166,10 @@ class NotificationConfig(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     type = db.Column(db.String(50), unique=True, nullable=False, index=True)
-    # Types: cert_expiring, crl_expiring, cert_issued, cert_revoked, ca_created, security_alert, password_changed
+    # Types: cert_expiring, ca_expiring, crl_expiring, cert_issued, cert_revoked, ca_created, security_alert, password_changed
     enabled = db.Column(db.Boolean, default=True)
     days_before = db.Column(db.Integer)  # Largest threshold; single threshold for CRL alerts
-    # cert_expiring only: JSON list of day thresholds, each fired once per
+    # cert_expiring and ca_expiring: JSON list of day thresholds, each fired once per
     # validity period (#323). days_before mirrors the largest one.
     alert_days = db.Column(db.Text)
     include_revoked = db.Column(db.Boolean, default=False)
@@ -186,6 +186,9 @@ class NotificationConfig(db.Model):
     updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
 
     DEFAULT_ALERT_DAYS = (30, 14, 7, 1)
+    # ca_expiring: moving off a CA takes months (services/ca/expiry_alerts.py)
+    CA_ALERT_DAYS = (365, 180, 90, 30, 14, 7, 1)
+    WITH_ALERT_DAYS = ('cert_expiring', 'ca_expiring')
     MAX_ALERT_DAYS = 3650  # larger values overflow the scheduler's timedelta arithmetic
 
     def get_alert_days(self):
@@ -201,7 +204,7 @@ class NotificationConfig(db.Model):
                 pass
         if self.days_before and 0 < int(self.days_before) <= self.MAX_ALERT_DAYS:
             return [int(self.days_before)]
-        return list(self.DEFAULT_ALERT_DAYS)
+        return list(self.CA_ALERT_DAYS if self.type == 'ca_expiring' else self.DEFAULT_ALERT_DAYS)
 
     def set_alert_days(self, days):
         """Store a validated, deduplicated, descending threshold list and keep
@@ -244,7 +247,7 @@ class NotificationLog(db.Model):
     error_message = db.Column(db.Text)
     resource_type = db.Column(db.String(50))  # certificate, ca, crl, user
     resource_id = db.Column(db.String(100))  # refid or ID
-    # cert_expiring: which day threshold this alert covered (#323)
+    # cert_expiring, ca_expiring: which day threshold this alert covered (#323)
     threshold_days = db.Column(db.Integer)
     retry_count = db.Column(db.Integer, default=0)
     sent_at = db.Column(db.DateTime, default=utc_now, index=True)

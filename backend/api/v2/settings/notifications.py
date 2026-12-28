@@ -35,7 +35,7 @@ def get_notification_settings():
             'enabled': c.enabled,
             'recipients': json.loads(c.recipients) if c.recipients else [],
             'threshold_days': c.days_before,  # Model uses 'days_before'
-            'alert_days': c.get_alert_days() if c.type == 'cert_expiring' else None,
+            'alert_days': c.get_alert_days() if c.type in NotificationConfig.WITH_ALERT_DAYS else None,
             'cooldown_hours': c.cooldown_hours,
             'description': c.description
         } for c in configs]
@@ -94,7 +94,7 @@ def update_notification_settings():
         if threshold_days < 1 or threshold_days > NotificationConfig.MAX_ALERT_DAYS:
             return error_response(
                 f'threshold_days must be between 1 and {NotificationConfig.MAX_ALERT_DAYS}', 400)
-        if config.type == 'cert_expiring':
+        if config.type in NotificationConfig.WITH_ALERT_DAYS:
             # The expiry job reads the alert_days list (#323); a single
             # threshold set here replaces it so both endpoints stay in sync.
             config.set_alert_days([threshold_days])
