@@ -184,7 +184,7 @@ test.describe('sign-in and session', () => {
     await page.getByRole('button', { name: /^Account: / }).click()
     await page.getByRole('button', { name: 'Lock', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Session locked' })).toBeVisible()
-    await expect(page.getByText('no password, certificate or passkey', { exact: false })).toBeVisible()
+    await expect(page.getByText('no password, certificate or security key', { exact: false })).toBeVisible()
     await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0)
     // Signing out is the way left: the server ends the locked session
     await page.getByRole('button', { name: 'Sign in with another account' }).click()
