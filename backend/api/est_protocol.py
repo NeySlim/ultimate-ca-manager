@@ -7,6 +7,7 @@ from models import db, CA
 from services.cabf import CabfRefused
 from services.ad_connector import renewal_identity
 from services.ca_service import CAService
+from services.cert.issued_lookup import san_identity_matches
 from services.ca.ca_signing import AlreadySuperseded, IssuerWithdrawn, RenewedRevoked, SubjectTaken
 from services.est_key_generator import DelegateRenewedMeanwhile
 from services import est_presented
@@ -252,17 +253,6 @@ def _san_values(cert_or_csr):
         return None
     return {(type(name).__name__, str(getattr(name, 'value', name)))
             for name in ext.value}
-
-
-def _reenroll_san_matches(client_cert_obj, csr):
-    """RFC 7030 §4.2.2: re-enroll must keep the same identity. Compare SANs
-    as sets (clients reorder entries and toggle criticality when regenerating
-    CSRs); a CSR without SAN is accepted and renews the certificate's own SAN."""
-    csr_san = _subject_alt_name(csr)
-    if csr_san is None:
-        return True
-    cert_san = _subject_alt_name(client_cert_obj)
-    return est_presented.san_keys(csr_san.value) == est_presented.san_keys(cert_san.value if cert_san else ())
 
 
 def _copy_csr_extensions(builder, csr):
@@ -1034,7 +1024,7 @@ def simple_reenroll(label=None):
             if client_cert_obj.subject != csr.subject:
                 return _deny(client_cert_obj, 'CSR subject does not match client certificate',
                              'simplereenroll', asked)
-            if not _reenroll_san_matches(client_cert_obj, csr):
+            if not san_identity_matches(client_cert_obj, csr):
                 return _deny(client_cert_obj, 'CSR SubjectAltName does not match client certificate',
                              'simplereenroll', asked)
             # The presented certificate must be one THIS CA issued and still

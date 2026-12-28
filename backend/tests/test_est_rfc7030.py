@@ -183,16 +183,16 @@ class TestSimpleEnroll:
         # RFC 7030 identity match must not depend on GeneralName order or
         # extension criticality; a CSR without SAN renews the certificate's own
         from cryptography import x509
-        from api.est_protocol import _reenroll_san_matches
+        from services.cert.issued_lookup import san_identity_matches
 
         cert_csr, _ = _make_csr(san_names=('a.test', 'b.test'))
         reordered_csr, _ = _make_csr(san_names=('b.test', 'a.test'))
         no_san_csr, _ = _make_csr()
         other_csr, _ = _make_csr(san_names=('a.test', 'c.test'))
 
-        assert _reenroll_san_matches(cert_csr, reordered_csr) is True
-        assert _reenroll_san_matches(cert_csr, no_san_csr) is True
-        assert _reenroll_san_matches(cert_csr, other_csr) is False
+        assert san_identity_matches(cert_csr, reordered_csr) is True
+        assert san_identity_matches(cert_csr, no_san_csr) is True
+        assert san_identity_matches(cert_csr, other_csr) is False
 
     def test_accepts_pem_csr_body(self, client, est_config):
         # Legacy clients post the CSR as PEM instead of base64 DER

@@ -24,6 +24,7 @@ from models import Certificate
 from services.ad_connector import lookup as directory
 from services.ad_connector import renewal_identity
 from services.ca.ca_signing import AlreadySuperseded, RenewedRevoked, SubjectTaken
+from services.cert.issued_lookup import san_identity_matches
 from services.cert.unique_subject import applies as applies_unique_subject, sid_holder
 from services.ca_service import CAService
 from services.policy_service import PolicyViolation
@@ -292,17 +293,6 @@ def _san_values(cert_or_csr):
     return {(type(name).__name__, str(getattr(name, 'value', name))) for name in ext.value}
 
 
-def _san_matches(signing_cert, csr):
-    """Mirrors EST's ``_reenroll_san_matches``: a CSR without SAN is
-    accepted (tolerant of clients that omit it), but a CSR that does
-    include SAN must match the signing certificate's SAN exactly."""
-    csr_sans = _san_values(csr)
-    if csr_sans is None:
-        return True
-    cert_sans = _san_values(signing_cert) or set()
-    return csr_sans == cert_sans
-
-
 def _load_csr(csr_der):
     try:
         return x509.load_der_x509_csr(csr_der), None
@@ -538,7 +528,8 @@ def _renewal_template(ca, renewed_cert, csr, *, profile):
         # A broader template is not stamped (the next renewal would inherit its
         # EKUs): the renewal is then at par with the certificate's own EKUs
         if set(extra) - prior or not extra:
-            return None, [oid for oid in extra if oid in prior], _issuable_ekus(prior), None
+            own, refusal = _own_ekus(renewed_cert)
+            return None, [oid for oid in extra if oid in prior], own, refusal
         return matched, extra, extra, None
 
     # The OID is under the root of one of this instance's profiles, or derived from one of its
@@ -563,15 +554,25 @@ def _renewal_template(ca, renewed_cert, csr, *, profile):
         asked = (f"template '{other.name}'" if other is not None and other.id != template.id
                  else 'other Extended Key Usages')
         return None, [], None, f"Renewal stays on template '{template.name}'; the request asks for {asked}"
-    return template, extra, extra or None, None
+    if not extra:  # the template sets no usage: the renewed certificate bounds them
+        own, refusal = _own_ekus(renewed_cert, csr)
+        return template, [], own, refusal
+    return template, extra, extra, None
 
 
-def _issuable_ekus(prior):
-    """The EKUs of a renewed certificate a renewal may carry over: valid, never a capped one."""
-    from utils.eku_validation import MAX_EKU_COUNT, PROTOCOL_UNBINDABLE_EKU_OIDS, validate_oid
-    kept = [oid for oid in sorted(prior)
-            if oid not in PROTOCOL_UNBINDABLE_EKU_OIDS and validate_oid(oid) is None]
-    return kept[:MAX_EKU_COUNT] or None
+def _own_ekus(renewed_cert, csr=None):
+    """``(EKUs, refusal)`` of a renewal no template sets the usages of: those of *renewed_cert* an
+    enrollee may get, only what *csr* asks for when it asks (``est_presented.carried_ekus``); None as
+    EKUs when that certificate restricts nothing."""
+    from services.est_presented import NotCarried, carried_ekus, usages_of
+    from utils.eku_validation import MAX_EKU_COUNT, validate_oid
+    try:
+        kept = carried_ekus(usages_of(csr) if csr is not None else None, usages_of(renewed_cert), renewed_cert)
+    except NotCarried as e:
+        return None, str(e)
+    if kept is None:
+        return None, None
+    return [oid.dotted_string for oid in kept if validate_oid(oid.dotted_string) is None][:MAX_EKU_COUNT], None
 
 
 def _ca_templates(ca, *, profile):
@@ -1322,6 +1323,11 @@ def issue(ca, csr_der, validity_days, source='wstep', require_pop=True, kerberos
         if renewed is None or _template_ext_oid(renewed) is not None:
             return None, _other_key_refusal(ca, csr, profile=profile) or NO_TEMPLATE
         exempted = renewed
+    own_ekus = None
+    if exempted is not None:  # no template sets its usages: the renewed certificate bounds them
+        own_ekus, refusal = _own_ekus(exempted, csr)
+        if refusal:
+            return None, refusal
     template_oid = None
     if matched_template is not None:
         template_oid = _template_oid_for(ca, matched_template, profile=profile)
@@ -1409,7 +1415,7 @@ def issue(ca, csr_der, validity_days, source='wstep', require_pop=True, kerberos
             # way a Smartcard Logon template still issues correctly.
             extra_ekus=_template_extra_ekus(matched_template),
             # As in AD CS and on renewal, the template's EKUs replace the request's
-            template_ekus=_template_extra_ekus(matched_template) or None,
+            template_ekus=_template_extra_ekus(matched_template) or own_ekus,
             policy_template_id=getattr(matched_template, 'id', None),
             template_id=getattr(matched_template, 'id', None),
             cert_type=cert_type, template_key_usage=template_ku, on_stored=on_stored,
@@ -1844,7 +1850,7 @@ def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require
 
     if signing_cert.subject != csr.subject:
         return None, 'CSR subject does not match signing certificate'
-    if not _san_matches(signing_cert, csr):
+    if not san_identity_matches(signing_cert, csr):
         return None, 'CSR SubjectAltName does not match signing certificate'
 
     matched_template, extra_ekus, issued_ekus, refusal = _renewal_template(ca, signing_cert, csr, profile=profile)

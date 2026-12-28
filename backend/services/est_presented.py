@@ -1,4 +1,5 @@
-"""What the certificate an EST client presents over TLS lets it obtain.
+"""What the certificate an EST client presents over TLS lets it obtain; a SCEP or WSTEP renewal
+follows the same rule on usages (``request_usages``) and on names (``san_keys``).
 
 RFC 7030 §3.7 leaves that policy to the server. Under ``own`` (the default) a request holds no name
 the presented certificate does not carry, and its certificate no extended key usage that one lacks.
@@ -13,7 +14,7 @@ from services.cert.issued_lookup import (
     EXPIRED, NOT_YET_VALID, OK, REVOKED, SUPERSEDED, issued_certificate_status,
 )
 from utils.cert_extensions import EKU_NAMES, san_texts
-from utils.csr_extensions import requested_extensions
+from utils.csr_extensions import extensions_of, requested_extensions
 from utils.dn_match import prepared_name
 from utils.dn_parse import common_names
 from utils.request_names import RequestRejected, cn_implied_names, subject_email_names
@@ -152,12 +153,12 @@ def _usage_name(oid) -> str:
     return EKU_NAMES.get(oid.dotted_string, oid.dotted_string)
 
 
-def _granted_ekus(extensions, held, renewal_of) -> Optional[list]:
-    """The usages of the certificate to issue, when what the request would get exceeds *held*."""
+def carried_ekus(asked, held, renewal_of=None) -> Optional[list]:
+    """The usages a request asking for *asked* (None: naming none) gets from a certificate holding *held*:
+    never one it lacks, ``NotCarried`` when none is left. None when *held* restricts nothing."""
     from services.trust_store.csr_operations_mixin import grantable_ekus, request_ekus
     if held is None or ExtendedKeyUsageOID.ANY_EXTENDED_KEY_USAGE in held:
         return None  # RFC 5280 §4.2.1.12: restricted to nothing
-    asked = _value(extensions, x509.ExtendedKeyUsage, None)
     given = request_ekus(asked, CERT_TYPE, renewal_of)
     kept = [oid for oid in given if oid in held]
     if not kept and asked is None:
@@ -165,7 +166,28 @@ def _granted_ekus(extensions, held, renewal_of) -> Optional[list]:
     if not kept:
         raise NotCarried('The client certificate does not carry the requested key usage: '
                          + _written([_usage_name(oid) for oid in (asked or given)]))
-    return None if len(kept) == len(given) else kept
+    return kept
+
+
+def request_usages(asked, renewal_of=None) -> list:
+    """The usages of a protocol request no template sets: those *asked* for once capped, and on the
+    renewal of *renewal_of* none it lacks (``carried_ekus``), whatever the names setting of EST says."""
+    from services.trust_store.csr_operations_mixin import request_ekus
+    kept = carried_ekus(asked, usages_of(renewal_of), renewal_of) if renewal_of is not None else None
+    return kept if kept is not None else request_ekus(asked, CERT_TYPE, renewal_of)
+
+
+def usages_of(cert_or_csr) -> Optional[x509.ExtendedKeyUsage]:
+    """The extended key usages it carries, None without the extension."""
+    return _value(extensions_of(cert_or_csr), x509.ExtendedKeyUsage, None)
+
+
+def _granted_ekus(extensions, held, renewal_of) -> Optional[list]:
+    """The usages of the certificate to issue, when what the request would get exceeds *held*."""
+    from services.trust_store.csr_operations_mixin import request_ekus
+    asked = _value(extensions, x509.ExtendedKeyUsage, None)
+    kept = carried_ekus(asked, held, renewal_of)
+    return None if kept is None or len(kept) == len(request_ekus(asked, CERT_TYPE, renewal_of)) else kept
 
 
 def grant(csr: x509.CertificateSigningRequest, cert: x509.Certificate, renewal_of=None) -> Grant:
