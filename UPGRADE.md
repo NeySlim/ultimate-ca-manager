@@ -162,11 +162,13 @@ Database migrations run automatically at startup.
 
 ### Final revocations stay after a restore and after an uploaded CRL
 
-A restore that replaces the instance no longer makes valid again a certificate or a CA revoked for good since the backup: the revocation is kept, on the CRL and in OCSP too, and the report lists it. A suspension still follows the backup. The revocations of a CA the restore removes go with it. If you restored an older backup over an instance before this version, compare the revocations made since that backup with the current CRL and revoke again what is missing.
+A restore that replaces the instance no longer makes valid again a certificate or a CA revoked for good since the backup: the revocation is kept, on the CRL and in OCSP too, and the report counts those the backup does not carry and names up to five. A cross-certificate revoked since is no longer served again. A suspension still follows the backup. The revocations of a CA the restore removes go with it, unless the backup carries the same CA (subject and key) under another record: they move to that one. If you restored an older backup over an instance before this version, compare the revocations made since that backup with the current CRL and revoke again what is missing.
 
-A CA whose CRL was uploaded, then whose key was imported or which was brought back online, lists the final revocations of its last uploaded CRL from its next CRL on, even when an earlier version had already signed one without them. UCM does not know when these certificates expire, so their entries stay on the CRL. A CA whose uploaded CRL cannot be read signs no CRL over it: upload that CRL again with the CA offline.
+A CA whose CRL was uploaded, then whose key was imported or which was brought back online, lists the final revocations of its last uploaded CRL from its next CRL on, even when an earlier version had already signed one without them. UCM does not know when these certificates expire, so their entries stay on the CRL. A CA whose uploaded CRL cannot be read signs no CRL over it, and the regeneration answers `409` with the reason: take the CA offline and upload a newer CRL, with a higher number. The same CRL uploaded again is refused with `409`.
 
-A certificate that the CRL uploaded for its CA revokes or suspends can no longer sign in by mTLS, be enrolled on an account or authenticate to EST, SCEP and WSTEP. Upload a newer CRL to lift a suspension. Check, before the upgrade, that no administrator's certificate is on such a CRL.
+A suspension lifted in UCM while the uploaded CRL still lists it comes back with the first CRL UCM signs. Lift it again after that CRL, or upload a CRL without it before you import the key or bring the CA back online.
+
+A certificate that the CRL uploaded for its CA revokes or suspends can no longer sign in by mTLS, be enrolled on an account or authenticate to EST, SCEP and WSTEP. The same holds for the certificates of an intermediate CA that the CRL uploaded for its issuer names, and that CA no longer issues. Upload a newer CRL to lift a suspension. Check, before the upgrade, that no administrator's certificate and no CA in use is on such a CRL.
 
 ### Approval policies judge every name of a request
 

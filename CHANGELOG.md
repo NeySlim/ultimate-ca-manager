@@ -11,9 +11,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- CRL: the revocations of a CRL uploaded for a CA without its key, or offline, were missing from the first CRL UCM signed once the key was imported or the CA brought back online. They stay on it now with their serial, date and reason, and in OCSP; the final ones an earlier release dropped come back with the next CRL.
-- Restore: replacing the instance with an older backup made certificates and CAs revoked since valid again. Final revocations are kept in both modes and the restore report names them; a suspension follows the backup.
-- mTLS and EST: a certificate revoked by the CRL uploaded for its CA could still sign in, be enrolled on an account and authenticate to EST, SCEP and WSTEP. It is refused now, as one revoked in UCM is.
+- CRL: the revocations of a CRL uploaded for a CA without its key, or offline, were missing from the first CRL UCM signed once the key was imported or the CA brought back online. They stay on it now with their serial, date and reason, and in OCSP; the final ones an earlier release dropped come back with the next CRL. UCM signs no CRL over an uploaded one it cannot read, and says so.
+- Restore: replacing the instance with an older backup made certificates and CAs revoked since valid again. A replacing restore now keeps the final revocations the backup does not carry, those of cross-certificates included, and its report counts them and names up to five; suspensions follow the backup. In both modes, a certificate request signed and revoked since comes back as a request, not revoked.
+- mTLS and EST: a certificate revoked by the CRL uploaded for its CA could still sign in, be enrolled on an account and authenticate to EST, SCEP and WSTEP. It is refused now, as one revoked in UCM is, and so is everything below an intermediate CA that the CRL uploaded for its issuer revokes: that CA no longer issues.
 
 ## [2.254.11] - 2026-12-27
 
