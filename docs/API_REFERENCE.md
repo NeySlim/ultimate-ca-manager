@@ -1756,7 +1756,7 @@ POST /api/v2/certificates/import
 Content-Type: multipart/form-data
 ```
 
-Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `description` and `tag`, as `POST /api/v2/cas/import` does. A JSON body is not read: it answers `400` (`No file or PEM content provided`).
+Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `replace_key` (default `false`), `description` and `tag`, as `POST /api/v2/cas/import` does. A JSON body is not read: it answers `400` (`No file or PEM content provided`).
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http
@@ -4961,6 +4961,7 @@ password: "pkcs12password"        # Optional: for PKCS12 files
 ca_id: 1                          # Optional: link to this CA, which must have signed it (400 otherwise)
 import_key: true                  # Optional: import private key (default: true)
 cross_mode: auto                  # Optional: auto | attach | replace | refuse (default: auto)
+replace_key: false                # Optional: a CA certificate may replace the key of the CA of its name (default: false)
 
 # Response (201 Created)
 {
@@ -5005,6 +5006,7 @@ description: "Partner root"       # Optional: free text, at most 1000 characters
 tag: "Production"                 # Optional: sorts CAs in lists, at most 64 characters; a re-import without it keeps the stored one
 password: "pkcs12password"        # Optional: for PKCS12 files
 import_key: true                  # Optional: import private key (default: true)
+replace_key: false                # Optional: replace the key of the CA of the same name (default: false)
 
 # Response (201 Created)
 {
@@ -5025,6 +5027,14 @@ A certificate imported again over a CA already held keeps the CA's display name 
 sent; `description` replaces the CA's only when sent, and the `ca_updated` audit entry names the old
 and the new value of each label that changes. An invalid `name` or `description` answers `400` and
 imports nothing.
+
+A certificate that carries the subject of a CA already held but another key is refused, on this route and
+on `POST /api/v2/certificates/import`: `409` with `details.code` `ca_key_differs` and `details.ca_id`, nothing changed.
+Smart Import adds it as a second CA. With `replace_key=true` it replaces the certificate of that CA, whose private key is
+replaced by the one in the file, or removed when the file has none, and the `ca_updated` audit entry says so. This needs
+`delete:cas` besides `write:cas` when that CA has its private key here (stored or in an HSM) or issued a
+certificate or a CA held in UCM: `403` otherwise. An offline CA still answers `409` `ca_offline`, and a CA
+holding a renewal request takes no certificate of another key (`400`), with or without the option.
 
 A certificate that carries the subject and key of a CA already held, under another issuer, is a
 cross-certificate (#400). `cross_mode` decides what happens: `auto` attaches it to a self-signed root

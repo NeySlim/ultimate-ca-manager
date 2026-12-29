@@ -96,9 +96,9 @@ def test_a_looping_chain_is_not_a_revocation(app, auth_client, intermediate, mon
     assert route(auth_client, ca_id, other).status_code == 409
 
 
-def _import_parent(auth_client, cert):
+def _import_parent(auth_client, cert, **form):
     from tests.test_ca_external_csr import _import_root_cert_only
-    return _import_root_cert_only(auth_client, cert)['id']
+    return _import_root_cert_only(auth_client, cert, **form)['id']
 
 
 @pytest.mark.parametrize('mode', ['attach', 'refuse', 'nope'])
@@ -133,7 +133,7 @@ def test_a_rollover_onto_a_held_new_root_replaces_the_certificate(app, auth_clie
     _import_parent(auth_client, cert_a)
     ca_id, csr, _ = _active_under(auth_client, key_a, cert_a)
     key_new, cert_new = _make_external_root(cn=cn)
-    _import_parent(auth_client, cert_new)
+    _import_parent(auth_client, cert_new, replace_key='true')
     resigned = _sign_csr_as_external_root(csr, key_new, cert_new, days=200)
     r = route(auth_client, ca_id, resigned)
     assert r.status_code in (200, 201), r.data

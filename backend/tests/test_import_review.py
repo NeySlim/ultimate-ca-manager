@@ -323,7 +323,7 @@ class TestEdKeys:
                 .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30))
                 .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
                 .sign(key, None))
-        r = _import(auth_client, path, cert, key)
+        r = _import(auth_client, path, cert, key, replace_key='true')
         assert r.status_code in (200, 201), r.data
         assert json.loads(r.data)['data']['has_private_key'] is True
 

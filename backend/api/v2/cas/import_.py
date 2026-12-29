@@ -10,7 +10,7 @@ import traceback
 import uuid
 
 from auth.ca_scope import read_scope_of
-from auth.unified import require_auth
+from auth.unified import has_permission, require_auth
 from fips_mode import FipsRestricted
 from utils.db_transaction import DEADLOCK_RETRY, is_deadlock, safe_commit
 from utils.key_codec import MalformedKey
@@ -19,7 +19,7 @@ from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.cert_issuer import private_key_matches
 from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
-    KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, resolve_ca_import_target, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, CertificateAlreadyHeld, refuse_compromised_ca_key, update_ca_from_import,
+    KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, resolve_ca_import_target, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, CertificateAlreadyHeld, refuse_compromised_ca_key, import_audit_prefix, update_ca_from_import,
     install_on_pending_ca, find_pending_csr_for_certificate,
     keyless_duplicate_warnings, ca_awaits_certificate, holds_certificate, holds_later_certificate,
     later_certificate_held_message, keep_held_certificate, LaterCertificateHeld, CAOffline,
@@ -61,6 +61,8 @@ def import_ca():
         tag: Optional tag (at most 64 characters), it only sorts CAs in lists
         import_key: Whether to import private key (default: true)
         update_existing: Whether to update if duplicate found (default: true)
+        replace_key: Whether a CA certificate of another key may replace the key of the existing CA
+            (default: false, 409); needs delete:cas when that CA has its key here or issued certificates
     """
     # Get file data from either file upload or pasted PEM content
     file_data = None
@@ -91,6 +93,7 @@ def import_ca():
     description = ca_labels.stored_description(description)
     import_key = request.form.get('import_key', 'true').lower() == 'true'
     update_existing = request.form.get('update_existing', 'true').lower() == 'true'
+    replace_key = request.form.get('replace_key', 'false').lower() == 'true'
     cross_mode = cross_mode_from(request.form.get('cross_mode'))
     if cross_mode is None:
         return error_response('cross_mode must be auto, attach, replace or refuse', 400)
@@ -206,7 +209,8 @@ def import_ca():
                 key_dropped = update_ca_from_import(
                     existing_ca, cert, cert_pem, cert_info,
                     key_pem=key_pem, encrypted_prv=encrypted_prv, name=name, replace_cross=cross_mode == 'replace',
-                    username=username)
+                    username=username, replace_key=replace_key,
+                    may_delete=has_permission('delete:cas', g.permissions))
                 if description:
                     existing_ca.description = description
                 if tag:
@@ -219,7 +223,7 @@ def import_ca():
                 return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
             except ImportConflict as e:
                 db.session.rollback()
-                return error_response(str(e), 409, e.details, problem_type=e.problem_type)
+                return error_response(str(e), e.status, e.details, problem_type=e.problem_type)
 
             ok, err = safe_commit(logger, "Failed to update CA", deadlock_retry=True)
             if not ok:
@@ -229,7 +233,7 @@ def import_ca():
                 resource_type='ca',
                 resource_id=existing_ca.id,
                 resource_name=existing_ca.descr,
-                details=ca_labels.audit_details(f'Updated CA via import: {existing_ca.descr}',
+                details=ca_labels.audit_details(import_audit_prefix(existing_ca),
                                                 ca_labels.changes(*old_labels, existing_ca)),
                 success=True
             )

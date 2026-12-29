@@ -256,6 +256,7 @@ class CrossCertificateImport(AmbiguousImportTarget):
 class ImportConflict(ValueError):
     """The record cannot be updated from the imported certificate; nothing was changed."""
     code = None
+    status = 409
     problem_type = None
     held = None  # the CA that has this very certificate already
 
@@ -287,6 +288,28 @@ class CAOffline(ImportConflict):
 class CAChangedMeanwhile(ImportConflict):
     """The CA's key, certificate, pending state or renewal request changed between a decision and its lock (#504)."""
     code = 'ca_changed'
+
+
+class CAKeyDiffers(ImportConflict):
+    """The certificate has another key than the CA's: installed only when the caller asks to replace the key."""
+    code = 'ca_key_differs'
+
+    def __init__(self, ca):
+        super().__init__(
+            f'CA "{ca.descr}" (ID {ca.id}) has the subject of this certificate but another key; replacing it would '
+            'leave what this CA signed without its key, so nothing was changed. Use Smart Import to add the '
+            'certificate as a second CA, the page of the CA to renew it or install its certificate, or send '
+            'replace_key=true to replace its key')
+        self._ca_id = ca.id
+
+    @property
+    def details(self):
+        return {'code': self.code, 'ca_id': self._ca_id}
+
+
+class KeyReplacementForbidden(ImportConflict):
+    """The caller asked to replace the key of a CA that has one or issued, without the right to delete a CA."""
+    status = 403
 
 
 class CAKeyCompromised(ImportConflict):
@@ -493,8 +516,37 @@ def lock_ca_row(ca_id):
     return CA.query.filter_by(id=ca_id).with_for_update().populate_existing().one_or_none()
 
 
+def _certifies_another_key(ca, cert):
+    """Whether *ca* holds a certificate of another key than *cert*'s."""
+    stored = stored_certificate(ca)
+    return stored is not None and _spki_of(stored) != _spki_of(cert)
+
+
+def _refuse_key_replacement(ca, cert, replace_key, may_delete):
+    """Whether *cert* gives *ca* another key. CAKeyDiffers unless *replace_key*; KeyReplacementForbidden
+    without *may_delete* (delete:cas) when the CA has its key here or issued something."""
+    from models import CA, Certificate
+    if not _certifies_another_key(ca, cert):
+        return False
+    if not replace_key:
+        raise CAKeyDiffers(ca)
+    if not may_delete and (ca.has_private_key
+                           or Certificate.query.filter_by(caref=ca.refid).first() is not None
+                           or CA.query.filter(CA.caref == ca.refid, CA.id != ca.id).first() is not None):
+        raise KeyReplacementForbidden('delete:cas permission required to replace the key of a CA that has '
+                                      'its private key here or issued certificates')
+    return True
+
+
+def import_audit_prefix(ca):
+    """The audit text of an update by import, with what update_ca_from_import did to the key of the CA."""
+    said = ca.__dict__.pop('_key_change', None)
+    return f'Updated CA via import: {ca.descr}' + (f'; {said}' if said else '')
+
+
 def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=None, encrypted_prv=None, name=None,
-                          replace_cross=False, refuse_offline=True, username='system'):
+                          replace_cross=False, refuse_offline=True, username='system',
+                          replace_key=False, may_delete=False):
     """Apply an imported CA certificate to its existing record; returns whether the stored key was unbound.
 
     The stored key is checked before anything is changed, then the CA row is locked until the
@@ -502,11 +554,14 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     unreadable), when it changed meanwhile, when it was revoked as compromised, or when the CA was deleted; CAOffline when the locked row
     is offline and refuse_offline is true; CAChangedMeanwhile when its pending state or renewal request
     changed since the call; LaterCertificateHeld when the locked row holds a
-    certificate of the key issued no earlier; CertificateAlreadyHeld when it holds this very one.
-    The caller commits.
+    certificate of the key issued no earlier; CertificateAlreadyHeld when it holds this very one;
+    CAKeyDiffers when the CA has another key and *replace_key* is false, KeyReplacementForbidden when it
+    is true without the right it needs (_refuse_key_replacement). The caller commits.
     """
     from services.ca_service import CAService
     from utils.cert_issuer import stored_private_key_matches, hsm_key_binding_matches
+    # Before the HSM lookup below, which may commit; decided again under the lock
+    _refuse_key_replacement(existing_ca, cert, replace_key, may_delete)
     # The key state the decision below is made on, compared again under the CA row lock
     decided_on = (existing_ca.prv, existing_ca.hsm_key_id)
     # What chose this update over install_on_pending_ca: a request stored since must not be left outstanding
@@ -546,6 +601,8 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
         raise CAChangedMeanwhile('This CA changed meanwhile; import the certificate again')
     if not key_pem and (existing_ca.prv, existing_ca.hsm_key_id) != decided_on:
         raise CAKeyChanged()
+    other_key = _refuse_key_replacement(existing_ca, cert, replace_key, may_delete)
+    had_key = existing_ca.has_private_key
     # A later certificate installed since the caller's check wins: the date rule is decided on the locked row
     if holds_later_certificate(existing_ca, cert, replace_cross=replace_cross):
         raise LaterCertificateHeld(later_certificate_held_message(existing_ca))
@@ -564,6 +621,9 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     elif key_dropped:
         existing_ca.prv = None
         existing_ca.hsm_key_id = None
+    existing_ca._key_change = None if not other_key else (
+        'its private key was replaced' if had_key and key_pem else
+        'its private key was removed' if key_dropped else 'it now certifies another key')
     existing_ca.issuer = cert_info['issuer']
     existing_ca.valid_from = cert_info['valid_from']
     existing_ca.valid_to = cert_info['valid_to']

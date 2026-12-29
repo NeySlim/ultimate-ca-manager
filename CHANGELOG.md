@@ -43,6 +43,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - API: `expires_days` of an API key and `expires_in_days` of an ACME EAB credential refuse a value that is not a whole number of days; some gave a key or a credential that never expires.
 - Webhooks: a webhook limited to a CA receives the events of that CA only. Events tied to no CA were sent to it as well.
 - Import: analyzing a file needs the right to write certificates, as the import does.
+- CAs: importing a CA certificate with the name of a CA already held but another key replaced that CA, and its private key was lost. The import is now refused; `replace_key=true` replaces the key on purpose, with the right to delete CAs when that CA has its key here or issued certificates.
 - PostgreSQL whose time zone was not UTC: the revocation of a CA or of a cross-certificate could still leave the CRL hours before it expired. The upgrade puts these records right too.
 
 ### Fixed
