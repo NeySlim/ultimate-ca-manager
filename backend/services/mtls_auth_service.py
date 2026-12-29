@@ -111,17 +111,25 @@ class MTLSAuthService:
                     # No PEM to tell the records of one name apart: any of them closes it. The text
                     # is read both ways (writers differ), each reading in its own unambiguous spellings
                     # Not covered: a record of a legacy row in all-digit hex, which reads as another serial
-                    refids = [r for (r,) in _CA.query.filter(_CA.subject == issuer.subject).with_entities(_CA.refid)]
-                    variants = set()
+                    namesakes = _CA.query.filter(_CA.subject == issuer.subject).with_entities(_CA.id, _CA.refid).all()
+                    refids = [ca.refid for ca in namesakes]
+                    variants, readings = set(), set()
                     for base in (10, 16):
                         try:
-                            variants |= unambiguous_serial_spellings(int(str(auth_cert.cert_serial), base))
+                            readings.add(int(str(auth_cert.cert_serial), base))
                         except ValueError:
                             continue
+                    for reading in readings:
+                        variants |= unambiguous_serial_spellings(reading)
                     revoked = bool(variants) and _RevokedSerial.query.filter(
                         _RevokedSerial.caref.in_(set(refids) | {issuer.refid}),
                         _RevokedSerial.serial_number.in_(variants),
                     ).first() is not None
+                    if not revoked:
+                        from services.crl_service import CRLService
+                        revoked = any(CRLService.get_external_revocation(ca_id, reading) is not None
+                                      for ca_id in {ca.id for ca in namesakes} | {issuer.id}
+                                      for reading in readings)
             except Exception as exc:
                 logger.warning(f"mTLS: revocation check skipped for serial={serial}: {exc}")
         if revoked:

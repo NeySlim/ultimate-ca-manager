@@ -123,6 +123,20 @@ def persisted_revocation(ca: CA, serial: int):
     return records[0] if records else None
 
 
+def revoked_by_uploaded_crl(ca: CA, serial: int) -> bool:
+    """Whether the CRL uploaded for ``ca``'s key (#302) and still served revokes ``serial``.
+    A CRL that is absent or cannot be read says nothing."""
+    from services.crl_service import CRLService
+    from utils.cert_issuer import same_key_refids
+    return any(CRLService.get_external_revocation(row.id, serial) is not None
+               for row in CA.query.with_entities(CA.id).filter(CA.refid.in_(same_key_refids(ca))))
+
+
+def serial_revoked(ca: CA, serial: int) -> bool:
+    """Whether ``serial`` is revoked under ``ca``, by a record or by its uploaded CRL."""
+    return persisted_revocation(ca, serial) is not None or revoked_by_uploaded_crl(ca, serial)
+
+
 def lift_persisted_revocation(ca: CA, serial: int) -> int:
     """Delete every record of ``serial`` under ``ca``'s key (``record_serial_clause``). No commit."""
     from utils.cert_issuer import same_key_refids
@@ -179,6 +193,13 @@ def row_persisted_revocation(row: Certificate, ca: Optional[CA] = None):
 def row_revoked(row: Certificate) -> bool:
     """Whether ``row`` is revoked, by its own columns or by the record of its serial."""
     return bool(row.revoked) or row_persisted_revocation(row) is not None
+
+
+def row_revoked_by_uploaded_crl(row: Certificate) -> bool:
+    """``revoked_by_uploaded_crl`` of the certificate ``row`` holds."""
+    ca = CA.query.filter_by(refid=row.caref).first() if row.caref else None
+    serial = _row_serial(row) if row.crt else None
+    return ca is not None and serial is not None and revoked_by_uploaded_crl(ca, serial)
 
 
 def effective_revocation(row: Certificate):
@@ -335,13 +356,14 @@ def issued_certificate_status(ca: CA, cert: x509.Certificate) -> Tuple[Optional[
     NOT_YET_VALID, SUPERSEDED.
 
     A certificate revoked and then deleted keeps its persistent revocation
-    record, and answers REVOKED rather than UNKNOWN."""
+    record, and answers REVOKED rather than UNKNOWN; so does one the CRL
+    uploaded for its CA names."""
     rows = find_issued_rows(ca, cert)
     row = rows[0] if rows else None
-    persistent = persisted_revocation(ca, cert.serial_number)
+    revoked = serial_revoked(ca, cert.serial_number)
     if row is None:
-        return None, (REVOKED if persistent is not None else UNKNOWN)
-    if any(r.revoked for r in rows) or persistent is not None:
+        return None, (REVOKED if revoked else UNKNOWN)
+    if any(r.revoked for r in rows) or revoked:
         return row, REVOKED
     if all(r.archived for r in rows):
         # Replaced by a renewal: the holder presents the newer certificate,

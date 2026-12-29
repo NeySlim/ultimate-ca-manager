@@ -799,8 +799,9 @@ def assign_certificate():
 
     if certificate.cert_type != 'usr_cert':
         return error_response('Only user certificates can be assigned for mTLS', 400)
-    from services.cert.issued_lookup import row_revoked
-    if row_revoked(certificate):  # by its row or by the record of its serial
+    from services.cert.issued_lookup import row_revoked, row_revoked_by_uploaded_crl
+    # By its row, by the record of its serial or by the CRL uploaded for its CA
+    if row_revoked(certificate) or row_revoked_by_uploaded_crl(certificate):
         return error_response('This certificate has been revoked', 400)
 
     # Security: non-admin can only assign their own certs

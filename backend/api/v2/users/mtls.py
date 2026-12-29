@@ -104,9 +104,9 @@ def create_user_mtls_certificate(user_id):
         from services.mtls_enrollment import issuing_ca_for
         issuer_ca = issuing_ca_for(cert_obj)
         # Refused as the self-service route refuses it: by its row or by its CA's record
-        from services.cert.issued_lookup import persisted_revocation
+        from services.cert.issued_lookup import serial_revoked
         if (existing_cert is not None and existing_cert.revoked) or (
-                issuer_ca is not None and persisted_revocation(issuer_ca, cert_obj.serial_number) is not None):
+                issuer_ca is not None and serial_revoked(issuer_ca, cert_obj.serial_number)):
             return error_response('This certificate has been revoked', 400)
         if not existing_cert:
             existing_cert = Certificate(

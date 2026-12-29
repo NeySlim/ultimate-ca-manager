@@ -28,3 +28,5 @@ tests/test_approval_shows_what_is_issued.py
 tests/test_one_decision_per_request.py
 tests/test_scep_one_decision.py
 tests/test_scep_request_terms.py
+tests/test_external_crl_revocations_kept.py
+tests/test_uploaded_crl_refuses_its_certificates.py
