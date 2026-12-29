@@ -7,6 +7,25 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ---
 
+## [2.254.13] - Unreleased
+
+### Security
+
+- Compromised keys: a key revoked for key compromise could be certified again. Nothing UCM signs, requests or renews holds it any more, on any path (web, CSR, approvals, CAs, ACME, EST, SCEP, Windows enrollment, Microsoft CA), and EST and the SCEP and Windows renewals no longer accept a certificate of such a key as a proof of identity.
+- CAs: a CA certificate or a cross-certificate of a compromised key could still be imported, installed or attached, and a CA created on such a key of the HSM. Each is refused now, and a bundle or an OPNsense import leaves it out and says why.
+- EST: a device that authenticates with a certificate alone could obtain other names than its own. It now obtains only names its own certificate carries and no extended key usage it lacks, unless the new setting **Names a certificate may request** says otherwise.
+- EST: the sign-in certificate of a disabled account, or of one disabled for sign-in, was accepted. It is refused, and the audit log names the certificate an enrollment presented.
+- SCEP and Windows enrollment: the renewal of a certificate could give it an extended key usage it lacked. It no longer does, unless the template sets the usages.
+- CAs: creating an intermediate CA, or having a CA cross-sign another one, did not follow the approval policies of the CA that signs. Where such a policy applies, both are now refused with 403 and its name for everyone but an administrator.
+- Approvals: the vote of an account disabled, deleted, or that lost the right to approve or its approver group still counted, and a request could be approved for a disabled account. Such a vote no longer counts, votes given before the upgrade and votes a restore brings back included, and the request waits until the account is enabled, or can be rejected.
+- Policies: a policy whose stored operations cannot be read governed nothing. It now governs issuance, renewal and revocation.
+- HSM: a PIN the module had refused was shown to it again at every use, OCSP requests included, which can lock a token that counts wrong PINs. It is now tried once: the PKCS#11 or AWS CloudHSM provider is suspended, across restarts, until its PIN or token settings change or **Test** succeeds.
+- HSM: `POST /api/v2/hsm/keys/{id}/sign` signed any data with the key of a CA. It now answers 409 for such a key, also when another provider lists it, and no second CA is created on it.
+
+### Fixed
+
+- HSM: issuing a certificate or creating a CA while the module refuses its PIN answered 500 without a reason. The answer is 503 and says what to do, and the HSM page shows why a provider cannot be used.
+
 ## [2.254.12] - 2026-12-29
 
 ### Security

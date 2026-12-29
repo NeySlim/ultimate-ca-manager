@@ -718,10 +718,12 @@ curl -k -b cookies.txt https://localhost:8443/api/v2/scep/requests?status=pendin
 EST (RFC 7030) is configured under **Operations → EST**:
 
 1. **Enable EST** and select the issuing CA
-2. **Authentication**: Configure client authentication (HTTP Basic or TLS mutual auth)
+2. **Authentication**: a client certificate (TLS mutual auth), the EST password (HTTP Basic), or both
 3. **Endpoint**: `https://your-server:8443/.well-known/est/`
 4. **Operations**: Simple enroll, re-enroll, CA certs distribution
 5. Monitor EST requests in the Operations page
+
+**Names a certificate may request** bounds what a client certificate obtains without the EST password. With **Its own**, the default, a request gets only the names its certificate carries and no extended key usage it lacks. **Any name** lets any accepted certificate request any name: a first enrollment with a manufacturer certificate (IDevID) needs it, or the EST password. Re-enrollment always keeps the names of the certificate it renews, and follows the setting for its usages. The sign-in certificate of a disabled account is refused in both cases.
 
 ### Discovery Administration
 

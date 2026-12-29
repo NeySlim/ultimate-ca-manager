@@ -160,6 +160,73 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### 2.254.13: check this before the upgrade
+
+- **EST devices that enroll with a manufacturer certificate (IDevID), and gateways that request certificates for others.** A client certificate alone now obtains only its own names: see [EST](#est-a-client-certificate-gives-only-its-own-names).
+- **Scripts that create intermediate CAs or cross-certificates without being an administrator.** They answer `403` where a policy requires approval: see [Intermediate CAs](#intermediate-cas-and-cross-certificates-follow-the-approval-policies).
+- **Requests waiting for approval.** The votes of accounts disabled or deleted since, or that lost the right to approve, no longer count and have to be given again by someone entitled: see [Votes](#votes-and-requests-of-accounts-that-are-no-longer-entitled).
+- **Certificates and CAs that share their key with one revoked for key compromise.** They are no longer renewed: see [Compromised keys](#a-compromised-key-is-never-certified-again).
+- **Scripts that sign with `POST /api/v2/hsm/keys/{id}/sign`.** The key of a CA no longer signs there: see [HSM keys](#hsm-the-key-of-a-ca-signs-through-that-ca-only).
+- **HSM providers.** Test each PKCS#11 and AWS CloudHSM provider: after the upgrade, a wrong PIN suspends it at its first use. See [HSM](#hsm-a-refused-pin-suspends-the-provider).
+
+### A compromised key is never certified again
+
+Once a certificate, a CA or a cross-certificate is revoked for **Key compromise**, nothing UCM signs or requests holds its key again, whatever the CA and even if the certificate was deleted since. This covers the revocations made before the upgrade: each start records the ones that were missing before it answers a request. A suspension and a revocation for CA compromise do not count.
+
+- Signing a CSR of such a key answers `400` with the type `urn:ucm:problem:compromised-key`, and a protocol gives its own refusal. Generate a new key.
+- A valid certificate that shares its key with one revoked for key compromise is no longer renewed, even with a new key: the renewal answers `409` with the same type, and the automatic renewal records the reason. Issue a new certificate with a new key, deploy it, then revoke the old one for **Key compromise**.
+- EST, and the SCEP and Windows renewals, no longer accept such a certificate as a proof of identity.
+- Revoking, and signing CRLs and OCSP responses, are never prevented.
+
+If **Key compromise** was chosen by mistake for a certificate whose key is still in use, its next renewal is refused: replace the key.
+
+The same goes for the certificates of CAs:
+
+- Importing a CA certificate or a cross-certificate of such a key, installing the certificate of a CA signed outside UCM, attaching a cross-certificate and the repair of a CA record answer `409` with the same type and `details.code` set to `ca_key_compromised`. So does the request of a new certificate for such a CA (`POST /api/v2/cas/{id}/renew-csr`). A bundle and an OPNsense import leave the certificate out and give the reason. Have the CA certified with a new key.
+- Creating a CA on such a key of the HSM answers `400` with the same type.
+- A certificate that its issuer, a CA of this instance, already revoked is accepted and arrives revoked. The certificate a CA already holds can be imported again, with its private key for instance.
+- An end-entity certificate of such a key can still be imported, to be revoked. A backup that holds such certificates is restored as it is.
+
+This version does not attach a cross-certificate of a compromised key in order to revoke it. Attach every cross-certificate of the CA **before** you revoke the first one for **Key compromise**: those already attached can all be revoked, one after the other. A cross-certificate found later has to be revoked by the CA that issued it.
+
+### EST: a client certificate gives only its own names
+
+A request authenticated by a certificate alone obtains only names that certificate carries (subject attributes and alternative names), and no extended key usage it lacks. One that asks for server and client authentication with a client certificate gets client authentication only. Other requests answer `403` with what is missing. `/simplereenroll` follows the same rule on extended key usages, and keeps the names of the certificate it renews as before. A certificate without extended key usages, or with `anyExtendedKeyUsage`, limits none. Enrollment with the EST password, sent with or without a certificate, does not change.
+
+Check it before the upgrade if a device enrolls first with a manufacturer certificate (IDevID), if a gateway requests certificates for others, if the organization or the unit of the request differs from the certificate, or if a client certificate is turned into one for servers.
+
+To get the former behavior back, set **Names a certificate may request** to **Any name** under **Operations** > **EST**, or send `{"certificate_names": "any"}` to `PATCH /api/v2/est/config`. Any device certificate can then obtain a certificate for any name, and a re-enrollment the usages it asks for. Sending the EST password with the request also works, and leaves the setting closed for the others.
+
+Whatever the setting, EST refuses the sign-in certificate of a disabled account, or of one disabled for sign-in.
+
+### SCEP and Windows: a renewal keeps its usages
+
+A renewal (SCEP `RenewalReq`, or `PKCSReq` signed by a valid certificate; Windows enrollment) obtains only the extended key usages its certificate already carries. One that asks for none of them is refused. When the template of the SCEP profile, or the Windows template, sets extended key usages, the renewal gets those, as before: to give devices another usage, put it in the template. A certificate without extended key usages, or with `anyExtendedKeyUsage`, limits nothing. A first enrollment does not change.
+
+### Intermediate CAs and cross-certificates follow the approval policies
+
+An intermediate CA created in UCM and a cross-certificate are issuances of the CA that signs them. When an active policy that requires approval covers the issuances of that CA, `POST /api/v2/cas` with a parent and `POST /api/v2/cas/{id}/cross-sign` now answer `403` to everyone but an administrator, API keys included (a key is judged as the account it belongs to). The message names the policy. UCM 2.254 cannot hold these two operations for approval: have an administrator perform them. Signing the CSR of an intermediate CA still waits for approval as before.
+
+The scope of the policy is the one it has for certificates: its CA, its name pattern (read on the common name of the new CA, and on the names of the CA to cross-sign) and whether it governs issuance. A policy limited to a template does not cover them, and a policy limited to a CA does not cover the CAs below it. Creating a root CA or a CA signed outside UCM, and importing a CA or a cross-certificate, are not held by these policies.
+
+### Votes and requests of accounts that are no longer entitled
+
+An approval counts for what its author may do when the request is decided. It no longer counts once the account is disabled, deleted, or has lost `write:approvals` or the approver group of the policy; this includes the votes given before the upgrade. Neither enabling the account again nor restoring a backup made before brings its earlier votes back: it votes again. A waiting request may therefore need one more approval than it seemed to.
+
+A request made by an account now disabled cannot be approved (`409`) until the account is enabled; it can be rejected. Requests already decided do not change.
+
+### HSM: the key of a CA signs through that CA only
+
+`POST /api/v2/hsm/keys/{id}/sign` answers `409` with the name of the CA when the key backs one, revoked or not; it signed any data before. Another entry for the same key of the token, listed by a second provider for instance, is refused too: UCM compares the public keys. Such an entry can no longer be given to a second CA either (`400`). Keys that back no CA sign as before. A script that signed with the key of a CA needs a key of its own.
+
+### HSM: a refused PIN suspends the provider
+
+After the first refusal of its PIN or password, a PKCS#11 or AWS CloudHSM provider is no longer used: no certificate, CRL or OCSP response is signed with its keys, and restarting UCM does not change that. Issuing a certificate or creating a CA with such a key answers `503` (it was `500`) and gives the reason; an approval says it too and the request stays pending. Revoking a certificate or a CA still works; generate the CRL once the module signs again, so that it lists the revocation. The last CRL stays published, and OCSP answers `internalError` as it already did for an HSM key it cannot use.
+
+- If the PIN was changed on the module, enter the new one in the provider. Saving the same PIN again does not end the suspension.
+- If the module was put right and the PIN in UCM is the good one, choose **Test** on the HSM page. Each **Test** is one login attempt that the module counts.
+- A module that is unreachable or in error does not suspend its provider: UCM tries again at the next use, as before. Azure Key Vault, Google Cloud KMS and OpenBao providers are not concerned.
+
 ### Final revocations stay after a restore and after an uploaded CRL
 
 A restore that replaces the instance no longer makes valid again a certificate or a CA revoked for good since the backup: the revocation is kept, on the CRL and in OCSP too, and the report counts those the backup does not carry and names up to five. A cross-certificate revoked since is no longer served again. A suspension still follows the backup. The revocations of a CA the restore removes go with it, unless the backup carries the same CA (subject and key) under another record: they move to that one. If you restored an older backup over an instance before this version, compare the revocations made since that backup with the current CRL and revoke again what is missing.

@@ -568,6 +568,13 @@ resolving). Returned as `url_slug` (null when not opted in).
 }
 ```
 
+An intermediate CA is an issuance of its parent. When an approval policy covers the issuances of the parent,
+the answer is `403` for everyone but an administrator, with the name of the policy, and nothing is created. A
+root CA signs itself and is never refused for this reason.
+
+A key of the HSM that was revoked as compromised answers `400` with the type `urn:ucm:problem:compromised-key`.
+While the module refuses its PIN, the answer is `503` with the reason (see [Test HSM Provider](#test-hsm-provider)).
+
 ### Get CA Details
 ```http
 GET /api/v2/cas/{ca_id}
@@ -692,6 +699,11 @@ POST   /api/v2/cas/{ca_id}/cross-sign
 {"certificate": "-----BEGIN CERTIFICATE-----...", "served": false}
 ```
 
+A certificate whose key was revoked as compromised answers `409` with the type
+`urn:ucm:problem:compromised-key` and `details.code` set to `ca_key_compromised`, unless its issuer already revoked
+it here: it is then attached revoked. Importing a CA certificate (`/cas/import`, `/certificates/import`), installing
+the one of an external CA and `POST /api/v2/cas/{ca_id}/renew-csr` follow the same rule.
+
 **Serve or stop serving** (`PATCH`): `{"served": true}`. Serving another one of the same CA un-serves the first.
 
 **Revoke** (`POST .../revoke`): `{"reason": "superseded", "invalidity_date": "2026-10-01T00:00:00Z"}`.
@@ -726,6 +738,8 @@ CA held in UCM with this one and stores the result on the subject CA.
 {"subject_ca_id": 5, "validity_days": 1825, "path_length": 0}
 ```
 `validity_days` (default 1825, at most 3650) and `path_length` are optional.
+When an approval policy covers the issuances of the issuer, the answer is `403` for everyone but an administrator, with the
+name of the policy, and nothing is signed.
 
 **Findings and repairs** for records damaged before cross-certificates were modelled. Nothing runs by itself:
 ```http
@@ -878,6 +892,9 @@ Renewing a member of a hybrid pair renews both, and the new B names the new A; t
 lists the other member in `related_renewed`. When the two members require approval under
 different policies, the renewal answers `409` and only an administrator can perform it.
 
+A certificate whose key was revoked as compromised through another certificate answers `409` with the type
+`urn:ucm:problem:compromised-key`, even though a renewal generates a new key: issue a new certificate instead.
+
 ### Revoke Certificate
 ```http
 POST /api/v2/certificates/{cert_id}/revoke
@@ -909,6 +926,9 @@ message asking to revoke it separately.
 - `certificateHold` (temporary; can be lifted via unhold)
 - `privilegeWithdrawn`
 - `aACompromise`
+
+After `keyCompromise`, the key is never certified again: signing a CSR that holds it answers `400`, and renewing
+another certificate that holds it answers `409`, both with the type `urn:ucm:problem:compromised-key`.
 
 ### Unhold Certificate (lift certificateHold)
 ```http
@@ -3554,6 +3574,10 @@ DELETE /api/v2/hsm/providers/{provider_id}
 POST /api/v2/hsm/providers/{provider_id}/test
 ```
 
+One login attempt, made even on a provider suspended after a refused PIN; the module counts it. The answer is `200` with `success` and `message` in `data`. A success ends the suspension.
+
+After a PKCS#11 or AWS CloudHSM module refused the PIN or password, the provider has the status `error` and says so in `error_message`. UCM no longer logs in to it until its PIN, module path, token label or slot changes, or a test succeeds. Synchronizing the keys, generating, deleting or reading a key and signing then answer `500` with a message that says the HSM is suspended; issuing a certificate and creating a CA answer `503` with the same message.
+
 ### Sync HSM Provider
 ```http
 POST /api/v2/hsm/providers/{provider_id}/sync
@@ -3612,6 +3636,9 @@ Content-Type: application/json
   "algorithm": "SHA256withRSA"
 }
 ```
+
+The key of a CA signs through that CA only: the answer is `409` with the name of the CA, also for another entry
+that names the same key of the token.
 
 ### List Provider Types
 ```http
@@ -3796,6 +3823,8 @@ With `notify_on_violation`, a refusal by the policy's rules or a request held fo
 
 When a policy requires approval, `POST /certificates/{id}/revoke`, `POST /certificates/bulk/revoke` (under `pending_approval`), `POST /user-certificates/{id}/revoke` and `POST /cas/{id}/revoke` (held by the policies of the parent CA and of the CA itself) answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking; the approval revokes with the stored reason and invalidity date. ACME `revokeCert` answers `403 unauthorized` for such a certificate (it revokes the certificate presented and never its related one), and removing an mTLS enrolment `409` until its certificate is revoked (administrators bypass). A pending request whose requester performs the action directly, or approves a duplicate, is closed as `cancelled`.
 
+`POST /cas` with a parent and `POST /cas/{id}/cross-sign` are issuances of the CA that signs, but cannot wait for approval: a policy that requires approval for them refuses them with `403` (administrators bypass).
+
 **The policy that governs.** Each name of a request (every common name and every DNS name) falls under the first approval policy, by priority, whose DNS pattern covers it, or that has no pattern; a wildcard name falls under the pattern of any name it can stand for. Among the policies found, the one that asks for at least as many votes from the same group as every other governs. When none does, `POST /certificates` and `POST /csrs/{id}/sign` answer `409` with the problem type `urn:ucm:problem:names-need-separate-approvals`; `details.groups` lists `policy`, `names` (three at most) and `more` (how many others) for each policy. `POST /csrs/bulk/sign` lists the request under `failed` with the same message. Names that are not DNS (address, e-mail, URI, UPN, common name in free text) can ask for a stricter approval, never cause this refusal. The renewal of a valid certificate and a revocation are held by the policy that asks for the most votes instead. The rules of a policy (key types, validity, digests) bind a request as soon as one of its names matches.
 
 `ca_id` and `template_id` are read as numbers, written as text or not. A `template_id` that names no template answers `400` when issuing and signing, and a `ca_id` or `template_id` that does not exist answers `400` when a policy is created or updated.
@@ -3851,6 +3880,8 @@ From `validity_days` on, these lines describe a certificate or CSR request, read
 
 `GET /api/v2/approvals/{id}` reads the terms of a pending request as of now: `terms_changed` lists the fields that differ from those at the time of the request, `terms_error` says why they cannot be told (a template that no longer reads, a CA that cannot sign), `terms` being then `null`. The list gives the terms at the time of the request, `null` for one made before 2.254.11. A request approved keeps the terms of its decision, a rejected one those it was made with. The list leaves `terms` `null` for a request decided before 2.254.11; read alone, it gives those of its certificate. `terms` is `null` for a revocation.
 
+In `approvals`, an approval of a pending request that no longer counts carries `void`: `account_deleted`, `account_disabled` (disabled since, even if enabled again), `no_permission` or `not_in_group`. Its author may approve again once entitled.
+
 ### Approve Request
 ```http
 POST /api/v2/approvals/{request_id}/approve
@@ -3863,6 +3894,8 @@ Content-Type: application/json
 ```
 
 `terms_digest` is the `request_summary.terms.digest` the approver read, optional. UCM issues these terms or nothing: when the request would now issue others, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed` and the differing fields in `details.changes`; read the request again, then send its new digest. An empty text says that the terms could not be read, and never matches terms that can be. Without `terms_digest`, the terms compared are those at the time of the request. Each approval in `approvals` carries the digest it was given on (`terms`); once the terms change, it is marked `outdated`, no longer counts, and its author may approve again.
+
+`409` while the account that made the request is disabled: the request waits until it is enabled, or can be rejected.
 
 Approving or rejecting answers `503` with `Retry-After` when the SQLite database is held by another write: send it again.
 
