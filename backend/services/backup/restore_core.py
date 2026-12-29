@@ -423,6 +423,8 @@ class RestoreCoreMixin:
         try:
             with single_transaction(), insert_file_writes_suspended(), kept_by_the_caller():
                 replacement, moved = None, []
+                from services.approval_votes import keep_void, void_votes
+                void = void_votes()
                 if mode == 'replace':
                     # Removed before the writes, so what they free is free
                     replacement = plan_replacement(backup_data, plan, pruned, displaced=displaced)
@@ -436,6 +438,7 @@ class RestoreCoreMixin:
                     plan.refresh()
 
                 self._apply_all(backup_data, results, master_key, plan, staged)
+                keep_void(void)
                 add_moved_revocations(moved)
 
                 # Sections are applied in an order that cannot satisfy every

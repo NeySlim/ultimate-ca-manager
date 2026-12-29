@@ -60,6 +60,26 @@ def votes_now(approval) -> list:
     return [{**v, 'void': reason} if (reason := void_reason(approval, v)) else v for v in votes]
 
 
+def _given(vote):
+    return vote.get('username'), vote.get('timestamp')
+
+
+def void_votes() -> dict:
+    """The votes that no longer count here, each with its reason: read before a restore writes."""
+    from models.policy import ApprovalRequest
+    return {_given(v): v['void'] for approval in ApprovalRequest.query for v in votes_now(approval) if v.get('void')}
+
+
+def keep_void(void) -> None:
+    """*void*, as ``void_votes`` read them, stay so in the requests a restore wrote: its archive may be older
+    than what took them away. The caller commits."""
+    from models.policy import ApprovalRequest
+    for approval in ApprovalRequest.query if void else ():
+        votes = approval.get_approvals()
+        if any(_given(v) in void and not v.get('void') for v in votes):
+            approval.approvals = json.dumps([{'void': void[_given(v)], **v} if _given(v) in void else v for v in votes])
+
+
 def void_votes_of(user) -> None:
     """Mark the approvals *user* gave to the pending requests: its account is being disabled or enabled,
     and neither leaves an earlier vote. The caller commits, with the state of the account."""

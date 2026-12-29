@@ -291,6 +291,41 @@ def test_restoring_an_account_as_enabled_does_not_bring_its_vote_back(app, auth_
     assert vote['void'] == 'account_disabled'
 
 
+@pytest.mark.parametrize('kind', ['certificate', 'renewal'])  # names no certificate, names one
+@pytest.mark.parametrize('since', ['enabled again', 'disabled', 'disabled before the upgrade'])
+@pytest.mark.parametrize('mode', ['merge', 'replace'])
+def test_restoring_the_request_does_not_bring_a_void_vote_back(app, auth_client, held, mode, since, kind):
+    """The archive was made before the account was disabled: its votes carry no mark, and it enables the account."""
+    from services.backup import manifest
+    from services.backup_service import BackupService
+    approval_id, bob = held.two_approvers(kind)
+    _carol, client = held.user()
+    held.change(min_approvers=3)
+    with app.app_context():
+        ApprovalRequest.query.filter_by(id=approval_id).update({'required_approvals': 3})
+        db.session.commit()
+    assert _approve(client, approval_id).get_json()['data']['status'] == 'pending'
+    password = 'Correct-Horse-Battery-9'
+    wanted = {'users', 'approval_requests', 'certificate_policies', 'certificates', 'certificate_authorities'}
+    with app.app_context():
+        archive = BackupService().create_backup(password, include={n: n in wanted for n in manifest.SECTIONS})
+    if since == 'disabled before the upgrade':  # no mark was made then
+        with app.app_context():
+            User.query.filter_by(id=bob['id']).update({'active': False})
+            db.session.commit()
+    else:
+        held.active(bob['id'], False)
+    if since == 'enabled again':
+        held.active(bob['id'], True)
+    with app.app_context():
+        BackupService().restore_backup(archive, password, mode=mode)
+        assert db.session.get(User, bob['id']).active is True
+        row = ApprovalRequest.query.filter_by(policy_id=held.policy_id).one()
+        assert [v.get('void') for v in json.loads(row.approvals)] == ['account_disabled', None]
+        approval_id = row.id
+    assert _approve(auth_client, approval_id).get_json()['data']['status'] == 'pending'
+
+
 # --- for whom something is issued
 
 @pytest.mark.parametrize('kind', KINDS)
