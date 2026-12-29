@@ -27,7 +27,7 @@ def _from_uploads(refids):
         RevokedSerial.certificate_id.is_(None))
 
 
-def record_uploaded_revocations(ca: CA) -> int:
+def keep_uploaded_revocations(ca: CA) -> int:
     """Record what the last external CRL of *ca*'s key revokes. No commit: the caller holds the
     issuer's CRL number lock. ValueError when the CRL still served cannot be read.
 
@@ -60,10 +60,10 @@ def record_uploaded_revocations(ca: CA) -> int:
                 entries.pop(serial_named_by(column), None)
     if not entries:
         return 0
-    return _record(ca, refids, ca_ids, entries)
+    return _keep(ca, refids, ca_ids, entries)
 
 
-def _record(ca, refids, ca_ids, entries) -> int:
+def _keep(ca, refids, ca_ids, entries) -> int:
     """A final revocation known here keeps its date and reason; a suspension gives way to one."""
     final, held = set(), {}
     for record in RevokedSerial.query.filter(RevokedSerial.caref.in_(refids)).order_by(RevokedSerial.id):

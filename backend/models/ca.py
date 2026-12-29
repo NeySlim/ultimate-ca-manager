@@ -375,9 +375,9 @@ class CA(db.Model):
     def revoked_by_uploaded_crl(self) -> bool:
         """Whether the CRL uploaded for its issuer (#302) and still served names this CA. The issuer
         decided it outside UCM: the CA stays revocable here, but nothing below it is valid."""
-        # Most installations have none: no statement per CA of a list
-        parent = self.issuing_ca() if self.crt and _cas_with_uploaded_crl() else None
-        if parent is None:
+        parent = self.issuing_ca() if self.crt else None
+        # Most installations have no such CRL: no statement per CA of a list
+        if parent is None or not _cas_with_uploaded_crl():
             return False
         import base64
         from cryptography import x509

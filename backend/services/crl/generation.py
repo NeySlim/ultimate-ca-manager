@@ -17,7 +17,7 @@ from utils.x509_aki import authority_key_identifier_from_issuer
 from ._constants import REASON_MAP
 from .numbering import allocate_crl_number
 from .query import CRLQueryMixin
-from .uploaded_revocations import record_uploaded_revocations
+from .uploaded_revocations import keep_uploaded_revocations
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +231,7 @@ class CRLGenerationMixin:
         # lists what a lower one did (RFC 5280 §5.2.3) and a slow HSM holds no lock.
         try:
             crl_number = allocate_crl_number(ca, ca_cert)
-            record_uploaded_revocations(ca)
+            keep_uploaded_revocations(ca)
             revoked_certs = CRLQueryMixin.get_revoked_certificates(ca_id)
 
             now = utc_now()
