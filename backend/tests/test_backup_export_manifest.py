@@ -124,6 +124,12 @@ class TestRelationsTravelByIdentity:
         assert r.status_code == 200, r.get_json()
         exempt = {'ssh_cas', 'ssh_certificates', 'ssh_hosts', 'ssh_revocation_tombstones'}
         with app.app_context():
+            # A CRL uploaded for the CA, above those UCM signed for it
+            from models.crl import CRLMetadata
+            from utils.datetime_utils import utc_now
+            db.session.add(CRLMetadata(ca_id=ca['id'], crl_number=99, is_external=True, this_update=utc_now(),
+                                       next_update=utc_now(), crl_pem='pem', crl_der=b'der'))
+            db.session.commit()
             # A row in every section the factory can build, so none is skipped as empty.
             _seeded, _failures, order, _secrets = _seed_all()
             try:
@@ -144,6 +150,8 @@ class TestRelationsTravelByIdentity:
                 assert checked == wanted, sorted(wanted - checked)
             finally:
                 _remove(order)
+                CRLMetadata.query.filter_by(ca_id=ca['id'], crl_number=99).delete()
+                db.session.commit()
 
     def test_the_identity_is_the_target_row_not_its_primary_key(self, app, create_user):
         create_user(username='manifest_identity_user', role='operator')

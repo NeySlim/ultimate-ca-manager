@@ -14,10 +14,11 @@ import pytest
 from sqlalchemy import inspect as sa_inspect
 
 from models import Certificate, RevokedSerial, db
+from models.crl import CRLMetadata
 from services.backup import manifest
 from services.backup.export_generic import REFERENCE_SUFFIX
 from tests.test_backup_contract_matrix import _seed_all, _value_for
-from tests.test_backup_cross_installation import PASSWORD, Keys, _installation, _service
+from tests.test_backup_cross_installation import PASSWORD, Keys, _installation, _service, _uploaded_crl
 from tests.test_restore_replace_dependents import _authority_row, _certificate_row
 
 # {(section, column): reason} -- carried, and not put back as the archive has it
@@ -107,6 +108,8 @@ def both_archives(app, tmp_path_factory):
                                      revoked_at=_STAMP, revoke_reason='keyCompromise',
                                      invalidity_at=_STAMP, valid_to=_STAMP, certificate_id=leaf.id,
                                      public_key_sha256='ab' * 32, published=False))
+        db.session.commit()
+        db.session.add(CRLMetadata(**_uploaded_crl(issuer[0].id, issuer[1], issuer[2])))
         db.session.commit()
         rows, _failures, _order, _secrets = _seed_all()
         refused = _fill_nullable(rows)
