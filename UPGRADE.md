@@ -168,7 +168,7 @@ A CA whose CRL was uploaded, then whose key was imported or which was brought ba
 
 A suspension lifted in UCM while the uploaded CRL still lists it comes back with the first CRL UCM signs. Lift it again after that CRL, or upload a CRL without it before you import the key or bring the CA back online.
 
-A certificate that the CRL uploaded for its CA revokes or suspends can no longer sign in by mTLS, be enrolled on an account or authenticate to EST, SCEP and WSTEP. The same holds for the certificates of an intermediate CA that the CRL uploaded for its issuer names, and that CA no longer issues. Upload a newer CRL to lift a suspension. Check, before the upgrade, that no administrator's certificate and no CA in use is on such a CRL.
+A certificate that the CRL uploaded for its CA revokes or suspends can no longer sign in by mTLS, be enrolled on an account or authenticate to EST, SCEP and WSTEP. The same holds for the certificates of an intermediate CA that the CRL uploaded for its issuer names, and that CA no longer issues. A cross-certificate that CRL names is no longer served. Upload a newer CRL to lift a suspension. Check, before the upgrade, that no administrator's certificate and no CA in use is on such a CRL.
 
 ### Approval policies judge every name of a request
 
