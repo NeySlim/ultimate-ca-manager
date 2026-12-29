@@ -476,7 +476,8 @@ def _renewal_template(ca, renewed_cert, csr):
         # A broader template is not stamped (the next renewal would inherit its
         # EKUs): the renewal is then at par with the certificate's own EKUs
         if set(extra) - prior or not extra:
-            return None, [oid for oid in extra if oid in prior], _issuable_ekus(prior), None
+            own, refusal = _own_ekus(renewed_cert)
+            return None, [oid for oid in extra if oid in prior], own, refusal
         return matched, extra, extra, None
 
     # The OID was derived from one of this instance's CAs (the XCEP CA of the time, which
@@ -505,15 +506,25 @@ def _renewal_template(ca, renewed_cert, csr):
         asked = (f"template '{other.name}'" if other is not None and other.id != template.id
                  else 'other Extended Key Usages')
         return None, [], None, f"Renewal stays on template '{template.name}'; the request asks for {asked}"
-    return template, extra, extra or None, None
+    if not extra:  # the template sets no usage: the renewed certificate bounds them
+        own, refusal = _own_ekus(renewed_cert, csr)
+        return template, [], own, refusal
+    return template, extra, extra, None
 
 
-def _issuable_ekus(prior):
-    """The EKUs of a renewed certificate a renewal may carry over: valid, never a capped one."""
-    from utils.eku_validation import MAX_EKU_COUNT, PROTOCOL_UNBINDABLE_EKU_OIDS, validate_oid
-    kept = [oid for oid in sorted(prior)
-            if oid not in PROTOCOL_UNBINDABLE_EKU_OIDS and validate_oid(oid) is None]
-    return kept[:MAX_EKU_COUNT] or None
+def _own_ekus(renewed_cert, csr=None):
+    """``(EKUs, refusal)`` of a renewal no template sets the usages of: those of *renewed_cert* an
+    enrollee may get, only what *csr* asks for when it asks (``est_presented.carried_ekus``); None as
+    EKUs when that certificate restricts nothing."""
+    from services.est_presented import NotCarried, carried_ekus, usages_of
+    from utils.eku_validation import MAX_EKU_COUNT, validate_oid
+    try:
+        kept = carried_ekus(usages_of(csr) if csr is not None else None, usages_of(renewed_cert), renewed_cert)
+    except NotCarried as e:
+        return None, str(e)
+    if kept is None:
+        return None, None
+    return [oid.dotted_string for oid in kept if validate_oid(oid.dotted_string) is None][:MAX_EKU_COUNT], None
 
 
 def _ca_templates(ca):

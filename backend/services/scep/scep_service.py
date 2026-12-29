@@ -1041,13 +1041,15 @@ class SCEPService:
         return query.first() is not None
 
     def _content_refusal(self, csr, renewal_of):
-        """Why issuance would refuse the request's key, hash, subject or names, else None."""
+        """Why issuance would refuse the request's key, hash, subject, names or usages, else None."""
         _, policy_violations = self._policy_signing_hash(csr)
         if policy_violations:
             return 'Policy violation: ' + '; '.join(policy_violations)
         from utils.request_names import RequestRejected, refuse_malformed_request
         try:
             refuse_malformed_request(csr.subject, _csr_san_names(csr), renewal_of)
+            if renewal_of is not None and not self._template_ekus():
+                self._renewal_ekus(csr, renewal_of)
         except RequestRejected as e:
             return str(e)
         return None
@@ -1295,6 +1297,49 @@ class SCEPService:
             raise PolicyViolation('; '.join(violations))
         return capped
 
+    def _template_extensions(self) -> dict:
+        """The profile template's ``extensions_template``, {} without one."""
+        raw = self.template.extensions_template if self.template is not None else None
+        try:
+            for _ in range(2):  # tolerate double-encoded JSON
+                if isinstance(raw, str):
+                    raw = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+        return raw if isinstance(raw, dict) else {}
+
+    def _template_ekus(self) -> list:
+        """The usages the profile template sets and a SCEP enrollee may get, [] when it sets none."""
+        from utils.eku_validation import (
+            PROTOCOL_UNBINDABLE_EKU_OIDS, normalize_extra_ekus, to_object_identifiers,
+        )
+        names = self._template_extensions().get('extended_key_usage')
+        if not (isinstance(names, list) and names):
+            return []
+        oids, error = normalize_extra_ekus(names)
+        if error:
+            raise ValueError(f"Invalid template EKUs: {error}")
+        # Smartcard Logon is the one purpose a SCEP profile may still
+        # issue, when Intune validates the requester's identity (the
+        # subject and names are then Intune's, not the enrollee's)
+        tolerated = {'1.3.6.1.4.1.311.20.2.2'} if self.intune_client is not None else set()
+        refused = [o for o in oids if o in PROTOCOL_UNBINDABLE_EKU_OIDS and o not in tolerated]
+        if refused:
+            # A binding saved before the rule existed: never issued to a
+            # SCEP enrollee, whatever the template says (same as ACME)
+            logger.warning("SCEP: template EKU(s) %s are not issuable to a SCEP enrollee; dropped", refused)
+        return to_object_identifiers([o for o in oids if o not in refused])
+
+    def _renewal_ekus(self, csr, renewal_of):
+        """The usages of a renewal whose template sets none: never one *renewal_of* lacks
+        (``est_presented.carried_ekus``). None for an enrolment, or when it restricts nothing."""
+        if renewal_of is None:
+            return None
+        from services.est_presented import carried_ekus, usages_of
+        # A template that names usages no enrollee gets: the CSR's own wishes do not slip back in
+        asked = None if self._template_extensions().get('extended_key_usage') else usages_of(csr)
+        return carried_ekus(asked, usages_of(renewal_of), renewal_of)
+
     def _auto_approve_request(
         self,
         scep_req: SCEPRequest,
@@ -1338,20 +1383,9 @@ class SCEPService:
         # Profile template (issue #228): its validity and KU/EKU govern
         # issuance for this endpoint — the operator bound this policy to the
         # profile explicitly. Parsed once here, applied below.
-        tpl_ext = {}
-        if self.template is not None:
-            if self.template.validity_days:
-                validity_days = int(self.template.validity_days)
-            raw_ext = self.template.extensions_template
-            try:
-                for _ in range(2):  # tolerate double-encoded JSON
-                    if isinstance(raw_ext, str):
-                        import json as _json
-                        raw_ext = _json.loads(raw_ext)
-                if isinstance(raw_ext, dict):
-                    tpl_ext = raw_ext
-            except (ValueError, TypeError):
-                tpl_ext = {}
+        tpl_ext = self._template_extensions()
+        if self.template is not None and self.template.validity_days:
+            validity_days = int(self.template.validity_days)
 
         validity_days = self._policy_validity(csr, validity_days)
 
@@ -1454,32 +1488,10 @@ class SCEPService:
                     flags[attr] = True
             if any(flags.values()):
                 builder = builder.add_extension(x509.KeyUsage(**flags), critical=True)
-        if tpl_eku_names:
-            from utils.eku_validation import normalize_extra_ekus, to_object_identifiers
-            tpl_oids, tpl_err = normalize_extra_ekus(tpl_eku_names)
-            if tpl_err:
-                raise ValueError(f"Invalid template EKUs: {tpl_err}")
-            from utils.eku_validation import PROTOCOL_UNBINDABLE_EKU_OIDS
-            # Smartcard Logon is the one purpose a SCEP profile may still
-            # issue, when Intune validates the requester's identity (the
-            # subject and names are then Intune's, not the enrollee's)
-            tolerated = {'1.3.6.1.4.1.311.20.2.2'} if self.intune_client is not None else set()
-            refused = [o for o in tpl_oids if o in PROTOCOL_UNBINDABLE_EKU_OIDS and o not in tolerated]
-            if refused:
-                # A binding saved before the rule existed: never issued to a
-                # SCEP enrollee, whatever the template says (same as ACME)
-                logger.warning(
-                    "SCEP: template EKU(s) %s are not issuable to a SCEP "
-                    "enrollee; dropped", refused,
-                )
-                tpl_oids = [o for o in tpl_oids if o not in refused]
-            if tpl_oids:
-                tpl_eku_oids = to_object_identifiers(tpl_oids)
-                builder = builder.add_extension(
-                    x509.ExtendedKeyUsage(tpl_eku_oids),
-                    critical=False,
-                )
-                builder = add_ocsp_nocheck_if_responder(builder, tpl_eku_oids)
+        own_ekus = self._template_ekus() or self._renewal_ekus(csr, renewal_of)
+        if own_ekus:
+            builder = builder.add_extension(x509.ExtendedKeyUsage(own_ekus), critical=False)
+            builder = add_ocsp_nocheck_if_responder(builder, own_ekus)
 
         try:
             for ext in csr_extensions(csr):
@@ -1509,8 +1521,8 @@ class SCEPService:
                     )
                     builder = builder.add_extension(safe_ku, critical=True)
                 elif ext.oid == ExtensionOID.EXTENDED_KEY_USAGE:
-                    if tpl_eku_names:
-                        continue  # template governs Extended Key Usage
+                    if tpl_eku_names or own_ekus:
+                        continue  # the template or the renewed certificate governs Extended Key Usage
                     safe_ekus = [oid for oid in ext.value if oid in _ALLOWED_EKU_OIDS]
                     if not safe_ekus:
                         # Every EKU the CSR requested was refused. Emitting no

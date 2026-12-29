@@ -1,4 +1,5 @@
-"""What the certificate an EST client presents over TLS lets it obtain.
+"""What the certificate an EST client presents over TLS lets it obtain; a SCEP or WSTEP renewal
+follows the same rule on usages (``carried_ekus``).
 
 RFC 7030 §3.7 leaves that policy to the server. Under ``own`` (the default) a request holds no name
 the presented certificate does not carry, and its certificate no extended key usage that one lacks.
