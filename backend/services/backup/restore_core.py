@@ -921,7 +921,12 @@ class RestoreCoreMixin:
                 prv_b64 = encrypt_private_key(prv_b64)
 
             # Read before apply_columns writes the archive's revocation columns
-            here_final = _kept_final(ca)
+            # As for a certificate: a CA renewed or signed since keeps the revocation on its serial only
+            same = ca is None or same_certificate(ca.crt, ca_data.get('certificate_pem'))
+            here_final = _kept_final(ca) if same else None
+            if not same:
+                ca.revoked, ca.revoked_at, ca.revoke_reason, ca.invalidity_at = False, None, None, None
+                ca.serial_number = None
             if ca is None:
                 # descr and crt are NOT NULL; both are overwritten below
                 ca = CA(refid=ca_data['refid'], descr=ca_data.get('descr'), crt='')

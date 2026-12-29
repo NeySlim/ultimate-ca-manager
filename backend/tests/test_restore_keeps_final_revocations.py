@@ -171,11 +171,10 @@ def test_a_request_signed_then_revoked_since_is_a_request_again(since, mode):
     assert _listed() == {serial: 'keyCompromise'}
 
 
-@pytest.mark.parametrize('mode', ['replace', 'merge'])
-def test_a_cross_certificate_revoked_since(since, mode):
+def _cross(since):
+    """A cross-certificate of another CA, signed by the CA of *since* and served."""
     import hashlib
     from models.ca_cross_certificate import CACrossCertificate
-    from services.ca import cross_certs
     donor, subject = _certificate_row('since-cross', since[0]), _authority_row('since-crossed')[0]
     row = CACrossCertificate(
         ca_id=subject.id, crt=donor.crt, fingerprint_sha256=hashlib.sha256(donor.crt.encode()).hexdigest(),
@@ -184,6 +183,14 @@ def test_a_cross_certificate_revoked_since(since, mode):
     db.session.add(row)
     db.session.delete(donor)
     db.session.commit()
+    return row
+
+
+@pytest.mark.parametrize('mode', ['replace', 'merge'])
+def test_a_cross_certificate_revoked_since(since, mode):
+    from models.ca_cross_certificate import CACrossCertificate
+    from services.ca import cross_certs
+    row = _cross(since)
     blob = _snapshot()
     cross_certs.revoke(row, reason='keyCompromise')
     db.session.commit()
@@ -192,6 +199,75 @@ def test_a_cross_certificate_revoked_since(since, mode):
     db.session.expire_all()
     row = CACrossCertificate.query.one()
     assert (row.revoked, row.revoke_reason, row.revoked_at, row.served) == (True, 'keyCompromise', when, False)
+
+
+@pytest.mark.parametrize('mode', ['replace', 'merge'])
+def test_a_suspension_does_not_revoke_a_cross_certificate_for_good(since, mode):
+    """Its revocation is permanent, a suspension its issuer recorded is not."""
+    from models.ca_cross_certificate import CACrossCertificate
+    row = _cross(since)
+    db.session.add(RevokedSerial(caref='since-ca', serial_number=row.serial_number, revoked_at=SINCE,
+                                 revoke_reason='certificateHold', valid_to=row.valid_to))
+    db.session.commit()
+    _restore(_snapshot(), mode=mode)
+    db.session.expire_all()
+    row = CACrossCertificate.query.one()
+    assert (row.revoked, row.served) == (False, True)
+
+
+def _intermediate_certificate(issuer, key, name):
+    from datetime import timedelta, timezone
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    now = datetime.now(timezone.utc)
+    return (x509.CertificateBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, name)]))
+            .issuer_name(issuer[2].subject).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(hours=1)).not_valid_after(now + timedelta(days=900))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+            .sign(issuer[1], hashes.SHA256()))
+
+
+@pytest.mark.parametrize('mode', ['replace', 'merge'])
+@pytest.mark.parametrize('archived', ['renewed since', 'pending', 'before the columns'])
+def test_the_revocation_of_a_ca_follows_its_certificate(since, mode, archived):
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from services.ca_service import CAService
+    from tests.test_backup_cross_installation import PASSWORD, _service, _stored_certificate, _stored_key
+    from tests.test_backup_hostile_corpus import _reseal
+    issuer, key = since[0], ec.generate_private_key(ec.SECP256R1())
+    before, after = (_intermediate_certificate(issuer, key, 'since-sub') for _ in range(2))
+
+    def install(ca, cert):
+        ca.crt, ca.serial_number = _stored_certificate(cert), str(cert.serial_number)
+        ca.valid_from, ca.valid_to = cert.not_valid_before, cert.not_valid_after
+    sub = CA(refid='since-sub', descr='since-sub', url_slug='since-sub', caref='since-ca', prv=_stored_key(key),
+             crt='', subject=before.subject.rfc4514_string(), issuer=before.issuer.rfc4514_string())
+    if archived == 'pending':
+        sub.csr = 'cmVxdWVzdA=='
+    else:
+        install(sub, before)
+    db.session.add(sub)
+    db.session.commit()
+    blob = _snapshot()
+    if archived == 'before the columns':
+        # An old archive says nothing of the revocation nor of the serial
+        data = _service()._decrypt_framed(blob, PASSWORD)[1]
+        for row in data['certificate_authorities']:
+            for column in ('revoked', 'revoked_at', 'revoke_reason', 'invalidity_at', 'serial_number'):
+                row.pop(column, None)
+        blob = _reseal(blob, data)
+    install(sub, after)
+    db.session.commit()
+    CAService.revoke_ca(sub.id, reason='cACompromise')
+    _restore(blob, mode=mode)
+    db.session.expire_all()
+    sub = CA.query.filter_by(refid='since-sub').one()
+    assert (sub.revoked, sub.revoked_at, sub.revoke_reason, sub.is_revoked) == (False, None, None, False)
+    assert sub.is_pending is (archived == 'pending')
+    assert sub.serial_number == (str(before.serial_number) if archived == 'renewed since' else None)
+    assert _listed() == {after.serial_number: 'cACompromise'}
 
 
 @pytest.mark.parametrize('recorded', [True, False])
@@ -222,3 +298,21 @@ def test_a_ca_the_archive_carries_under_another_refid(since, recorded):
     assert _listed() == {serial: 'keyCompromise', other: 'superseded'}
     assert _state('since-laptop')[:2] == (True, 'keyCompromise')
     assert results['revocations_kept']['count'] == 2
+
+
+def test_a_moved_revocation_gives_way_to_the_final_one_of_the_archive(target):  # noqa: F811
+    """One final record per serial; over a suspension there, it is added and answers."""
+    from services.backup.restore.revocations import add_moved_revocations
+    _authority_row('since-ca')
+
+    def record(serial, reason):
+        return dict(caref='since-ca', serial_number=str(serial), revoked_at=SINCE, revoke_reason=reason,
+                    valid_to=datetime(2090, 1, 1))
+    db.session.add_all([RevokedSerial(**record(501, 'superseded')), RevokedSerial(**record(502, 'certificateHold'))])
+    db.session.commit()
+    add_moved_revocations([record(n, 'keyCompromise') for n in (501, 502, 503)])
+    reasons = [(r.serial_number, r.revoke_reason) for r in RevokedSerial.query.order_by(
+        RevokedSerial.serial_number, RevokedSerial.id)]
+    assert reasons == [('501', 'superseded'), ('502', 'certificateHold'), ('502', 'keyCompromise'),
+                       ('503', 'keyCompromise')]
+    assert _listed() == {501: 'superseded', 502: 'keyCompromise', 503: 'keyCompromise'}
