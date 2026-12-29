@@ -274,6 +274,10 @@ def upload_external_crl(ca_id):
     if missing:
         message += (f". It does not list {missing['count']} revocation(s) known here: "
                     'clients accept these certificates until a CRL lists them.')
+    data['unreadable_crls'] = getattr(crl_metadata, 'set_aside', 0)
+    if data['unreadable_crls']:
+        message += ('' if missing else '.') + (
+            ' An earlier CRL could not be read: UCM does not know the revocations it alone listed.')
     return success_response(data=data, message=message)
 
 

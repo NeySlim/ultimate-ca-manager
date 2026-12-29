@@ -131,7 +131,7 @@ ENFORCED_PERMISSIONS = set()
 # Scopes checked inline with has_permission(), or through the overview's permission
 # tables, rather than by the decorator.
 INLINE_CHECKED_PERMISSIONS = frozenset({
-    'admin:key_recovery', 'admin:settings', 'admin:system', 'read:acme', 'read:apikeys', 'read:audit',
+    'admin:key_recovery', 'admin:settings', 'admin:system', 'delete:cas', 'read:acme', 'read:apikeys', 'read:audit',
     'read:cas', 'read:certificates', 'read:deploy', 'read:hsm', 'read:private_keys', 'read:scep', 'read:settings',
     'read:system', 'read:templates', 'read:truststore', 'read:users', 'read:kerberos', 'read:wstep', 'write:approvals', 'write:cas',
     'write:apikeys', 'write:certificates', 'write:kerberos', 'write:templates', 'write:wstep', 'write:xcep',

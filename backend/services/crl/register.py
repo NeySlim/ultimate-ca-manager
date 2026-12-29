@@ -9,7 +9,7 @@ CRL signed, the next upload or the scheduler's pass. Entries are written by batc
 """
 import logging
 import time
-from typing import List
+from typing import List, Optional
 
 from cryptography import x509
 from sqlalchemy import func
@@ -49,10 +49,10 @@ def _pending_rows(ca_ids) -> list:
         CRLMetadata.entries_recorded.isnot(True)).order_by(CRLMetadata.crl_number, CRLMetadata.id).all()
 
 
-def record_pending_crls(ca: CA, username: str = 'system') -> int:
+def record_pending_crls(ca: CA, username: str = 'system', set_aside: Optional[list] = None) -> int:
     """Record every external CRL of *ca*'s key not recorded yet, the oldest first; returns the number
     of records written. One that cannot be read is set aside, audited, once a newer one is recorded;
-    raises until then: nothing is signed over an unknown revocation."""
+    raises until then: nothing is signed over an unknown revocation. *set_aside* receives their row ids."""
     from services.ocsp_service import twin_ca_ids
     if not cas_with_pending_crls():
         return 0  # one statement where nothing waits: every CRL signed asks
@@ -65,6 +65,8 @@ def record_pending_crls(ca: CA, username: str = 'system') -> int:
     for row_id, error in unreadable:
         if not _set_aside(row_id, ca_ids, username):
             raise error
+        if set_aside is not None:
+            set_aside.append(row_id)
     return written
 
 
@@ -369,6 +371,8 @@ def follow_holds(ca: CA, entries: dict, number=None, username: str = 'system', t
             moved[int(column), since] = None
         elif now[1] == hold and now[0] != since:
             moved[int(column), since] = now[0]
+    # A CRL dates to the second (RFC 5280 §5.1.2.6): a finer date is a hold decided in UCM, looked up in none
+    moved = {held: since for held, since in moved.items() if not held[1].microsecond}
     if not moved:
         return lifted
     moved = {(canonical_serial(serial), made_at): moved[serial, made_at]

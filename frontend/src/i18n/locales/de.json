@@ -1329,6 +1329,7 @@
     "crlInstalled": "Externe CRL installiert",
     "crlInstalledCas": "Externe CRL installiert. Widerrufene CAs: {{revoked}}, ausgesetzt: {{held}}",
     "crlInstalledIncomplete_one": "Externe CRL installiert. {{count}} bekannte Sperrung führt sie nicht auf: Clients akzeptieren dieses Zertifikat weiterhin.",
+    "crlInstalledUnreadable": "Externe CRL installiert. Eine frühere CRL war nicht lesbar: UCM kennt die Sperrungen nicht, die nur sie aufführte.",
     "crlInstalledIncomplete_other": "Externe CRL installiert. {{count}} bekannte Sperrungen führt sie nicht auf: Clients akzeptieren diese Zertifikate weiterhin.",
     "crlLacks_one": "Diese CRL führt {{count}} bekannte Sperrung nicht auf. Wenn Sie sie installieren, akzeptieren Clients dieses Zertifikat wieder. Noch ist nichts installiert.",
     "crlLacks_other": "Diese CRL führt {{count}} bekannte Sperrungen nicht auf. Wenn Sie sie installieren, akzeptieren Clients diese Zertifikate wieder. Noch ist nichts installiert.",

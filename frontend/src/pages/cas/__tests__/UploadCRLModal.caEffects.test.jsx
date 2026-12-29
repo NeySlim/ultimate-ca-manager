@@ -72,6 +72,13 @@ describe('UploadCRLModal and a CRL that lacks revocations', () => {
     expect(notify.showSuccess).not.toHaveBeenCalled()
   })
 
+  it('says the revocations lost with an earlier CRL that could not be read', async () => {
+    uploadCrl.mockResolvedValueOnce({ data: { unreadable_crls: 1 } })
+    open()
+    await waitFor(() => expect(notify.showWarning).toHaveBeenCalledWith('cas.crlInstalledUnreadable'))
+    expect(notify.showSuccess).not.toHaveBeenCalled()
+  })
+
   it('goes back to the choice of the CRL, whose next upload is not confirmed in advance', async () => {
     uploadCrl.mockRejectedValueOnce(refusal())
     open()

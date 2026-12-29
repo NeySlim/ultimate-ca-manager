@@ -305,3 +305,89 @@ def test_a_crl_whose_number_and_date_disagree_is_left_out(target):
     _restore(blob)
 
     assert [row.crl_number for row in CRLMetadata.query] == [2]
+
+
+def _gone(refid):
+    from models import CA
+    from services.ca_service import CAService
+    assert CAService.delete_ca(CA.query.filter_by(refid=refid).one().id)
+    db.session.expire_all()
+
+
+@pytest.mark.parametrize('mode', ['replace', 'merge'])
+def test_a_ca_deleted_since_does_not_come_back_with_a_crl_older_than_its_last(target, mode):
+    """The numbering outlives the CA: a CRL published here after the archived one stays the last word."""
+    _user('gone-admin')
+    issuer = _root('gone-root')
+    named = 'gone-root', issuer[1], issuer[2]
+    _upload(issuer, 7, this_update=_ago(hours=6))
+    blob = _snapshot()
+    _upload(named, 9, (FINAL, _ago(hours=5), R.key_compromise, None), this_update=_ago(hours=4))
+    _gone('gone-root')
+
+    results = _restore(blob, mode=mode)
+
+    assert _served('gone-root') is None and results['uploaded_crls'] == 0
+    assert any('gone-root' in told and 'CRL #7' in told and '#9' in told for told in results['warnings'])
+
+
+def test_the_last_crl_of_a_ca_deleted_since_comes_back_with_it(target):
+    _user('last-admin')
+    issuer = _root('last-root')
+    _upload(issuer, 7)
+    blob = _snapshot()
+    _gone('last-root')
+    assert _restore(blob)['uploaded_crls'] == 1 and _served('last-root').crl_number == 7
+
+
+def test_a_new_server_serves_the_crl_whatever_the_archived_counter(target):
+    """The counter of the archive says what the source allocated, not what was published here."""
+    _user('ahead-admin')
+    issuer = _root('ahead-root')
+    _upload(issuer, 7)
+    blob = _edited(_snapshot(), lambda data: data['crl_number_counters'][0].update(last_number=12))
+    _new_server()
+    assert _restore(blob)['uploaded_crls'] == 1 and _served('ahead-root').crl_number == 7
+
+
+def _signed(issuer, *extensions):
+    from cryptography.hazmat.primitives import hashes, serialization
+    now = _ago(hours=1)
+    builder = (x509.CertificateRevocationListBuilder().issuer_name(issuer[2].subject).last_update(now)
+               .next_update(now + timedelta(days=7)))
+    for extension, critical in extensions:
+        builder = builder.add_extension(extension, critical=critical)
+    return builder.sign(issuer[1], hashes.SHA256()).public_bytes(serialization.Encoding.PEM).decode()
+
+
+def test_a_crl_without_a_number_keeps_the_one_ucm_gave_it(target):
+    _user('plain-admin')
+    issuer = _root('plain-root')
+    from models import CA
+    from services.crl import CRLService
+    CRLService.install_external_crl(CA.query.filter_by(refid='plain-root').one().id, _signed(issuer).encode())
+    number = _served('plain-root').crl_number
+    blob = _snapshot()
+    _new_server()
+    assert _restore(blob)['uploaded_crls'] == 1 and _served('plain-root').crl_number == number
+
+
+@pytest.mark.parametrize('edit', [
+    {'crl_number': 900000}, {'crl_number': True}, 'delta', 0, -4, 2 ** 31, 10 ** 30], ids=str)
+def test_a_crl_that_is_not_what_the_archive_says_is_left_out(target, edit):
+    from models.crl import CRLNumberCounter
+    _user('false-admin')
+    issuer = _root('false-root')
+    _upload(issuer, 4)
+    if edit == 'delta':
+        edit = {'crl_pem': _signed(issuer, (x509.CRLNumber(4), False), (x509.DeltaCRLIndicator(3), True))}
+    elif isinstance(edit, int):  # a CRL without a number, which UCM numbers
+        edit = {'crl_pem': _signed(issuer), 'crl_number': edit}
+    blob = _edited(_snapshot(), lambda data: data['uploaded_crls'][0].update(edit))
+    _new_server()
+
+    results = _restore(blob)
+
+    assert _served('false-root') is None and results['uploaded_crls'] == 0
+    assert CRLNumberCounter.query.one().last_number == 4
+    assert any('uploaded_crls' in told for told in results['warnings'])

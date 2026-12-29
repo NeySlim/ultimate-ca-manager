@@ -4,23 +4,32 @@ It joins those kept here and is served only above them, never in place of a newe
 """
 import base64
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
 from models import CA, db
-from models.crl import CRLMetadata
+from models.crl import CRLMetadata, CRLNumberCounter
 
 from .transaction import tick
 
 logger = logging.getLogger(__name__)
 
+MAX_NUMBER = 2 ** 31 - 1  # the column's
 
-def restore_uploaded_crls(rows, plan) -> int:
-    """Add each archived CRL to its CA; returns how many. One that is not of the CA is left out and said. No commit."""
+
+def published_numbers() -> Dict[str, int]:
+    """The last CRL number of each issuer here, read before the restore raises it to the archive's."""
+    return dict(db.session.query(CRLNumberCounter.issuer_key, CRLNumberCounter.last_number))
+
+
+def restore_uploaded_crls(rows, plan, published: Mapping[str, int]) -> int:
+    """Add each archived CRL to its CA; returns how many. One that is not of the CA, or older than the last
+    one *published* here, is left out and said. No commit."""
     from services.crl.external import _naive_utc
     from services.crl.numbering import raise_crl_number_floor
+    from utils.crl_issuer import crl_issuer_key
     count = 0
     for row in rows:
         tick(1)
@@ -28,12 +37,18 @@ def restore_uploaded_crls(rows, plan) -> int:
         if ca is None or not ca.crt:
             continue  # the CA is not in the archive, or not here
         number, crl, issuer = row.get('crl_number'), _archived(row), _certificate_of(ca)
-        if crl is None or not isinstance(number, int) or isinstance(number, bool) or not _signed_by(crl, issuer):
+        if crl is None or not _numbered(crl, number) or not _signed_by(crl, issuer):
             plan.warnings.append(f"uploaded_crls: CRL #{number} of CA {ca.descr} was not restored: it cannot be "
                                  "read, or is not signed by this CA. Upload the current one")
             continue
         this_update = _naive_utc(crl.last_update_utc)
-        if not _keeps_the_order(ca, number, this_update):
+        served = _served(ca)
+        if not _keeps_the_order(ca, served, number, this_update):
+            continue
+        last = published.get(crl_issuer_key(issuer)) or 0
+        if number < last and (served is None or served.crl_number < number):
+            plan.warnings.append(f"uploaded_crls: CRL #{number} of CA {ca.descr} was not restored: #{last} was "
+                                 "published here since. Upload a newer one")
             continue
         db.session.add(CRLMetadata(
             ca_id=ca.id, crl_number=number, this_update=this_update, next_update=_naive_utc(crl.next_update_utc),
@@ -49,9 +64,16 @@ def restore_uploaded_crls(rows, plan) -> int:
 def _archived(row) -> Optional[x509.CertificateRevocationList]:
     try:
         crl = x509.load_pem_x509_crl(row['crl_pem'].encode())
-        return crl if crl.next_update_utc is not None else None
+        delta = any(e.oid == x509.DeltaCRLIndicator.oid for e in crl.extensions)
+        return crl if crl.next_update_utc is not None and not delta else None
     except (AttributeError, KeyError, TypeError, ValueError):
         return None
+
+
+def _numbered(crl, number) -> bool:
+    """Whether *number* is the CRL's own (UCM numbers one that has none) and one UCM can keep."""
+    from services.crl.external import _crl_number
+    return type(number) is int and 0 < number <= MAX_NUMBER and _crl_number(crl) in (None, number)
 
 
 def _certificate_of(ca) -> Optional[x509.Certificate]:
@@ -69,12 +91,15 @@ def _signed_by(crl, issuer) -> bool:
         return False
 
 
-def _keeps_the_order(ca, number, this_update) -> bool:
+def _served(ca) -> Optional[CRLMetadata]:
+    return CRLMetadata.query.filter(CRLMetadata.ca_id == ca.id, CRLMetadata.is_delta.isnot(True)).order_by(
+        CRLMetadata.crl_number.desc()).first()
+
+
+def _keeps_the_order(ca, served, number, this_update) -> bool:
     """Whether the CRL is new here, and older or newer than the one served by its number and its date alike."""
     if CRLMetadata.query.filter_by(ca_id=ca.id, crl_number=number).first() is not None:
         return False
-    served = CRLMetadata.query.filter(CRLMetadata.ca_id == ca.id, CRLMetadata.is_delta.isnot(True)).order_by(
-        CRLMetadata.crl_number.desc()).first()
     if served is None:
         return True
     return this_update >= served.this_update if number > served.crl_number else this_update <= served.this_update

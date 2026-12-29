@@ -495,9 +495,10 @@ class ExternalCRLMixin:
             raise
         with _ENTRY_CACHE_GUARD:
             _ENTRY_CACHE.pop(ca.id, None)
+        unreadable = []
         try:
             # By batches, outside the install: cut short, the next pass or the next CRL takes it up
-            record_pending_crls(ca, username)
+            record_pending_crls(ca, username, set_aside=unreadable)
         except Exception as e:
             db.session.rollback()
             logger.error("External CRL #%s of CA %s: its revocations are not all recorded yet: %s",
@@ -535,6 +536,7 @@ class ExternalCRLMixin:
         }
 
         crl_metadata.missing_report = report if report['count'] else None
+        crl_metadata.set_aside = len(unreadable)
 
         logger.info(
             f"Installed external CRL #{stored_number} for CA {ca.descr} ({entries} entries)"

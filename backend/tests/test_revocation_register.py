@@ -250,8 +250,10 @@ def test_a_newer_crl_replaces_an_unreadable_one_which_the_audit_names(app, auth_
         with pytest.raises(register.RegisterIncomplete):
             register.record_pending_crls(db.session.get(CA, root['id']))
     kept = x509.random_serial_number()
-    assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], number=6, entries=[
-        (kept, _ago(hours=1), R.superseded, None)])).status_code == 200
+    r = _upload(auth_client, root['id'], _crl(root['key'], root['cert'], number=6, entries=[
+        (kept, _ago(hours=1), R.superseded, None)]))
+    assert r.status_code == 200 and get_json(r)['data']['unreadable_crls'] == 1
+    assert 'could not be read' in get_json(r)['message']
 
     def named():
         return [a.details for a in AuditLog.query.filter_by(action='external_crl_unreadable', resource_type='ca',
@@ -579,3 +581,53 @@ def test_a_large_crl_is_recorded_by_batches(app, auth_client, root, monkeypatch)
     _give_key(app, root)
     with app.app_context():
         assert len(_entries_of(CRLService.generate_crl(root['id']))) == 5000
+
+
+def test_the_hold_made_by_the_crl_of_a_twin_ends_with_the_crl_of_the_other(app, auth_client, root):
+    """Two records of one CA share its key, its register and its CRLs."""
+    assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], number=1, entries=[
+        (88, _ago(hours=2), R.certificate_hold, None)])).status_code == 200
+    with app.app_context():
+        first = db.session.get(CA, root['id'])
+        twin = CA(refid=str(uuid.uuid4()), descr=f'{first.descr} twin', serial=0, crt=first.crt, prv=None,
+                  subject=first.subject, issuer=first.issuer, serial_number=first.serial_number, ski=first.ski,
+                  valid_from=first.valid_from, valid_to=first.valid_to, imported_from='manual')
+        db.session.add(twin)
+        db.session.commit()
+        twin_id = twin.id
+        assert _record(root, 88) is not None
+    assert _upload(auth_client, twin_id, _crl(root['key'], root['cert'], number=2)).status_code == 200
+    with app.app_context():
+        assert _record(root, 88) is None
+
+
+def test_an_unreadable_crl_is_not_set_aside_for_another_unreadable_one(app, auth_client, root):
+    for number in (5, 6):
+        _uploaded(app, auth_client, root, number=number)
+    with app.app_context():
+        for row in CRLMetadata.query.filter_by(ca_id=root['id']):
+            row.crl_der, row.crl_pem, row.entries_recorded = b'not a CRL', 'not a CRL', None
+        db.session.commit()
+        with pytest.raises(register.RegisterIncomplete):
+            register.record_pending_crls(db.session.get(CA, root['id']))
+        db.session.rollback()
+        assert CRLMetadata.query.filter(CRLMetadata.ca_id == root['id'],
+                                        CRLMetadata.entries_recorded.is_(True)).count() == 0
+
+
+def test_a_hold_decided_in_ucm_is_looked_up_in_no_kept_crl(app, auth_client, root, monkeypatch):
+    """Every kept CRL would be read again at each upload, the CA locked meanwhile."""
+    local = _leaf(root['key'], root['cert'])
+    local_id = _stored(app, root, local)
+    r = auth_client.post(f'/api/v2/certificates/{local_id}/revoke', data=json.dumps({'reason': 'certificateHold'}),
+                         content_type='application/json')
+    assert r.status_code == 200, r.data[:300]
+    asked = []
+    real = register._uploads_that_held
+    monkeypatch.setattr(register, '_uploads_that_held', lambda ca, holds: asked.append(holds) or real(ca, holds))
+    for number in (1, 2):
+        assert _upload(auth_client, root['id'],
+                       _crl(root['key'], root['cert'], number=number)).status_code == 200
+    assert not asked
+    with app.app_context():
+        assert _record(root, local.serial_number) is not None

@@ -53,7 +53,7 @@ from .restore_rbac import (
     detach_archived_builtin_children, fold_archived_read_cas, restore_nested_webauthn, upgrade_archived_permissions,
 )
 from .restore.tsa_signer import upgrade_archived_tsa_signer
-from .restore.uploaded_crls import restore_uploaded_crls, settle_suspensions
+from .restore.uploaded_crls import published_numbers, restore_uploaded_crls, settle_suspensions
 from .restore.windows_profiles import link_restored_connectors, upgrade_archived_windows_profiles
 
 logger = logging.getLogger(__name__)
@@ -687,6 +687,7 @@ class RestoreCoreMixin:
         aligned = []
         try:
             with single_transaction(results), insert_file_writes_suspended(), kept_by_the_caller():
+                published = published_numbers()
                 # Every file the rows have now; what they still name afterwards is struck out
                 generation = advance_generation() if carried else None
                 if generation is not None:
@@ -738,7 +739,8 @@ class RestoreCoreMixin:
                     results.update(remove_after_writes(replacement).report())
                     read_uploaded_crls_again()
                 # Last: what read the CRLs before is in no cache if the restore rolls back
-                results['uploaded_crls'] = restore_uploaded_crls(backup_data.get('uploaded_crls') or [], plan)
+                results['uploaded_crls'] = restore_uploaded_crls(
+                    backup_data.get('uploaded_crls') or [], plan, published)
                 aligned.extend(settle_suspensions())
                 # On the final rows: an authority a replacement removes after the writes holds nothing
                 db.session.flush()

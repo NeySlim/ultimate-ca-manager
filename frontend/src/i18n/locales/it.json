@@ -1329,6 +1329,7 @@
     "crlInstalled": "CRL esterna installata",
     "crlInstalledCas": "CRL esterna installata. Autorità revocate: {{revoked}}, sospese: {{held}}",
     "crlInstalledIncomplete_one": "CRL esterna installata. Non elenca {{count}} revoca nota: i client accettano ancora quel certificato.",
+    "crlInstalledUnreadable": "CRL esterna installata. Una CRL precedente non era leggibile: UCM non conosce le revoche elencate solo in essa.",
     "crlInstalledIncomplete_other": "CRL esterna installata. Non elenca {{count}} revoche note: i client accettano ancora quei certificati.",
     "crlLacks_one": "Questa CRL non elenca {{count}} revoca nota. Se la installi, i client accetteranno di nuovo quel certificato. Non è ancora stato installato nulla.",
     "crlLacks_other": "Questa CRL non elenca {{count}} revoche note. Se la installi, i client accetteranno di nuovo quei certificati. Non è ancora stato installato nulla.",

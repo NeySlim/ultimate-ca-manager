@@ -53,8 +53,9 @@ export function UploadCRLModal({ open, onClose, ca, onSuccess }) {
         ...(missing ? { confirmMissing: missing.fingerprint } : {}),
       })
       // The managed CAs the CRL revoked or put on hold (#494)
-      const { revoked_cas: revoked = 0, held_cas: held = 0, missing_count: lacks = 0 } = response?.data || {}
-      if (lacks) showWarning(t('cas.crlInstalledIncomplete', { count: lacks }))
+      const { revoked_cas: revoked = 0, held_cas: held = 0, missing_count: lacks = 0, unreadable_crls: unreadable = 0 } = response?.data || {}
+      const warnings = [lacks && t('cas.crlInstalledIncomplete', { count: lacks }), unreadable && t('cas.crlInstalledUnreadable')].filter(Boolean)
+      if (warnings.length) showWarning(warnings.join(' '))
       else showSuccess(revoked || held ? t('cas.crlInstalledCas', { revoked, held }) : t('cas.crlInstalled'))
       window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } }))
       onSuccess?.()

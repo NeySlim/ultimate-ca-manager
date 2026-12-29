@@ -1329,6 +1329,7 @@
     "crlInstalled": "外部 CRL 已安装",
     "crlInstalledCas": "外部 CRL 已安装。已吊销的机构：{{revoked}}，已暂停：{{held}}",
     "crlInstalledIncomplete_one": "外部 CRL 已安装。其中缺少 {{count}} 条已知吊销：客户端仍接受该证书。",
+    "crlInstalledUnreadable": "外部 CRL 已安装。先前的一个 CRL 无法读取：UCM 不知道仅由它列出的吊销。",
     "crlInstalledIncomplete_other": "外部 CRL 已安装。其中缺少 {{count}} 条已知吊销：客户端仍接受这些证书。",
     "crlLacks_one": "此 CRL 缺少 {{count}} 条已知吊销。如果安装它，客户端将再次接受该证书。目前尚未安装任何内容。",
     "crlLacks_other": "此 CRL 缺少 {{count}} 条已知吊销。如果安装它，客户端将再次接受这些证书。目前尚未安装任何内容。",
