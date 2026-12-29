@@ -147,9 +147,12 @@ def _provider(stand):
 def test_a_remote_service_serves_its_callers_side_by_side(stand):
     Service.login, Service.work = 0.2, 0.2
     assert _sign(stand) == 'signed'
-    seen, took = _together(stand, 30)
+    Service.logins.clear()
+    seen, _took = _together(stand, 30)
     assert seen == ['signed'] * 30
-    assert took < 2, 'one login after the other would take 6 s'
+    # Counted, not timed: a slow machine takes longer, one login after the other never overlaps
+    peak = max(sum(began <= start < ended for began, ended in Service.logins) for start, _ended in Service.logins)
+    assert peak >= 4, 'the logins wait for one another'
 
 
 def test_only_the_first_login_of_a_process_is_waited_for(stand):
