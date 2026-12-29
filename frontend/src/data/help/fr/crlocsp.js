@@ -73,7 +73,7 @@ La planification de la CRL (par AC) définit la durée de validité de chaque CR
 - Un avertissement s’affiche au-delà d’un an : les parties utilisatrices peuvent conserver des données de révocation périmées pendant toute la fenêtre de validité
 
 ### Révocations absentes
-**Révocations absentes** signifie que la CRL en service ne liste pas une révocation qu’UCM connaît : les clients acceptent encore ce certificat. La page dit pourquoi et quoi faire. Pour une AC dont la clé est conservée ailleurs, téléchargez la liste des révocations absentes, révoquez-les là où est la clé, puis téléversez la nouvelle CRL.
+**Révocations absentes** signifie que la CRL en service ne liste pas une révocation qu’UCM connaît : les clients acceptent encore ce certificat. La page dit pourquoi et quoi faire. Pour une AC dont la clé est conservée ailleurs, téléchargez la liste des révocations absentes, révoquez-les là où est la clé, puis téléversez la nouvelle CRL. Quand la CRL téléversée est illisible, UCM n’en signe aucune : téléversez une CRL complète plus récente.
 
 ### Numéros de CRL
 Chaque CRL porte un numéro de CRL (RFC 5280 §5.2.3). Les CRL de base et delta d’une AC partagent une même séquence croissante, et aucun numéro n’est jamais attribué à deux CRL, même lorsqu’une révocation et le planificateur en génèrent une en même temps.

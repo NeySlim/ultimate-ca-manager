@@ -951,7 +951,7 @@ The CRL schedule (per CA) sets how long each published CRL remains valid. Option
 - A warning is shown past one year: relying parties may keep stale revocation data for the whole validity window
 
 ### Revocations missing
-**Revocations missing** means that the CRL in service does not list a revocation UCM knows: clients still accept that certificate. The page says why and what to do. For a CA whose key is kept elsewhere, download the list of missing revocations, revoke them where the key is, then upload the new CRL.
+**Revocations missing** means that the CRL in service does not list a revocation UCM knows: clients still accept that certificate. The page says why and what to do. For a CA whose key is kept elsewhere, download the list of missing revocations, revoke them where the key is, then upload the new CRL. When the uploaded CRL cannot be read, UCM signs none: upload a newer complete one.
 
 ### CRL Numbers
 Every CRL carries a CRL number (RFC 5280 §5.2.3). A CA's base and delta CRLs share one increasing sequence, and no number is ever given to two CRLs, even when a revocation and the scheduler generate one at the same time.
