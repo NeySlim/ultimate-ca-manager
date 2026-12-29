@@ -565,8 +565,9 @@ class TestReviewFollowups:
                 row = db.session.get(Certificate, cert_id)
                 row.valid_from, row.valid_to = utc_now() - timedelta(days=85), utc_now() + timedelta(days=5)
                 db.session.commit()
-                assert run_ocsp_responder_renewal()['renewed'] == 1
+                run_ocsp_responder_renewal()  # its count takes in the responders of other tests
                 new_id = int(SystemConfig.query.filter_by(key=key).first().value)
+                assert new_id != cert_id, 'the responder was not renewed'
             assert isinstance(_signed(app, new_id).signature_hash_algorithm, hashes.SHA512)
         finally:
             _drop(app, CertificatePolicy, pid)
