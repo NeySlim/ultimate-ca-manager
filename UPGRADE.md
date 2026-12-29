@@ -194,7 +194,7 @@ Database migrations run automatically at startup.
 
 #### Renewals no longer revoke at once
 
-- **The default is now "Revoke it once the new one is deployed".** The certificate a renewal replaces is kept with its key as a **previous version**. It is revoked one hour after every deployment sent the new one and its reload command succeeded. A paused deployment holds the revocation until it is enabled and delivered, or removed. Without a deployment, with an HTTP target or with a deployment that has no reload command, it stays valid until its end.
+- **The default is now "Revoke it once the new one is deployed".** The certificate a renewal replaces is kept with its key as a **previous version**. It is revoked one hour after every deployment sent the new one and its reload command succeeded. A paused deployment holds the revocation until it is enabled and delivered, or removed; once the last deployment is removed, nothing revokes the previous version before its end. Without a deployment, with an HTTP target or with a deployment that has no reload command, it stays valid until its end.
 - **To get the former behavior back**, set **Previous version** to **Revoke it now** under **Enrollment** > **Deployment** > **Automatic renewal**, or send `"old_certificate": "now"`.
 - **Where a policy submits revocations to approval**, a renewal by anyone but an administrator keeps the previous version: `after_deployment`, `after_days` and `now` answer `403`. A public certificate renewed from its ACME order follows the same rule, and so does `revoke_superseded` of `PATCH /api/v2/acme/settings`, whose answer counts in `held_count` the certificates left valid. Automatic renewals follow the setting.
 - **Scripts that renew.** The renewal keeps the `id` of the certificate, and the answer has a new field, `previous_version`. Previous versions have rows of their own, out of the list, the statistics and the reports; `status=archived` lists them. They stay in the database, with their key, until they are deleted.
@@ -224,9 +224,9 @@ Database migrations run automatically at startup.
 #### EST: a client certificate gives only its own names
 
 - A request authenticated by a certificate alone obtains only names that certificate carries (subject attributes and alternative names), and no extended key usage it lacks. One that asks for server and client authentication with a client certificate gets client authentication only. Other requests answer `403` with what is missing. Enrollment with the EST password does not change.
-- **To get the former behavior back**, set **Names a certificate may request** to **Any name** under **Enrollment** > **EST** > **Settings**, or send `{"certificate_names": "any"}` to `PATCH /api/v2/est/config`. Any device certificate can then obtain a certificate for any name. Sending the EST password with the request also works, and leaves the setting closed for the others.
+- **To get the former behavior back**, set **Names a certificate may request** to **Any name** under **Enrollment** > **EST** > **Settings**, or send `{"certificate_names": "any"}` to `PATCH /api/v2/est/config`. Any device certificate can then obtain a certificate for any name. Sending the EST password with the request also works, and leaves the setting closed for the others. `/simplereenroll` is unchanged: it always keeps the names of the certificate it renews.
 - Whatever the setting, EST refuses the sign-in certificate of a disabled account, and a certificate of a CA of this server that a renewal has replaced.
-- A request sent with a certificate and still waiting for approval during the upgrade is closed when it is approved, unless the setting is **Any name**: the device sends another one.
+- An enrollment or a server key generation sent with a certificate and still waiting for approval during the upgrade is closed when it is approved, unless the setting is **Any name**: the device sends another one.
 
 #### SCEP and Windows: a renewal keeps its usages
 
@@ -278,7 +278,7 @@ What an earlier version stored without a word is to be checked once:
 #### Alerts
 
 - **To switch the alerts of CAs off**, clear every day under **CA alert days before expiry** in **Settings** > **E-mail and alerts**, or send `"ca_alert_days": []` to `PUT /api/v2/system/alerts/expiry`.
-- **Failure e-mails go to the recipients of the expiry alerts** while these are on. To switch one off, send `PATCH /api/v2/settings/notifications` with `{"notification_type": "deploy_failed", "enabled": false}`; the other types are `acme_renewal_failed` and `auto_renewal`. For automatic renewal, clearing **Email me on failed renewals** also does it.
+- **Failure e-mails go to the recipients of the expiry alerts** while these are on. To switch one off, send `PATCH /api/v2/settings/notifications` with `{"notification_type": "deploy_failed", "enabled": false}`; the other types are `acme_renewal_failed` and `auto_renewal`. For automatic renewal, the addresses set in **Automatic renewal** are used instead when there are any, and only clearing **Email me on failed renewals** stops these e-mails.
 - A certificate that automatic renewal cannot renew is announced once, not every 12 hours; **To handle** keeps it in sight.
 - A deployment that failed before the upgrade appears in **To handle** only when that failure is its last delivery and is not older than the retention of the deliveries (30 days by default).
 
