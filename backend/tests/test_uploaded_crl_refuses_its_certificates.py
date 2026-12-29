@@ -125,13 +125,19 @@ def test_a_record_of_the_same_key_answers_the_same(app, auth_client, keyless):
 @pytest.mark.parametrize('named_by', ['issuer', 'namesake'])
 def test_without_its_pem_any_ca_of_its_issuer_name_closes_it(app, auth_client, keyless, named_by):
     """As the revocation records do: nothing tells the namesakes apart."""
-    from tests.test_external_crl import _import_root_cert_only, _make_offline_root
+    import base64
+    from tests.test_external_crl import _make_offline_root
     leaf = keyless[3]
     name = keyless[1].subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
     assert _enrol(auth_client, leaf) == 201
     key, cert = _make_offline_root(name)
-    other = (key, cert, _import_root_cert_only(auth_client, cert)['id'])
     with app.app_context():
+        # Stored directly: an import of the same name takes the first one's record
+        namesake = CA(refid=f'namesake-{keyless[2]}', descr='namesake', crt=base64.b64encode(_pem(cert).encode()).decode(),
+                      subject=cert.subject.rfc4514_string(), issuer=cert.issuer.rfc4514_string())
+        db.session.add(namesake)
+        db.session.flush()
+        other = (key, cert, namesake.id)
         AuthCertificate.query.order_by(AuthCertificate.id.desc()).first().cert_pem = None
         Certificate.query.filter_by(serial_number=str(leaf.serial_number)).delete()
         db.session.commit()
