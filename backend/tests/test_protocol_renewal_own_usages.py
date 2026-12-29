@@ -196,6 +196,15 @@ def test_a_template_that_sets_the_usages_wins(app, scep_ca, scep_template, confi
     assert _ekus(renewed) == given
 
 
+@pytest.mark.parametrize('asked', [SERVER, CODE], ids=['server', 'code'])
+def test_a_template_of_refused_usages_only_leaves_the_request_no_say(
+        app, scep_ca, scep_template, asked):  # noqa: F811
+    ca, ca_cert = scep_ca
+    cert, key, cn = _held(ca, (SERVER, CLIENT))
+    _attrs, renewed = _send(ca, ca_cert, cert, key, _csr(cn, (asked,)), template=scep_template(['OCSPSigning']))
+    assert _ekus(renewed) == {SERVER, CLIENT}
+
+
 def test_a_held_scep_renewal_is_bounded_when_approved(app, scep_ca):  # noqa: F811
     ca, ca_cert = scep_ca
     cert, key, cn = _held(ca, (CLIENT,))
