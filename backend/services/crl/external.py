@@ -398,7 +398,13 @@ class ExternalCRLMixin:
                 "CRL has no nextUpdate: conforming CRL issuers must include it (RFC 5280 §5.1.2.5)"
             )
 
+        from .numbering import (MAX_CRL_NUMBER, allocate_crl_number, locked_crl_number_floor,
+                                raise_crl_number_floor)
         number = _crl_number(crl)
+        if number is not None and number > MAX_CRL_NUMBER:
+            # RFC 5280 §5.2.3 allows 20 octets; a longer one is not printed
+            shown = number if number.bit_length() <= 160 else f'of {number.bit_length()} bits'
+            raise ValueError(f"CRL number {shown} is above {MAX_CRL_NUMBER}, the highest UCM can keep")
         latest = CRLMetadata.query.filter_by(ca_id=ca.id, is_delta=False).order_by(
             CRLMetadata.crl_number.desc()
         ).first()
@@ -420,8 +426,6 @@ class ExternalCRLMixin:
         # No CRLNumber extension (e.g. plain `openssl ca -gencrl`): keep the
         # internal counter monotonic so ordering and future self-signed CRLs
         # (after a restore) stay consistent.
-        from .numbering import (allocate_crl_number, locked_crl_number_floor,
-                                raise_crl_number_floor)
         if number is None:
             stored_number = allocate_crl_number(ca, ca_cert)
         else:

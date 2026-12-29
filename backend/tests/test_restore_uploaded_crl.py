@@ -7,6 +7,7 @@ import pytest
 from cryptography import x509
 
 from models import db
+from services.backup.errors import BackupSchemaError
 from tests.test_backup_cross_installation import PASSWORD, _service
 from tests.test_backup_hostile_corpus import _reseal
 from tests.test_restore_replace_dependents import (  # noqa: F401  (fixture)
@@ -16,6 +17,7 @@ from tests.test_revocation_external_crl_ca import _ca_cert, _crl, _key
 
 R = x509.ReasonFlags
 UNKNOWN, FINAL = 987654321, 123456789
+DATED = 20261229101500  # a date and time, as some CAs number their CRLs
 
 
 def _ago(**delta):
@@ -373,7 +375,7 @@ def test_a_crl_without_a_number_keeps_the_one_ucm_gave_it(target):
 
 
 @pytest.mark.parametrize('edit', [
-    {'crl_number': 900000}, {'crl_number': True}, 'delta', 0, -4, 2 ** 31, 10 ** 30], ids=str)
+    {'crl_number': 900000}, {'crl_number': True}, 'delta', 0, -4, 2 ** 63, 10 ** 30], ids=str)
 def test_a_crl_that_is_not_what_the_archive_says_is_left_out(target, edit):
     from models.crl import CRLNumberCounter
     _user('false-admin')
@@ -393,12 +395,91 @@ def test_a_crl_that_is_not_what_the_archive_says_is_left_out(target, edit):
     assert any('uploaded_crls' in told for told in results['warnings'])
 
 
+@pytest.mark.parametrize('number', [2 ** 31, 2 ** 63 - 1], ids=str)
+def test_a_crl_without_a_number_keeps_any_number_ucm_can_hold(target, number):
+    _user('wide-admin')
+    issuer = _root('wide-root')
+    _upload(issuer, 4)
+    edit = {'crl_pem': _signed(issuer), 'crl_number': number}
+    blob = _edited(_snapshot(), lambda data: data['uploaded_crls'][0].update(edit))
+    _new_server()
+    assert _restore(blob)['uploaded_crls'] == 1 and _served('wide-root').crl_number == number
+
+
 def test_a_crl_numbered_by_date_comes_back(target):
-    """RFC 5280 §5.2.3 allows 20 octets: kept wherever the column does, 32 bits on PostgreSQL."""
+    from models.crl import CRLNumberCounter
     _user('dated-admin')
     issuer = _root('dated-root')
-    number = 20261229101500 if db.session.get_bind().dialect.name == 'sqlite' else 2026122901
-    _upload(issuer, number)
+    _upload(issuer, DATED)
     blob = _snapshot()
     _new_server()
-    assert _restore(blob)['uploaded_crls'] == 1 and _served('dated-root').crl_number == number
+    assert _restore(blob)['uploaded_crls'] == 1 and _served('dated-root').crl_number == DATED
+    assert CRLNumberCounter.query.one().last_number == DATED
+
+
+def test_a_crl_without_a_number_after_a_dated_one_comes_back_under_its_own(target):
+    from models import CA
+    from services.crl import CRLService
+    _user('next-admin')
+    issuer = _root('next-root')
+    _upload(issuer, DATED, this_update=_ago(hours=2))
+    CRLService.install_external_crl(CA.query.filter_by(refid='next-root').one().id, _signed(issuer).encode())
+    assert _served('next-root').crl_number == DATED + 1
+    blob = _snapshot()
+    _new_server()
+    assert _restore(blob)['uploaded_crls'] == 1 and _served('next-root').crl_number == DATED + 1
+
+
+def test_a_ca_given_its_key_back_signs_above_a_dated_crl(target):
+    from models import CA
+    from models.crl import CRLMetadata
+    from services.crl import CRLService
+    from tests.test_restore_replace_dependents import _stored_key
+    issuer = _root('back-root')
+    _upload(issuer, DATED, (FINAL, _ago(hours=3), R.superseded, None), this_update=_ago(hours=2))
+    ca = CA.query.filter_by(refid='back-root').one()
+    ca.prv, ca.cdp_enabled, ca.delta_crl_enabled = _stored_key(issuer[1]), True, True
+    db.session.commit()
+
+    CRLService.generate_crl(ca.id)
+
+    signed = CRLMetadata.query.filter_by(is_external=False).order_by(CRLMetadata.crl_number).all()
+    assert [(row.crl_number, row.is_delta, row.base_crl_number) for row in signed] == [
+        (DATED + 1, False, None), (DATED + 2, True, DATED + 1)]
+    for row in signed:
+        crl = x509.load_der_x509_crl(row.crl_der)
+        assert crl.extensions.get_extension_for_class(x509.CRLNumber).value.crl_number == row.crl_number
+    assert crl.extensions.get_extension_for_class(x509.DeltaCRLIndicator).value.crl_number == DATED + 1
+
+
+@pytest.mark.parametrize('number', [2 ** 63, -1, 10 ** 30], ids=str)
+def test_an_archived_counter_ucm_cannot_keep_is_refused_and_nothing_changes(target, number):
+    from models import CA
+    from models.crl import CRLMetadata, CRLNumberCounter
+    _user('bound-admin')
+    issuer = _root('bound-root')
+    _upload(issuer, 4, this_update=_ago(hours=2))
+    blob = _edited(_snapshot(), lambda data: data['crl_number_counters'][0].update(last_number=number))
+    _upload(('bound-root', *issuer[1:]), 5, (FINAL, _ago(hours=1), R.superseded, None))
+    CA.query.filter_by(refid='bound-root').update({'descr': 'renamed here'})
+    db.session.commit()
+
+    with pytest.raises(BackupSchemaError, match=r'counter 0 .*Nothing has been changed'):
+        _restore(blob)
+
+    db.session.rollback()
+    db.session.expire_all()
+    assert CA.query.one().descr == 'renamed here'
+    assert CRLNumberCounter.query.one().last_number == 5
+    assert sorted(row.crl_number for row in CRLMetadata.query) == [4, 5]
+    assert set(_records('bound-root')) == {FINAL}
+
+
+def test_an_archived_counter_at_the_limit_is_kept(target):
+    from models.crl import CRLNumberCounter
+    _user('top-admin')
+    _upload(_root('top-root'), 4)
+    blob = _edited(_snapshot(), lambda data: data['crl_number_counters'][0].update(last_number=2 ** 63 - 1))
+    _new_server()
+    _restore(blob)
+    assert CRLNumberCounter.query.one().last_number == 2 ** 63 - 1

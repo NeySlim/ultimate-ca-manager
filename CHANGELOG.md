@@ -53,6 +53,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - CRL: a revoked certificate stays on the CRL until a CRL issued after its expiry has listed it (RFC 5280 section 3.3), on delta CRLs too.
 - CRL: a cross-certificate revoked under a CA deleted then imported again was missing from the first CRL signed.
 - CRL: the lists of CAs with revocations not published are read much faster with many CAs.
+- CRL: an uploaded CRL numbered by date and time, such as 20261229101500, is now accepted, backed up and restored on PostgreSQL as on SQLite. A number above 9223372036854775807 is refused with the reason instead of an internal error.
 - CRL: an offline CA given its key back signs its CRL at once when revocations were made meanwhile, and the interface accepts a CRL up to 10 MB, as the server does.
 - CAs: the certificate a CA had before a renewal, an import or a new installation is kept. The OCSP responder of its issuer answers for it until it expires, where it answered `unknown`, and the CRL lists it once revoked.
 - CAs: a new certificate installed on a revoked CA was shown as revoked and listed on the CRL of its issuer, though nobody had revoked it. Every import and installation now follows one rule: the new certificate is valid, the old one stays revoked.

@@ -17,7 +17,7 @@ class CRLMetadata(db.Model):
     ca_id = db.Column(db.Integer, db.ForeignKey("certificate_authorities.id"), nullable=False, index=True)
     
     # CRL versioning
-    crl_number = db.Column(db.Integer, nullable=False, default=1)
+    crl_number = db.Column(db.BigInteger, nullable=False, default=1)
     
     # Validity period (RFC 5280 - Section 5.1.2.4-5)
     this_update = db.Column(db.DateTime, nullable=False)
@@ -29,7 +29,7 @@ class CRLMetadata(db.Model):
     
     # Delta CRL support (RFC 5280 §5.2.4)
     is_delta = db.Column(db.Boolean, default=False)
-    base_crl_number = db.Column(db.Integer)  # Base CRL number for delta CRLs
+    base_crl_number = db.Column(db.BigInteger)  # Base CRL number for delta CRLs
 
     # Externally-signed CRL uploaded for a key-less/offline CA (#302)
     is_external = db.Column(db.Boolean, default=False)
@@ -100,5 +100,5 @@ class CRLNumberCounter(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     # services/crl/numbering.py: SHA-256 of the subject DER and the SPKI DER
     issuer_key = db.Column(db.String(64), nullable=False, unique=True, index=True)
-    last_number = db.Column(db.Integer, nullable=False, default=0)
+    last_number = db.Column(db.BigInteger, nullable=False, default=0)
     updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)

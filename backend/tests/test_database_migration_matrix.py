@@ -230,6 +230,35 @@ class TestTheMatrix:
         assert copied['users'] == stats['tables']['users']
 
     @_needs_pg
+    def test_a_crl_numbered_by_date_reaches_postgresql(self, app, create_ca, pg_target):
+        from models.crl import CRLMetadata, CRLNumberCounter
+        from utils.datetime_utils import utc_now
+        dated, now = 20261229101500, utc_now()
+        ca = create_ca(cn='Matrix Dated CRL CA')
+        with app.app_context():
+            crl = CRLMetadata(ca_id=ca['id'], crl_number=dated, base_crl_number=dated - 1, this_update=now,
+                              next_update=now, crl_pem='x', crl_der=b'x', is_external=True)
+            counter = CRLNumberCounter(issuer_key='matrix-dated', last_number=dated)
+            db.session.add_all([crl, counter])
+            db.session.commit()
+            try:
+                ok, message, _ = migration.migrate_data(pg_target)
+            finally:
+                db.session.delete(crl)
+                db.session.delete(counter)
+                db.session.commit()
+        assert ok is True, message
+        engine = create_engine(pg_target)
+        try:
+            with engine.connect() as conn:
+                assert conn.execute(text('SELECT crl_number, base_crl_number FROM crl_metadata WHERE ca_id = :ca '
+                                         'AND is_external'), {'ca': ca['id']}).all() == [(dated, dated - 1)]
+                assert conn.execute(text("SELECT last_number FROM crl_number_counters WHERE issuer_key = 'matrix-dated'"
+                                         )).scalar() == dated
+        finally:
+            engine.dispose()
+
+    @_needs_pg
     def test_postgresql_to_sqlite(self, app, create_ca, pg_target,
                                   sqlite_target):
         """The other direction, from a PostgreSQL source read under
