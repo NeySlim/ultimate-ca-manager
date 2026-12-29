@@ -448,6 +448,8 @@ Open **Administration** > **Import and export** (administrators). The list on th
 
 An archive added to Smart Import is one file of the list. The server opens it in memory and reads each `.pem`, `.crt`, `.cer`, `.key`, `.csr`, `.p7b`, `.p7c`, `.der`, `.p12` or `.pfx` file inside, in any folder, as if it had been added alone; the preview names a file as `archive.zip/folder/file.pem`. Its password field is for the encrypted keys and PKCS#12 files inside. Other files and links are named in a warning and left out. The whole archive is refused, with the reason, when it is damaged, when an entry is encrypted or uses a compression method other than deflate, when a `.zip`, `.tar.gz` or similar file inside, or one named as a certificate or a key, is another archive, or when it holds nothing to import. One import takes 5 MB of files once unpacked and 1000 files, archives included. The archives as sent are limited to 5 MB too, and a binary file (DER, PKCS#12) counts for its size in base64, a third more than on disk.
 
+A CA certificate with the name of a CA already in UCM but another key does not replace it: Smart Import adds it as a second CA. An import through the API is refused, unless it asks to replace the key with `replace_key=true` (see [API Reference](API_REFERENCE.md)).
+
 ### Certificate Tools
 
 Open **Administration** > **Tools**, the last entry of the menu, open to every account:

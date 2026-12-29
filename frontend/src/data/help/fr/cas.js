@@ -258,7 +258,7 @@ Importez des certificats d’AC existants via :
 
 Lors de l’importation sans clé privée, l’AC peut vérifier les certificats mais ne peut pas en signer de nouveaux.
 
-Un certificat qui porte le sujet et la clé d’une AC déjà présente dans UCM, sous un autre émetteur, est un certificat croisé et ne remplace jamais le certificat propre de l’AC. Sur une racine auto-signée, il est rattaché comme certificat croisé. Sur une intermédiaire, et lors du téléversement après **Renouveler via CSR**, l’import est refusé (409) et propose **Rattacher comme certificat croisé** ou **Remplacer** ; un roulement de racine (même nom d’émetteur, nouvelle clé) remplace le certificat comme un renouvellement. L’import intelligent rattache celui trouvé à côté d’une racine détenue et le liste dans le résultat ; celui qu’il ne peut pas rattacher est écarté et signalé.
+Un certificat qui porte le sujet et la clé d’une AC déjà présente dans UCM, sous un autre émetteur, est un certificat croisé et ne remplace jamais le certificat propre de l’AC. Sur une racine auto-signée, il est rattaché comme certificat croisé. Sur une intermédiaire, et lors du téléversement après **Renouveler via CSR**, l’import est refusé (409) et propose **Rattacher comme certificat croisé** ou **Remplacer** ; un roulement de racine (même nom d’émetteur, nouvelle clé) remplace le certificat comme un renouvellement. L’import intelligent rattache celui trouvé à côté d’une racine détenue et le liste dans le résultat ; celui qu’il ne peut pas rattacher est écarté et signalé. Un certificat qui porte le nom d’une AC déjà présente dans UCM mais une autre clé ne la remplace pas : l’import intelligent l’ajoute comme seconde AC, et un import par l’API est refusé (409).
 
 ## Exporter une AC
 

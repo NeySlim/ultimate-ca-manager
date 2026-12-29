@@ -258,7 +258,7 @@ Importe certificados de CA existentes mediante:
 
 Al importar sin clave privada, la CA puede verificar certificados pero no puede firmar otros nuevos.
 
-Un certificado que lleva el sujeto y la clave de una CA ya presente en UCM, bajo otro emisor, es un certificado cruzado y nunca reemplaza el certificado propio de la CA. En una raíz autofirmada se adjunta como certificado cruzado. En una intermedia, y al subirlo tras **Renovar mediante CSR**, la importación se rechaza (409) y ofrece **Adjuntar como certificado cruzado** o **Reemplazar**; un cambio de raíz (mismo nombre de emisor, clave nueva) reemplaza el certificado como lo hace una renovación. Importación inteligente adjunta el que encuentra junto a una raíz presente y lo indica en el resultado; el que no puede adjuntar se omite y se informa como omitido.
+Un certificado que lleva el sujeto y la clave de una CA ya presente en UCM, bajo otro emisor, es un certificado cruzado y nunca reemplaza el certificado propio de la CA. En una raíz autofirmada se adjunta como certificado cruzado. En una intermedia, y al subirlo tras **Renovar mediante CSR**, la importación se rechaza (409) y ofrece **Adjuntar como certificado cruzado** o **Reemplazar**; un cambio de raíz (mismo nombre de emisor, clave nueva) reemplaza el certificado como lo hace una renovación. Importación inteligente adjunta el que encuentra junto a una raíz presente y lo indica en el resultado; el que no puede adjuntar se omite y se informa como omitido. Un certificado con el nombre de una CA ya presente en UCM pero otra clave no la reemplaza: Importación inteligente lo añade como segunda CA, y una importación por la API se rechaza (409).
 
 ## Exportar una CA
 
