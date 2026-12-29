@@ -1229,6 +1229,11 @@ def create_app(config_name=None):
             return response, 400
         if isinstance(e, (OverflowError, ValueError)):
             return _json_error(400, 'Invalid parameter value')
+        from services.hsm.base_provider import HsmCredentialsRefused
+        if isinstance(e, HsmCredentialsRefused) and request.path.startswith('/api/'):
+            # Nothing passes until an administrator acts: its text, written for them, says what to do
+            app.logger.error("HSM login refused on %s: %s", request.path, e)
+            return _json_error(503, str(e))
         app.logger.error("Unhandled exception on %s: %s", request.path, e, exc_info=True)
         return _json_error(500, 'Internal server error')
 

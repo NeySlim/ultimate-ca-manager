@@ -1326,6 +1326,7 @@ ISSUE_FAILED = 'Certificate issuance failed. Check server logs.'
 
 def issue_error_text(e) -> str:
     """What an approver is told of an issuance that raised *e*."""
+    from services.hsm.base_provider import HsmCredentialsRefused
     from services.cert.renewal import RenewalError
     from services.policy_service import PolicyViolation
     from utils.custom_extensions import TemplateConfigError
@@ -1333,7 +1334,7 @@ def issue_error_text(e) -> str:
         return f'Policy violation: {e}'
     if isinstance(e, RenewalError):
         return e.message
-    if isinstance(e, TemplateConfigError):
+    if isinstance(e, (TemplateConfigError, HsmCredentialsRefused)):
         return str(e)
     if isinstance(e, RuntimeError) and 'already issued' in str(e):
         return 'A certificate was already issued for this request by another approver; reload it'

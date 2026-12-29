@@ -220,6 +220,7 @@ def export_cross_certificate(ca_id, xid):
 def cross_sign(ca_id):
     """Body (JSON): ``{subject_ca_id, validity_days?, path_length?}``. Signs the subject CA's key with this CA."""
     from fips_mode import FipsRestricted
+    from services.hsm.base_provider import HsmCredentialsRefused
     from services.ca import cross_signing
     issuer, _, err = _ca_and_row(ca_id)
     if err:
@@ -248,7 +249,7 @@ def cross_sign(ca_id):
     except CrossCertError as e:
         db.session.rollback()
         return error_response(e.message, e.status, details={'code': e.code})
-    except FipsRestricted:
+    except (FipsRestricted, HsmCredentialsRefused):
         raise
     except ValueError as e:
         db.session.rollback()
