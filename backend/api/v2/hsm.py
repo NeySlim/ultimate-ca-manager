@@ -15,6 +15,7 @@ from utils.secret_target import MASKS, changed_targets, retarget_error
 from utils.response import success_response, error_response, created_response, no_content_response
 from services import compliance_signer
 from services.hsm import HsmService
+from services.hsm.key_binding import HsmKeyBound
 from utils.process_lock import LockBusyError
 from services.hsm.base_provider import (
     HsmError, HsmKeyExistsError, HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmConfigError)
@@ -701,6 +702,18 @@ def sign_data(key_id):
 
         return success_response(data={'signature': signature_b64})
 
+    except HsmKeyBound as e:
+        AuditService.log_action(
+            action='hsm_key_used_sign',
+            resource_type='hsm_key',
+            resource_id=key_id,
+            resource_name=key.label,
+            details=f'Sign refused: {e}',
+            success=False,
+            user_id=user_id,
+            username=username,
+        )
+        return error_response(str(e), 409)
     except HsmError as e:
         logger.error(f"HSM signing error: {e}")
         AuditService.log_action(

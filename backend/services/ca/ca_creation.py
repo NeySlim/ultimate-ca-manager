@@ -18,6 +18,7 @@ from fips_mode import FipsRestricted
 from models import CA, db
 from models.hsm import HsmKey
 from services.audit_service import AuditService
+from services.hsm.key_binding import token_key_holders
 from services.trust_store import TrustStoreService
 from services.acme.compromised_keys import COMPROMISED_CA, key_revoked_as_compromised, refuse_compromised_key
 from services.import_service import (
@@ -172,7 +173,7 @@ class CACreationMixin:
                 hsm_key = db.session.get(HsmKey, hsm_key_id)
             if not hsm_key:
                 raise ValueError(f"HSM key {hsm_key_id} not found")
-            if CA.query.filter_by(hsm_key_id=hsm_key.id).first():
+            if token_key_holders(hsm_key):
                 raise ValueError(
                     f"HSM key {hsm_key.label} is already bound to another CA"
                 )

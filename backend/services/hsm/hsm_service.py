@@ -3,6 +3,8 @@ HSM Service - Main service layer for HSM operations
 Factory pattern for provider instantiation and database operations.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Dict, List, Optional, Any, Type
 from datetime import datetime
 from functools import partial
@@ -34,6 +36,17 @@ logger = logging.getLogger(__name__)
 # Seconds a key generation waits for another on the same provider (RSA-4096 on a device is slow)
 GENERATE_LOCK_TIMEOUT = 60
 
+# Set while the key wrapper of a CA signs: any other caller is refused the key of a CA
+_AUTHORITY_SIGNING = ContextVar('hsm_authority_signing', default=False)
+
+
+@contextmanager
+def authority_signing():
+    token = _AUTHORITY_SIGNING.set(True)
+    try:
+        yield
+    finally:
+        _AUTHORITY_SIGNING.reset(token)
 
 
 def _parses_as_spki(pem) -> bool:
@@ -667,6 +680,8 @@ class HsmService:
             hash_algorithm: Digest to sign with ('sha256', 'sha384', 'sha512'),
                 the one the signature's AlgorithmIdentifier names
             padding: 'pss' for RSASSA-PSS, refused by a provider that cannot
+
+        The key of a CA signs inside authority_signing() only (HsmKeyBound otherwise).
             
         Returns:
             Signature bytes
@@ -677,6 +692,11 @@ class HsmService:
         
         if key.purpose not in ('signing', 'all'):
             raise ValueError(f"Key {key.label} is not for signing")
+        if not _AUTHORITY_SIGNING.get():
+            from services.hsm.key_binding import HsmKeyBound, summary, token_key_holders
+            held = token_key_holders(key)
+            if held:
+                raise HsmKeyBound(f"Cannot sign with this key: it backs the {summary(held)}")
         registered = cls._registered_algorithm(key)
         pure = registered is not None and not registered.needs_digest
         if pure and (hash_algorithm or padding):

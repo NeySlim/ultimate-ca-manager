@@ -226,21 +226,25 @@ def _api_sync(app, auth_client, ca, pid):
     assert r.status_code == 500 and 'suspended' in r.get_json()['message']
 
 
-def _api_sign(app, auth_client, ca, pid):
+def _spare(app, pid, public_key_pem=None):
+    """Id of a key of the provider that backs no CA."""
     with app.app_context():
-        key_id = _key(pid)
+        spare = HsmKey(provider_id=pid, key_identifier='ab', label='spare', algorithm='RSA-2048',
+                       key_type='asymmetric', purpose='signing', public_key_pem=public_key_pem)
+        db.session.add(spare)
+        db.session.commit()
+        return spare.id
+
+
+def _api_sign(app, auth_client, ca, pid):
+    key_id = _spare(app, pid, rsa.generate_private_key(65537, 2048).public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode())
     r = auth_client.post(f'/api/v2/hsm/keys/{key_id}/sign', json={'data': base64.b64encode(b'x').decode()})
     assert r.status_code == 500 and 'suspended' in r.get_json()['message']
 
 
 def _api_delete(app, auth_client, ca, pid):
-    with app.app_context():
-        spare = HsmKey(provider_id=pid, key_identifier='ab', label='spare', algorithm='RSA-2048',
-                       key_type='asymmetric', purpose='signing')
-        db.session.add(spare)
-        db.session.commit()
-        key_id = spare.id
-    r = auth_client.delete(f'/api/v2/hsm/keys/{key_id}')
+    r = auth_client.delete(f'/api/v2/hsm/keys/{_spare(app, pid)}')
     assert r.status_code == 500 and 'suspended' in r.get_json()['message']
 
 

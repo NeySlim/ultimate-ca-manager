@@ -64,6 +64,14 @@ def _bound_signing_hash(hsm_key_id: int, key_algorithm: str, requested):
     return _HASH_CLASS.get(name, hashes.SHA256)()
 
 
+def _sign_for_its_ca(*args, **kwargs) -> bytes:
+    """HsmService.sign, which refuses the key of a CA to any caller but these wrappers."""
+    from services.hsm import HsmService
+    from services.hsm.hsm_service import authority_signing
+    with authority_signing():
+        return HsmService.sign(*args, **kwargs)
+
+
 def _hash_name(algorithm) -> Optional[str]:
     if algorithm is None:
         return None
@@ -112,8 +120,6 @@ class HsmRSAPrivateKey:
         a padding instance and a hash algorithm. PKCS#1 v1.5, or PSS where the
         provider signs it: anything else is refused rather than signed v1.5.
         """
-        from services.hsm import HsmService
-
         if self.signature_scheme == 'pss' and not isinstance(padding_alg, padding.PSS):
             raise ValueError('This CA signs with RSA-PSS: refusing a PKCS#1 v1.5 signature')
         if isinstance(padding_alg, padding.PSS):
@@ -125,19 +131,17 @@ class HsmRSAPrivateKey:
         # The digest cryptography asked for is what the AlgorithmIdentifier
         # will name: the provider must hash with it, not with a digest of its
         # own choosing (self-review of #347)
-        return HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
-                               hash_algorithm=_required_hash_name(algorithm))
+        return _sign_for_its_ca(self._hsm_key_id, data, self._key_algorithm,
+                                hash_algorithm=_required_hash_name(algorithm))
 
     def _sign_pss(self, data: bytes, padding_alg, algorithm) -> bytes:
         """PSS through the provider, checked here: a provider that picked
         another salt or digest would yield a signature nobody can verify."""
-        from services.hsm import HsmService
-
         salt = getattr(padding_alg, '_salt_length', None)
         if salt not in (padding.PSS.DIGEST_LENGTH, getattr(algorithm, 'digest_size', None)):
             raise UnsupportedAlgorithm('HSM RSA-PSS signs with a salt as long as the digest only')
-        signature = HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
-                                    hash_algorithm=_required_hash_name(algorithm), padding='pss')
+        signature = _sign_for_its_ca(self._hsm_key_id, data, self._key_algorithm,
+                                     hash_algorithm=_required_hash_name(algorithm), padding='pss')
         try:
             self._public_key.verify(signature, data, padding.PSS(
                 mgf=padding.MGF1(algorithm), salt_length=algorithm.digest_size), algorithm)
@@ -197,13 +201,11 @@ class HsmECPrivateKey:
         instance; the digest is what the signature's AlgorithmIdentifier will
         name, so the provider hashes with it (self-review of #347).
         """
-        from services.hsm import HsmService
-
         if not isinstance(signature_algorithm, ec.ECDSA):
             raise UnsupportedAlgorithm(
                 f"HSM EC signing supports ECDSA only, not {type(signature_algorithm).__name__}")
-        return HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
-                               hash_algorithm=_required_hash_name(signature_algorithm.algorithm))
+        return _sign_for_its_ca(self._hsm_key_id, data, self._key_algorithm,
+                                hash_algorithm=_required_hash_name(signature_algorithm.algorithm))
 
     def signing_hash(self, requested):
         """The digest the provider will sign with when *requested* is asked for."""
@@ -239,11 +241,9 @@ class HsmMLDSAPrivateKey:
 
     def sign(self, data: bytes, context: Optional[bytes] = None) -> bytes:
         """Pure ML-DSA over ``data``, no digest; X.509 uses the empty context (RFC 9881)."""
-        from services.hsm import HsmService
-
         if context:
             raise UnsupportedAlgorithm('HSM ML-DSA signing takes no context')
-        signature = HsmService.sign(self._hsm_key_id, data, self._key_algorithm)
+        signature = _sign_for_its_ca(self._hsm_key_id, data, self._key_algorithm)
         try:
             self._public_key.verify(signature, data)
         except InvalidSignature:

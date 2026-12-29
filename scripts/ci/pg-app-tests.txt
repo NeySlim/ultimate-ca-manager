@@ -31,6 +31,7 @@ tests/test_scep_request_terms.py
 tests/test_external_crl_revocations_kept.py
 tests/test_uploaded_crl_refuses_its_certificates.py
 tests/test_compromised_key_ca_doors.py
+tests/test_hsm_key_of_a_ca.py
 tests/test_compromised_key_every_door.py
 tests/test_compromised_keys.py
 tests/test_protocol_renewal_compromised_key.py
