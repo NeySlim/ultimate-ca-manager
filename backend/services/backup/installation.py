@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from models import db
+from models.hsm import PIN_REFUSED_PREFIX
 
 from security.master_key_bootstrap import OPT_OUT_KEY
 from auth.session_epoch import EPOCH_KEY as SESSION_EPOCH_KEY
@@ -23,6 +24,10 @@ METADATA_KEY = 'installation_id'
 # Settings about this installation itself (the session epoch a restore advances
 # included): never exported, never restored
 LOCAL_SETTINGS = frozenset((CONFIG_KEY, OPT_OUT_KEY, SESSION_EPOCH_KEY, DATES_KEY))
+
+
+def is_local_setting(key: str) -> bool:
+    return key in LOCAL_SETTINGS or key.startswith(PIN_REFUSED_PREFIX)
 
 
 def installation_id(create: bool = False) -> Optional[str]:

@@ -5,6 +5,7 @@ Factory pattern for provider instantiation and database operations.
 
 from typing import Dict, List, Optional, Any, Type
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 import json
 import logging
@@ -17,6 +18,7 @@ from config.settings import Config
 from models import db
 from models.hsm import HsmProvider, HsmKey
 from services import compliance_signer
+from services.hsm import pin_guard
 from services.hsm.ecdsa_signature import coordinate_bytes, ecdsa_to_der
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, mldsa_refusal,
@@ -145,7 +147,10 @@ class HsmService:
         
         provider_class = cls._provider_registry[provider.type]
         config = provider.get_config()
-        return provider_class(config)
+        hsm = provider_class(config)
+        if getattr(hsm, 'COUNTS_REFUSALS', False):
+            hsm.login_turn = partial(pin_guard.login_turn, provider.id, provider.name, provider.type, provider.config)
+        return hsm
     
     # =========================================================================
     # Provider CRUD
@@ -277,11 +282,15 @@ class HsmService:
             # set_config encrypts sensitive fields and drops mask sentinels
             # ('***'/'********') so an operator updating non-secret fields
             # via the UI doesn't wipe stored credentials.
+            before = provider.config
             provider.set_config(config)
             # Reset status when config changes; the module read last may not be this one
-            provider.status = 'unknown'
-            provider.error_message = None
             provider.module_info = None
+            # The same PIN for the same token was refused already: it stays suspended
+            if not (pin_guard.same_login(provider.type, before, provider.type, provider.config)
+                    and pin_guard.refused_since(provider_id)):
+                provider.status = 'unknown'
+                provider.error_message = None
         
         if certification_given:
             provider.certification = certification
@@ -328,12 +337,13 @@ class HsmService:
         return True
     
     @classmethod
-    def test_provider(cls, provider_id: int) -> Dict[str, Any]:
+    def test_provider(cls, provider_id: int, retry: bool = False) -> Dict[str, Any]:
         """
         Test connection to an HSM provider.
         
         Args:
             provider_id: Provider ID
+            retry: An administrator asks: make one attempt even after a refused PIN
             
         Returns:
             Dict with 'success', 'message', 'details'
@@ -344,7 +354,10 @@ class HsmService:
         
         try:
             hsm = cls._get_provider_instance(provider)
-            result = hsm.test_connection()
+            with hsm.login_turn(retry_of=pin_guard.refused_since(provider_id) if retry else None):
+                result = hsm.test_connection()
+                if result.get('success'):
+                    pin_guard.lift(provider_id)
             
             # Update provider status
             provider.status = 'connected' if result.get('success') else 'error'
@@ -862,6 +875,8 @@ class HsmService:
                 existing.set_config(config)
                 existing.status = 'unknown'
                 existing.error_message = None
+                # Another token, even with the same PIN: this one refused nothing
+                pin_guard.lift(existing.id)
             repaired = HsmService.repair_pkcs11_provider_config(existing)
             if repaired or takeover or restore:
                 try:

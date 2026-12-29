@@ -37,6 +37,13 @@ def normalize_pkcs11_config(config: Dict[str, Any] | None) -> Dict[str, Any]:
     return out
 
 
+def user_pin_of(config: Dict[str, Any]) -> Any:
+    """The PIN a normalized configuration logs in with; AWS CloudHSM takes "<user>:<password>"."""
+    if not config.get('user_pin') and config.get('hsm_user') and config.get('hsm_password'):
+        return f"{config['hsm_user']}:{config['hsm_password']}"
+    return config.get('user_pin')
+
+
 def pkcs11_config_needs_normalization(config: Dict[str, Any] | None) -> bool:
     """True when legacy keys are present or canonical keys are missing."""
     if not config or not isinstance(config, dict):

@@ -13,11 +13,11 @@ from pathlib import Path
 
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo,
-    HsmConnectionError, HsmOperationError, HsmKeyNotFoundError, HsmConfigError
+    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyNotFoundError, HsmConfigError
 )
 from utils import key_algorithms
 from utils.key_algorithms import label_for_curve_name
-from utils.pkcs11_config import normalize_pkcs11_config
+from utils.pkcs11_config import normalize_pkcs11_config, user_pin_of
 from utils.request_helpers import safe_call
 
 logger = logging.getLogger(__name__)
@@ -127,6 +127,11 @@ def cryptoki_library(module_path: str):
     return lib
 
 
+# python-pkcs11 class names of CKR_PIN_* and CKR_USER_PIN_NOT_INITIALIZED: the PIN is the matter
+_PIN_ERRORS = frozenset({'PinIncorrect', 'PinInvalid', 'PinLenRange', 'PinExpired', 'PinLocked',
+                         'UserPinNotInitialized'})
+
+
 class Pkcs11Provider(BaseHsmProvider):
     """
     PKCS#11 HSM Provider
@@ -142,6 +147,7 @@ class Pkcs11Provider(BaseHsmProvider):
     SIGNS_BRAINPOOL = True
     SIGNS_ML_DSA = bool(ML_DSA_PARAMETER_SETS)
     ML_DSA_LIBRARY = 'python-pkcs11 0.9.5'
+    COUNTS_REFUSALS = True
     
     def __init__(self, config: Dict[str, Any]):
         if not PKCS11_AVAILABLE:
@@ -151,9 +157,7 @@ class Pkcs11Provider(BaseHsmProvider):
             )
         
         config = normalize_pkcs11_config(config)
-        if not config.get('user_pin') and config.get('hsm_user') and config.get('hsm_password'):
-            # AWS CloudHSM logs a crypto user in with the PIN "<user>:<password>".
-            config['user_pin'] = f"{config['hsm_user']}:{config['hsm_password']}"
+        config['user_pin'] = user_pin_of(config)
         super().__init__(config)
 
         # Validate config
@@ -202,6 +206,8 @@ class Pkcs11Provider(BaseHsmProvider):
             
         except pkcs11.PKCS11Error as e:
             self._connected = False
+            if type(e).__name__ in _PIN_ERRORS:
+                raise HsmCredentialsRefused(f'the token refused the PIN ({type(e).__name__})') from e
             raise HsmConnectionError(f"PKCS#11 connection failed: {str(e)}")
         except Exception as e:
             self._connected = False
@@ -236,6 +242,8 @@ class Pkcs11Provider(BaseHsmProvider):
             }
             return info
             
+        except HsmCredentialsRefused:
+            raise
         except HsmConnectionError as e:
             return {
                 'success': False,

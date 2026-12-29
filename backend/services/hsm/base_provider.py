@@ -4,6 +4,7 @@ All provider implementations must inherit from this class.
 """
 
 from abc import ABC, abstractmethod
+from contextlib import nullcontext
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
 
@@ -37,6 +38,13 @@ class BaseHsmProvider(ABC):
     SIGNS_ML_DSA = False
     # Client library release that brings ML-DSA, for a type whose installed one lacks it
     ML_DSA_LIBRARY: Optional[str] = None
+
+    # True when the module counts refused logins, and locks or erases itself after a few
+    COUNTS_REFUSALS = False
+
+    def login_turn(self, retry_of=None):
+        """Every login runs inside; HsmService puts pin_guard's here for a module that counts refusals."""
+        return nullcontext()
 
     def refuse_unsupported_algorithm(self, algorithm: str) -> None:
         """Raise HsmOperationError for a Brainpool or ML-DSA label this provider cannot handle."""
@@ -195,7 +203,8 @@ class BaseHsmProvider(ABC):
     
     def __enter__(self):
         """Context manager entry"""
-        self.connect()
+        with self.login_turn():
+            self.connect()
         return self
     
     def __exit__(self, exc_type, exc_val, exc_tb):
@@ -211,6 +220,16 @@ class HsmError(Exception):
 
 class HsmConnectionError(HsmError):
     """HSM connection failed"""
+    pass
+
+
+class HsmCredentialsRefused(HsmConnectionError):
+    """The module refused the PIN or password: never tried again on UCM's own initiative"""
+    pass
+
+
+class HsmSuspended(HsmCredentialsRefused):
+    """Not asked again after such a refusal"""
     pass
 
 
