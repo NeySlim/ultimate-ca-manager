@@ -31,7 +31,9 @@ from .restore.orders import keep_newer_orders
 from .restore.repairs import replay_repairs
 from .restore.conflict import conflict_from_integrity_error, is_value_too_long
 from .restore.replace import plan_replacement, remove_after_writes, remove_before_writes
-from .restore.revocations import is_final, keep_final_revocations, same_certificate
+from .restore.revocations import (
+    add_moved_revocations, is_final, keep_final_revocations, same_certificate,
+)
 from .restore.setting_refs import deferred_keys, prune_doomed_settings, restore_setting_references
 from .restore.settings import restore_encrypted_settings
 from .restore.sso_providers import orphan_accounts_of, settle_other_idp_providers
@@ -419,7 +421,7 @@ class RestoreCoreMixin:
         aligned = []
         try:
             with single_transaction(), insert_file_writes_suspended():
-                replacement = None
+                replacement, moved = None, []
                 if mode == 'replace':
                     # Removed before the writes, so what they free is free
                     replacement = plan_replacement(backup_data, plan, pruned, displaced=displaced)
@@ -428,11 +430,12 @@ class RestoreCoreMixin:
                     prune_doomed_settings(replacement, plan, deferred_keys(
                         backup_data.get('configuration') if isinstance(
                             backup_data.get('configuration'), dict) else {}))
-                    results['revocations_kept'] = keep_final_revocations(backup_data, replacement)
+                    results['revocations_kept'], moved = keep_final_revocations(backup_data, replacement)
                     replacement = remove_before_writes(replacement)
                     plan.refresh()
 
                 self._apply_all(backup_data, results, master_key, plan, staged)
+                add_moved_revocations(moved)
 
                 # Sections are applied in an order that cannot satisfy every
                 # reference at once, so they are resolved again now that every
@@ -443,6 +446,8 @@ class RestoreCoreMixin:
                 # The rows written take the revocation their CA records, as the hourly pass does
                 aligned = self._align_restored_revocations(plan) + self._align_kept_finals()
                 results['revoked_from_records'] = len(aligned)
+                from services.ca.cross_certs import reapply_recorded_revocations
+                reapply_recorded_revocations()
                 if plan.written.get('acme_client_orders'):
                     results['acme_client_orders_repaired'] = results['repairs'].get(
                         '121_acme_renewal_order_duplicates', {'reissued': 0, 'dropped': 0})

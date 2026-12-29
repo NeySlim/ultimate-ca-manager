@@ -518,7 +518,8 @@ EXCLUDED_TABLES: Dict[str, str] = {
     'acme_proxy_dns_challenges': ('expected TXT values of in-flight proxy orders, valid for at most 24 hours; '
                                   'rebuilt when the client fetches the authorization'),
     'crls': 'regenerated from the CAs and their revocation records',
-    'crl_metadata': 'regenerated with the CRLs; their numbering travels in crl_number_counters',
+    'crl_metadata': ('regenerated with the CRLs, their numbering travels in crl_number_counters; '
+                     'a CRL uploaded for a CA is not carried and has to be uploaded again'),
     'ocsp_responses': 'a response cache, rebuilt on demand',
     'est_signer_certs': 'which certificate signs EST key packages; a new one is issued on first use',
     'notification_log': 'delivery history, not configuration',

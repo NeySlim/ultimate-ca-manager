@@ -148,5 +148,77 @@ def test_the_message_and_the_audit_line_say_it():
     results = {'sections_carried': ['certificates'],
                'revocations_kept': {'count': 7, 'names': ['a', 'b', 'c', 'd', 'e']}}
     assert with_restore_warnings('Done', results) == (
-        'Done. 7 revocations made since the backup were kept: a; b; c; d; e and 2 more.')
+        'Done. 7 revocations not in the backup were kept: a; b; c; d; e and 2 more.')
     assert 'revocations kept: 7' in restore_audit_details('x', results)
+
+
+@pytest.mark.parametrize('mode', ['replace', 'merge'])
+def test_a_request_signed_then_revoked_since_is_a_request_again(since, mode):
+    """The serial keeps its revocation; the certificate signed next is not born revoked."""
+    row = since[1]
+    crt, serial_number, serial = row.crt, row.serial_number, _serial(row)
+    row.crt, row.serial_number, row.csr = '', None, 'cmVxdWVzdA=='
+    db.session.commit()
+    blob = _snapshot()
+    row.crt, row.serial_number = crt, serial_number
+    _revoked(row, 'keyCompromise')
+    _record(row, 'keyCompromise')
+    db.session.commit()
+    _restore(blob, mode=mode)
+    db.session.expire_all()
+    row = Certificate.query.filter_by(refid='since-laptop').one()
+    assert (row.crt or '', bool(row.revoked), row.revoke_reason, row.revoked_at) == ('', False, None, None)
+    assert _listed() == {serial: 'keyCompromise'}
+
+
+@pytest.mark.parametrize('mode', ['replace', 'merge'])
+def test_a_cross_certificate_revoked_since(since, mode):
+    import hashlib
+    from models.ca_cross_certificate import CACrossCertificate
+    from services.ca import cross_certs
+    donor, subject = _certificate_row('since-cross', since[0]), _authority_row('since-crossed')[0]
+    row = CACrossCertificate(
+        ca_id=subject.id, crt=donor.crt, fingerprint_sha256=hashlib.sha256(donor.crt.encode()).hexdigest(),
+        subject='CN=x', issuer=since[0][0].subject, issuer_caref='since-ca', serial_number=str(_serial(donor)),
+        valid_from=donor.valid_from, valid_to=donor.valid_to, served=True)
+    db.session.add(row)
+    db.session.delete(donor)
+    db.session.commit()
+    blob = _snapshot()
+    cross_certs.revoke(row, reason='keyCompromise')
+    db.session.commit()
+    when = row.revoked_at
+    _restore(blob, mode=mode)
+    db.session.expire_all()
+    row = CACrossCertificate.query.one()
+    assert (row.revoked, row.revoke_reason, row.revoked_at, row.served) == (True, 'keyCompromise', when, False)
+
+
+@pytest.mark.parametrize('recorded', [True, False])
+def test_a_ca_the_archive_carries_under_another_refid(since, recorded):
+    """Deleted then imported again since: one issuer, its revocations stay under the archived record."""
+    issuer, row = since
+    ca, serial = issuer[0], _serial(row)
+    blob = _snapshot()
+    facts = {name: getattr(ca, name) for name in ('crt', 'prv', 'subject', 'issuer', 'serial_number',
+                                                  'valid_from', 'valid_to')}
+    db.session.delete(row)
+    db.session.flush()
+    db.session.delete(ca)
+    db.session.flush()
+    again = CA(refid='since-ca-again', descr='since-ca-again', url_slug='since-ca-again', **facts)
+    db.session.add(again)
+    db.session.flush()
+    late = _certificate_row('since-late', (again, issuer[1], issuer[2]))
+    other = _serial(late)
+    _revoked(late, 'superseded')
+    if recorded:
+        _record(late, 'superseded')
+    db.session.add(RevokedSerial(caref=again.refid, serial_number=str(serial), revoked_at=SINCE,
+                                 revoke_reason='keyCompromise', valid_to=facts['valid_to']))
+    db.session.commit()
+    results = _restore(blob, mode='replace')
+    assert CA.query.filter_by(refid='since-ca-again').first() is None
+    assert _listed() == {serial: 'keyCompromise', other: 'superseded'}
+    assert _state('since-laptop')[:2] == (True, 'keyCompromise')
+    assert results['revocations_kept']['count'] == 2

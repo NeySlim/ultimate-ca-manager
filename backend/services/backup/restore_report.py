@@ -119,8 +119,8 @@ def with_restore_warnings(message: str, results: Dict[str, Any]) -> str:
     if kept.get('count'):
         more = kept['count'] - len(kept['names'])
         message += _clause(
-            (f"{kept['count']} revocations made since the backup were kept: "
-             if kept['count'] > 1 else 'A revocation made since the backup was kept: ')
+            (f"{kept['count']} revocations not in the backup were kept: "
+             if kept['count'] > 1 else 'A revocation not in the backup was kept: ')
             + '; '.join(kept['names']) + (f' and {more} more' if more else ''))
 
     cleared = (results or {}).get('cleared_dependents') or {}

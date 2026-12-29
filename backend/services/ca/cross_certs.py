@@ -239,6 +239,21 @@ def _apply_persisted_revocation(row):
         row.revoked, row.revoked_at, row.revoke_reason = True, record.revoked_at, record.revoke_reason
 
 
+def reapply_recorded_revocations() -> int:
+    """After a restore: a cross-certificate its issuer recorded as revoked for good is revoked and
+    not served, whatever the archive said. No commit."""
+    from utils.revocation_reasons import HOLD_REASONS
+    count = 0
+    for row in CACrossCertificate.query.filter(CACrossCertificate.revoked.isnot(True)).order_by(CACrossCertificate.id):
+        issuer = issuer_of(row) if str(row.serial_number or '').isdigit() else None
+        record = published_record(row, issuer) if issuer is not None else None
+        if record is not None and record.revoke_reason not in HOLD_REASONS:
+            row.revoked, row.revoked_at, row.revoke_reason, row.served = (
+                True, record.revoked_at, record.revoke_reason, False)
+            count += 1
+    return count
+
+
 def _serve(ca, row):
     if not row.servable:
         raise CrossCertError('A revoked, expired or not yet valid cross-certificate cannot be served', 409, 'not_servable')
