@@ -3,7 +3,7 @@ by date and time). Once only, rows and indexes kept, and a node of the release b
 import importlib
 
 import pytest
-from sqlalchemy import BigInteger, Column, Integer, MetaData, Table, create_engine, func, select, text
+from sqlalchemy import BigInteger, Column, Integer, MetaData, Table, create_engine, event, func, select, text
 from sqlalchemy.exc import DBAPIError
 
 from models.crl import CRLMetadata, CRLNumberCounter
@@ -115,13 +115,17 @@ def test_a_3_13_database_is_upgraded_at_its_next_start(base, tmp_path, monkeypat
 
 
 def _run_step(db):
+    """The step run once; the ALTER statements it sent."""
+    sent = []
+    event.listen(db.engine, 'before_cursor_execute', lambda conn, cursor, statement, *a: sent.append(statement))
     connection = db.connection()
     if db.dialect == 'sqlite':
         _step().upgrade(connection)
         connection.close()
-        return
+        return []
     with connection as conn:
         _step().upgrade(conn)
+    return [statement for statement in sent if statement.startswith('ALTER')]
 
 
 def test_a_second_run_changes_nothing(base):
@@ -129,9 +133,11 @@ def test_a_second_run_changes_nothing(base):
     if base.dialect == 'postgresql':
         # One column widened already: only the others change
         base.run(f'ALTER TABLE {CRLS} ALTER COLUMN base_crl_number TYPE BIGINT')
-    _run_step(base)
+    assert _run_step(base) == ([f'ALTER TABLE {CRLS} ALTER COLUMN crl_number TYPE BIGINT',
+                                f'ALTER TABLE {COUNTERS} ALTER COLUMN last_number TYPE BIGINT']
+                               if base.dialect == 'postgresql' else [])
     before = snapshot(base.engine), _files(base) if base.dialect == 'postgresql' else None
-    _run_step(base)
+    assert _run_step(base) == []
     assert (snapshot(base.engine), _files(base) if base.dialect == 'postgresql' else None) == before
     _checked(base)
 
