@@ -191,13 +191,25 @@ def test_bad_signature_forces_one_jwks_refresh_then_rejects(monkeypatch):
     {'aud': ['ucm-client', 'other-client']},
     {'aud': ['ucm-client', 'other-client'], 'azp': 'other-client'},
     {'azp': 'other-client'},
-    {'exp': int(time.time()) - 120},
-    {'iat': int(time.time()) + 3600},
-    {'nbf': int(time.time()) + 3600},
     {'exp': float('nan')},
     {'nonce': 'wrong-nonce'},
 ])
 def test_invalid_claims_are_rejected(monkeypatch, claim_updates):
+    _assert_claims_rejected(monkeypatch, claim_updates)
+
+
+# Offsets, not dates: a full run reaches this test over an hour after loading it.
+@pytest.mark.parametrize('claim, offset, reason', [
+    ('exp', -120, 'expired'),
+    ('iat', 3600, 'issued-at time is in the future'),
+    ('nbf', 3600, 'not yet valid'),
+])
+def test_times_out_of_range_are_rejected(monkeypatch, claim, offset, reason):
+    _assert_claims_rejected(
+        monkeypatch, {claim: int(time.time()) + offset}, match=reason)
+
+
+def _assert_claims_rejected(monkeypatch, claim_updates, match=None):
     from services.oidc_id_token import OIDCValidationError, verify_id_token
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     monkeypatch.setattr(
@@ -205,7 +217,7 @@ def test_invalid_claims_are_rejected(monkeypatch, claim_updates):
         lambda *_args, **_kwargs: _Response({'keys': [_rsa_jwk(key)]}),
     )
 
-    with pytest.raises(OIDCValidationError):
+    with pytest.raises(OIDCValidationError, match=match):
         verify_id_token(
             _token(key, _claims(**claim_updates)),
             _provider(),
