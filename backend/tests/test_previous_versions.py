@@ -551,7 +551,8 @@ def test_the_revoke_route_may_keep_them(app, auth_client, leaf):  # noqa: F811
 
 def _told(app, version_id):
     with app.app_context():
-        return AuditLog.query.filter_by(action='revocation_not_published', resource_id=str(version_id)).count()
+        return AuditLog.query.filter_by(
+            action='revocation_not_published', resource_type='certificate', resource_id=str(version_id)).count()
 
 
 def test_an_old_certificate_revoked_and_listed_is_not_said_unpublished(app, ca, leaf):  # noqa: F811

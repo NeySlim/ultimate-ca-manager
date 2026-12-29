@@ -141,4 +141,4 @@ def test_a_compromise_makes_final_the_hold_a_crl_put_on_a_cross_certificate(app,
         record = RevokedSerial.query.filter_by(serial_number=str(world.by_r2.serial_number)).one()
         assert record.revoke_reason == 'keyCompromise'
         assert db.session.get(CACrossCertificate, world.ids['r2']).revoked is True
-        assert AuditLog.query.filter_by(action='revocation_not_published', resource_id=str(world.ca)).count() == 1
+        assert AuditLog.query.filter_by(action='revocation_not_published', resource_type='ca', resource_id=str(world.ca)).count() == 1

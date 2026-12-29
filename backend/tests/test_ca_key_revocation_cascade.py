@@ -547,5 +547,5 @@ def test_an_unpublished_revocation_of_the_ca_says_its_cause_once_beside_the_othe
     assert body['message'].count('the HSM that holds the key') == 1 and 'could not be regenerated' in body['message']
     assert "parent CA '" not in body['message'] and '1234' not in body['message']
     with app.app_context():
-        told = AuditLog.query.filter_by(action='revocation_not_published', resource_id=str(world.ca)).count()
+        told = AuditLog.query.filter_by(action='revocation_not_published', resource_type='ca', resource_id=str(world.ca)).count()
         assert told == 1 + len(data['key_certificates']['revoked'])
