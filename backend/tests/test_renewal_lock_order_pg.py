@@ -56,6 +56,14 @@ def _waits_on_a_lock(url, pid, timeout=15):
         probe.dispose()
 
 
+def _live_beside_previous(row):
+    """The certificates of the CA in use, once the version the renewal of *row* replaced is told apart."""
+    others = Certificate.query.filter(Certificate.caref == row.caref, Certificate.id != row.id).all()
+    [previous] = [c for c in others if c.version_of_id == row.id]
+    assert previous.archived and previous.crt != row.crt
+    return len(others)  # row itself in place of its previous version
+
+
 def test_a_protocol_renewal_waiting_on_an_in_place_one_is_refused(app, monkeypatch):
     """The protocol side waits on the row, then finds it renewed: nothing archived, nothing counted."""
     from services.ca import CAService
@@ -126,7 +134,7 @@ def test_a_protocol_renewal_waiting_on_an_in_place_one_is_refused(app, monkeypat
         with app.app_context():
             count = db.session.get(CA, ca_id).serial
             row = db.session.get(Certificate, cert_id)
-            archived, live = row.archived, Certificate.query.filter_by(caref=row.caref).count()
+            archived, live = row.archived, _live_beside_previous(row)
             db.session.remove()
     assert blocked, errors
     assert [(name, 'AlreadySuperseded' in error) for name, error in errors] == [('protocol', True)]
@@ -309,7 +317,7 @@ def test_the_responder_task_waiting_on_an_in_place_renewal_leaves_the_renewed_ro
         with app.app_context():
             count = db.session.get(CA, ca_id).serial
             row = db.session.get(Certificate, cert_id)
-            archived, live = row.archived, Certificate.query.filter_by(caref=row.caref).count()
+            archived, live = row.archived, _live_beside_previous(row)
             binding = SystemConfig.query.filter_by(key=f'ocsp_responder_cert_{ca_id}').one().value
             db.session.remove()
     assert blocked
