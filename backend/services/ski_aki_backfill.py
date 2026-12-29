@@ -165,6 +165,10 @@ def backfill_ski_aki():
         'total_certs': 0,
     }
 
+    # Keys revoked as compromised that compromised_keys lacks: first, a later phase may raise
+    from models.compromised_key import commit_revoked_keys
+    commit_revoked_keys()
+
     stats['total_cas'] = CA.query.count()
     stats['total_certs'] = Certificate.query.count()
 

@@ -5097,7 +5097,12 @@
     "labelName": "标签",
     "labelPlaceholder": "例如 branch-office",
     "responseIncludeChain": "在注册响应中包含 CA 链",
-    "responseIncludeChainHelp": "RFC 7030 响应仅包含签发的证书；为从注册响应（而非 /cacerts）构建证书包的旧客户端启用。"
+    "responseIncludeChainHelp": "RFC 7030 响应仅包含签发的证书；为从注册响应（而非 /cacerts）构建证书包的旧客户端启用。",
+    "certificateNames": "证书可申请的名称",
+    "certificateNamesHelp": "同时限制其扩展密钥用法。使用制造商证书（IDevID）进行首次注册需要选择“任意名称”。",
+    "namesOwn": "自身的名称",
+    "namesAny": "任意名称",
+    "namesAnyWarning": "选择后，任何设备证书都可以获取服务器的名称。"
   },
   "discovery": {
     "aboutDiscovery": "关于发现",

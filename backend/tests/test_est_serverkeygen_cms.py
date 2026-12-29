@@ -16,9 +16,9 @@ from pyasn1_alt_modules import rfc5652, rfc5958
 
 from models import CA, Certificate, SystemConfig, db
 from tests.test_acme_pq import OPENSSL, needs_openssl_35
-from tests.test_est_rfc7030 import (
+from tests.test_est_rfc7030 import (  # noqa: F401 (any_names is a fixture)
     EST_PASSWORD, EST_USER, _basic_auth, _make_csr, _multipart_parts, _post_csr, _set_config,
-    _unpad_aes_cbc,
+    _unpad_aes_cbc, any_names,
 )
 from utils import key_algorithms
 
@@ -77,7 +77,7 @@ def est_cas(create_ca):
 
 
 @pytest.fixture
-def est_ca(app, est_cas):
+def est_ca(app, est_cas, any_names):  # noqa: F811
     with app.app_context():
         previous = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None)
                     for k in _KEYS}

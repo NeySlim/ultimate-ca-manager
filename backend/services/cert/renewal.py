@@ -163,6 +163,11 @@ def check_renewable(cert: Certificate) -> None:
     from services.cert.issued_lookup import row_persisted_revocation
     if row_persisted_revocation(cert) is not None:
         raise RenewalError('Cannot renew a revoked certificate. Issue a new certificate instead.', 409)
+    from services.acme import compromised_keys
+    try:
+        compromised_keys.refuse_compromised_renewal(cert)
+    except compromised_keys.CompromisedKey as e:
+        raise RenewalError(str(e), 409, problem_type=compromised_keys.PROBLEM_TYPE) from e
     if cert.source == 'msca':
         raise RenewalError('Microsoft CA certificates must be renewed through the AD CS connector', 400)
 

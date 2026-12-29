@@ -134,6 +134,10 @@ class IssuanceMixin:
         if not subject_ok:
             return False, subject_err
 
+        from services.acme.compromised_keys import COMPROMISED_CSR, holds_compromised_key
+        if holds_compromised_key(csr):  # badPublicKey is the account key's (RFC 8555 §6.7)
+            return False, COMPROMISED_CSR
+
         # The profile's template may restrict the SAN types (DNS, IP)
         from services.acme import profiles as acme_profiles
         from models.certificate_template import CertificateTemplate

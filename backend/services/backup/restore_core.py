@@ -16,6 +16,7 @@ from compliance_profiles import is_valid as is_valid_profile
 from utils.port_zero import strip_port_zero_from_stored
 from utils.signing_hash import SIGNATURE_SCHEMES
 from models.acme_models import AcmeAccount
+from models.compromised_key import kept_by_the_caller, remember_revoked_keys
 from config.settings import Config
 from utils.serial_format import serial_named_by, unambiguous_serial_spellings
 from services.file_regen_service import insert_file_writes_suspended
@@ -420,7 +421,7 @@ class RestoreCoreMixin:
         files_before = _row_file_paths()
         aligned = []
         try:
-            with single_transaction(), insert_file_writes_suspended():
+            with single_transaction(), insert_file_writes_suspended(), kept_by_the_caller():
                 replacement, moved = None, []
                 if mode == 'replace':
                     # Removed before the writes, so what they free is free
@@ -457,6 +458,8 @@ class RestoreCoreMixin:
 
                 if replacement is not None:
                     results.update(remove_after_writes(replacement).report())
+                # An archive older than the register brings revoked rows whose keys it does not list
+                remember_revoked_keys()
                 results['left_out'] = list(plan.left_out)
                 # What applying the rows had to warn about reaches the log and the result
                 for warning in dict.fromkeys(plan.warnings[built_with:]):

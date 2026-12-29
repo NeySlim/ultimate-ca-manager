@@ -5097,7 +5097,12 @@
     "labelName": "Etichetta",
     "labelPlaceholder": "es. filiale",
     "responseIncludeChain": "Includi la catena CA nelle risposte di enrollment",
-    "responseIncludeChainHelp": "Le risposte RFC 7030 contengono solo il certificato emesso; attivare per client legacy che costruiscono il bundle dalla risposta invece che da /cacerts."
+    "responseIncludeChainHelp": "Le risposte RFC 7030 contengono solo il certificato emesso; attivare per client legacy che costruiscono il bundle dalla risposta invece che da /cacerts.",
+    "certificateNames": "Nomi che un certificato può richiedere",
+    "certificateNamesHelp": "Limita anche i suoi usi estesi della chiave. Una prima iscrizione con un certificato del produttore (IDevID) richiede \"Qualsiasi nome\".",
+    "namesOwn": "I propri",
+    "namesAny": "Qualsiasi nome",
+    "namesAnyWarning": "Qualsiasi certificato di dispositivo può allora ottenere il nome di un server."
   },
   "discovery": {
     "aboutDiscovery": "Informazioni sulla scoperta",

@@ -5097,7 +5097,12 @@
     "labelName": "Etiqueta",
     "labelPlaceholder": "p. ej. sucursal",
     "responseIncludeChain": "Incluir la cadena CA en las respuestas de inscripción",
-    "responseIncludeChainHelp": "Las respuestas RFC 7030 contienen solo el certificado emitido; actívelo para clientes legados que construyen su paquete desde la respuesta en lugar de /cacerts."
+    "responseIncludeChainHelp": "Las respuestas RFC 7030 contienen solo el certificado emitido; actívelo para clientes legados que construyen su paquete desde la respuesta en lugar de /cacerts.",
+    "certificateNames": "Nombres que puede solicitar un certificado",
+    "certificateNamesHelp": "Limita también sus usos extendidos de clave. Una primera inscripción con un certificado de fabricante (IDevID) requiere «Cualquier nombre».",
+    "namesOwn": "Los suyos",
+    "namesAny": "Cualquier nombre",
+    "namesAnyWarning": "Cualquier certificado de dispositivo puede entonces obtener el nombre de un servidor."
   },
   "discovery": {
     "aboutDiscovery": "Acerca del descubrimiento",

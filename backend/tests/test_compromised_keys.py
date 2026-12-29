@@ -69,7 +69,8 @@ def test_an_external_ca_key_revoked_as_compromised_then_deleted_is_refused(app, 
 
 def test_a_row_revoked_before_the_table_leaves_its_key_at_deletion(bench):
     row = db.session.get(Certificate, bench.cert_id)
-    row.revoked, row.revoke_reason = True, 'key_compromise'
+    db.session.execute(Certificate.__table__.update().where(Certificate.id == row.id)
+                       .values(revoked=True, revoke_reason='key_compromise'))
     db.session.commit()
     assert _record(bench) is None
     assert CertificateService.delete_certificate(bench.cert_id, username='admin')
@@ -147,8 +148,7 @@ def test_a_key_that_cannot_be_read_never_fails_the_revocation(bench):
 
 
 def test_a_record_that_cannot_be_written_never_fails_the_revocation(bench):
-    with patch.object(CompromisedKeyRecord, 'query', new_callable=lambda: property(
-            lambda _self: (_ for _ in ()).throw(RuntimeError('no table')))):
+    with patch('models.compromised_key._insert_absent', side_effect=RuntimeError('no table')):
         CertificateService.revoke_certificate(bench.cert_id, reason='keyCompromise', username='admin')
     db.session.expire_all()
     assert db.session.get(Certificate, bench.cert_id).revoked is True
@@ -177,26 +177,42 @@ def test_a_backup_carries_the_compromised_keys(app, bench):
     assert _record(bench).cert_refid == bench.refid
 
 
-@pytest.mark.parametrize('reason', ['superseded', 'key_compromise', 'keyCompromise\n', '\tKEYCOMPROMISE '])
-def test_the_fallback_scan_reads_only_rows_revoked_as_compromised(app, create_cert, monkeypatch, reason):
-    """The scan behind the two tables is not O(revoked): other reasons stay in the database."""
+def test_a_start_records_the_keys_revoked_before_it_serves(app, tmp_path, monkeypatch):
+    """No request is answered, nor scheduled task run, between the start and the register."""
     import base64
+    import uuid
+    from datetime import datetime
+    from config.settings import TestingConfig
+    from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
-    info = create_cert(cn=f'scan-{reason.strip().replace("_", "-")}.example.test')
-    with app.app_context():
-        row = db.session.get(Certificate, info['id'])
-        row.revoked, row.revoke_reason = True, reason
+    from tests.fresh_app import fresh_app
+    if ':memory:' in TestingConfig.SQLALCHEMY_DATABASE_URI:  # one database for the two starts
+        monkeypatch.setattr(TestingConfig, 'SQLALCHEMY_DATABASE_URI', f'sqlite:///{tmp_path}/starts.db')
+    key, refid, revoked_at = ec.generate_private_key(ec.SECP256R1()), str(uuid.uuid4()), datetime(2026, 1, 2)
+    name = x509.Name([])
+    certificate = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+                   .serial_number(x509.random_serial_number()).not_valid_before(revoked_at)
+                   .not_valid_after(datetime(2028, 1, 2)).sign(key, hashes.SHA256()))
+    pem = certificate.public_bytes(serialization.Encoding.PEM)
+    with fresh_app() as before, before.app_context():
+        db.session.execute(Certificate.__table__.insert().values(
+            refid=refid, descr='before the start', crt=base64.b64encode(pem).decode(), serial_number='1', revoked=True,
+            revoked_at=revoked_at, revoke_reason='keyCompromise', source='import'))
         db.session.commit()
-        held = x509.load_pem_x509_certificate(base64.b64decode(row.crt)).public_key()
-        CompromisedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(held)).delete()
+        assert not compromised_keys.key_revoked_as_compromised(key.public_key())
+    with fresh_app() as started, started.app_context():
+        assert compromised_keys.key_revoked_as_compromised(key.public_key())
+        db.session.execute(Certificate.__table__.delete().where(Certificate.refid == refid))
+        CompromisedKeyRecord.query.filter_by(cert_refid=refid).delete()
         db.session.commit()
-        read = []
-        real = compromised_keys.revoked_as_compromised
-        monkeypatch.setattr(compromised_keys, 'revoked_as_compromised',
-                            lambda r: read.append(r.id) or real(r))
-        assert not compromised_keys.key_revoked_as_compromised(
-            ec.generate_private_key(ec.SECP256R1()).public_key())
-        compromised = reason != 'superseded'  # a legacy reason with stray whitespace still counts
-        assert (info['id'] in read) is compromised
-        # The row revoked as compromised still refuses its key
-        assert compromised_keys.key_revoked_as_compromised(held) is compromised
+
+
+def test_a_register_that_cannot_be_written_does_not_stop_the_start(app, monkeypatch):
+    from models import compromised_key
+    from tests.fresh_app import fresh_app
+
+    def fails():
+        raise RuntimeError('locked')
+    monkeypatch.setattr(compromised_key, 'remember_revoked_keys', fails)
+    with fresh_app() as started:
+        assert started.test_client().get('/api/health').status_code < 500

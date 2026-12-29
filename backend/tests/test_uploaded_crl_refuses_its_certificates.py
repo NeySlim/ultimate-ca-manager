@@ -6,6 +6,7 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
 from models import CA, Certificate, RevokedSerial, db
 from models.auth_certificate import AuthCertificate
@@ -82,7 +83,8 @@ class TestACertificateTheUploadedCRLNames:
             _set_config('est_ca_refid', db.session.get(CA, signer['id']).refid)
 
         def enroll():
-            return _post_csr(client, 'simpleenroll', _make_csr('x.revoked.test')[0],
+            own = leaf.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value
+            return _post_csr(client, 'simpleenroll', _make_csr(own)[0],
                              client_cert_pem=_pem(leaf)).status_code
         try:
             before = enroll()

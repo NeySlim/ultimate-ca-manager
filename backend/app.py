@@ -570,6 +570,10 @@ def create_app(config_name=None):
                 except Exception as e:
                     app.logger.error(f"Stored dates not compared with their certificates: {type(e).__name__}: {e}")
 
+                # Before the first request: a key revoked on a path that recorded nothing is never certified
+                from models.compromised_key import commit_revoked_keys
+                commit_revoked_keys()
+
                 # Run database health check and repair
                 app.logger.info("Running database health check...")
                 from database_health import check_and_repair_database
@@ -1206,6 +1210,12 @@ def create_app(config_name=None):
             from compliance_profiles import ProfileRestricted, PROBLEM_TYPE as PROFILE_PROBLEM
             from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
             from utils.response import build_problem, PROBLEM_CONTENT_TYPE
+            from services.acme import compromised_keys
+            if isinstance(e, compromised_keys.CompromisedKey):
+                response = flask_jsonify(build_problem(
+                    str(e), 400, problem_type=compromised_keys.PROBLEM_TYPE))
+                response.mimetype = PROBLEM_CONTENT_TYPE
+                return response, 400
             if isinstance(e, UnsupportedForKeyAlgorithm):
                 from utils.algorithm_refusal import PROBLEM_TYPE as ALGORITHM_PROBLEM
                 response = flask_jsonify(build_problem(

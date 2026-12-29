@@ -46,7 +46,8 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
     Raises :class:`ValueError` if neither key source is available, or when
     the CA (or an ancestor) is revoked (#343): every issuance path loads the
     key here, so a revoked CA signs nothing new. Serving its existing CRL
-    stays possible with ``allow_revoked=True``. Under ``utils.signature_watch`` it signs only what was read.
+    stays possible with ``allow_revoked=True``. It certifies no key revoked as
+    compromised (``services.acme.compromised_keys.guard``). Under ``utils.signature_watch`` it signs only what was read.
     """
     if ca is None:
         raise ValueError("CA is required")
@@ -56,10 +57,11 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
             f"CA '{getattr(ca, 'descr', ca)}' is revoked and can no longer sign"
         )
 
+    from services.acme.compromised_keys import guard
     scheme = getattr(ca, 'signature_scheme', None)
     if getattr(ca, 'hsm_key_id', None):
         with loading_key():
-            return watched(bind_signature_scheme(load_hsm_private_key(ca.hsm_key_id), scheme))
+            return guard(watched(bind_signature_scheme(load_hsm_private_key(ca.hsm_key_id), scheme)))
 
     if not ca.prv:
         raise ValueError(
@@ -70,9 +72,9 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
     with loading_key():
         pem = load_pem_bytes(ca.prv, context=f"CA {getattr(ca, 'refid', ca.id)}")
         refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
-        return watched(bind_signature_scheme(serialization.load_pem_private_key(
+        return guard(watched(bind_signature_scheme(serialization.load_pem_private_key(
             pem, password=None, backend=default_backend()
-        ), scheme))
+        ), scheme)))
 
 
 def bind_signature_scheme(key, scheme):

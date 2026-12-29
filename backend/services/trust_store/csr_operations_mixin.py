@@ -415,6 +415,23 @@ def _filter_csr_ekus(eku_oids, cert_type, allow_sensitive_ekus, renewal_of=None)
     return kept, dropped
 
 
+def request_ekus(asked, cert_type, renewal_of=None) -> list:
+    """The EKUs a protocol request gets under *cert_type*: those *asked* once capped, else (None)
+    the type's profile and what *renewal_of* carries."""
+    from utils.eku_validation import merge_eku_lists
+    if asked is not None:
+        return _filter_csr_ekus(asked, cert_type, False, renewal_of=renewal_of)[0]
+    return merge_eku_lists(_default_ekus_for_cert_type(cert_type), [
+        oid for oid in _prior_ekus(renewal_of)
+        if oid not in _LEAF_FORBIDDEN_EKU_OIDS and oid not in (_ANY_EKU_OID, _SMARTCARD_LOGON_OID)])
+
+
+def grantable_ekus(held, cert_type) -> list:
+    """Those of *held* a protocol request of *cert_type* may get."""
+    return [oid for oid in held if oid in _CERT_TYPE_ALLOWED_EKUS[cert_type]
+            and oid not in _LEAF_FORBIDDEN_EKU_OIDS]
+
+
 def _capped_basic_constraints(csr_constraints, ca_cert):
     """Clamp a sub-CA's pathLenConstraint to what the parent CA permits.
 

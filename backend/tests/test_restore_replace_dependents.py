@@ -5,6 +5,7 @@ no archive carries yet) or refused, never left as an orphan on SQLite while
 PostgreSQL rolls the restore back. Removals run before the writes, so a name
 or a slug the removed row held is free for the archived row.
 """
+import base64
 import json
 import os
 import uuid
@@ -943,3 +944,33 @@ def test_an_unenforced_optional_link_is_emptied_in_a_table_the_archive_omits(tar
 
     assert AcmeEabCredential.query.one().created_by_user_id is None
     assert results['unlinked_dependents'] == {'acme_eab_credentials.created_by_user_id': 1}
+
+
+# -- keys revoked as compromised ------------------------------------------------
+
+@pytest.mark.parametrize('listed', [False, True])
+def test_a_restored_revocation_leaves_its_key_refused(target, listed):
+    """An archive that lists the key restores beside its revocation; one that does not has it added."""
+    from cryptography import x509
+    from models import Certificate
+    from models.compromised_key import CompromisedKeyRecord
+    from services.acme.compromised_keys import key_revoked_as_compromised
+    from utils.spki_digest import certificate_key_sha256
+    _user('replace-burnt-admin')
+    row = _certificate_row('replace-burnt', _authority_row('replace-burnt-ca'))
+    digest = certificate_key_sha256(row.crt)
+    public = x509.load_pem_x509_certificate(base64.b64decode(row.crt)).public_key()
+    row.revoked, row.revoked_at, row.revoke_reason = True, utc_now(), 'keyCompromise'
+    db.session.commit()
+    if not listed:
+        CompromisedKeyRecord.query.filter_by(public_key_sha256=digest).delete()
+    blob = _snapshot()
+    CompromisedKeyRecord.query.filter_by(public_key_sha256=digest).delete()
+    db.session.delete(db.session.get(Certificate, row.id))
+    db.session.commit()
+    assert not key_revoked_as_compromised(public)
+
+    _restore(blob)
+
+    assert key_revoked_as_compromised(public)
+    assert CompromisedKeyRecord.query.filter_by(public_key_sha256=digest).count() == 1

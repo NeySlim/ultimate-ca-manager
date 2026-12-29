@@ -292,7 +292,8 @@ def approve_scep_request(request_id):
         # constraints...): the approver needs the reason
         db.session.rollback()
         logger.warning(f"SCEP approve: issuance refused for request {request_id}: {e}")
-        return error_response(str(e), 409)
+        from services.acme.compromised_keys import CompromisedKey, PROBLEM_TYPE
+        return error_response(str(e), 409, problem_type=PROBLEM_TYPE if isinstance(e, CompromisedKey) else None)
     except Exception as e:
         if is_locked(e):
             raise

@@ -5100,7 +5100,12 @@
     "labelName": "Label",
     "labelPlaceholder": "e.g. branch-office",
     "responseIncludeChain": "Include CA chain in enroll responses",
-    "responseIncludeChainHelp": "RFC 7030 responses contain only the issued certificate; enable for legacy clients that build their bundle from the enroll response instead of /cacerts."
+    "responseIncludeChainHelp": "RFC 7030 responses contain only the issued certificate; enable for legacy clients that build their bundle from the enroll response instead of /cacerts.",
+    "certificateNames": "Names a certificate may request",
+    "certificateNamesHelp": "Bounds its extended key usages too. A first enrollment with a manufacturer certificate (IDevID) needs \"Any name\".",
+    "namesOwn": "Its own",
+    "namesAny": "Any name",
+    "namesAnyWarning": "Any device certificate can then obtain a server's name."
   },
   "discovery": {
     "aboutDiscovery": "About Discovery",
