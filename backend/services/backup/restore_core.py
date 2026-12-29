@@ -53,6 +53,7 @@ from .restore_rbac import (
     detach_archived_builtin_children, fold_archived_read_cas, restore_nested_webauthn, upgrade_archived_permissions,
 )
 from .restore.tsa_signer import upgrade_archived_tsa_signer
+from .restore.uploaded_crls import restore_uploaded_crls, settle_suspensions
 from .restore.windows_profiles import link_restored_connectors, upgrade_archived_windows_profiles
 
 logger = logging.getLogger(__name__)
@@ -279,7 +280,7 @@ def _release_pems(certificates) -> None:
 
 RESTORED_SECTIONS = set(GENERIC_SECTIONS) | {
     'users', 'certificate_authorities', 'certificates', 'revoked_serials',
-    'crl_number_counters', 'kept_revocations', 'acme_accounts', 'acme_eab_credentials', 'configuration', 'groups',
+    'crl_number_counters', 'uploaded_crls', 'kept_revocations', 'acme_accounts', 'acme_eab_credentials', 'configuration', 'groups',
     'custom_roles', 'certificate_templates', 'trusted_certificates',
     'sso_providers', 'hsm_providers', 'hsm_keys', 'api_keys', 'smtp_config',
     'notification_config', 'certificate_policies', 'auth_certificates',
@@ -638,6 +639,7 @@ class RestoreCoreMixin:
             'https_server': 0,
             'revoked_serials': 0,
             'crl_number_counters': 0,
+            'uploaded_crls': 0,
             'kept_revocation_records': 0,
             'sections_not_restored': not_restored,
             'sections_carried': carried,
@@ -735,6 +737,9 @@ class RestoreCoreMixin:
                 if replacement is not None:
                     results.update(remove_after_writes(replacement).report())
                     read_uploaded_crls_again()
+                # Last: what read the CRLs before is in no cache if the restore rolls back
+                results['uploaded_crls'] = restore_uploaded_crls(backup_data.get('uploaded_crls') or [], plan)
+                aligned.extend(settle_suspensions())
                 # On the final rows: an authority a replacement removes after the writes holds nothing
                 db.session.flush()
                 self._ssh_aligned.update(SSHSerials.settle_marks(SSHSerials.session_run))

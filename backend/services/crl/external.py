@@ -478,7 +478,7 @@ class ExternalCRLMixin:
         publish_serials(ca, [serial for serial in parsed if fits_register(serial)])
         # Same transaction as the CRL: a refused CRL revokes nothing (#494)
         effects = _sync_listed_cas(ca, crl, children, username)
-        lifted = follow_holds(ca, previous, parsed, stored_number, username)
+        lifted = follow_holds(ca, parsed, stored_number, username)
 
         # Drop the CA's cached OCSP responses in the same transaction: a
         # pre-generated 'good' answer must not outlive a CRL that revokes the

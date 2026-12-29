@@ -60,8 +60,19 @@ def identity_of(row, section: Section) -> Dict[str, Any]:
 EXPORT_BATCH = 500
 
 
-def iter_model_pages(model, batch: Optional[int] = None) -> Iterator[list]:
-    """A table's rows in primary-key order, one page per query (keyset pagination)."""
+def _uploaded_crls_served():
+    """The CRL rows an archive carries: UCM signs the others again."""
+    from models.crl import CRLMetadata
+    from services.crl.content import served_rows
+    return CRLMetadata.id.in_([row.id for row in served_rows().values() if row.is_external])
+
+
+# Sections that carry some rows of their table: (which, rows per page)
+_ROWS = {'uploaded_crls': (_uploaded_crls_served, 5)}
+
+
+def iter_model_pages(model, batch: Optional[int] = None, where=None) -> Iterator[list]:
+    """A table's rows in primary-key order, one page per query (keyset pagination); *where*: only these."""
     mapper = sa_inspect(model)
     primary = list(mapper.primary_key)
     if len(primary) != 1:
@@ -75,6 +86,8 @@ def iter_model_pages(model, batch: Optional[int] = None) -> Iterator[list]:
     last = None
     while True:
         query = model.query.order_by(column)
+        if where is not None:
+            query = query.filter(where)
         if last is not None:
             query = query.filter(column > last)
         page = query.limit(size).all()
@@ -171,7 +184,8 @@ def iter_section(section_name: str, index: IdentityIndex,
     columns = [column.key for column in mapper.columns]
 
     # Oldest first, the order a restore pairs the rows of a shared identity in
-    for page in iter_model_pages(model):
+    which, batch = _ROWS.get(section_name, (None, None))
+    for page in iter_model_pages(model, batch, which() if which is not None else None):
         named: Dict[str, set] = {}
         for column, target in section.references.items():
             named.setdefault(target, set()).update(

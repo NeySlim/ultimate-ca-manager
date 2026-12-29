@@ -148,6 +148,22 @@ SECTIONS: Dict[str, Section] = {
         identity=('issuer_key',),
         exclude={**_SURROGATE, 'updated_at': 'bookkeeping, last_number is the fact'},
     ),
+    # The uploaded CRL each CA serves (export_generic._ROWS): its key is elsewhere, UCM cannot sign it again
+    'uploaded_crls': Section(
+        model='models.crl:CRLMetadata',
+        identity=('ca_id', 'crl_number'),
+        exclude={**_SURROGATE,
+                 'created_at': 'bookkeeping, this_update is the fact',
+                 'updated_at': 'bookkeeping, this_update is the fact',
+                 'this_update': 'read from the CRL', 'next_update': 'read from the CRL',
+                 'revoked_count': 'read from the CRL',
+                 'is_delta': 'an uploaded CRL is a complete one', 'base_crl_number': 'an uploaded CRL is a complete one',
+                 'is_external': 'only uploaded CRLs are carried',
+                 'entries_recorded': 'state of the register here: the target reads the entries again'},
+        references={'ca_id': 'certificate_authorities'},
+        custom=True,
+        handled={'crl_der': 'crl_pem'},
+    ),
     # The final revocations of a deleted CA, for the CA of its name and key that comes back
     'kept_revocations': Section(
         model='models.kept_revocation:KeptRevocation',
@@ -624,7 +640,6 @@ EXCLUDED_TABLES: Dict[str, str] = {
     'crls': 'regenerated from the CAs and their revocation records',
     'ssh_krls': 'the published KRL of each SSH CA, rebuilt from its revoked certificates',
     'ssh_host_enrollment_tokens': 'single-use tokens valid for hours at most; a new one is created for a host',
-    'crl_metadata': 'regenerated with the CRLs; their numbering travels in crl_number_counters',
     'ocsp_responses': 'a response cache, rebuilt on demand',
     'est_signer_certs': 'which certificate signs EST key packages; a new one is issued on first use',
     'notification_log': 'delivery history, not configuration',
