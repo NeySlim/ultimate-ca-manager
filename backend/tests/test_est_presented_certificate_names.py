@@ -360,6 +360,49 @@ def test_the_setting_in_the_api(app, auth_client):
 
 # --- who presents the certificate --------------------------------------------------------------
 
+def _enrolled(app, create_user, cert, name, stored=True):
+    user = create_user(username=name)
+    with app.app_context():
+        db.session.add(AuthCertificate(
+            user_id=user['id'], cert_serial=str(cert.serial_number), cert_subject=cert.subject.rfc4514_string(),
+            cert_issuer=cert.issuer.rfc4514_string(), cert_pem=_pem(cert).encode() if stored else None,
+            cert_fingerprint=cert.fingerprint(hashes.SHA256()).hex().upper() if stored else None, enabled=True))
+        db.session.commit()
+    return user['id']
+
+
+@pytest.mark.parametrize('policy', ['own', 'any'])
+@pytest.mark.parametrize('operation', [*ENROL, 'simplereenroll'])
+@pytest.mark.parametrize('state', ['account', 'enrolment'])
+def test_a_disabled_account_enrols_nothing(app, client, est_config, create_user, operation, state, policy):  # noqa: F811
+    _setting(app, policy)
+    cert = _device(app, est_config['id'])
+    uid = _enrolled(app, create_user, cert, f'est-off-{operation}-{state}-{policy}'[:40])
+    with app.app_context():
+        if state == 'account':
+            db.session.get(User, uid).active = False
+        else:
+            AuthCertificate.query.filter_by(user_id=uid).one().enabled = False
+        db.session.commit()
+    r = _ask(client, operation, _csr(sans=[x509.DNSName(CN)]), cert)
+    assert r.status_code == 403 and b'disabled' in r.data, r.data
+    assert f'{cert.serial_number:X}' in _last_denied(app)[2]
+    with app.app_context():
+        db.session.get(User, uid).active = True
+        AuthCertificate.query.filter_by(user_id=uid).one().enabled = True
+        db.session.commit()
+    assert _ask(client, operation, _csr(sans=[x509.DNSName(CN)]), cert).status_code == 200
+
+
+def test_an_enrolment_known_by_its_serial_and_issuer_counts(app, client, est_config, create_user):  # noqa: F811
+    cert = _device(app, est_config['id'])
+    uid = _enrolled(app, create_user, cert, 'est-off-serial', stored=False)
+    with app.app_context():
+        db.session.get(User, uid).active = False
+        db.session.commit()
+    assert _ask(client, 'simpleenroll', _csr(), cert).status_code == 403
+
+
 @pytest.mark.parametrize('state', ['revoked', 'held', 'expired'])
 @pytest.mark.parametrize('operation', ENROL)
 def test_a_certificate_no_longer_valid_of_another_ca_enrols_nothing(
@@ -379,6 +422,24 @@ def test_a_certificate_no_longer_valid_of_another_ca_enrols_nothing(
 
 # --- the journal -------------------------------------------------------------------------------
 
+def _entry(app, action):
+    with app.app_context():
+        row = AuditLog.query.filter_by(action=action).order_by(AuditLog.id.desc()).first()
+        return row.username, row.details
+
+
+@pytest.mark.parametrize('operation, action', [
+    ('simpleenroll', 'certificate.issued'), ('simplereenroll', 'certificate_renewed'),
+    ('serverkeygen', 'est_serverkeygen_request')])
+def test_the_journal_names_the_certificate_that_asked(app, client, est_config, operation, action):  # noqa: F811
+    device = _device(app, est_config['id'])
+    _issued(_ask(client, operation, _csr(sans=[x509.DNSName(CN)]), device), operation)
+    username, details = _entry(app, action)
+    assert CN in username
+    for said in (f'CN={CN}', f'{device.serial_number:X}', 'EST RFC 7030 CA'):
+        assert said in details, details
+
+
 @pytest.mark.parametrize('operation', ENROL)
 def test_a_refusal_is_in_the_journal_with_its_name_and_cause(app, client, est_config, operation):  # noqa: F811
     device = _device(app, est_config['id'])
@@ -388,3 +449,13 @@ def test_a_refusal_is_in_the_journal_with_its_name_and_cause(app, client, est_co
     assert success is False and CN in username
     for said in ('radius.corp.test', 'does not carry', f'{device.serial_number:X}', 'EST RFC 7030 CA'):
         assert said in details, details
+
+
+def test_a_password_enrolment_still_names_its_user(app, client, est_config):  # noqa: F811
+    _issued(_ask(client, 'simpleenroll', _csr('plain.device.test'), password=True))
+    assert _entry(app, 'certificate.issued')[0] == 'est-test'
+
+
+def test_the_password_beside_the_certificate_is_in_the_journal(app, client, est_config):  # noqa: F811
+    _issued(_ask(client, 'simpleenroll', _csr('noted.device.test'), _device(app, est_config['id']), password=True))
+    assert 'with the EST password' in _entry(app, 'certificate.issued')[1]

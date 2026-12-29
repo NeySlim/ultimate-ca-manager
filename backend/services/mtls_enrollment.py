@@ -367,6 +367,27 @@ def _load(pem) -> Optional[x509.Certificate]:
         return None
 
 
+def account_refusal(cert: x509.Certificate) -> Optional[str]:
+    """Why the account ``cert`` signs in to may not act, for a protocol that takes it as proof: the
+    account or the enrolment is disabled. None too for a certificate no account enrolled."""
+    from models import User, db
+    der = cert.public_bytes(serialization.Encoding.DER)
+    for row in enrolments_of(cert.serial_number, cert.issuer):
+        enrolled = _load(row.cert_pem)
+        stored = normalized_fingerprint(row.cert_fingerprint)
+        if enrolled is not None:
+            if enrolled.public_bytes(serialization.Encoding.DER) != der:
+                continue
+        elif stored is not None and _fingerprint(der, stored[0]) != stored[1]:
+            continue
+        user = db.session.get(User, row.user_id)
+        if user is None or not user.active:
+            return 'The account of this client certificate is disabled'
+        if not row.enabled:
+            return 'This client certificate is disabled'
+    return None
+
+
 def parse_validity_days(value, default: int = 365) -> Optional[int]:
     """An integer number of days within the issuance bounds, or None when the
     value is not exactly that (booleans, fractions and free text included).

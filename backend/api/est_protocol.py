@@ -440,23 +440,21 @@ def _deny(cert, reason, operation, asked=None):
     return Response(reason, status=403)
 
 
-def _presented_certificate_refusal(ca):
+def _presented_certificate_refusal(ca, operation='simpleenroll'):
     """A 403 when the certificate the TLS layer presented may no longer act:
-    one ``ca`` signed that it no longer holds as valid, or one another CA of
-    this server revoked or holds as expired. TLS only proved the key."""
-    client_cert = _trusted_client_cert()
-    if not client_cert:
-        return None
-    from cryptography import x509
-    from cryptography.hazmat.backends import default_backend
+    its account is disabled, ``ca`` signed it and no longer holds it as valid,
+    or another CA of this server revoked it or holds it as expired. TLS only proved the key."""
     try:
-        cert = x509.load_pem_x509_certificate(
-            client_cert.encode() if isinstance(client_cert, str) else client_cert,
-            default_backend(),
-        )
+        cert = _client_certificate()
     except Exception as exc:
         logger.warning('EST: presented client certificate unreadable: %s', exc)
         return Response('Invalid client certificate', status=400)
+    if cert is None:
+        return None
+    from services.mtls_enrollment import account_refusal
+    disabled = account_refusal(cert)
+    if disabled:
+        return _deny(cert, disabled, operation)
     from utils.cert_issuer import certificate_signed_by
     try:
         ca_cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt), default_backend())
@@ -478,21 +476,18 @@ def _presented_certificate_refusal(ca):
             return None
         # §6.1.3(a)(3) holds for every certificate of the path, not the leaf alone
         if issuer.revoked_in_chain:
-            logger.warning('EST: client certificate issuer %s is revoked, serial=%s',
-                           issuer.descr, cert.serial_number)
-            return Response('Client certificate issuer has been revoked', status=403)
+            return _deny(cert, 'Client certificate issuer has been revoked', operation)
         _row, status = issued_certificate_status(issuer, cert)
         if status not in (REVOKED, EXPIRED, NOT_YET_VALID):
             return None
     if status == OK:
         return None
-    logger.warning('EST: client certificate refused (%s), serial=%s', status, cert.serial_number)
-    return Response({
+    return _deny(cert, {
         REVOKED: 'Client certificate has been revoked',
         EXPIRED: 'Client certificate has expired',
         NOT_YET_VALID: 'Client certificate is not yet valid',
         SUPERSEDED: 'Client certificate has been superseded by a newer one',
-    }.get(status, 'Client certificate is no longer recorded by this CA'), status=403)
+    }.get(status, 'Client certificate is no longer recorded by this CA'), operation)
 
 
 def _authenticate_est_client():
@@ -501,10 +496,11 @@ def _authenticate_est_client():
     Returns (authenticated: bool, username: str or None)
     """
     # Check for client certificate (mTLS) — only trust when verified
-    client_cert = _trusted_client_cert()
-    if client_cert:
-        # Client authenticated via mTLS
-        return True, 'mtls-client'
+    if _trusted_client_cert():
+        try:
+            return True, est_presented.audit_name(_client_certificate())
+        except Exception:  # refused as unreadable by _presented_certificate_refusal
+            return True, 'mtls:unreadable'
 
     username = _basic_user()
     return username is not None, username
@@ -514,6 +510,11 @@ def _binding_certificate():
     """The client certificate that binds the names of the request, or None when none came, or when
     the EST password came with it: the password alone would obtain as much."""
     return _client_certificate() if _basic_user() is None else None
+
+
+def _asked_by(cert, presented):
+    """The client certificate of the request for the journal, and the password that freed its names."""
+    return est_presented.described(cert) + ('' if presented is not None else ', with the EST password')
 
 
 def _dotted(ekus):
@@ -736,7 +737,7 @@ def simple_enroll(label=None):
         )
     
     ca, ca_error = _resolve_est_ca(label)
-    if ca is not None and username == 'mtls-client':
+    if ca is not None:
         refused = _presented_certificate_refusal(ca)
         if refused is not None:
             return refused
@@ -762,7 +763,7 @@ def simple_enroll(label=None):
         validity_days = SystemConfig.query.filter_by(key='est_validity_days').first()
         days = int(validity_days.value) if validity_days else 365
         
-        presented = _binding_certificate()
+        client_cert, presented = _client_certificate(), _binding_certificate()
         granted = est_presented.grant(csr, presented) if presented is not None else est_presented.Grant()
         # Sign the CSR
         cert_pem, serial = CAService.sign_csr_from_crypto(
@@ -782,7 +783,8 @@ def simple_enroll(label=None):
             resource_type='certificate',
             resource_name=csr.subject.rfc4514_string(),
             username=username,
-            details=f'EST enrollment from {client_ip()}',
+            details=f'EST enrollment from {client_ip()}' + (
+                f' by {_asked_by(client_cert, presented)}' if client_cert is not None else ''),
         )
         ok, _err = safe_commit(logger, "EST enrollment commit failed")
         if not ok:
@@ -849,17 +851,17 @@ def simple_reenroll(label=None):
                 client_cert.encode() if isinstance(client_cert, str) else client_cert,
                 default_backend()
             )
+            asked = csr.subject.rfc4514_string()
+            from services.mtls_enrollment import account_refusal
+            disabled = account_refusal(client_cert_obj)
+            if disabled:
+                return _deny(client_cert_obj, disabled, 'simplereenroll', asked)
             if client_cert_obj.subject != csr.subject:
-                logger.warning(f"EST reenroll: client cert subject {client_cert_obj.subject} does not match CSR subject {csr.subject}")
-                return Response('CSR subject does not match client certificate', status=403)
+                return _deny(client_cert_obj, 'CSR subject does not match client certificate',
+                             'simplereenroll', asked)
             if not _reenroll_san_matches(client_cert_obj, csr):
-                logger.warning(
-                    'EST reenroll: CSR SubjectAltName differs from client certificate'
-                )
-                return Response(
-                    'CSR SubjectAltName does not match client certificate',
-                    status=403,
-                )
+                return _deny(client_cert_obj, 'CSR SubjectAltName does not match client certificate',
+                             'simplereenroll', asked)
             # The presented certificate must be one THIS CA issued and still
             # holds, not revoked, not expired: the TLS layer only proved the
             # client holds its key, not that the certificate may still act
@@ -870,16 +872,12 @@ def simple_reenroll(label=None):
             )
             renewed_row, status = issued_certificate_status(ca, client_cert_obj)
             if status != OK:
-                logger.warning(
-                    'EST reenroll: client certificate refused (%s), serial=%s',
-                    status, client_cert_obj.serial_number,
-                )
-                return Response({
+                return _deny(client_cert_obj, {
                     REVOKED: 'Client certificate has been revoked',
                     EXPIRED: 'Client certificate has expired',
                     NOT_YET_VALID: 'Client certificate is not yet valid',
                     SUPERSEDED: 'Client certificate has been superseded by a newer one',
-                }.get(status, 'Client certificate was not issued by this CA'), status=403)
+                }.get(status, 'Client certificate was not issued by this CA'), 'simplereenroll', asked)
         except Exception as e:
             logger.error(f"EST reenroll: failed to parse client cert: {e}")
             return Response('Invalid client certificate', status=400)
@@ -902,8 +900,8 @@ def simple_reenroll(label=None):
             action='certificate_renewed',
             resource_type='certificate',
             resource_name=csr.subject.rfc4514_string(),
-            username='mtls-client',
-            details=f'EST re-enrollment via mTLS from {client_ip()}',
+            username=est_presented.audit_name(client_cert_obj),
+            details=f'EST re-enrollment from {client_ip()} by {est_presented.described(client_cert_obj)}',
         )
         ok, _err = safe_commit(logger, "EST re-enrollment commit failed")
         if not ok:
@@ -982,8 +980,8 @@ def server_keygen(label=None):
         )
 
     ca, ca_error = _resolve_est_ca(label)
-    if ca is not None and username == 'mtls-client':
-        refused = _presented_certificate_refusal(ca)
+    if ca is not None:
+        refused = _presented_certificate_refusal(ca, 'serverkeygen')
         if refused is not None:
             return refused
     if ca_error:
@@ -1082,6 +1080,7 @@ def server_keygen(label=None):
                     f'(auth={auth_method}, user={username}, ip={remote_ip})'
                 ),
                 success=False,
+                username=username,
             )
             return Response('CSR subject must include a non-empty CN', status=400)
         subject_cn = str(cn_attrs[0].value).strip()
@@ -1098,8 +1097,10 @@ def server_keygen(label=None):
             details=(
                 f'EST /serverkeygen subject_cn={subject_cn} '
                 f'auth={auth_method} user={username} ip={remote_ip}'
+                + (f' by {_asked_by(mtls_cert_obj, presented)}' if mtls_cert_obj is not None else '')
             ),
             success=True,
+            username=username,
         )
         
         # RFC 7030 §4.4 leaves the key to the server: the request key's family (its values
