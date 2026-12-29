@@ -320,7 +320,7 @@ def test_a_reimport_under_another_issuer_drops_the_confirmation(app, auth_client
     # Same subject, issued by a name nothing stored carries, replacing the stored certificate
     moved = _gost_pem(child['name'], f'Elsewhere {_tag()}', serial=_serial())
     before = _audits(app, 'ca_parent_unconfirmed', child['id'])
-    _import(auth_client, moved, route=route, cross_mode='replace')
+    _import(auth_client, moved, route=route, cross_mode='replace', replace_key='true')
     with app.app_context():
         stored = db.session.get(CA, child['id'])
         assert stored.caref is None and stored.parent_confirmed_at is None

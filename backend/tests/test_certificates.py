@@ -1354,8 +1354,8 @@ class TestUpdateExistingKeepsOnlyAMatchingKey:
                                  serialization.NoEncryption()).decode()
         return cpem, kpem, key
 
-    def _import(self, auth_client, pem, path=None):
-        return auth_client.post(path or f'{BASE}/import', data={'pem_content': pem},
+    def _import(self, auth_client, pem, path=None, **form):
+        return auth_client.post(path or f'{BASE}/import', data={'pem_content': pem, **form},
                                 content_type='multipart/form-data')
 
     def test_rekeyed_certificate_drops_the_stale_key(self, auth_client):
@@ -1388,7 +1388,7 @@ class TestUpdateExistingKeepsOnlyAMatchingKey:
         assert r.status_code in (200, 201), r.data
         first = json.loads(r.data)['data']; assert first['has_private_key'] is True
         cpem2, _, _ = self._pair('Rekey CA', ca=True)
-        r = self._import(auth_client, cpem2, '/api/v2/cas/import')
+        r = self._import(auth_client, cpem2, '/api/v2/cas/import', replace_key='true')
         assert r.status_code == 200, r.data
         body = json.loads(r.data)
         assert body['data']['id'] == first['id']
@@ -1490,7 +1490,7 @@ class TestUnreadableStoredKeyRefusesUpdate:
         before, original = self._corrupt(app, CA, first['id'])
         try:
             cpem2, _, _ = self._pair('Unreadable Key CA', ca=True)
-            r = self._import(auth_client, cpem2, '/api/v2/cas/import')
+            r = self._import(auth_client, cpem2, '/api/v2/cas/import', replace_key='true')
             assert r.status_code == 409, r.data
             assert 'could not be read' in json.loads(r.data)['message']
             assert self._row(app, CA, first['id']) == before
@@ -1548,9 +1548,10 @@ class TestHomonymsOnReimport:
             return row.crt, bool(row.prv)
 
     @staticmethod
-    def _import(auth_client, cert, path):
+    def _import(auth_client, cert, path, **form):
         from cryptography.hazmat.primitives import serialization
-        return auth_client.post(path, data={'pem_content': cert.public_bytes(serialization.Encoding.PEM).decode()},
+        return auth_client.post(path, data={'pem_content': cert.public_bytes(serialization.Encoding.PEM).decode(),
+                                            **form},
                                 content_type='multipart/form-data')
 
     def test_ca_reimport_lands_on_the_record_holding_the_key(self, app, auth_client):
@@ -1618,7 +1619,8 @@ class TestHomonymsOnReimport:
         k1 = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         id1, crt1 = self._store(app, CA, self._cert('Lone Rekey CA', k1, ca=True), k1, serial=0)
         stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        r = self._import(auth_client, self._cert('Lone Rekey CA', stranger, ca=True), '/api/v2/cas/import')
+        r = self._import(auth_client, self._cert('Lone Rekey CA', stranger, ca=True), '/api/v2/cas/import',
+                         replace_key='true')
         assert r.status_code == 200, r.data
         body = json.loads(r.data)
         assert body['data']['id'] == id1 and body['data']['has_private_key'] is False

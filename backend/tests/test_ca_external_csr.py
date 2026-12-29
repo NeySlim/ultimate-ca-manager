@@ -109,10 +109,10 @@ def _create_external(auth_client, cn=None, **overrides):
     return assert_success(r, status=201)
 
 
-def _import_root_cert_only(auth_client, root_cert, name='Offline Root Import'):
+def _import_root_cert_only(auth_client, root_cert, name='Offline Root Import', **form):
     pem = root_cert.public_bytes(serialization.Encoding.PEM).decode()
     r = auth_client.post(f'{BASE}/import', data={
-        'pem_content': pem, 'name': name, 'import_key': 'false',
+        'pem_content': pem, 'name': name, 'import_key': 'false', **form,
     })
     assert r.status_code in (200, 201), r.data[:400]
     return get_json(r).get('data', {})

@@ -143,7 +143,8 @@ def _import_over_an_attachment(app, with_key):
                                     serialization.NoEncryption()) if with_key else None
         try:
             update_ca_from_import(existing, new_cert, pem, extract_cert_info(new_cert),
-                                  key_pem=key_pem, encrypted_prv='stored-key' if with_key else None)
+                                  key_pem=key_pem, encrypted_prv='stored-key' if with_key else None,
+                                  replace_key=not with_key, may_delete=True)
             db.session.commit()
             outcome['import'] = 'ok'
         except ImportConflict:

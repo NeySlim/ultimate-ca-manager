@@ -330,9 +330,9 @@ class TestHsmCaReimport:
             return ca.id
 
     @staticmethod
-    def _import(auth_client, cert):
+    def _import(auth_client, cert, **form):
         pem = cert.public_bytes(serialization.Encoding.PEM).decode()
-        return auth_client.post('/api/v2/cas/import', data={'pem_content': pem},
+        return auth_client.post('/api/v2/cas/import', data={'pem_content': pem, **form},
                                 content_type='multipart/form-data')
 
     def test_rekeyed_certificate_unbinds_the_hsm_key(self, app, auth_client, hsm_provider_and_key):
@@ -344,7 +344,7 @@ class TestHsmCaReimport:
         patches = _patch_hsm(fx['real_key'], fx['pub_pem'])
         for p in patches: p.start()
         try:
-            r = self._import(auth_client, rekeyed)
+            r = self._import(auth_client, rekeyed, replace_key='true')
         finally:
             for p in patches: p.stop()
         assert r.status_code == 200, r.data
@@ -384,7 +384,7 @@ class TestHsmCaReimport:
             HsmKey.query.filter_by(id=fx['hsm_key_id']).update({'public_key_pem': None})
             from models import db; db.session.commit()
         with patch('services.hsm.HsmService.get_public_key', side_effect=RuntimeError('hsm down')):
-            r = self._import(auth_client, rekeyed)
+            r = self._import(auth_client, rekeyed, replace_key='true')
         assert r.status_code == 409, r.data
         with app.app_context():
             from models import db, CA
@@ -415,7 +415,7 @@ class TestHsmCaReimport:
         rekeyed = self._selfsigned(cn, rsa.generate_private_key(65537, 2048))
         pem = rekeyed.public_bytes(serialization.Encoding.PEM).decode()
         with self._garbage_provider():
-            r = auth_client.post(path, data={'pem_content': pem, 'name': 'renamed on the way'},
+            r = auth_client.post(path, data={'pem_content': pem, 'name': 'renamed on the way', 'replace_key': 'true'},
                                  content_type='multipart/form-data')
         assert r.status_code == 409, r.data
         with app.app_context():
