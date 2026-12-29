@@ -1,5 +1,6 @@
 """Another certificate still valid of a compromised CA key, issued by a CA held here with its key: every door
 attaches it, so that it can be revoked, and nothing ever serves it. On SQLite and on PostgreSQL."""
+import base64
 import uuid
 from datetime import timedelta
 from types import SimpleNamespace
@@ -12,8 +13,10 @@ from models import CA, RevokedSerial, db
 from models.ca_cross_certificate import CACrossCertificate
 from models.compromised_key import CompromisedKeyRecord
 from services.ca import list_prefetch
+from services.ca.cross_certs import attach_certificate
 from services.compromised_keys import PROBLEM_TYPE, compromised_among
 from services.crl import CRLService
+from services.import_service import ImportConflict, attach_to_revoke
 from services.smart_import.importer import SmartImporter
 from tests.conftest import get_json
 from tests.test_cross_import_opnsense import _row, _run
@@ -279,14 +282,25 @@ def test_a_bundle_says_it_is_held_or_revoked_already(app, auth_client, root, exp
 
 
 def test_the_ca_named_is_the_one_that_has_it(app, auth_client, root, monkeypatch):
-    from services.ca.cross_certs import CrossCertError, attach_certificate
-    first, second = _held(auth_client, root, True), _held(auth_client, root, True)
+    """The certificate is attached to an intermediate; a self-signed copy of its key, held too, is not named."""
+    ca = _held(auth_client, root, False)
     with app.app_context():
-        attach_certificate(db.session.get(CA, first.id), first.other)
-        # The same certificate presented for another record of its subject and key
-        target = db.session.get(CA, second.id)
-        target.crt = db.session.get(CA, first.id).crt
-        with pytest.raises(CrossCertError) as refused:
-            attach_certificate(target, first.other, commit=False)
-        assert (refused.value.code, refused.value.holder.id) == ('duplicate', first.id)
-        db.session.rollback()
+        attach_certificate(db.session.get(CA, ca.id), ca.other)
+        copy = _ca_cert(ca.cn, ca.key)
+        db.session.add(CA(refid=str(uuid.uuid4()), descr='Left copy', subject=copy.subject.rfc4514_string(),
+                          issuer=copy.issuer.rfc4514_string(), serial_number=format(copy.serial_number, 'X'),
+                          crt=base64.b64encode(_pem(copy).encode()).decode()))
+        db.session.commit()
+        assert CA.query.filter_by(subject=copy.subject.rfc4514_string()).count() == 2
+        _ok(auth_client.post(f'{BASE}/{ca.id}/revoke', json={'reason': 'keyCompromise', 'certificates': []}))
+        assert attach_to_revoke_holder(ca.other) == ca.id
+        body = _run(auth_client, monkeypatch, [_row(ca.other, 'before')])
+    [message] = body['messages']
+    assert (message['kind'], message['held']['id']) == ('held', ca.id), body
+
+
+def attach_to_revoke_holder(cert):
+    with pytest.raises(ImportConflict) as refused:
+        attach_to_revoke(cert)
+    db.session.rollback()
+    return refused.value.held.id
