@@ -36,6 +36,9 @@ def restore_audit_details(filename: str, results: Dict[str, Any]) -> str:
         if counts:
             details += f'; {label}: ' + ', '.join(
                 f'{name} ({count})' for name, count in sorted(counts.items()))
+    kept = (results.get('revocations_kept') or {}).get('count')
+    if kept:
+        details += f'; revocations kept: {kept}'
     return details
 
 
@@ -111,6 +114,14 @@ def with_restore_warnings(message: str, results: Dict[str, Any]) -> str:
         rows, were = ('row', 'was') if len(renamed) == 1 else ('rows', 'were')
         message += _clause(f'{len(renamed)} {rows} {were} restored under another '
                            f'name: {listing}')
+
+    kept = (results or {}).get('revocations_kept') or {}
+    if kept.get('count'):
+        more = kept['count'] - len(kept['names'])
+        message += _clause(
+            (f"{kept['count']} revocations made since the backup were kept: "
+             if kept['count'] > 1 else 'A revocation made since the backup was kept: ')
+            + '; '.join(kept['names']) + (f' and {more} more' if more else ''))
 
     cleared = (results or {}).get('cleared_dependents') or {}
     if cleared:

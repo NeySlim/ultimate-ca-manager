@@ -31,6 +31,7 @@ from .restore.orders import keep_newer_orders
 from .restore.repairs import replay_repairs
 from .restore.conflict import conflict_from_integrity_error, is_value_too_long
 from .restore.replace import plan_replacement, remove_after_writes, remove_before_writes
+from .restore.revocations import is_final, keep_final_revocations, same_certificate
 from .restore.setting_refs import deferred_keys, prune_doomed_settings, restore_setting_references
 from .restore.settings import restore_encrypted_settings
 from .restore.sso_providers import orphan_accounts_of, settle_other_idp_providers
@@ -45,12 +46,10 @@ def _revocation_key(holder):
     return reason_rank(holder.revoke_reason), holder.revoked_at or datetime.max
 
 
-def _kept_final(service, here):
-    """In a merge, the final revocation a certificate or CA row holds here, which the
-    archive's hold or validity never replaces; None otherwise."""
-    from utils.revocation_reasons import HOLD_REASONS
-    if (not getattr(service, '_merging', False) or here is None or not here.revoked
-            or here.revoke_reason in HOLD_REASONS + ('removeFromCRL',)):
+def _kept_final(here):
+    """The final revocation a certificate or CA row holds here, which the archive's hold or
+    validity never replaces; None otherwise."""
+    if here is None or not here.revoked or not is_final(here.revoke_reason):
         return None
     return SimpleNamespace(revoked=True, revoked_at=here.revoked_at,
                            revoke_reason=here.revoke_reason, invalidity_at=here.invalidity_at)
@@ -410,7 +409,7 @@ class RestoreCoreMixin:
         # Files are staged during the transaction and published just before the
         # commit; a commit that fails puts them back (`unpublish()`).
         results['mode'] = mode
-        # A merge never lowers a final revocation made here, of a certificate or a CA (_kept_final)
+        # Neither mode lowers a final revocation made here, of a certificate or a CA (_kept_final)
         self._merging = mode == 'merge'
         self._kept_finals = []
 
@@ -429,6 +428,7 @@ class RestoreCoreMixin:
                     prune_doomed_settings(replacement, plan, deferred_keys(
                         backup_data.get('configuration') if isinstance(
                             backup_data.get('configuration'), dict) else {}))
+                    results['revocations_kept'] = keep_final_revocations(backup_data, replacement)
                     replacement = remove_before_writes(replacement)
                     plan.refresh()
 
@@ -528,7 +528,7 @@ class RestoreCoreMixin:
         return [_marked_entry(row, record) for row, record in apply_persisted_revocations(ids)]
 
     def _align_kept_finals(self) -> List[Dict[str, Any]]:
-        """A final revocation a merge kept here takes its serial's gravest record when that one
+        """A final revocation kept here takes its serial's gravest record when that one
         is graver (``persisted_revocation``): the CRL and OCSP answer a final row with itself."""
         from services.cert.issued_lookup import row_persisted_revocation
         from services.ski_aki_backfill import _marked_entry
@@ -702,7 +702,7 @@ class RestoreCoreMixin:
     @staticmethod
     def _apply_ca_revocation(ca, ca_data: Dict, here_final=None) -> None:
         """Carry the CA's revocation state back (#343): a restore that drops
-        it brings a revoked CA back as active and able to sign again. A merge
+        it brings a revoked CA back as active and able to sign again. It
         keeps ``here_final`` (``_kept_final``) over a lighter or no revocation."""
         where = f"certificate authority {ca_data.get('refid') or ca_data.get('descr')}"
 
@@ -840,8 +840,9 @@ class RestoreCoreMixin:
                 archived = SimpleNamespace(revoke_reason=rs_data.get('revoke_reason'),
                                            revoked_at=revoked_at or existing.revoked_at,
                                            invalidity_at=invalidity_at)
-                # A merge keeps the graver of the two, between equals the earlier
-                if not (getattr(self, '_merging', False)
+                # The graver of the two is kept, between equals the earlier; a suspension
+                # here follows the archive in a replacing restore
+                if not ((getattr(self, '_merging', False) or is_final(existing.revoke_reason))
                         and _revocation_key(existing) <= _revocation_key(archived)):
                     existing.revoked_at = archived.revoked_at
                     existing.revoke_reason = archived.revoke_reason
@@ -915,7 +916,7 @@ class RestoreCoreMixin:
                 prv_b64 = encrypt_private_key(prv_b64)
 
             # Read before apply_columns writes the archive's revocation columns
-            here_final = _kept_final(self, ca)
+            here_final = _kept_final(ca)
             if ca is None:
                 # descr and crt are NOT NULL; both are overwritten below
                 ca = CA(refid=ca_data['refid'], descr=ca_data.get('descr'), crt='')
@@ -974,7 +975,7 @@ class RestoreCoreMixin:
 
             here_state = None if cert is None else SimpleNamespace(
                 revoked=cert.revoked, revoked_at=cert.revoked_at,
-                revoke_reason=cert.revoke_reason, invalidity_at=cert.invalidity_at)
+                revoke_reason=cert.revoke_reason, invalidity_at=cert.invalidity_at, crt=cert.crt)
             if cert is None:
                 # descr is NOT NULL; overwritten by apply_columns below
                 cert = Certificate(refid=cert_data['refid'],
@@ -1000,7 +1001,9 @@ class RestoreCoreMixin:
             if prv_b64:
                 cert.prv = prv_b64
             where = f"certificate {cert_data.get('refid')}"
-            here_final = _kept_final(self, here_state)
+            # A revocation is its serial's: another certificate the archive puts in the row has its own
+            same = here_state is None or same_certificate(here_state.crt, cert_data.get('certificate_pem'))
+            here_final = _kept_final(here_state) if same else None
             cert.revoked = bool(cert_data.get('revoked', False))
             cert.revoked_at = _archived_datetime(where, 'revoked_at',
                                                  cert_data.get('revoked_at'))
