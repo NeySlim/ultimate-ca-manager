@@ -6371,6 +6371,7 @@
         "key_unreadable": "der Schlüssel der ausstellenden CA kann auf diesem Server nicht gelesen werden",
         "key_mismatch": "der Schlüssel der ausstellenden CA passt nicht zu ihrem Zertifikat",
         "refused": "der Compliance-Modus der ausstellenden CA verweigert ihre CRL",
+        "crl_unreadable": "die hochgeladene CRL ist nicht lesbar, ihre Widerrufe sind daher nicht bekannt",
         "signing_error": "die CRL konnte nicht signiert werden",
         "not_signed_yet": "die CRL ist noch nicht signiert",
         "not_served": "die ausstellende CA hat weder CRL-Verteilung noch OCSP"
@@ -6383,6 +6384,7 @@
         "key_unreadable": "Prüfen Sie den Verschlüsselungsschlüssel der Datenbank und veröffentlichen Sie dann die CRL.",
         "key_mismatch": "Importieren Sie den passenden Schlüssel und veröffentlichen Sie dann die CRL.",
         "refused": "Veröffentlichen Sie die CRL, um zu sehen, was der Modus ablehnt.",
+        "crl_unreadable": "Laden Sie eine neuere vollständige CRL hoch, signiert mit dem Schlüssel der CA.",
         "signing_error": "Veröffentlichen Sie die CRL erneut; das Serverprotokoll nennt den Fehler.",
         "not_signed_yet": "Veröffentlichen Sie sie jetzt oder warten Sie auf den stündlichen Durchlauf.",
         "not_served": "Aktivieren Sie eines davon."

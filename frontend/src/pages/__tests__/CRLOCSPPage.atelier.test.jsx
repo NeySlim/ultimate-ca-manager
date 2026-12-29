@@ -88,14 +88,14 @@ const rowOf = (name) => screen.getAllByRole('row').find((r) => within(r).queryBy
 describe('a CRL that lacks revocations', () => {
   const lacking = (block) => svc.getAll.mockResolvedValue({ data: [{ ca_id: 1, crl_number: 9, revoked_count: 0, this_update: '2026-11-08T06:00:00Z', next_update: '2026-11-15T06:00:00Z', unlisted_revocations: 2, signing_block: block }] })
 
-  it('says so in the list, then why and what to do, with the list to take to the key', async () => {
-    lacking('ca_offline')
+  it.each(['ca_offline', 'crl_unreadable'])('says so in the list, then why and what to do, with the list to take to the key (%s)', async (cause) => {
+    lacking(cause)
     page()
     expect(await screen.findByText('crlOcsp.states.incomplete', { selector: 'tbody *' })).toBeInTheDocument()
     fireEvent.click(screen.getByText('Services CA', { selector: 'tbody *' }))
     const notice = (await screen.findByText(/crlOcsp\.unlisted/)).closest('.notice')
-    expect(notice).toHaveTextContent('revocation.publication.cause.ca_offline')
-    expect(notice).toHaveTextContent('revocation.publication.todo.ca_offline')
+    expect(notice).toHaveTextContent(`revocation.publication.cause.${cause}`)
+    expect(notice).toHaveTextContent(`revocation.publication.todo.${cause}`)
     expect(within(notice).getByRole('button', { name: 'crlOcsp.missingList' })).toBeInTheDocument()
     fireEvent.click(within(notice).getByRole('button', { name: 'cas.uploadCrl' }))
     expect(await screen.findByTestId('upload-crl-dialog')).toBeInTheDocument()

@@ -15,6 +15,7 @@ HSM_UNREACHABLE = 'hsm_unreachable'
 KEY_UNREADABLE = 'key_unreadable'
 KEY_MISMATCH = 'key_mismatch'
 REFUSED = 'refused'
+CRL_UNREADABLE = 'crl_unreadable'
 SIGNING_ERROR = 'signing_error'
 # What the CA row says by itself
 AWAITING_CERTIFICATE = 'awaiting_certificate'
@@ -37,12 +38,14 @@ def failure_cause(ca, exc) -> str:
         return KEY_MISMATCH
     if isinstance(exc, SecretUnreadable):
         return KEY_UNREADABLE
+    if isinstance(exc, RegisterIncomplete):
+        return CRL_UNREADABLE
     if isinstance(exc, FipsRestricted):
         return REFUSED
     if isinstance(exc, HsmError):
         return HSM_UNREACHABLE
     # A module names its own faults in its own exceptions; only the database's are told apart
-    if ca.uses_hsm and not isinstance(exc, (SQLAlchemyError, OSError, RegisterIncomplete)):
+    if ca.uses_hsm and not isinstance(exc, (SQLAlchemyError, OSError)):
         return HSM_UNREACHABLE
     return SIGNING_ERROR
 

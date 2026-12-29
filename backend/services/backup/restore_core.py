@@ -53,6 +53,7 @@ from .restore_rbac import (
     detach_archived_builtin_children, fold_archived_read_cas, restore_nested_webauthn, upgrade_archived_permissions,
 )
 from .restore.tsa_signer import upgrade_archived_tsa_signer
+from .restore.uploaded_crls import restore_uploaded_crls, settle_suspensions
 from .restore.windows_profiles import link_restored_connectors, upgrade_archived_windows_profiles
 
 logger = logging.getLogger(__name__)
@@ -279,7 +280,7 @@ def _release_pems(certificates) -> None:
 
 RESTORED_SECTIONS = set(GENERIC_SECTIONS) | {
     'users', 'certificate_authorities', 'certificates', 'revoked_serials',
-    'crl_number_counters', 'kept_revocations', 'acme_accounts', 'acme_eab_credentials', 'configuration', 'groups',
+    'crl_number_counters', 'uploaded_crls', 'kept_revocations', 'acme_accounts', 'acme_eab_credentials', 'configuration', 'groups',
     'custom_roles', 'certificate_templates', 'trusted_certificates',
     'sso_providers', 'hsm_providers', 'hsm_keys', 'api_keys', 'smtp_config',
     'notification_config', 'certificate_policies', 'auth_certificates',
@@ -638,6 +639,7 @@ class RestoreCoreMixin:
             'https_server': 0,
             'revoked_serials': 0,
             'crl_number_counters': 0,
+            'uploaded_crls': 0,
             'kept_revocation_records': 0,
             'sections_not_restored': not_restored,
             'sections_carried': carried,
@@ -735,6 +737,9 @@ class RestoreCoreMixin:
                 if replacement is not None:
                     results.update(remove_after_writes(replacement).report())
                     read_uploaded_crls_again()
+                # Last: what read the CRLs before is in no cache if the restore rolls back
+                results['uploaded_crls'] = restore_uploaded_crls(backup_data.get('uploaded_crls') or [], plan)
+                aligned.extend(settle_suspensions())
                 # On the final rows: an authority a replacement removes after the writes holds nothing
                 db.session.flush()
                 self._ssh_aligned.update(SSHSerials.settle_marks(SSHSerials.session_run))
@@ -1479,9 +1484,13 @@ class RestoreCoreMixin:
                 prv_b64 = encrypt_private_key(prv_b64)
 
             # Read before apply_columns writes the archive's revocation columns
-            here_revocation = _kept_revocation(self, ca)
+            other = ca is not None and not newer_here.same_certificate(ca, ca_data)
+            here_revocation = None if other else _kept_revocation(self, ca)
             if ca is not None and merging:
                 _keep_replaced_certificate(ca, ca_data.get('certificate_pem'))
+            if other:
+                # Of the certificate leaving, for an archive whose CA rows say nothing of revocation
+                ca.revoked, ca.revoked_at, ca.revoke_reason, ca.invalidity_at = False, None, None, None
             was_in_mode = bool(ca is not None and ca.cabf_mode)
             if ca is None:
                 # descr and crt are NOT NULL; both are overwritten below
@@ -1552,7 +1561,6 @@ class RestoreCoreMixin:
         """
         plan = plan if plan is not None else RestorePlan.build(backup_data)
 
-        from utils.serial_format import canonical_serial
         written = []
         kept_revocations = self.__dict__.setdefault('_kept_revocations', [])
         archived_refids = {row.get('refid') for row in backup_data.get('certificates', [])}
@@ -1586,9 +1594,7 @@ class RestoreCoreMixin:
             # The certificate the archive writes: the record's here, or an earlier one of it
             held = cert and (_give_back_serial(cert, cert_data, archived_refids) or cert)
             # A revocation belongs to its serial: one made on another certificate of the record says nothing here
-            archived_serial = canonical_serial(cert_data.get('serial_number'))
-            if held is not None and archived_serial and held.serial_number \
-                    and canonical_serial(held.serial_number) != archived_serial:
+            if held is not None and held.revoked and not newer_here.same_certificate(held, cert_data):
                 held = None
             here_state = None if held is None else SimpleNamespace(
                 revoked=held.revoked, revoked_at=held.revoked_at,

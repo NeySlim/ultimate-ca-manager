@@ -488,6 +488,7 @@ HANDLED_ROWS = {
     'certificates': {'refid': 'hc-cert', 'descr': 'hc-cert'},
     'certificate_authorities': {'refid': 'hc-ca', 'descr': 'hc-ca'},
     'ssh_cas': {'refid': 'hc-ssh-ca', 'descr': 'hc-ssh-ca'},
+    'uploaded_crls': {'ca_id': 1, 'ca_id_ref': {'refid': 'hc-ca'}, 'crl_number': 1},
 }
 NOT_TEXT = {'list': [MARKER], 'object': {'v': MARKER}, 'integer': 987654321, 'boolean': True}
 # The encrypted key is an object of hex text: text, or an object of anything else, is not one

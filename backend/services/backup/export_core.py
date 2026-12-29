@@ -199,6 +199,16 @@ class ExportCoreMixin:
             'public_key_sha256': rs.public_key_sha256,
         }
 
+    @staticmethod
+    def _uploaded_crl_row(row) -> Dict[str, Any]:
+        """The CRL as PEM, from its DER when the stored PEM cannot be read."""
+        from cryptography import x509
+        from cryptography.hazmat.primitives.serialization import Encoding
+        try:
+            return {'crl_pem': x509.load_der_x509_crl(row.crl_der).public_bytes(Encoding.PEM).decode()}
+        except ValueError:
+            return {'crl_pem': row.crl_pem}
+
     def _export_certificates(self, include: bool) -> List[Dict[str, Any]]:
         """Export certificates with encrypted private keys"""
         if not include:

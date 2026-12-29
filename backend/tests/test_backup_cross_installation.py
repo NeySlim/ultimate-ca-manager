@@ -195,6 +195,18 @@ def _authority(common_name):
     return key, certificate
 
 
+def _uploaded_crl(ca_id, key, certificate, number=4):
+    """The columns of a CRL signed next to the CA's key, elsewhere, and uploaded."""
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    crl = (x509.CertificateRevocationListBuilder().issuer_name(certificate.subject)
+           .last_update(now).next_update(now + timedelta(days=30))
+           .add_extension(x509.CRLNumber(number), critical=False).sign(key, hashes.SHA256()))
+    return dict(ca_id=ca_id, crl_number=number, is_external=True, generated_by='uploader',
+                this_update=now.replace(tzinfo=None), next_update=(now + timedelta(days=30)).replace(tzinfo=None),
+                crl_pem=crl.public_bytes(serialization.Encoding.PEM).decode(),
+                crl_der=crl.public_bytes(serialization.Encoding.DER))
+
+
 def _leaf(common_name, issuer_key, issuer_certificate):
     key = ec.generate_private_key(ec.SECP256R1())
     now = datetime.now(timezone.utc)
@@ -498,6 +510,7 @@ def _seed_source():
         fingerprint_sha256='xinst-cross-fingerprint', issuer_caref='xinst-ca-a')
     add('ca_previous_certificates', ca_id=authorities[1].id, crt='xinst-previous-crt',
         fingerprint_sha256='xinst-previous-fingerprint', serial_number='0', replaced_at=now)
+    add('uploaded_crls', **_uploaded_crl(authorities[1].id, keys['xinst-ca-b'], issued['xinst-ca-b']))
     add('group_members', group_id=groups[1].id, user_id=users[1].id, role='member')
     add('user_sso_identities', user_id=users[1].id, provider_id=providers[1].id,
         external_id='xinst-sub')
@@ -794,7 +807,7 @@ RESTORABLE_SECTIONS = tuple(
         # round trip like any other.
         'role_permissions', 'group_members', 'user_sso_identities', 'webauthn_credentials',
         'deploy_bindings', 'crl_deploy_bindings', 'ca_template_pins',
-        'ca_cross_certificates', 'ca_previous_certificates',
+        'ca_cross_certificates', 'ca_previous_certificates', 'uploaded_crls',
         'key_recovery_requests', 'custom_role_ca_scopes', 'group_ca_scopes',
     ) if name not in ABORTS_THE_RESTORE
 )

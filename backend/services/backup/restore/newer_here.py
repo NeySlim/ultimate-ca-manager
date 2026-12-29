@@ -14,6 +14,7 @@ from models import CA
 from models.ca_previous_certificate import CAPreviousCertificate
 from utils.ca_serial import der_of_stored
 from utils.datetime_utils import to_naive_utc
+from utils.serial_format import canonical_serial
 from utils.spki_digest import certificate_key_sha256
 
 # Where the key of a CA is, its offline state included: one goes with the others
@@ -45,6 +46,18 @@ def _has_key(row) -> bool:
 def same_key(row, data) -> bool:
     """Whether the archive's certificate has the key of the one held here; True while none is held."""
     return not row.crt or certificate_key_sha256(row.crt) == certificate_key_sha256(_stored(data))
+
+
+def same_certificate(row, data) -> bool:
+    """Whether the archive writes on *row*, a certificate or a CA, the one it holds: a revocation belongs to
+    its certificate. True when it cannot be told."""
+    held, archived = der_of_stored(row.crt), der_of_stored(_stored(data))
+    if held and archived:
+        return held == archived
+    here, there = canonical_serial(row.serial_number), canonical_serial(data.get('serial_number'))
+    if not here:
+        return True
+    return here == there if there else bool(data.get('certificate_pem'))
 
 
 def archive_replaces(row, data, replaced) -> Optional[bool]:

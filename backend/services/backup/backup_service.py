@@ -218,6 +218,7 @@ class BackupService(ExportCoreMixin, ExportExtendedMixin, DecryptMixin,
             'certificate_authorities': self._ca_row,
             'certificates': self._certificate_row,
             'revoked_serials': self._revoked_serial_row,
+            'uploaded_crls': self._uploaded_crl_row,
             'ssh_cas': self._ssh_ca_row,
         }
 

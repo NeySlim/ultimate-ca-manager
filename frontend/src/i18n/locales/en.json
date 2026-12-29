@@ -6371,6 +6371,7 @@
         "key_unreadable": "the key of the issuing CA cannot be read on this server",
         "key_mismatch": "the key of the issuing CA does not match its certificate",
         "refused": "the compliance mode of the issuing CA refuses its CRL",
+        "crl_unreadable": "the uploaded CRL cannot be read, so its revocations are not known",
         "signing_error": "the CRL could not be signed",
         "not_signed_yet": "the CRL is not signed yet",
         "not_served": "the issuing CA has neither CRL distribution nor OCSP"
@@ -6383,6 +6384,7 @@
         "key_unreadable": "Check the database encryption key, then publish the CRL.",
         "key_mismatch": "Import the matching key, then publish the CRL.",
         "refused": "Publish the CRL to read what the mode refuses.",
+        "crl_unreadable": "Upload a newer complete CRL, signed with the key of the CA.",
         "signing_error": "Publish the CRL again; the server log gives the error.",
         "not_signed_yet": "Publish it now, or wait for the hourly pass.",
         "not_served": "Turn on one of them."

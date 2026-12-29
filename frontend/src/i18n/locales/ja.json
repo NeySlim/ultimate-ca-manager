@@ -6371,6 +6371,7 @@
         "key_unreadable": "このサーバーで発行 CA の鍵を読み取れません",
         "key_mismatch": "発行 CA の鍵が証明書と一致しません",
         "refused": "発行 CA のコンプライアンスモードが CRL を拒否しています",
+        "crl_unreadable": "アップロードされた CRL を読み取れないため、その失効情報が不明です",
         "signing_error": "CRL に署名できませんでした",
         "not_signed_yet": "CRL はまだ署名されていません",
         "not_served": "発行 CA には CRL 配布も OCSP もありません"
@@ -6383,6 +6384,7 @@
         "key_unreadable": "データベースの暗号化キーを確認してから、CRL を公開してください。",
         "key_mismatch": "一致する鍵をインポートしてから、CRL を公開してください。",
         "refused": "CRL を公開して、モードが何を拒否しているかを確認してください。",
+        "crl_unreadable": "CA の鍵で署名された、より新しい完全な CRL をアップロードしてください。",
         "signing_error": "CRL をもう一度公開してください。エラーはサーバーログで確認できます。",
         "not_signed_yet": "今すぐ公開するか、毎時の処理をお待ちください。",
         "not_served": "いずれかを有効にしてください。"

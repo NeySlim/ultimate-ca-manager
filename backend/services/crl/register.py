@@ -9,9 +9,10 @@ CRL signed, the next upload or the scheduler's pass. Entries are written by batc
 """
 import logging
 import time
-from typing import List, Optional
+from typing import List
 
 from cryptography import x509
+from sqlalchemy import func
 
 from models import CA, Certificate, RevokedSerial, db
 from models.crl import CRLMetadata
@@ -22,6 +23,14 @@ from utils.serial_format import canonical_serial
 logger = logging.getLogger(__name__)
 
 BATCH = 500
+
+
+# A longer serial fits no column of the register (RFC 5280 §4.1.2.2 allows 20 octets)
+_TOO_LONG = 10 ** RevokedSerial.__table__.c.serial_number.type.length
+
+
+def fits_register(serial: int) -> bool:
+    return serial < _TOO_LONG
 
 
 class RegisterIncomplete(ValueError):
@@ -42,14 +51,52 @@ def _pending_rows(ca_ids) -> list:
 
 def record_pending_crls(ca: CA, username: str = 'system') -> int:
     """Record every external CRL of *ca*'s key not recorded yet, the oldest first; returns the number
-    of records written. Raises when one cannot be read: nothing is signed over an unknown revocation."""
+    of records written. One that cannot be read is set aside, audited, once a newer one is recorded;
+    raises until then: nothing is signed over an unknown revocation."""
     from services.ocsp_service import twin_ca_ids
     if not cas_with_pending_crls():
         return 0  # one statement where nothing waits: every CRL signed asks
-    written = 0
-    for row_id, ca_id in _pending_rows(twin_ca_ids(ca.id)):
-        written += record_crl_entries(ca_id, row_id, username)
+    written, unreadable, ca_ids = 0, [], twin_ca_ids(ca.id)
+    for row_id, ca_id in _pending_rows(ca_ids):
+        try:
+            written += record_crl_entries(ca_id, row_id, username)
+        except RegisterIncomplete as e:
+            unreadable.append((row_id, e))
+    for row_id, error in unreadable:
+        if not _set_aside(row_id, ca_ids, username):
+            raise error
     return written
+
+
+def _set_aside(row_id: int, ca_ids, username) -> bool:
+    """Mark unreadable CRL *row_id* recorded when a newer external CRL of its key is: that one is complete."""
+    from services.audit.staging import stage_audit_entry
+    from services.crl.failures import CRL_UNREADABLE
+    row = db.session.get(CRLMetadata, row_id)
+    newer = db.session.query(func.max(CRLMetadata.crl_number)).filter(
+        CRLMetadata.ca_id.in_(ca_ids), CRLMetadata.is_external.is_(True),
+        CRLMetadata.entries_recorded.is_(True), CRLMetadata.crl_number > row.crl_number).scalar()
+    if newer is None:
+        return False
+    if CRLMetadata.query.filter(CRLMetadata.id == row_id, CRLMetadata.entries_recorded.isnot(True)).update(
+            {'entries_recorded': True}, synchronize_session='fetch'):
+        CA.query.filter(CA.id.in_(ca_ids), CA.crl_failure == CRL_UNREADABLE).update(
+            {'crl_failure': None, 'crl_failed_at': None}, synchronize_session='fetch')
+        stage_audit_entry(
+            action='external_crl_unreadable', resource_type='ca', resource_id=str(row.ca_id),
+            resource_name=row.ca.descr, username=username, success=False,
+            details=f'The external CRL #{row.crl_number} of CA {row.ca.descr} cannot be read: what it alone '
+                    f'revoked is not in the register. The external CRL #{newer} replaces it')
+    db.session.commit()
+    return True
+
+
+def waits_for_a_newer_crl(ca: CA) -> bool:
+    """Whether an external CRL of *ca*'s key cannot be read: UCM signs none until a newer one is uploaded."""
+    from services.crl.external import stored_entries
+    from services.ocsp_service import twin_ca_ids
+    return any(stored_entries(db.session.get(CRLMetadata, row_id)) is None
+               for row_id, _ in _pending_rows(twin_ca_ids(ca.id)))
 
 
 def cas_with_pending_crls() -> List[int]:
@@ -62,12 +109,12 @@ def record_crl_entries(ca_id: int, row_id: int, username: str = 'system') -> int
     """Record the entries of external CRL *row_id*. A suspension counts only on the CRL served: an
     older one may have been lifted since. Commits each batch, then the mark."""
     from services.crl.content import NOT_FINAL
-    from services.crl.external import parsed_entries
+    from services.crl.external import stored_entries
     row = db.session.get(CRLMetadata, row_id)
     ca = db.session.get(CA, ca_id)
     if row is None or ca is None or row.entries_recorded:
         return 0
-    entries = parsed_entries(row.crl_der)
+    entries = stored_entries(row)
     if entries is None:
         raise RegisterIncomplete(f"The external CRL #{row.crl_number} of CA {ca.descr} cannot be read: "
                                  "its revocations are not in the register")
@@ -77,7 +124,10 @@ def record_crl_entries(ca_id: int, row_id: int, username: str = 'system') -> int
     kept = {}
     for serial, entry in entries.items():
         facts = _facts(entry)
-        if serial > 0 and facts[1] != 'removeFromCRL' and not (newer and facts[1] in NOT_FINAL):
+        if not fits_register(serial):
+            logger.warning("External CRL #%s of CA %s: a serial of %s bits is too long, not recorded",
+                           row.crl_number, ca.descr, serial.bit_length())
+        elif serial > 0 and facts[1] != 'removeFromCRL' and not (newer and facts[1] in NOT_FINAL):
             kept[canonical_serial(serial)] = facts
     number, columns, written = row.crl_number, sorted(kept), 0
     authorities = _authorities(ca)
@@ -276,40 +326,69 @@ def announce_lifted(lifted, username) -> None:
             logger.error("Hold of certificate %s lifted by an external CRL, not announced: %s", cert_id, e)
 
 
-def follow_holds(ca: CA, previous: Optional[dict], entries: dict, number=None, username: str = 'system') -> list:
-    """The suspensions the *previous* external CRL made follow the new one (*entries*, CRL *number*): lifted
-    when it no longer lists them, dated as it dates them. A hold set in UCM has another date: untouched.
-    Returns the ids of the certificates lifted, their audit staged. No commit."""
+def _uploads_that_held(ca: CA, holds) -> set:
+    """Of *holds* (``(serial, date)``), those an external CRL kept for *ca*'s key lists on hold since that
+    very date: that CRL made the suspension, whatever was restored since."""
+    from services.crl.external import _load_crl, stored_entries
+    from services.ocsp_service import twin_ca_ids
+    found = set()
+    for (row_id,) in db.session.query(CRLMetadata.id).filter(
+            CRLMetadata.ca_id.in_(twin_ca_ids(ca.id)), CRLMetadata.is_external.is_(True)).order_by(
+            CRLMetadata.crl_number.desc()).all():
+        left = [held for held in holds if held not in found]
+        if not left:
+            break
+        row = db.session.get(CRLMetadata, row_id)
+        try:  # looked up before it is parsed whole: most kept CRLs name none of them
+            crl = _load_crl(row.crl_der)
+            if all(crl.get_revoked_certificate_by_serial_number(serial) is None for serial, _ in left):
+                continue
+        except ValueError:
+            pass
+        entries = stored_entries(row) or {}
+        found.update((serial, since) for serial, since in left if serial in entries
+                     and entries[serial][:2] == (since, x509.ReasonFlags.certificate_hold))
+    return found
+
+
+def follow_holds(ca: CA, entries: dict, number=None, username: str = 'system', tell=None) -> list:
+    """The suspensions external CRLs made follow the one now served (*entries*, CRL *number*): lifted when it
+    no longer lists them, dated as it dates them. A hold decided in UCM is untouched. *tell* takes the audit
+    entry of each lift, staged by default. Returns the ids of the certificates lifted. No commit."""
     from services.audit.staging import stage_audit_entry
     from utils.cert_issuer import same_key_refids
+    tell = tell or stage_audit_entry
     hold = x509.ReasonFlags.certificate_hold
-    moved = {}
-    for serial, entry in (previous or {}).items():
-        now = entries.get(serial)
-        if entry[1] != hold or serial <= 0:
-            continue
+    refids, moved, lifted = same_key_refids(ca), {}, []
+    for column, since in db.session.query(RevokedSerial.serial_number, RevokedSerial.revoked_at).filter(
+            RevokedSerial.caref.in_(refids), RevokedSerial.revoke_reason.in_(HOLD_REASONS)):
+        if not column.isdecimal():
+            continue  # negative: no external CRL recorded it
+        now = entries.get(int(column))
         if now is None or now[1] == x509.ReasonFlags.remove_from_crl:
-            moved[canonical_serial(serial)] = entry[0], None
-        elif now[1] == hold and now[0] != entry[0]:
-            moved[canonical_serial(serial)] = entry[0], now[0]
-    lifted = []
+            moved[int(column), since] = None
+        elif now[1] == hold and now[0] != since:
+            moved[int(column), since] = now[0]
     if not moved:
         return lifted
-    refids, columns = same_key_refids(ca), sorted(moved)
+    moved = {(canonical_serial(serial), made_at): moved[serial, made_at]
+             for serial, made_at in _uploads_that_held(ca, moved)}
+    columns = sorted({column for column, _ in moved})
     for start in range(0, len(columns), BATCH):
         for record in RevokedSerial.query.filter(
                 RevokedSerial.caref.in_(refids), RevokedSerial.serial_number.in_(columns[start:start + BATCH]),
                 RevokedSerial.revoke_reason.in_(HOLD_REASONS)).order_by(RevokedSerial.id).with_for_update().all():
-            made_at, since = moved[record.serial_number]
-            if record.revoked_at != made_at:
+            made_at = record.revoked_at
+            if (record.serial_number, made_at) not in moved:
                 continue
+            since = moved[record.serial_number, made_at]
             values = ({'revoked': False, 'revoked_at': None, 'revoke_reason': None, 'invalidity_at': None}
                       if since is None else {'revoked_at': since})
             held = Certificate.query.filter(
                 Certificate.caref.in_(refids), Certificate.serial_number == record.serial_number,
                 Certificate.revoke_reason.in_(HOLD_REASONS), Certificate.revoked_at == made_at)
             for cert in held.order_by(Certificate.id).all() if since is None else ():
-                stage_audit_entry(
+                tell(
                     action='certificate_unheld', resource_type='certificate', resource_id=str(cert.id),
                     resource_name=cert.descr or cert.refid, username=username, success=True,
                     details=f'Certificate hold removed: the external CRL #{number} of its CA no longer lists it')

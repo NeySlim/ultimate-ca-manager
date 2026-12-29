@@ -266,7 +266,7 @@ def _read_unlisted(unknown, records, others, now) -> Dict[int, tuple]:
     """The answers of ``(ca, served row, refids, basis)``, kept in the cache."""
     from services.crl.external import parsed_entries
     reads = _BatchReads(now, records, others, sorted({refid for _, _, refids, _ in unknown for refid in refids}))
-    served = {row_id: parsed_entries(der) or {} for row_id, der in db.session.query(
+    served = {row_id: parsed_entries(der) for row_id, der in db.session.query(
         CRLMetadata.id, CRLMetadata.crl_der).filter(CRLMetadata.id.in_([row.id for _, row, _, _ in unknown]))
         } if len(unknown) > FEW else {}
     answers = {}

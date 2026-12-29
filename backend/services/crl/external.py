@@ -59,14 +59,19 @@ def _load_crl(raw: bytes) -> x509.CertificateRevocationList:
     return x509.load_der_x509_crl(raw, default_backend())
 
 
-def _own_entries(crl):
+def _own_entries(crl, tolerant=False):
     """The entries of *crl* that belong to its issuer. RFC 5280 5.3.3: in an indirect CRL an entry
-    belongs to the issuer its certificateIssuer names, and the following entries inherit it."""
+    belongs to the issuer its certificateIssuer names, and the following entries inherit it.
+    *tolerant*: an entry whose extensions cannot be read inherits it too, instead of raising."""
     own = True
     for entry in crl:
         try:
             names = entry.extensions.get_extension_for_class(x509.CertificateIssuer).value
         except x509.ExtensionNotFound:
+            names = None
+        except ValueError:
+            if not tolerant:
+                raise
             names = None
         if names is not None:
             own = crl.issuer in names.get_values_for_type(x509.DirectoryName)
@@ -322,10 +327,14 @@ class ExternalCRLMixin:
         as final raises ExternalCRLIncomplete unless *confirm_missing* is the fingerprint
         of exactly the revocations it lacks (RFC 5280 §3.3).
         """
-        from .register import announce_lifted, follow_holds, record_crl_entries, record_pending_crls
+        from .register import (RegisterIncomplete, announce_lifted, follow_holds, fits_register,
+                               record_pending_crls, waits_for_a_newer_crl)
         known = db.session.get(CA, ca_id)
         if known is not None and known.crt:
-            record_pending_crls(known, username)  # what an earlier CRL revoked counts below
+            try:
+                record_pending_crls(known, username)  # what an earlier CRL revoked counts below
+            except RegisterIncomplete:
+                db.session.rollback()  # set aside below, once this newer CRL is recorded
         # Locked as a lift locks it (PostgreSQL): a lift never runs between this check and the commit
         ca = CA.query.filter_by(id=ca_id).with_for_update().populate_existing().first()
         if not ca:
@@ -335,7 +344,7 @@ class ExternalCRLMixin:
             raise ExternalCRLConflict(
                 "CA is awaiting its certificate: cannot validate a CRL without it"
             )
-        if ca.has_private_key and not ca.offline:
+        if ca.has_private_key and not ca.offline and not waits_for_a_newer_crl(ca):
             raise ExternalCRLConflict(
                 "CA holds its private key and signs its own CRLs: "
                 "external CRL upload is only for key-less or offline CAs"
@@ -466,10 +475,10 @@ class ExternalCRLMixin:
         db.session.add(crl_metadata)
         # What this CRL lists reaches relying parties: its records may never be lifted (#450)
         from services.cert.local_revocation import publish_serials
-        publish_serials(ca, [entry.serial_number for entry in _own_entries(crl)])
+        publish_serials(ca, [serial for serial in parsed if fits_register(serial)])
         # Same transaction as the CRL: a refused CRL revokes nothing (#494)
         effects = _sync_listed_cas(ca, crl, children, username)
-        lifted = follow_holds(ca, previous, parsed, stored_number, username)
+        lifted = follow_holds(ca, parsed, stored_number, username)
 
         # Drop the CA's cached OCSP responses in the same transaction: a
         # pre-generated 'good' answer must not outlive a CRL that revokes the
@@ -488,7 +497,7 @@ class ExternalCRLMixin:
             _ENTRY_CACHE.pop(ca.id, None)
         try:
             # By batches, outside the install: cut short, the next pass or the next CRL takes it up
-            record_crl_entries(ca.id, crl_metadata.id, username)
+            record_pending_crls(ca, username)
         except Exception as e:
             db.session.rollback()
             logger.error("External CRL #%s of CA %s: its revocations are not all recorded yet: %s",
@@ -574,7 +583,7 @@ def _served_entries(ca_id: int, row_id: int) -> dict:
     full = db.session.get(CRLMetadata, row_id)
     if not full or not full.crl_der:
         return {}
-    mapping = parsed_entries(full.crl_der)
+    mapping = stored_entries(full)
     if mapping is None:
         return {}
     with _ENTRY_CACHE_GUARD:
@@ -590,10 +599,25 @@ def _parsed(crl) -> dict:
             for entry in _own_entries(crl)}
 
 
-def parsed_entries(der) -> Optional[dict]:
+def _facts_as_stored(entry) -> tuple:
+    """Of an entry a release before 3.14 took unread: revoked without a reason when that cannot be read."""
+    try:
+        return _naive_utc(entry.revocation_date_utc), _entry_reason(entry), _entry_invalidity(entry)
+    except ValueError as e:
+        logger.warning("Stored CRL: entry %x revoked without its extensions: %s", entry.serial_number, e)
+        return _naive_utc(entry.revocation_date_utc), None, None
+
+
+def stored_entries(row) -> Optional[dict]:
+    """The entries of CRL *row*, from its PEM when its DER cannot be read; None when neither can."""
+    entries = parsed_entries(row.crl_der)
+    return entries if entries is not None else parsed_entries((row.crl_pem or '').encode())
+
+
+def parsed_entries(raw) -> Optional[dict]:
     """{serial: (revoked_at, reason flag, invalidity)} of a stored CRL; None when it cannot be read."""
     try:
-        return _parsed(x509.load_der_x509_crl(der, default_backend()))
+        return {entry.serial_number: _facts_as_stored(entry) for entry in _own_entries(_load_crl(raw), tolerant=True)}
     except Exception as e:
         logger.error(f"Failed to parse a stored CRL: {e}")
         return None

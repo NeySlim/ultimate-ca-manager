@@ -29,17 +29,17 @@ def to_keep(ca: CA) -> list:
     """The final revocations deleting *ca* must not lose: its register, the CA certificates and the rows
     without a record, and the external CRL whose entries are not in the register yet."""
     from services.crl.content import KnownRevocation, is_final, known_final_revocations
-    from services.crl.external import parsed_entries
-    from services.crl.register import _facts, _pending_rows
+    from services.crl.external import stored_entries
+    from services.crl.register import _facts, _pending_rows, fits_register
     from models.crl import CRLMetadata
     if not ca.crt:
         return []
     known = known_final_revocations(ca, refids=[ca.refid])
     seen = {one.serial for one in known}
     for row_id, _ in _pending_rows([ca.id]):
-        for serial, entry in (parsed_entries(db.session.get(CRLMetadata, row_id).crl_der) or {}).items():
+        for serial, entry in (stored_entries(db.session.get(CRLMetadata, row_id)) or {}).items():
             revoked_at, reason, invalidity_at = _facts(entry)
-            if serial > 0 and serial not in seen and is_final(reason):
+            if serial > 0 and serial not in seen and is_final(reason) and fits_register(serial):
                 seen.add(serial)
                 known.append(KnownRevocation(serial, revoked_at, reason, invalidity_at, NO_KNOWN_EXPIRY, ca.refid))
     return known

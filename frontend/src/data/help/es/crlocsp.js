@@ -73,7 +73,7 @@ La programación de la CRL (por CA) fija cuánto tiempo sigue siendo válida cad
 - Se muestra una advertencia más allá de un año: las partes confiantes pueden conservar datos de revocación obsoletos durante toda la ventana de validez
 
 ### Faltan revocaciones
-**Faltan revocaciones** significa que la CRL en servicio no incluye una revocación que UCM conoce: los clientes siguen aceptando ese certificado. La página indica por qué y qué hacer. Para una CA cuya clave se guarda en otro lugar, descargue la lista de revocaciones que faltan, revóquelas donde está la clave y suba después la CRL nueva.
+**Faltan revocaciones** significa que la CRL en servicio no incluye una revocación que UCM conoce: los clientes siguen aceptando ese certificado. La página indica por qué y qué hacer. Para una CA cuya clave se guarda en otro lugar, descargue la lista de revocaciones que faltan, revóquelas donde está la clave y suba después la CRL nueva. Cuando la CRL subida no se puede leer, UCM no firma ninguna: suba una CRL completa más reciente.
 
 ### Números de CRL
 Cada CRL lleva un número de CRL (RFC 5280 §5.2.3). Las CRL base y delta de una CA comparten una única secuencia creciente, y ningún número se asigna jamás a dos CRL, incluso cuando una revocación y el planificador generan una al mismo tiempo.
