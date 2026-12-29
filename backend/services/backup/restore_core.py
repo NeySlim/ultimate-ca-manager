@@ -1479,9 +1479,13 @@ class RestoreCoreMixin:
                 prv_b64 = encrypt_private_key(prv_b64)
 
             # Read before apply_columns writes the archive's revocation columns
-            here_revocation = _kept_revocation(self, ca)
+            other = ca is not None and not newer_here.same_certificate(ca, ca_data)
+            here_revocation = None if other else _kept_revocation(self, ca)
             if ca is not None and merging:
                 _keep_replaced_certificate(ca, ca_data.get('certificate_pem'))
+            if other:
+                # Of the certificate leaving, for an archive whose CA rows say nothing of revocation
+                ca.revoked, ca.revoked_at, ca.revoke_reason, ca.invalidity_at = False, None, None, None
             was_in_mode = bool(ca is not None and ca.cabf_mode)
             if ca is None:
                 # descr and crt are NOT NULL; both are overwritten below
@@ -1552,7 +1556,6 @@ class RestoreCoreMixin:
         """
         plan = plan if plan is not None else RestorePlan.build(backup_data)
 
-        from utils.serial_format import canonical_serial
         written = []
         kept_revocations = self.__dict__.setdefault('_kept_revocations', [])
         archived_refids = {row.get('refid') for row in backup_data.get('certificates', [])}
@@ -1586,9 +1589,7 @@ class RestoreCoreMixin:
             # The certificate the archive writes: the record's here, or an earlier one of it
             held = cert and (_give_back_serial(cert, cert_data, archived_refids) or cert)
             # A revocation belongs to its serial: one made on another certificate of the record says nothing here
-            archived_serial = canonical_serial(cert_data.get('serial_number'))
-            if held is not None and archived_serial and held.serial_number \
-                    and canonical_serial(held.serial_number) != archived_serial:
+            if held is not None and held.revoked and not newer_here.same_certificate(held, cert_data):
                 held = None
             here_state = None if held is None else SimpleNamespace(
                 revoked=held.revoked, revoked_at=held.revoked_at,

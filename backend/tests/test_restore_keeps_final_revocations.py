@@ -294,3 +294,137 @@ def test_the_message_the_report_and_the_audit_name_them():
     for text in (with_restore_warnings('Restored.', results), restore_audit_details('f', results),
                  '\n'.join(restore_info_lines(results))):
         assert line in text and gone in text
+
+
+# -- a revocation follows its certificate, never the row that held it -------------------------------
+
+def _awaiting_ca(refid, issuer=None):
+    """A CA whose request waits for its external certificate; returns ``(row, key)``."""
+    from models import CA
+    from tests.test_restore_replace_dependents import _stored_key
+    from tests.test_revocation_external_crl_ca import _key
+    key = _key()
+    row = CA(refid=refid, descr=refid, url_slug=refid, crt='', prv=_stored_key(key), subject=f'CN={refid}',
+             csr='-----BEGIN CERTIFICATE REQUEST-----\n-----END CERTIFICATE REQUEST-----\n')
+    db.session.add(row)
+    db.session.flush()
+    return row, key
+
+
+def _give_certificate(row, key, issuer, cn):
+    """Another certificate installed on the CA *row*, signed by *issuer*."""
+    from tests.test_restore_replace_dependents import _stored_certificate
+    from tests.test_revocation_external_crl_ca import _ca_cert
+    root, root_key, root_cert = issuer
+    cert = _ca_cert(cn, key, root_cert, root_key)
+    row.crt, row.serial_number = _stored_certificate(cert), str(cert.serial_number)
+    row.subject, row.issuer, row.caref = cert.subject.rfc4514_string(), cert.issuer.rfc4514_string(), root.refid
+    row.valid_to = cert.not_valid_after_utc.replace(tzinfo=None)
+    db.session.commit()
+    return cert
+
+
+@pytest.mark.parametrize('reason', ['superseded', 'keyCompromise'])
+def test_a_pending_request_does_not_come_back_revoked(target, reason):
+    """Backed up, signed, revoked, restored: the revocation is of the certificate signed meanwhile."""
+    from models import Certificate, CompromisedKeyRecord, RevokedSerial
+    _user('csr-admin')
+    issuer = _authority_row('csr-ca')
+    row = _certificate_row('csr-row', issuer)
+    signed, serial, column = row.crt, _serial(row), row.serial_number
+    row.crt, row.serial_number, row.csr = None, None, 'Y3Ny'
+    blob = _snapshot()
+    row.crt, row.serial_number = signed, column
+    _revoke(row, reason)
+    from models.compromised_key import remember_if_compromised
+    remember_if_compromised(row)
+    db.session.commit()
+    known = CompromisedKeyRecord.query.count()
+
+    _restore(blob)
+
+    row = Certificate.query.filter_by(refid='csr-row').one()
+    assert (row.revoked, row.revoked_at, row.revoke_reason, row.invalidity_at) == (False, None, None, None)
+    assert row.crt is None and row.serial_number is None
+    assert RevokedSerial.query.filter_by(caref='csr-ca').one().serial_number == str(serial)
+    assert serial in _next_crl('csr-ca')[1]
+    # The key compromised meanwhile stays refused
+    assert CompromisedKeyRecord.query.count() == known == (1 if reason == 'keyCompromise' else 0)
+
+    # Signed again: the new certificate is valid
+    from tests.test_restore_replace_dependents import _stored_certificate
+    from tests.test_backup_cross_installation import _leaf
+    from services.cert.issued_lookup import row_revoked
+    _, again = _leaf('csr-again.example.test', issuer[1], issuer[2])
+    row.crt, row.serial_number = _stored_certificate(again), str(again.serial_number)
+    db.session.commit()
+    assert not row_revoked(row) and again.serial_number not in _next_crl('csr-ca')[1]
+
+
+def test_a_ca_awaiting_its_certificate_does_not_come_back_revoked(target):
+    from models import CA, RevokedSerial
+    from services.ca.ca_operations import CAOperationsMixin
+    _user('await-admin')
+    issuer = _authority_row('await-root')
+    sub, key = _awaiting_ca('await-sub')
+    blob = _snapshot()
+    first = _give_certificate(sub, key, issuer, 'await-sub')
+    CAOperationsMixin.revoke_ca(sub.id, reason='superseded')
+
+    _restore(blob)
+
+    sub = CA.query.filter_by(refid='await-sub').one()
+    assert (sub.crt, sub.revoked, sub.revoked_at, sub.revoke_reason) == ('', False, None, None)
+    assert not sub.serial_number and not sub.is_revoked
+    assert RevokedSerial.query.filter_by(caref='await-root').one().serial_number == str(first.serial_number)
+    second = _give_certificate(sub, key, (CA.query.filter_by(refid='await-root').one(), *issuer[1:]), 'await-sub')
+    assert not CA.query.filter_by(refid='await-sub').one().is_revoked
+    listed = _next_crl('await-root')[1]
+    assert first.serial_number in listed and second.serial_number not in listed
+
+
+@pytest.mark.parametrize('archive', ['3.14', 'without the revocation columns'])
+def test_a_renewed_ca_goes_back_to_its_certificate_not_revoked(target, archive):
+    from models import CA, RevokedSerial
+    from services.ca.ca_operations import CAOperationsMixin
+    from tests.test_backup_hostile_corpus import _reseal
+    from tests.test_backup_cross_installation import PASSWORD, _service
+    _user('renew-admin')
+    issuer = _authority_row('renew-root')
+    sub, key = _awaiting_ca('renew-sub')
+    old = _give_certificate(sub, key, issuer, 'renew-sub')
+    blob = _snapshot()
+    if archive != '3.14':
+        data = _service()._decrypt_framed(blob, PASSWORD)[1]
+        for row in data['certificate_authorities']:
+            for column in ('revoked', 'revoked_at', 'revoke_reason', 'invalidity_at'):
+                row.pop(column, None)
+        blob = _reseal(blob, data)
+    new = _give_certificate(sub, key, issuer, 'renew-sub')
+    CAOperationsMixin.revoke_ca(sub.id, reason='superseded')
+
+    results = _restore(blob)
+
+    sub = CA.query.filter_by(refid='renew-sub').one()
+    assert sub.certificate_serial == old.serial_number
+    assert not sub.revoked and sub.revoked_at is None and not sub.is_revoked
+    assert RevokedSerial.query.filter_by(caref='renew-root').one().serial_number == str(new.serial_number)
+    listed = _next_crl('renew-root')[1]
+    assert new.serial_number in listed and old.serial_number not in listed
+    assert _named(results)[0] == 1
+
+
+def test_a_merge_keeps_the_revoked_certificate_a_ca_got_since(target):
+    from models import CA
+    from services.ca.ca_operations import CAOperationsMixin
+    _user('merge-sub-admin')
+    issuer = _authority_row('merge-sub-root')
+    sub, key = _awaiting_ca('merge-sub')
+    blob = _snapshot()
+    cert = _give_certificate(sub, key, issuer, 'merge-sub')
+    CAOperationsMixin.revoke_ca(sub.id, reason='superseded')
+
+    _restore(blob, mode='merge')
+
+    sub = CA.query.filter_by(refid='merge-sub').one()
+    assert sub.certificate_serial == cert.serial_number and sub.revoked and sub.revoke_reason == 'superseded'
