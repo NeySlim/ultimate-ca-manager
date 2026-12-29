@@ -3,10 +3,23 @@ Session Cleanup Task: removes expired sessions from the file or SQL store.
 Runs every 15 minutes; Redis expires its own keys.
 """
 import os
+import struct
 import time
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+def _is_over(filepath, cutoff):
+    """The file outlived every session, or the expiry its first four bytes hold (cachelib) is past."""
+    if os.path.getmtime(filepath) < cutoff:
+        return True
+    if '.' in os.path.basename(filepath):
+        return False  # a file being written, renamed once complete
+    with open(filepath, 'rb') as f:
+        header = f.read(4)
+    expires = struct.unpack('I', header)[0] if len(header) == 4 else 0
+    return 0 < expires < time.time()
 
 
 class SessionCleanupTask:
@@ -65,11 +78,11 @@ class SessionCleanupTask:
                 if not os.path.isfile(filepath):
                     continue
                 try:
-                    if os.path.getmtime(filepath) >= cutoff:
+                    if not _is_over(filepath, cutoff):
                         continue
                     # Checked again under the lock: a save may have refreshed it meanwhile
                     with session_files_lock(data_dir, exclusive=True) as state:
-                        if os.path.getmtime(filepath) < cutoff:
+                        if _is_over(filepath, cutoff):
                             os.unlink(filepath)
                             cleaned += 1
                             unlocked += state != HELD

@@ -1,5 +1,6 @@
 """The scheduled session purge follows the configured store."""
 import os
+import struct
 import time
 from datetime import datetime, timedelta
 
@@ -63,6 +64,28 @@ def test_filesystem_store_still_drops_old_files(app, tmp_path, monkeypatch):
         SessionCleanupTask.execute()
 
     assert not stale.exists() and fresh.exists()
+
+
+def test_filesystem_store_drops_a_recent_file_past_its_own_expiry(app, tmp_path, monkeypatch):
+    """A session is stored for 24 h and a move's pointer for 5 min, however long a session may last."""
+    from cachelib.file import FileSystemCache
+    monkeypatch.setitem(app.config, 'SESSION_TYPE', 'filesystem')
+    monkeypatch.setitem(app.config, 'SESSION_FILE_DIR', str(tmp_path))
+    monkeypatch.setattr('services.settings_registry.effective', lambda key: 30 * 86400)
+    cache = FileSystemCache(str(tmp_path), threshold=0)
+    cache.set('over', {'user_id': 1}, 86400)
+    cache.set('live', {'user_id': 1}, 86400)
+    cache.set('kept', {'user_id': 1}, 0)
+    over = tmp_path / os.path.basename(cache._get_filename('over'))
+    over.write_bytes(struct.pack('I', int(time.time()) - 60) + over.read_bytes()[4:])
+    being_written = tmp_path / 'tmpabc.__wz_cache'
+    being_written.write_bytes(struct.pack('I', 1))
+
+    with app.app_context():
+        SessionCleanupTask.execute()
+
+    assert not over.exists()
+    assert cache.has('live') and cache.has('kept') and being_written.exists()
 
 
 def test_redis_store_is_left_to_redis(app, tmp_path, monkeypatch):
