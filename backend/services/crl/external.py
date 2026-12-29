@@ -27,7 +27,7 @@ class ExternalCRLConflict(ValueError):
     """Upload refused because of CA state or CRL monotonicity, not content."""
 
 
-# Parsed-entry cache for OCSP lookups: ca_id -> (crl_metadata_id, {serial: (revoked_at, reason)}).
+# Parsed-entry cache: ca_id -> (crl_metadata_id, {serial: (revoked_at, reason, invalidity_at)}).
 # Invalidated when a newer CRL row is served (id mismatch) or on upload.
 _ENTRY_CACHE_GUARD = threading.Lock()
 _ENTRY_CACHE = {}
@@ -56,11 +56,41 @@ def _crl_number(crl: x509.CertificateRevocationList) -> Optional[int]:
         return None
 
 
-def _entry_reason(entry) -> Optional[x509.ReasonFlags]:
-    try:
-        return entry.extensions.get_extension_for_class(x509.CRLReason).value.reason
-    except x509.ExtensionNotFound:
+def _entry_facts(entry) -> Tuple:
+    """``(revoked_at, reason or None, invalidity_at or None)``; an extension that cannot be
+    read never hides the revocation."""
+    def value(extension, attribute):
+        try:
+            return getattr(entry.extensions.get_extension_for_class(extension).value, attribute)
+        except Exception:
+            return None
+    return (_naive_utc(entry.revocation_date_utc), value(x509.CRLReason, 'reason'),
+            _naive_utc(value(x509.InvalidityDate, 'invalidity_date')))
+
+
+def _external_entries(ca_id: int, row_id: int) -> Optional[dict]:
+    """``{serial: _entry_facts}`` of the external CRL *row_id*, None when it cannot be read.
+    ``removeFromCRL`` revokes nothing (RFC 5280 §5.3.1)."""
+    with _ENTRY_CACHE_GUARD:
+        cached = _ENTRY_CACHE.get(ca_id)
+    if cached and cached[0] == row_id:
+        return cached[1]
+    full = db.session.get(CRLMetadata, row_id)
+    if not full or not full.crl_der:
         return None
+    try:
+        crl = x509.load_der_x509_crl(full.crl_der, default_backend())
+        facts = ((entry.serial_number, _entry_facts(entry)) for entry in crl)
+        mapping = {serial: fact for serial, fact in facts
+                   if fact[1] is not x509.ReasonFlags.remove_from_crl}
+    except Exception as e:
+        logger.error(f"Failed to parse stored external CRL {row_id}: {e}")
+        return None
+    with _ENTRY_CACHE_GUARD:
+        if len(_ENTRY_CACHE) >= _ENTRY_CACHE_MAX_CAS:
+            _ENTRY_CACHE.clear()
+        _ENTRY_CACHE[ca_id] = (row_id, mapping)
+    return mapping
 
 
 class ExternalCRLMixin:
@@ -183,6 +213,8 @@ class ExternalCRLMixin:
             is_external=True,
         )
         db.session.add(crl_metadata)
+        from .uploaded_revocations import lift_uploaded_holds
+        lifted = lift_uploaded_holds(ca, crl)
 
         # Drop the CA's cached OCSP responses in the same transaction: a
         # pre-generated 'good' answer must not outlive a CRL that revokes the
@@ -204,7 +236,8 @@ class ExternalCRLMixin:
             'install_external_crl', ca,
             f"Installed externally-signed CRL #{stored_number} for CA {ca.descr} "
             f"({entries} entries, nextUpdate {next_update.isoformat()}, "
-            f"{purged} cached OCSP response(s) invalidated)",
+            f"{purged} cached OCSP response(s) invalidated"
+            + (f", {lifted} suspension(s) lifted)" if lifted else ")"),
             username=username,
         )
 
@@ -244,27 +277,5 @@ class ExternalCRLMixin:
         if not row or not row.is_external:
             return None
 
-        with _ENTRY_CACHE_GUARD:
-            cached = _ENTRY_CACHE.get(ca_id)
-        if not cached or cached[0] != row.id:
-            full = db.session.get(CRLMetadata, row.id)
-            if not full or not full.crl_der:
-                return None
-            try:
-                crl = x509.load_der_x509_crl(full.crl_der, default_backend())
-            except Exception as e:
-                logger.error(f"Failed to parse stored external CRL {row.id}: {e}")
-                return None
-            mapping = {
-                entry.serial_number: (
-                    _naive_utc(entry.revocation_date_utc), _entry_reason(entry)
-                )
-                for entry in crl
-            }
-            cached = (row.id, mapping)
-            with _ENTRY_CACHE_GUARD:
-                if len(_ENTRY_CACHE) >= _ENTRY_CACHE_MAX_CAS:
-                    _ENTRY_CACHE.clear()
-                _ENTRY_CACHE[ca_id] = cached
-
-        return cached[1].get(serial_int)
+        entry = (_external_entries(ca_id, row.id) or {}).get(serial_int)
+        return entry[:2] if entry else None
