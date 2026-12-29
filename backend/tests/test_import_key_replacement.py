@@ -299,3 +299,47 @@ def test_a_key_installed_meanwhile_is_seen_under_the_lock(app, monkeypatch):
                                                  import_service.extract_cert_info(new))
         assert refused.value.code == 'ca_key_differs'
         db.session.rollback()
+
+
+@pytest.mark.parametrize('replace_key', ['false', 'true'])
+@pytest.mark.parametrize('path', IMPORTS)
+def test_a_renewal_request_does_not_let_another_key_in(app, auth_client, path, replace_key):
+    """A CA restored without its key, its renewal request outstanding: only a certificate of its key fits."""
+    cn = f'Key Requested {uuid.uuid4().hex[:8]}'
+    ca_id, _, key, root, root_key = _ca(app, cn, keyless=True)
+    before, other = _row(app, ca_id), _gen()
+    r = _send(auth_client, path, _signed(cn, other, root, root_key, 1), other, replace_key=replace_key)
+    assert r.status_code == 400 and 'does not match' in get_json(r)['message'], r.data
+    assert _row(app, ca_id) == before
+    new = _signed(cn, key, root, root_key, 1)
+    assert _send(auth_client, path, new, key).status_code == 200
+    after = _state(app, ca_id)
+    assert after['serial_number'] == str(new.serial_number) and after['prv'] and after['csr'] is None
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_the_key_of_the_renewal_request_is_accepted(app, auth_client, path):
+    from models import CA, db
+    cn = f'Key Renewed {uuid.uuid4().hex[:8]}'
+    ca_id, _, _, root, root_key = _ca(app, cn, csr=False, keyless=True)
+    key = _gen()
+    with app.app_context():
+        db.session.get(CA, ca_id).csr = _csr_b64(cn, key)
+        db.session.commit()
+    new = _signed(cn, key, root, root_key, 1)
+    assert _send(auth_client, path, new, key).status_code == 200
+    assert _state(app, ca_id)['serial_number'] == str(new.serial_number)
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_a_self_signed_ca_is_not_its_own_issued_ca(app, world, path):
+    """A root is filed under itself: that alone does not ask for delete:cas."""
+    from models import CA, db
+    cn = f'Key Self {uuid.uuid4().hex[:8]}'
+    ca_id, _, _, root, root_key = _ca(app, cn, csr=False, keyless=True)
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        row.caref = row.refid
+        db.session.commit()
+    r = _send(_operator(world), path, _signed(cn, _gen(), root, root_key, 1), replace_key='true')
+    assert r.status_code == 200, r.data

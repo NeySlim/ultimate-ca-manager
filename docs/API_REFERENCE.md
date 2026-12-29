@@ -5030,7 +5030,7 @@ imports nothing.
 
 A certificate that carries the subject of a CA already held but another key is refused, on this route and
 on `POST /api/v2/certificates/import`: `409` with `details.code` `ca_key_differs` and `details.ca_id`, nothing changed.
-Smart Import adds it as a second CA. With `replace_key=true` it replaces the certificate of that CA, whose private key is
+Smart Import adds it as a second CA. With `replace_key=true`, and when a single CA has that name, it replaces the certificate of that CA, whose private key is
 replaced by the one in the file, or removed when the file has none, and the `ca_updated` audit entry says so. This needs
 `delete:cas` besides `write:cas` when that CA has its private key here (stored or in an HSM) or issued a
 certificate or a CA held in UCM: `403` otherwise. An offline CA still answers `409` `ca_offline`, and a CA

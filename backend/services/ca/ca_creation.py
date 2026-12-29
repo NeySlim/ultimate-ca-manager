@@ -899,7 +899,7 @@ class CACreationMixin:
             CADeletedDuringImport, CAKeyChanged, CAOffline, CertificateAlreadyHeld, CrossCertificateImport,
             LaterCertificateHeld, holds_certificate, holds_later_certificate, later_certificate_held_message,
             leave_former_revocation, lock_ca_row, refuse_compromised_ca_key, refused_as_cross_certificate,
-            stored_certificate)
+            stored_certificate, wants_another_key)
         from utils.ca_profile import validate_ca_certificate
         from utils.key_match import certificate_matches_private_key
 
@@ -935,6 +935,9 @@ class CACreationMixin:
             raise CAOffline()
         if (ca.prv, ca.hsm_key_id) != decided_on:
             raise CAKeyChanged()
+        # The key that comes along proves nothing about a CA whose own key is not here
+        if arriving_prv and wants_another_key(ca, cert):
+            raise ValueError("Certificate public key does not match this CA's certificate")
         was_pending = ca.is_pending
         if deferred is not None:
             deferred.was_pending = was_pending

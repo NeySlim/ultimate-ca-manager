@@ -298,8 +298,7 @@ class CAKeyDiffers(ImportConflict):
         super().__init__(
             f'CA "{ca.descr}" (ID {ca.id}) has the subject of this certificate but another key; replacing it would '
             'leave what this CA signed without its key, so nothing was changed. Use Smart Import to add the '
-            'certificate as a second CA, the page of the CA to renew it or install its certificate, or send '
-            'replace_key=true to replace its key')
+            'certificate as a second CA, or send replace_key=true to replace its key')
         self._ca_id = ca.id
 
     @property
@@ -520,6 +519,11 @@ def _certifies_another_key(ca, cert):
     """Whether *ca* holds a certificate of another key than *cert*'s."""
     stored = stored_certificate(ca)
     return stored is not None and _spki_of(stored) != _spki_of(cert)
+
+
+def wants_another_key(ca, cert):
+    """Whether *cert* has neither the key of the certificate *ca* holds nor that of its outstanding request."""
+    return _certifies_another_key(ca, cert) and _awaited_spki(ca) != _spki_of(cert)
 
 
 def _refuse_key_replacement(ca, cert, replace_key, may_delete):
