@@ -39,6 +39,34 @@ def clear_request_caches():
         pass
 
 
+def _cas_with_uploaded_crl() -> set:
+    """The ids of the CAs a CRL was uploaded for (#302), read once per request."""
+    cache = _request_cache('_ucm_cas_with_uploaded_crl')
+    if cache is not None and 'ids' in cache:
+        return cache['ids']
+    from models.crl import CRLMetadata
+    ids = {ca_id for (ca_id,) in db.session.query(CRLMetadata.ca_id).filter(
+        CRLMetadata.is_external.is_(True)).distinct()}
+    if cache is not None:
+        cache['ids'] = ids
+    return ids
+
+
+def uploaded_crl_revokes(issuer_refid, serial: int) -> bool:
+    """``revoked_by_uploaded_crl`` for lists: each issuer's CRL is looked for once per request."""
+    if not issuer_refid or not _cas_with_uploaded_crl():
+        return False
+    cache = _request_cache('_ucm_cas_with_uploaded_crl')
+    revoked = cache.get(issuer_refid) if cache is not None else None
+    if revoked is None:
+        from services.cert.issued_lookup import uploaded_revocations
+        issuer = CA.query.filter_by(refid=issuer_refid).first()
+        revoked = uploaded_revocations(issuer) if issuer is not None else []
+        if cache is not None:
+            cache[issuer_refid] = revoked
+    return any(serial in entries for entries in revoked)
+
+
 class CA(db.Model):
     """Certificate Authority model"""
     __tablename__ = "certificate_authorities"
@@ -347,23 +375,14 @@ class CA(db.Model):
     def revoked_by_uploaded_crl(self) -> bool:
         """Whether the CRL uploaded for its issuer (#302) and still served names this CA. The issuer
         decided it outside UCM: the CA stays revocable here, but nothing below it is valid."""
-        cache = _request_cache('_ucm_cas_with_uploaded_crl')
-        uploaded = cache.get('ids') if cache is not None else None
-        if uploaded is None:
-            from models.crl import CRLMetadata
-            uploaded = {ca_id for (ca_id,) in db.session.query(CRLMetadata.ca_id).filter(
-                CRLMetadata.is_external.is_(True)).distinct()}
-            if cache is not None:
-                cache['ids'] = uploaded
         # Most installations have none: no statement per CA of a list
-        parent = self.issuing_ca() if uploaded and self.crt else None
+        parent = self.issuing_ca() if self.crt and _cas_with_uploaded_crl() else None
         if parent is None:
             return False
         import base64
         from cryptography import x509
-        from services.cert.issued_lookup import revoked_by_uploaded_crl
         serial = x509.load_pem_x509_certificate(base64.b64decode(self.crt)).serial_number
-        return revoked_by_uploaded_crl(parent, serial)
+        return uploaded_crl_revokes(parent.refid, serial)
 
     # A chain longer than this is either a loop or a hierarchy no relying
     # party would accept; walking it is refused rather than cut short.

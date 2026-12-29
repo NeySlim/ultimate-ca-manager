@@ -7,7 +7,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from models import CA, Certificate, db
+from models import CA, Certificate, RevokedSerial, db
 from models.auth_certificate import AuthCertificate
 from models.crl import CRLMetadata
 from tests.test_external_crl_revocations_kept import (  # noqa: F401  (fixture)
@@ -122,7 +122,7 @@ def test_a_record_of_the_same_key_answers_the_same(app, auth_client, keyless):
         assert issued_certificate_status(db.session.get(CA, twin_id), leaf)[1] == REVOKED
 
 
-@pytest.mark.parametrize('named_by', ['issuer', 'namesake'])
+@pytest.mark.parametrize('named_by', ['issuer', 'namesake', 'record of the namesake'])
 def test_without_its_pem_any_ca_of_its_issuer_name_closes_it(app, auth_client, keyless, named_by):
     """As the revocation records do: nothing tells the namesakes apart."""
     import base64
@@ -142,7 +142,13 @@ def test_without_its_pem_any_ca_of_its_issuer_name_closes_it(app, auth_client, k
         Certificate.query.filter_by(serial_number=str(leaf.serial_number)).delete()
         db.session.commit()
     assert _login(app, leaf) == 200
-    _upload(auth_client, other if named_by == 'namesake' else keyless, [(leaf.serial_number, KC)], 47)
+    if named_by == 'record of the namesake':
+        with app.app_context():
+            db.session.add(RevokedSerial(caref=f'namesake-{keyless[2]}', serial_number=str(leaf.serial_number),
+                                         revoke_reason='keyCompromise', valid_to=datetime(2090, 1, 1)))
+            db.session.commit()
+    else:
+        _upload(auth_client, other if named_by == 'namesake' else keyless, [(leaf.serial_number, KC)], 47)
     assert _login(app, leaf) == 401
 
 
@@ -203,3 +209,59 @@ class TestAnIntermediateTheCRLOfItsRootNames:
         finally:
             event.remove(engine, 'before_cursor_execute', counted)
         assert len(seen) == 1
+
+
+class TestACrossCertificateTheCRLOfItsIssuerNames:
+
+    @pytest.fixture
+    def crosses(self, app, keyless, create_ca):
+        """Three cross-certificates of one CA, signed by the key-less one."""
+        import base64
+        from models.ca_cross_certificate import CACrossCertificate
+        ca_id, now = create_ca(cn='Crossed')['id'], datetime.now(timezone.utc).replace(tzinfo=None)
+        with app.app_context():
+            caref, serials = db.session.get(CA, keyless[2]).refid, []
+            for n in range(3):
+                cert = _leaf(keyless[0], keyless[1], f'cross-{n}')
+                serials.append(cert.serial_number)
+                db.session.add(CACrossCertificate(
+                    ca_id=ca_id, crt=base64.b64encode(_pem(cert).encode()).decode(),
+                    fingerprint_sha256=cert.fingerprint(hashes.SHA256()).hex(), subject='CN=x', issuer='CN=y',
+                    issuer_caref=caref, serial_number=str(cert.serial_number), served=n == 0,
+                    valid_from=now - timedelta(days=1), valid_to=now + timedelta(days=9)))
+            db.session.commit()
+        return ca_id, serials
+
+    def _servable(self, app, ca_id):
+        from models.ca_cross_certificate import CACrossCertificate
+        from services.ca import cross_certs
+        with app.app_context():
+            rows = CACrossCertificate.query.filter_by(ca_id=ca_id).order_by(CACrossCertificate.id).all()
+            return [row.servable for row in rows], cross_certs.served_for(db.session.get(CA, ca_id)) is not None
+
+    def test_is_not_served(self, app, auth_client, keyless, crosses):
+        ca_id, serials = crosses
+        assert self._servable(app, ca_id) == ([True, True, True], True)
+        _upload(auth_client, keyless, [(serials[0], KC), (0x1007, KC)], 47)
+        assert self._servable(app, ca_id) == ([False, True, True], False)
+        # Lifted or left out by a newer one: served again, nothing was written
+        _upload(auth_client, keyless, [(serials[0], LIFTED)], 48, datetime.now(timezone.utc) + timedelta(seconds=2))
+        assert self._servable(app, ca_id) == ([True, True, True], True)
+
+    def test_a_list_reads_the_crl_once_per_issuer(self, app, auth_client, keyless, crosses):
+        from sqlalchemy import event
+        from models.ca_cross_certificate import CACrossCertificate
+        _upload(auth_client, keyless, [(crosses[1][0], KC)], 47)
+        seen = []
+
+        def counted(_conn, _cursor, statement, *_):
+            seen.append(statement)
+        with app.test_request_context('/'):
+            rows = CACrossCertificate.query.filter_by(ca_id=crosses[0]).order_by(CACrossCertificate.id).all()
+            assert rows[0].servable is False
+            event.listen(db.engine, 'before_cursor_execute', counted)
+            try:
+                assert [row.servable for row in rows] == [False, True, True]
+            finally:
+                event.remove(db.engine, 'before_cursor_execute', counted)
+        assert seen == []

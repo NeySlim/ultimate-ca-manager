@@ -123,13 +123,18 @@ def persisted_revocation(ca: CA, serial: int):
     return records[0] if records else None
 
 
-def revoked_by_uploaded_crl(ca: CA, serial: int) -> bool:
-    """Whether the CRL uploaded for ``ca``'s key (#302) and still served revokes ``serial``.
-    A CRL that is absent or cannot be read says nothing."""
+def uploaded_revocations(ca: CA) -> list:
+    """What the CRL uploaded for each record of ``ca``'s key (#302) and still served revokes, by
+    serial. A CRL that is absent or cannot be read says nothing."""
     from services.crl_service import CRLService
     from utils.cert_issuer import same_key_refids
-    return any(CRLService.get_external_revocation(row.id, serial) is not None
-               for row in CA.query.with_entities(CA.id).filter(CA.refid.in_(same_key_refids(ca))))
+    return [CRLService.get_external_revocations(row.id)
+            for row in CA.query.with_entities(CA.id).filter(CA.refid.in_(same_key_refids(ca)))]
+
+
+def revoked_by_uploaded_crl(ca: CA, serial: int) -> bool:
+    """Whether one of ``uploaded_revocations`` names ``serial``."""
+    return any(serial in entries for entries in uploaded_revocations(ca))
 
 
 def serial_revoked(ca: CA, serial: int) -> bool:

@@ -45,7 +45,15 @@ class CACrossCertificate(db.Model):
     @property
     def servable(self):
         """Only an unrevoked cross-certificate inside its validity period may be served or offered."""
-        return not self.revoked and not self.expired and not self.not_yet_valid
+        return (not self.revoked and not self.expired and not self.not_yet_valid
+                and not self.revoked_by_uploaded_crl)
+
+    @property
+    def revoked_by_uploaded_crl(self):
+        """Whether the CRL uploaded for its issuer (#302) and still served names it."""
+        from models.ca import uploaded_crl_revokes
+        serial = str(self.serial_number or '')
+        return serial.isdigit() and uploaded_crl_revokes(self.issuer_caref, int(serial))
 
     def to_dict(self):
         return {

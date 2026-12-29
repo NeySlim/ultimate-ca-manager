@@ -128,8 +128,7 @@ class MTLSAuthService:
                     if not revoked:
                         from services.crl_service import CRLService
                         revoked = any(CRLService.get_external_revocation(ca_id, reading) is not None
-                                      for ca_id in {ca.id for ca in namesakes} | {issuer.id}
-                                      for reading in readings)
+                                      for ca_id in {ca.id for ca in namesakes} for reading in readings)
             except Exception as exc:
                 logger.warning(f"mTLS: revocation check skipped for serial={serial}: {exc}")
         if revoked:

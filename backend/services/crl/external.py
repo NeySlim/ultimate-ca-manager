@@ -286,15 +286,19 @@ class ExternalCRLMixin:
 
         Returns (revoked_at, reason ReasonFlags or None) when the latest served
         CRL for this CA is an external upload containing the serial, else None.
-        Entries are parsed once per CRL row and cached for OCSP lookups.
         """
+        entry = ExternalCRLMixin.get_external_revocations(ca_id).get(serial_int)
+        return entry[:2] if entry else None
+
+    @staticmethod
+    def get_external_revocations(ca_id: int) -> dict:
+        """``crl_entries`` of the CA's served CRL when it is an external upload, else {}.
+        Parsed once per CRL row and cached; not to be modified."""
         row = db.session.query(
             CRLMetadata.id, CRLMetadata.is_external
         ).filter_by(ca_id=ca_id, is_delta=False).order_by(
             CRLMetadata.crl_number.desc()
         ).first()
         if not row or not row.is_external:
-            return None
-
-        entry = (_external_entries(ca_id, row.id) or {}).get(serial_int)
-        return entry[:2] if entry else None
+            return {}
+        return _external_entries(ca_id, row.id) or {}
