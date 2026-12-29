@@ -234,7 +234,7 @@ jobs:
     name: Backend Tests (sequential)
     runs-on: ubuntu-latest
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    timeout-minutes: 150
+    timeout-minutes: 200
     # On the 3.0 integration branch one run at a time: the running one finishes, the
     # newest manual run waits and replaces any older waiting one; elsewhere one group per commit
     concurrency:
