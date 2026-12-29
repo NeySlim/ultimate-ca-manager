@@ -20,6 +20,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -77,6 +78,14 @@ describe('a passing warning', () => {
     expect(line()).toHaveTextContent('Revoked.')
     await wait(5100)
     expect(line()).not.toHaveClass('visible')
+  })
+
+  it('stays apart from a message raised in the same millisecond', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    vi.setSystemTime(Date.now())
+    act(() => { api.showWarning('Not published.'); api.showSuccess('Revoked.') })
+    await wait(5100)
+    expect(line()).toHaveTextContent('Revoked.')
   })
 })
 

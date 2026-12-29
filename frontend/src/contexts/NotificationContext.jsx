@@ -11,6 +11,8 @@ const NotificationContext = createContext()
 // How long a sending waits for its answer: the client cannot tie a request to the sending that
 // launched it, so a delay bounds it, long enough for a slow write, short for a background message
 export const SENDING_MS = 10000
+// Two messages never share an id, however close: one would take the other's delay and leave with it
+let lastId = 0
 // A message that stays takes the mockup's failure toast; its icon and rule follow its type (extensions.css)
 const TOAST_TONES = { success: ['check', 'good'], error: ['warning', 'bad'], warning: ['warning', 'warn'], info: ['bell', 'accent'] }
 
@@ -190,7 +192,7 @@ export function NotificationProvider({ children }) {
   }, [disarm])
 
   const pushToast = useCallback((type, message, duration, action, event = false) => {
-    const id = Date.now() + Math.random() // unique even when called in a tight loop
+    const id = ++lastId
     // Its delay starts once the line is drawn with it (runTimers)
     if (duration > 0) timers.current.set(id, { handle: null, remaining: duration, started: 0 })
     setToasts(prev => [...prev, { id, type, message, duration, action, event }])
@@ -208,7 +210,7 @@ export function NotificationProvider({ children }) {
     if (type === 'success' && !opts.event) answered()
     const form = sent ? formDialogBar(sent) : null
     if (form) {
-      setDialogNotice({ id: Date.now() + Math.random(), type, message, duration: opts.duration, ...form })
+      setDialogNotice({ id: ++lastId, type, message, duration: opts.duration, ...form })
       return
     }
     pushToast(type, message, opts.duration ?? (action ? 0 : 5000), action, !!opts.event)
