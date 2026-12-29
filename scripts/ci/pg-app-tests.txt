@@ -37,3 +37,4 @@ tests/test_protocol_renewal_own_usages.py
 tests/test_est_presented_certificate_names.py
 tests/test_hsm_pin_refused.py
 tests/test_ca_issuance_needs_approval.py
+tests/test_approval_votes_that_count.py

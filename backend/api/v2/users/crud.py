@@ -12,6 +12,7 @@ from utils.response import success_response, error_response, created_response
 from auth.permissions import BUILTIN_ROLES
 from utils.db_transaction import safe_commit
 from models import db, User
+from services.approval_votes import void_votes_of
 from services.audit_service import AuditService
 from services.deletion_blockers import parse_bulk_ids
 
@@ -391,6 +392,8 @@ def update_user(user_id):
         # Preserve at least one active admin
         if not new_active and _is_last_active_admin(user):
             return error_response('Cannot disable the last active admin', 409)
+        if bool(user.active) is not new_active:
+            void_votes_of(user)
         user.active = new_active
 
     # SECURITY: Only admins can change 2FA exemption (#141)

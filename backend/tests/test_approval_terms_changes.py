@@ -11,7 +11,7 @@ from cryptography import x509
 from cryptography.x509.oid import ExtendedKeyUsageOID as E
 
 from api.v2 import policies
-from models import CA, Certificate, db
+from models import CA, Certificate, User, db
 from models.certificate_template import CertificateTemplate
 from models.policy import ApprovalRequest, CertificatePolicy
 from services import approval_terms
@@ -21,6 +21,7 @@ from tests.test_approval_terms import (  # noqa: F401
     CA_ASKED, _approved, _certificate, _csr_pem, _held, _read, _signed, _template, _templates_removed,
     assert_all_told, held_ca, operator)
 from tests.test_one_decision_per_request import _two_connections
+from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 CHANGED = 'urn:ucm:problem:approval-terms-changed'
@@ -202,8 +203,9 @@ def test_a_request_held_before_is_told_and_still_approved(app, auth_client, seco
     _as_before(app, approval_id)
     with app.app_context():  # a vote of 2.254.10 says nothing of the terms: it stands
         row = db.session.get(ApprovalRequest, approval_id)
-        row.approvals = json.dumps([{'user_id': 99999, 'username': 'before', 'action': 'approve', 'comment': None,
-                                     'timestamp': '2026-12-01T00:00:00Z'}])
+        admin = User.query.filter_by(username='admin').one()
+        row.approvals = json.dumps([{'user_id': admin.id, 'username': 'admin', 'action': 'approve', 'comment': None,
+                                     'timestamp': utc_now().isoformat()}])
         db.session.commit()
     listed = auth_client.get('/api/v2/approvals').get_json()['data']
     assert next(r for r in listed if r['id'] == approval_id)['request_summary']['terms'] is None

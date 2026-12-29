@@ -682,6 +682,7 @@ class RestoreCoreMixin:
         installation's key.
         """
         from models import User
+        from services.approval_votes import void_votes_of
 
         for user_data in backup_data.get('users', []):
             existing = User.query.filter_by(
@@ -695,11 +696,14 @@ class RestoreCoreMixin:
             # would otherwise lock every account out of the instance.
             carried_hash = user_data.get('password_hash')
             previous_hash = existing.password_hash
+            was_active = existing.active if existing.id is not None else None
 
             apply_columns(existing, 'users', user_data, plan)
 
             if not carried_hash:
                 existing.password_hash = previous_hash
+            if was_active is not None and bool(existing.active) is not bool(was_active):
+                void_votes_of(existing)
             results['users'] += 1
 
         db.session.flush()

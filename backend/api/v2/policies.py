@@ -7,7 +7,7 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from utils import key_algorithms, notices as notices_mod
-from models import db, CA, Certificate
+from models import db, CA, Certificate, User
 from models.policy import CertificatePolicy, ApprovalRequest, OPERATIONS, legacy_operations
 from models.certificate_template import CertificateTemplate
 from datetime import datetime, timedelta
@@ -1277,8 +1277,19 @@ def get_approval(request_id):
 
 def _has_voted(approval, user_id, digest=None):
     """Whether *user_id*'s vote still counts: an approval of other terms than *digest* may be given again."""
+    from services.approval_votes import void_reason
     return approval is not None and user_id is not None and any(
-        v.get('user_id') == user_id for v in approval.get_approvals() if not approval.outdated(v, digest))
+        v.get('user_id') == user_id and not approval.outdated(v, digest) and not void_reason(approval, v)
+        for v in approval.get_approvals())
+
+
+def _voter_refusal(user, approval):
+    """``(message, status)`` when the current user may not vote on *approval*, read under its lock."""
+    if user is not None and getattr(user, 'id', None) is not None and not db.session.query(
+            User.id).filter(User.id == user.id, User.active.is_(True)).first():
+        return 'Your account is disabled', 403
+    allowed, reason = _user_can_act_on_approval(user, approval)
+    return None if allowed else (reason or 'Not authorized to act on this request', 403)
 
 
 def refused_as_not_read(outcome, certificate, kind, request_id, label, action, username):
@@ -1385,9 +1396,9 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
         return error_response("Request has expired", 410)
 
     # Group-membership gate: enforce policy.approval_group_id
-    allowed, reason = _user_can_act_on_approval(user, approval)
-    if not allowed:
-        return error_response(reason or "Not authorized to act on this request", 403)
+    refusal = _voter_refusal(user, approval)
+    if refusal:
+        return error_response(*refusal)
 
     # Prevent self-approval
     if user_id and approval.requester_id == user_id:
@@ -1402,6 +1413,10 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
     if approval.unreadable():
         return error_response('What this request asks for cannot be read, so it cannot be approved: '
                               'reject it, and have it made again', 409)
+
+    if approval.requester is not None and not approval.requester.active:
+        return error_response('The account that made this request is disabled: the request waits until the '
+                              'account is enabled, or can be rejected', 409)
 
     gone = _approval_target_gone(approval)
     if gone:
@@ -1535,9 +1550,9 @@ def reject_request(request_id):
         safe_commit(logger, "Failed to expire request")
         return error_response("Request has expired", 410)
 
-    allowed, reason = _user_can_act_on_approval(user, approval)
-    if not allowed:
-        return error_response(reason or "Not authorized to act on this request", 403)
+    refusal = _voter_refusal(user, approval)
+    if refusal:
+        return error_response(*refusal)
 
     if _has_voted(approval, user_id, outcome.digest):
         return error_response('You have already voted on this request', 409)

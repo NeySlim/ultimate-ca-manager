@@ -14,6 +14,7 @@ from utils.response import success_response, error_response
 from auth.permissions import BUILTIN_ROLES
 from utils.db_transaction import safe_commit
 from models import db, User
+from services.approval_votes import void_votes_of
 from services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
@@ -174,6 +175,7 @@ def toggle_user_status(user_id):
         return error_response('Cannot deactivate the last active admin', 409)
 
     # Toggle status
+    void_votes_of(user)
     user.active = not user.active
     status = 'activated' if user.active else 'deactivated'
 

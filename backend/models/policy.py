@@ -197,6 +197,11 @@ class ApprovalRequest(db.Model):
         except Exception:
             return []
     
+    def votes_now(self) -> list:
+        """The votes; while the request is pending, each that no longer counts says why (``void``)."""
+        from services.approval_votes import votes_now
+        return votes_now(self)
+
     @staticmethod
     def outdated(vote, digest=None):
         """Whether *vote* approved other terms than *digest*: it does not count for them."""
@@ -206,8 +211,8 @@ class ApprovalRequest(db.Model):
 
     def add_approval(self, user_id, username, action, comment=None, terms=None):
         """Add an approval/rejection. *terms*: the digest of what was approved; the approvals given to
-        others no longer count, and may be given again."""
-        approvals = [{**v, 'outdated': True} if self.outdated(v, terms) else v for v in self.get_approvals()]
+        others no longer count, and may be given again. Nor do those whose author may no longer vote."""
+        approvals = [{**v, 'outdated': True} if self.outdated(v, terms) else v for v in self.votes_now()]
         approvals.append({
             'terms': terms,
             'user_id': user_id,
@@ -219,7 +224,7 @@ class ApprovalRequest(db.Model):
         self.approvals = json.dumps(approvals)
         
         # Check if enough approvals
-        approve_count = sum(1 for a in approvals if a['action'] == 'approve' and not self.outdated(a))
+        approve_count = sum(1 for a in approvals if a['action'] == 'approve' and not a.get('void') and not self.outdated(a))
         reject_count = sum(1 for a in approvals if a['action'] == 'reject')
         
         if approve_count >= self.required_approvals:
@@ -242,7 +247,7 @@ class ApprovalRequest(db.Model):
             'requester_username': self.requester.username if self.requester else None,
             'requester_comment': self.requester_comment,
             'status': self.status,
-            'approvals': self.get_approvals(),
+            'approvals': self.votes_now(),
             'required_approvals': self.required_approvals,
             'created_at': utc_isoformat(self.created_at),
             'expires_at': utc_isoformat(self.expires_at),
