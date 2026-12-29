@@ -17,6 +17,7 @@ export default {
           { label: 'mTLS（双向 TLS）', text: '客户端在 TLS 握手期间提供证书,, 最强的认证方式' },
           { label: 'HTTP Basic Auth', text: '在 mTLS 不可用时的用户名/密码回退方式。通过 PATCH /api/v2/est/config 设置 allow_empty_username 后，客户端也可以发送空用户名加密码（RFC 7030 §3.2.3，v2.252）' },
           { label: '出示的证书', text: '对于通过 mTLS 访问的 /simpleenroll 和 /serverkeygen，由 EST CA 签发的证书必须是该 CA 仍持有的证书：已吊销、已被取代或已删除的证书会被拒绝（RFC 7030 §3.3.2）；由本服务器的其他 CA 签发的证书，在其自身或其上级 CA 被吊销或已过期后会被拒绝（v2.252）；来自本服务器未持有的颁发机构的证书则交由 TLS 层处理' },
+          { label: '证书可申请的名称', text: '默认情况下，客户端证书只能获得它已携带的名称，且不会获得它所没有的密钥用途。对使用制造商证书（IDevID）进行首次注册的设备，请选择“任意名称”：此后任何设备证书都可以为任意名称获取证书。携带 EST 密码的首次注册可以申请任意名称；重新注册始终保留其证书中的名称' },
           { label: 'tls-unique 绑定', text: '带有 challengePassword 的 CSR 必须携带其到 UCM 的 TLS 1.2 连接的 tls-unique 值（RFC 7030 §3.5）；该值不同或无法验证（TLS 1.3、前置代理）时以 400 拒绝。/csrattrs 不要求该值。通过 PATCH /api/v2/est/config 设置的 ignore_challenge_password 会为在此处放入密码的客户端跳过该检查（v2.252）' },
           { label: '已泄露的密钥', text: '密钥已因泄露（keyCompromise）而吊销的 CSR 会以 400 拒绝（v2.252）' },
         ]
@@ -75,6 +76,7 @@ EST 支持两种认证方式：
 - **最强方式**: 加密的客户端身份
 - **必须用于** \`/simplereenroll\`: 客户端必须提供当前证书
 - **出示的证书**: 对于 \`/simpleenroll\` 和 \`/serverkeygen\`，由 EST CA 签发的证书必须是该 CA 仍持有的证书：已吊销、已被取代或已删除的证书会被拒绝（RFC 7030 §3.3.2）；其他受信任颁发机构签发的证书仍会被接受
+- **证书可申请的名称**：默认情况下，客户端证书只能获得它已携带的名称，且不会获得它所没有的密钥用途。对使用制造商证书（IDevID）进行首次注册的设备，请选择**任意名称**：此后任何设备证书都可以为任意名称获取证书。携带 EST 密码的首次注册可以申请任意名称；重新注册始终保留其证书中的名称
 - **依赖于** 正确的 TLS 终止配置（反向代理必须将 \`SSL_CLIENT_CERT\` 传递给 UCM）
 
 ### HTTP Basic Auth:, 备用
