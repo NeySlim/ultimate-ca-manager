@@ -160,6 +160,14 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Final revocations stay after a restore and after an uploaded CRL
+
+A restore that replaces the instance no longer makes valid again a certificate or a CA revoked for good since the backup: the revocation is kept, on the CRL and in OCSP too, and the report lists it. A suspension still follows the backup. The revocations of a CA the restore removes go with it. If you restored an older backup over an instance before this version, compare the revocations made since that backup with the current CRL and revoke again what is missing.
+
+A CA whose CRL was uploaded, then whose key was imported or which was brought back online, lists the final revocations of its last uploaded CRL from its next CRL on, even when an earlier version had already signed one without them. UCM does not know when these certificates expire, so their entries stay on the CRL. A CA whose uploaded CRL cannot be read signs no CRL over it: upload that CRL again with the CA offline.
+
+A certificate that the CRL uploaded for its CA revokes or suspends can no longer sign in by mTLS, be enrolled on an account or authenticate to EST, SCEP and WSTEP. Upload a newer CRL to lift a suspension. Check, before the upgrade, that no administrator's certificate is on such a CRL.
+
 ### Approval policies judge every name of a request
 
 Each name of a request (every common name and DNS name, wildcards included) now falls under the first policy, by priority, that covers it, and the approval that asks for at least as many votes from the same group as every other governs. Where none does (two approval groups, for instance), a new request, from the form or a CSR, is refused with `409` and the message lists the names to request separately. To accept such requests, give the policies the same approval group, or widen a pattern: `*.example.com` does not cover `example.com`, `example.com` covers both.

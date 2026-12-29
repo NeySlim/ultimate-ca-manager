@@ -7,6 +7,14 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ---
 
+## [2.254.12] - Unreleased
+
+### Security
+
+- CRL: the revocations of a CRL uploaded for a CA without its key, or offline, were missing from the first CRL UCM signed once the key was imported or the CA brought back online. They stay on it now with their serial, date and reason, and in OCSP; the final ones an earlier release dropped come back with the next CRL.
+- Restore: replacing the instance with an older backup made certificates and CAs revoked since valid again. Final revocations are kept in both modes and the restore report names them; a suspension follows the backup.
+- mTLS and EST: a certificate revoked by the CRL uploaded for its CA could still sign in, be enrolled on an account and authenticate to EST, SCEP and WSTEP. It is refused now, as one revoked in UCM is.
+
 ## [2.254.11] - 2026-12-27
 
 ### Security
