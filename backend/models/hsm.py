@@ -31,6 +31,9 @@ _SENSITIVE_KEYS = frozenset({
 # (must be preserved as-is, NOT encrypted, NOT stored).
 _MASK_SENTINELS = ('***', '********')
 
+# system_config rows of services/hsm/pin_guard.py, by provider number: this installation's own
+PIN_REFUSED_PREFIX = 'hsm_pin_refused_'
+
 
 def _json_or_none(text):
     """A stored JSON object, or None when the column is empty or unreadable."""

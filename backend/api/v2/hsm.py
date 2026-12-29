@@ -16,7 +16,8 @@ from utils.response import success_response, error_response, created_response, n
 from services import compliance_signer
 from services.hsm import HsmService
 from utils.process_lock import LockBusyError
-from services.hsm.base_provider import HsmError, HsmKeyExistsError, HsmConnectionError, HsmOperationError, HsmConfigError
+from services.hsm.base_provider import (
+    HsmError, HsmKeyExistsError, HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmConfigError)
 from models import db, CA
 from models.hsm import HsmProvider, HsmKey
 from services.audit_service import AuditService
@@ -38,6 +39,11 @@ def _audit_user():
     if user is None:
         return None, None
     return getattr(user, 'id', None), getattr(user, 'username', None)
+
+
+def _hsm_failure(error, otherwise):
+    """The generic answer of a route, unless the PIN was refused: an administrator has to act."""
+    return error_response(str(error) if isinstance(error, HsmCredentialsRefused) else otherwise, 500)
 
 
 # =============================================================================
@@ -351,13 +357,13 @@ def delete_provider(provider_id):
 @bp.route('/api/v2/hsm/providers/<int:provider_id>/test', methods=['POST'])
 @require_auth(['write:hsm'])
 def test_provider(provider_id):
-    """Test connection to an HSM provider"""
+    """Test connection to an HSM provider: one login attempt, even after a refused PIN"""
     provider = HsmService.get_provider(provider_id)
     if not provider:
         return error_response('Provider not found', 404)
     
     try:
-        result = HsmService.test_provider(provider_id)
+        result = HsmService.test_provider(provider_id, retry=True)
         
         AuditService.log_action(
             action='hsm_provider_tested',
@@ -406,7 +412,7 @@ def sync_provider_keys(provider_id):
         
     except HsmError as e:
         logger.error(f"HSM sync error: {e}")
-        return error_response('HSM synchronization error', 500)
+        return _hsm_failure(e, 'HSM synchronization error')
     except Exception as e:
         logger.exception(f"Failed to sync HSM keys: {provider_id}")
         return error_response('Failed to sync keys', 500)
@@ -537,7 +543,7 @@ def generate_key(provider_id):
         return error_response(str(e), 409)
     except HsmError as e:
         logger.error(f"HSM key generation error: {e}")
-        return error_response('HSM key generation error', 500)
+        return _hsm_failure(e, 'HSM key generation error')
     except Exception as e:
         logger.exception(f"Failed to generate HSM key: {label}")
         return error_response('Failed to generate key', 500)
@@ -595,7 +601,7 @@ def delete_key(key_id):
 
     except HsmError as e:
         logger.error(f"HSM key deletion error: {e}")
-        return error_response('HSM key deletion error', 500)
+        return _hsm_failure(e, 'HSM key deletion error')
     except Exception as e:
         logger.exception(f"Failed to delete HSM key: {key_id}")
         return error_response('Failed to delete key', 500)
@@ -618,7 +624,7 @@ def get_public_key(key_id):
         
     except HsmError as e:
         logger.error(f"HSM public key error: {e}")
-        return error_response('Failed to retrieve public key', 500)
+        return _hsm_failure(e, 'Failed to retrieve public key')
     except Exception as e:
         logger.exception(f"Failed to get public key: {key_id}")
         return error_response('Failed to get public key', 500)
@@ -707,7 +713,7 @@ def sign_data(key_id):
             user_id=user_id,
             username=username,
         )
-        return error_response('HSM signing operation failed', 500)
+        return _hsm_failure(e, 'HSM signing operation failed')
     except Exception as e:
         logger.exception(f"Failed to sign with HSM key: {key_id}")
         AuditService.log_action(

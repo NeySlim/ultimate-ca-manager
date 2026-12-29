@@ -30,3 +30,4 @@ tests/test_scep_one_decision.py
 tests/test_scep_request_terms.py
 tests/test_external_crl_revocations_kept.py
 tests/test_uploaded_crl_refuses_its_certificates.py
+tests/test_hsm_pin_refused.py

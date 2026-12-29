@@ -143,14 +143,14 @@ export default function HSMPage() {
       const response = await hsmService.testProvider(provider.id)
       if (response.data?.success) {
         showSuccess(response.data.message || t('messages.success.hsm.connectionOk'))
-        loadData()
-        // The open panel shows the row as it was before the test read the module
-        const fresh = await hsmService.getProvider(provider.id).catch(() => null)
-        if (fresh?.data) {
-          setSelectedProvider(prev => (prev && prev.id === provider.id ? { ...prev, ...fresh.data } : prev))
-        }
       } else {
         showError(response.data?.message || t('messages.errors.hsm.testFailed'))
+      }
+      loadData()
+      // The open panel shows the row as it was before the test: its module, or why it failed
+      const fresh = await hsmService.getProvider(provider.id).catch(() => null)
+      if (fresh?.data) {
+        setSelectedProvider(prev => (prev && prev.id === provider.id ? { ...prev, ...fresh.data } : prev))
       }
     } catch (error) {
       showError(error.message || t('messages.errors.hsm.testFailed'))
@@ -375,13 +375,13 @@ export default function HSMPage() {
 
         <ModuleSection provider={provider} fips={fips} />
 
-        {provider.last_error && (
+        {provider.error_message && (
           <div className="p-3 rounded-lg bg-status-danger-op10 border border-status-danger-op30">
             <div className="flex items-center gap-2 text-status-danger text-xs">
               <Warning size={14} />
               <span className="font-medium">{t('hsm.connectionError')}</span>
             </div>
-            <p className="text-2xs text-text-secondary mt-1">{provider.last_error}</p>
+            <p className="text-2xs text-text-secondary mt-1">{provider.error_message}</p>
           </div>
         )}
 

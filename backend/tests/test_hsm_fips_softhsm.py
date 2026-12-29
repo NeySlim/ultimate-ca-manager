@@ -6,6 +6,7 @@ PKCS#11 library says it is, so the module can be named next to its keys.
 """
 import json
 import uuid
+from contextlib import nullcontext
 
 import pytest
 
@@ -189,7 +190,8 @@ class TestUnreadableModule:
                               module_info=json.dumps({'library': 'old'}))
             db.session.add(row)
             db.session.commit()
-            fake = type('Fake', (), {'test_connection': lambda self: {'success': True, 'module': {}}})()
+            fake = type('Fake', (), {'test_connection': lambda self: {'success': True, 'module': {}},
+                                     'login_turn': lambda self, retry_of=None: nullcontext()})()
             monkeypatch.setattr(HsmService, '_get_provider_instance', classmethod(lambda cls, p: fake))
             try:
                 HsmService.test_provider(row.id)
