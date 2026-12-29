@@ -907,6 +907,7 @@ def simple_reenroll(label=None):
             ca=ca, csr=csr, validity_days=days, source='est',
             renewal_of=client_cert_obj, cert_type='device_cert',
             supersedes=renewed_row, requester_sid=requester_sid,
+            template_ekus=_dotted(est_presented.reenrolled_ekus(csr, client_cert_obj)),
         )
 
         from services.audit.staging import stage_audit_entry
@@ -924,6 +925,8 @@ def simple_reenroll(label=None):
         cert = x509.load_pem_x509_certificate(cert_pem.encode(), default_backend())
         return _certs_only_response(cert, ca=ca)
         
+    except est_presented.NotCarried as e:
+        return _deny(client_cert_obj, str(e), 'simplereenroll', asked)
     except AlreadySuperseded:
         logger.warning('EST reenroll: client certificate superseded by a concurrent renewal')
         return Response('Client certificate has been superseded by a newer one', status=403)

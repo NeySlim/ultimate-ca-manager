@@ -1,5 +1,5 @@
 """What the certificate an EST client presents over TLS lets it obtain; a SCEP or WSTEP renewal
-follows the same rule on usages (``carried_ekus``).
+and a re-enrollment follow the same rule on usages (``carried_ekus``).
 
 RFC 7030 §3.7 leaves that policy to the server. Under ``own`` (the default) a request holds no name
 the presented certificate does not carry, and its certificate no extended key usage that one lacks.
@@ -164,11 +164,19 @@ def usages_of(cert_or_csr) -> Optional[x509.ExtendedKeyUsage]:
     return _value(extensions_of(cert_or_csr), x509.ExtendedKeyUsage, None)
 
 
-def _granted_ekus(asked, held) -> Optional[list]:
+def _granted_ekus(asked, held, renewal_of=None) -> Optional[list]:
     """The usages of the certificate to issue, when what the request would get exceeds *held*."""
     from services.trust_store.csr_operations_mixin import request_ekus
-    kept = carried_ekus(asked, held)
-    return None if kept is None or len(kept) == len(request_ekus(asked, CERT_TYPE)) else kept
+    kept = carried_ekus(asked, held, renewal_of)
+    return None if kept is None or len(kept) == len(request_ekus(asked, CERT_TYPE, renewal_of)) else kept
+
+
+def reenrolled_ekus(csr, cert) -> Optional[list]:
+    """The usages of the renewal of *cert* by /simplereenroll, under the same setting as the first enrollment;
+    None: what the request asks for. Its names are the caller's to compare."""
+    if certificate_names_policy() == ANY:
+        return None
+    return _granted_ekus(usages_of(csr), usages_of(cert), cert)
 
 
 def _requested_names(csr, extensions):

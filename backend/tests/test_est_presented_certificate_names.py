@@ -27,6 +27,7 @@ pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 SETTING = 'est_certificate_names'
 CN = 'router-51.device.test'
 SERVER, CLIENT = ExtendedKeyUsageOID.SERVER_AUTH, ExtendedKeyUsageOID.CLIENT_AUTH
+ANY_USAGE, CUSTOM = ExtendedKeyUsageOID.ANY_EXTENDED_KEY_USAGE, x509.ObjectIdentifier('1.3.6.1.5.5.8.2.2')
 MAIL, CODE = ExtendedKeyUsageOID.EMAIL_PROTECTION, ExtendedKeyUsageOID.CODE_SIGNING
 CUSTOM = x509.ObjectIdentifier('1.3.6.1.4.1.99999.7')
 DIRECTORY = x509.DirectoryName(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Unit 7')]))
@@ -264,7 +265,7 @@ def test_a_refused_name_cannot_break_the_lines_of_the_answer(app, client, est_co
 
 # --- usages ------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize('operation', ENROL)
+@pytest.mark.parametrize('operation', [*ENROL, 'simplereenroll'])
 @pytest.mark.parametrize('asked', [None, [CLIENT], [CLIENT, SERVER], [CLIENT, CODE]])
 def test_a_client_certificate_gets_a_client_certificate(app, client, est_config, operation, asked):  # noqa: F811
     device = _device(app, est_config['id'])
@@ -272,7 +273,7 @@ def test_a_client_certificate_gets_a_client_certificate(app, client, est_config,
     assert _ekus(cert) == {CLIENT}
 
 
-@pytest.mark.parametrize('operation', ENROL)
+@pytest.mark.parametrize('operation', [*ENROL, 'simplereenroll'])
 def test_only_usages_the_certificate_lacks_are_refused(app, client, est_config, operation):  # noqa: F811
     r = _ask(client, operation, _csr(sans=[x509.DNSName(CN)], ekus=[SERVER]), _device(app, est_config['id']))
     assert r.status_code == 403 and b'serverAuth' in r.data, r.data
@@ -283,17 +284,19 @@ def test_the_usages_held_are_kept(app, client, est_config):  # noqa: F811
     assert _ekus(_issued(_ask(client, 'simpleenroll', _csr(), both))) == {SERVER, CLIENT}
     mail = _device(app, est_config['id'], cn='mail.device.test', sans=[], ekus=(MAIL,))
     assert _ekus(_issued(_ask(client, 'simpleenroll', _csr('mail.device.test'), mail))) == {MAIL}
+    # Renewed at par, a usage off the device profile included
+    custom = _device(app, est_config['id'], cn='ike.device.test', sans=[], ekus=(CLIENT, CUSTOM))
+    assert _ekus(_issued(_ask(client, 'simplereenroll', _csr('ike.device.test'), custom))) == {CLIENT, CUSTOM}
 
 
-def test_a_certificate_without_usages_is_unrestricted(app, client, est_config):  # noqa: F811
-    """RFC 5280 §4.2.1.12: no extended key usage restricts nothing."""
-    bare = _bare(app, est_config['id'], CN)
-    assert _ekus(_issued(_ask(client, 'simpleenroll', _csr(), bare))) == {SERVER, CLIENT}
-
-
-def test_a_certificate_with_any_usage_is_unrestricted(app, client, est_config):  # noqa: F811
-    held = _bare(app, est_config['id'], CN, ekus=[ExtendedKeyUsageOID.ANY_EXTENDED_KEY_USAGE])
-    assert _ekus(_issued(_ask(client, 'simpleenroll', _csr(ekus=[SERVER]), held))) == {SERVER}
+@pytest.mark.parametrize('operation', [*ENROL, 'simplereenroll'])
+@pytest.mark.parametrize('held', [None, [ANY_USAGE], [ANY_USAGE, CLIENT]], ids=['none', 'any', 'any-and-client'])
+def test_a_certificate_restricted_to_nothing_bounds_nothing(app, client, est_config, operation, held):  # noqa: F811
+    """RFC 5280 §4.2.1.12: without the extension, or with anyExtendedKeyUsage, every usage is held."""
+    bare = _bare(app, est_config['id'], CN, ekus=held)
+    assert _ekus(_issued(_ask(client, operation, _csr(), bare), operation)) == {SERVER, CLIENT}
+    bare = _bare(app, est_config['id'], CN, ekus=held)
+    assert _ekus(_issued(_ask(client, operation, _csr(ekus=[SERVER]), bare), operation)) == {SERVER}
 
 
 def test_a_certificate_with_nothing_but_reserved_usages_gets_nothing(app, client, est_config):  # noqa: F811
@@ -320,6 +323,12 @@ def test_any_names_when_the_setting_says_so(app, client, est_config, operation):
     _setting(app, 'any')
     cert = _issued(_ask(client, operation, _csr('radius.corp.test'), _device(app, est_config['id'])), operation)
     assert _ekus(cert) == {SERVER, CLIENT} and _sans(cert) == [x509.DNSName('radius.corp.test')]
+
+
+def test_any_name_lifts_the_usages_of_a_reenrollment_too(app, client, est_config):  # noqa: F811
+    _setting(app, 'any')
+    csr = _csr(sans=[x509.DNSName(CN)], ekus=[SERVER, CLIENT])
+    assert _ekus(_issued(_ask(client, 'simplereenroll', csr, _device(app, est_config['id'])))) == {SERVER, CLIENT}
 
 
 def test_an_unknown_value_of_the_setting_is_the_strict_one(app, client, est_config):  # noqa: F811

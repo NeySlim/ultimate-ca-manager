@@ -252,3 +252,18 @@ def test_a_wstep_certificate_of_capped_usages_only_does_not_renew_into_others(ap
     assert cert is None and 'does not carry the requested key usage' in err, err
     with app.app_context():
         assert Certificate.query.count() == before
+
+
+@pytest.mark.parametrize('path', ['tls', 'xml'])
+@pytest.mark.parametrize('held, asked', [((), (SERVER,)), ((), None), ((ANY,), None)],
+                         ids=['none-asking', 'none-silent', 'any-silent'])
+def test_a_wstep_certificate_restricted_to_nothing_bounds_nothing(app, templated_ca, path, held, asked):  # noqa: F811
+    """RFC 5280 §4.2.1.12, as in SCEP: what the request or the profile gives is kept."""
+    ca_id = templated_ca(f'WSTEP no usage {path} CA', {'Web': (['serverAuth'], None)})
+    with app.app_context():
+        old, key, _cn = _bare(db.session.get(CA, ca_id), held)
+        Certificate.query.filter_by(serial_number=str(old.serial_number)).update({'source': 'wstep'})
+        db.session.commit()
+    cert, err = _renew(app, ca_id, path, old, key, _asking(old, key, asked))
+    assert err is None, err
+    assert SERVER in _ekus(cert)
