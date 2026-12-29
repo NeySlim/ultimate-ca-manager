@@ -5100,7 +5100,12 @@
     "labelName": "ラベル",
     "labelPlaceholder": "例: branch-office",
     "responseIncludeChain": "登録応答にCAチェーンを含める",
-    "responseIncludeChainHelp": "RFC 7030の応答には発行された証明書のみが含まれます。/cacertsではなく登録応答からバンドルを構築するレガシークライアント向けに有効化してください。"
+    "responseIncludeChainHelp": "RFC 7030の応答には発行された証明書のみが含まれます。/cacertsではなく登録応答からバンドルを構築するレガシークライアント向けに有効化してください。",
+    "certificateNames": "証明書が要求できる名前",
+    "certificateNamesHelp": "拡張鍵用途も制限します。製造元の証明書 (IDevID) を使う初回登録には「任意の名前」が必要です。",
+    "namesOwn": "自身の名前",
+    "namesAny": "任意の名前",
+    "namesAnyWarning": "この場合、どのデバイス証明書でもサーバーの名前を取得できます。"
   },
   "discovery": {
     "aboutDiscovery": "ディスカバリーについて",

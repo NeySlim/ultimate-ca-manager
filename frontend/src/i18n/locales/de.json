@@ -5097,7 +5097,12 @@
     "labelName": "Label",
     "labelPlaceholder": "z. B. filiale",
     "responseIncludeChain": "CA-Kette in Enroll-Antworten aufnehmen",
-    "responseIncludeChainHelp": "RFC-7030-Antworten enthalten nur das ausgestellte Zertifikat; für Legacy-Clients aktivieren, die ihr Bundle aus der Enroll-Antwort statt aus /cacerts erstellen."
+    "responseIncludeChainHelp": "RFC-7030-Antworten enthalten nur das ausgestellte Zertifikat; für Legacy-Clients aktivieren, die ihr Bundle aus der Enroll-Antwort statt aus /cacerts erstellen.",
+    "certificateNames": "Namen, die ein Zertifikat anfordern darf",
+    "certificateNamesHelp": "Begrenzt auch seine erweiterten Schlüsselverwendungen. Eine erste Registrierung mit einem Herstellerzertifikat (IDevID) benötigt „Beliebiger Name“.",
+    "namesOwn": "Die eigenen",
+    "namesAny": "Beliebiger Name",
+    "namesAnyWarning": "Jedes Gerätezertifikat kann dann den Namen eines Servers erhalten."
   },
   "discovery": {
     "aboutDiscovery": "Über Entdeckung",

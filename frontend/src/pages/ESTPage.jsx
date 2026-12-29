@@ -214,6 +214,24 @@ export default function ESTPage() {
               disabled={!config.enabled}
             />
             <p className="text-xs text-text-tertiary">{t('est.responseIncludeChainHelp')}</p>
+
+            <Select
+              label={t('est.certificateNames')}
+              options={[
+                { value: 'own', label: t('est.namesOwn') },
+                { value: 'any', label: t('est.namesAny') },
+              ]}
+              value={config.certificate_names || 'own'}
+              onChange={(val) => setConfig({ ...config, certificate_names: val })}
+              disabled={!config.enabled}
+              helperText={t('est.certificateNamesHelp')}
+            />
+            {config.certificate_names === 'any' && (
+              <p role="alert" className="text-xs text-status-warning flex items-center gap-2">
+                <Warning size={16} className="shrink-0" />
+                {t('est.namesAnyWarning')}
+              </p>
+            )}
           </Card>
 
           <Card className="p-4 space-y-4">

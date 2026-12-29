@@ -5100,7 +5100,12 @@
     "labelName": "Libellé",
     "labelPlaceholder": "ex. agence",
     "responseIncludeChain": "Inclure la chaîne CA dans les réponses d'enrôlement",
-    "responseIncludeChainHelp": "Les réponses RFC 7030 ne contiennent que le certificat émis ; à activer pour les clients legacy qui construisent leur bundle depuis la réponse d'enrôlement au lieu de /cacerts."
+    "responseIncludeChainHelp": "Les réponses RFC 7030 ne contiennent que le certificat émis ; à activer pour les clients legacy qui construisent leur bundle depuis la réponse d'enrôlement au lieu de /cacerts.",
+    "certificateNames": "Noms qu’un certificat peut demander",
+    "certificateNamesHelp": "Limite aussi ses utilisations étendues de la clé. Un premier enrôlement avec un certificat fabricant (IDevID) requiert « N’importe quel nom ».",
+    "namesOwn": "Seulement les siens",
+    "namesAny": "N’importe quel nom",
+    "namesAnyWarning": "N’importe quel certificat d’appareil peut alors obtenir le nom d’un serveur."
   },
   "discovery": {
     "aboutDiscovery": "À propos de la découverte",
