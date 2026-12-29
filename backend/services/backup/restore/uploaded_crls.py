@@ -16,9 +16,6 @@ from .transaction import tick
 
 logger = logging.getLogger(__name__)
 
-# What the column holds; SQLite has 64 bits for the dates and times some CAs number their CRLs with
-MAX_NUMBER, MAX_NUMBER_SQLITE = 2 ** 31 - 1, 2 ** 63 - 1
-
 
 def published_numbers() -> Dict[str, int]:
     """The last CRL number of each issuer here, read before the restore raises it to the archive's."""
@@ -74,10 +71,8 @@ def _archived(row) -> Optional[x509.CertificateRevocationList]:
 def _numbered(crl, number) -> bool:
     """Whether *number* is the CRL's own (UCM numbers one that has none) and one UCM can keep."""
     from services.crl.external import _crl_number
-    own = _crl_number(crl)
-    sqlite = db.session.get_bind().dialect.name == 'sqlite'
-    highest = MAX_NUMBER_SQLITE if own is not None and sqlite else MAX_NUMBER
-    return type(number) is int and 0 < number <= highest and own in (None, number)
+    from services.crl.numbering import MAX_CRL_NUMBER
+    return type(number) is int and 0 < number <= MAX_CRL_NUMBER and _crl_number(crl) in (None, number)
 
 
 def _certificate_of(ca) -> Optional[x509.Certificate]:

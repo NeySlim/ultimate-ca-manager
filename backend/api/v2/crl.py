@@ -15,6 +15,7 @@ from models import db, CA, AuditLog
 from models.crl import CRLMetadata
 from services.crl_service import CRLService
 from services.crl import CRLSigningKeyMismatch
+from services.crl.numbering import CRLNumbersExhausted
 from services.audit_service import AuditService
 from services.cabf import CabfRefused, revocation as cabf_revocation
 from datetime import timedelta
@@ -167,7 +168,7 @@ def regenerate_crl(ca_id):
     except FipsRestricted as e:
         _audit_not_signed(ca_id, e)
         raise  # the app handler answers 400 with the FIPS problem type
-    except CRLSigningKeyMismatch as e:
+    except (CRLSigningKeyMismatch, CRLNumbersExhausted) as e:
         _audit_not_signed(ca_id, e)
         return error_response(str(e), 409)
     except SecretUnreadable as e:
@@ -297,7 +298,7 @@ def regenerate_delta_crl(ca_id):
             data['caref'] = ca.refid
         
         return success_response(data=data, message='Delta CRL generated successfully')
-    except CRLSigningKeyMismatch as e:
+    except (CRLSigningKeyMismatch, CRLNumbersExhausted) as e:
         return error_response(str(e), 409)
     except ValueError as e:
         logger.warning(f'Delta CRL generation rejected for CA {ca_id}: {e}')

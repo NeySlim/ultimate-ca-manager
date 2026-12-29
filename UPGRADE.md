@@ -221,6 +221,7 @@ Database migrations run automatically at startup.
 - **Certificates of a CA replaced before 3.14** were not kept, except by a serial reissue. If you still have one that has not expired, attach it to its CA as a cross-certificate (**Attach**): UCM then answers for it, and can revoke it.
 - **`chain_variant=cross:<id>` answers `400`** once that cross-certificate or its CA is revoked, or its key recorded as compromised: use `auto` or `primary`. A deployment pinned to such a chain delivers the default one.
 - **The CRL task can now read as failed** in a monitoring tool: at least one CRL was not signed.
+- **Migration 222: CRL numbers in 64 bits.** On PostgreSQL the CRL numbers become `BIGINT`, so that a CRL numbered by date and time (20261229101500) can be uploaded. The CRL table is rewritten once, and locked meanwhile. During an HA rolling update, upload such a CRL only once every node runs this version: an older node serves it, but signs no CRL above it.
 
 #### EST: a client certificate gives only its own names
 

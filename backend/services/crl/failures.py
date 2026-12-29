@@ -30,6 +30,7 @@ def failure_cause(ca, exc) -> str:
     """The cause *exc* gives for a CRL of *ca* not signed: a code, never the text of the exception."""
     from fips_mode import FipsRestricted
     from services.crl.generation import CRLSigningKeyMismatch
+    from services.crl.numbering import CRLNumbersExhausted
     from services.crl.register import RegisterIncomplete
     from services.hsm.base_provider import HsmError, HsmWrongKey
     from sqlalchemy.exc import SQLAlchemyError
@@ -42,6 +43,8 @@ def failure_cause(ca, exc) -> str:
         return CRL_UNREADABLE
     if isinstance(exc, FipsRestricted):
         return REFUSED
+    if isinstance(exc, CRLNumbersExhausted):
+        return SIGNING_ERROR
     if isinstance(exc, HsmError):
         return HSM_UNREACHABLE
     # A module names its own faults in its own exceptions; only the database's are told apart

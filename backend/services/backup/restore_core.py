@@ -1419,6 +1419,7 @@ class RestoreCoreMixin:
     def _restore_crl_number_counters(self, backup_data: Dict, results: Dict) -> None:
         """Each issuer's CRL number, never lowered: the higher of here and the archive."""
         from models.crl import CRLNumberCounter
+        from services.crl.numbering import MAX_CRL_NUMBER
         for position, row in enumerate(backup_data.get('crl_number_counters') or []):
             tick(1)   # every row announced by expect_rows is counted, written or left out
             issuer_key, number = row.get('issuer_key'), row.get('last_number')
@@ -1427,6 +1428,10 @@ class RestoreCoreMixin:
                 raise BackupSchemaError(
                     f"Invalid backup: CRL number counter {position} is malformed. "
                     "Nothing has been changed.")
+            if not 0 <= number <= MAX_CRL_NUMBER:
+                raise BackupSchemaError(
+                    f"Invalid backup: CRL number counter {position} holds {number}, outside 0 to "
+                    f"{MAX_CRL_NUMBER}. Nothing has been changed.")
             counter = CRLNumberCounter.query.filter_by(issuer_key=issuer_key).first()
             if counter is None:
                 db.session.add(CRLNumberCounter(issuer_key=issuer_key, last_number=number))

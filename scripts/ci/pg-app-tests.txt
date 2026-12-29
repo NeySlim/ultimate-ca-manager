@@ -199,6 +199,7 @@ tests/test_ca_non_positive_serial.py
 tests/test_ca_previous_certificates_kept.py
 tests/test_ca_key_revocation_cascade.py
 tests/test_external_crl_key_certificates.py
+tests/test_crl_number_limit.py
 tests/test_cross_of_a_revoked_ca.py
 tests/test_api_times_have_a_zone.py
 tests/test_approval_vote_times.py
