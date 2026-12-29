@@ -16,8 +16,9 @@ from models import CA, Certificate, SystemConfig, db
 from models.est_signer_cert import EstSignerCert
 from services import est_key_generator
 from tests.test_acme_pq import needs_openssl_35
-from tests.test_est_rfc7030 import (
+from tests.test_est_rfc7030 import (  # noqa: F401 (any_names is a fixture)
     EST_PASSWORD, EST_USER, _basic_auth, _make_csr, _multipart_parts, _post_csr, _set_config,
+    any_names,
 )
 from tests.test_est_serverkeygen_cms import (
     ASYMMETRIC_ID, _decrypt_signed_data, _enrol_transport, _ski, needs_openssl,
@@ -36,7 +37,7 @@ def cas(create_ca):
 
 
 @pytest.fixture
-def use(app, cas):
+def use(app, cas, any_names):  # noqa: F811
     with app.app_context():
         previous = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None)
                     for k in _KEYS}

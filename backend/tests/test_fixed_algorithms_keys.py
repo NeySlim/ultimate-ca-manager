@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed448, ed25519, mldsa,
 from models import AuthCertificate, Certificate, db
 from models.policy import CertificatePolicy
 from services.policy_service import PolicyViolation
-from tests.test_est_pq import _post, _serverkeygen_leaf, est_ca  # noqa: F401  (fixture)
+from tests.test_est_pq import _post, _serverkeygen_leaf, any_names, est_ca  # noqa: F401  (fixtures)
 from tests.test_policy_algorithms_397 import _drop, _pol, _policy
 from utils import key_algorithms
 from utils.issuance_defaults import generated_key_algorithm

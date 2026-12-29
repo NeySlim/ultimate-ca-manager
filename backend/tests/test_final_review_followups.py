@@ -75,7 +75,7 @@ def test_certificate_of_another_trusted_authority_may_still_enrol(client, est_co
                .public_key(key.public_key()).serial_number(x509.random_serial_number())
                .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30))
                .sign(key, hashes.SHA256()))
-    csr, _ = _csr('bootstrap.example.test')
+    csr, _ = _csr('manufacturer-device')
     r = _post_csr(client, 'simpleenroll', csr, client_cert_pem=_pem(foreign))
     assert r.status_code == 200, r.data
 

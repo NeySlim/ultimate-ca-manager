@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.serialization import pkcs7
 
 from models import CA, SystemConfig, db
 from tests.test_acme_pq import OPENSSL, needs_openssl_35, openssl_mldsa_csr
+from tests.test_est_rfc7030 import any_names  # noqa: F401
 from utils import key_algorithms
 
 pytestmark = pytest.mark.skipif(not key_algorithms.mldsa_supported(),
@@ -37,7 +38,7 @@ def est_cas(create_ca):
 
 
 @pytest.fixture
-def est_ca(app, est_cas):
+def est_ca(app, est_cas, any_names):  # noqa: F811
     """EST enabled on the CA a test names; the previous settings come back afterwards."""
     with app.app_context():
         previous = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None)

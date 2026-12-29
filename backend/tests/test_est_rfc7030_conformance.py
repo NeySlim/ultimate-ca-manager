@@ -122,12 +122,12 @@ class TestPresentedCertificateOfAnotherCa:
 
     def test_valid_certificate_of_another_ca_still_enrols(self, client, other_ca_leaf):
         _cert_id, leaf = other_ca_leaf('est-other-valid.example.test')
-        csr, _ = _make_csr('other-valid-device.example.test')
+        csr, _ = _make_csr('est-other-valid.example.test')
         assert _post_csr(client, 'simpleenroll', csr,
                          client_cert_pem=_pem(leaf)).status_code == 200
 
     def test_certificate_of_an_authority_unknown_here_stays_judged_by_tls(self, client):
-        _cert, _key, pem = _make_client_certificate('manufacturer-device')
+        _cert, _key, pem = _make_client_certificate('manufacturer-device.example.test')
         csr, _ = _make_csr('manufacturer-device.example.test')
         assert _post_csr(client, 'simpleenroll', csr, client_cert_pem=pem).status_code == 200
 
@@ -340,7 +340,7 @@ class TestOtherCaStatuses:
         with app.app_context():
             db.session.get(Certificate, cert_id).archived = True
             db.session.commit()
-        csr, _ = _make_csr('archived-device.example.test')
+        csr, _ = _make_csr('est-other-archived.example.test')
         r = _post_csr(client, 'simpleenroll', csr, client_cert_pem=_pem(leaf))
         assert r.status_code == 200, r.data
 
@@ -349,7 +349,7 @@ class TestOtherCaStatuses:
         with app.app_context():
             db.session.delete(db.session.get(Certificate, cert_id))
             db.session.commit()
-        csr, _ = _make_csr('deleted-device.example.test')
+        csr, _ = _make_csr('est-other-deleted.example.test')
         r = _post_csr(client, 'simpleenroll', csr, client_cert_pem=_pem(leaf))
         assert r.status_code == 200, r.data
 

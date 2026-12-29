@@ -4,6 +4,7 @@ Enrollment over Secure Transport for automated certificate enrollment.
 """
 from flask import Blueprint, request, Response
 from models import db, CA
+from services import est_presented
 from services.ad_connector import renewal_identity
 from services.ca_service import CAService
 from services.ca.ca_signing import AlreadySuperseded
@@ -416,6 +417,29 @@ def _trusted_client_cert():
     return trusted_client_cert(logger, 'EST')
 
 
+def _client_certificate():
+    """The trusted client certificate of the request, or None without one; ValueError when unreadable."""
+    client_cert = _trusted_client_cert()
+    if not client_cert:
+        return None
+    return x509.load_pem_x509_certificate(
+        client_cert.encode() if isinstance(client_cert, str) else client_cert, default_backend())
+
+
+def _deny(cert, reason, operation, asked=None):
+    """The 403 of a request its client certificate does not allow, journalled with who asked and why."""
+    logger.warning('EST %s refused: %s; %s', operation, reason, est_presented.described(cert))
+    AuditService.log_action(
+        action='est_serverkeygen_denied' if operation == 'serverkeygen' else 'est_enroll_denied',
+        resource_type='est',
+        resource_name=asked or cert.subject.rfc4514_string(),
+        details=f'EST /{operation} refused: {reason}; {est_presented.described(cert)}, from {client_ip()}',
+        success=False,
+        username=est_presented.audit_name(cert),
+    )
+    return Response(reason, status=403)
+
+
 def _presented_certificate_refusal(ca):
     """A 403 when the certificate the TLS layer presented may no longer act:
     one ``ca`` signed that it no longer holds as valid, or one another CA of
@@ -481,8 +505,23 @@ def _authenticate_est_client():
     if client_cert:
         # Client authenticated via mTLS
         return True, 'mtls-client'
-    
-    # Check HTTP Basic Auth
+
+    username = _basic_user()
+    return username is not None, username
+
+
+def _binding_certificate():
+    """The client certificate that binds the names of the request, or None when none came, or when
+    the EST password came with it: the password alone would obtain as much."""
+    return _client_certificate() if _basic_user() is None else None
+
+
+def _dotted(ekus):
+    return [oid.dotted_string for oid in ekus] if ekus is not None else None
+
+
+def _basic_user():
+    """The user of valid HTTP Basic credentials, or None."""
     auth = request.authorization
     if auth:
         # Verify against EST credentials in config
@@ -499,7 +538,7 @@ def _authenticate_est_client():
             from utils.password_hash import HASH_PREFIXES, verify_password
             # auth.username/password may be None for malformed headers
             if auth.username is None or auth.password is None:
-                return False, None
+                return None
             username_match = any([hmac.compare_digest(auth.username.encode(), name.encode())
                                   for name in usernames])
             # Support both hashed and legacy plaintext passwords
@@ -508,9 +547,8 @@ def _authenticate_est_client():
             else:
                 password_match = hmac.compare_digest(auth.password, est_password.value)
             if username_match and password_match:
-                return True, auth.username or 'est-basic'
-    
-    return False, None
+                return auth.username or 'est-basic'
+    return None
 
 
 # Why a SHA-1 CSR fails is_signature_valid, and what to tell the client about
@@ -724,6 +762,8 @@ def simple_enroll(label=None):
         validity_days = SystemConfig.query.filter_by(key='est_validity_days').first()
         days = int(validity_days.value) if validity_days else 365
         
+        presented = _binding_certificate()
+        granted = est_presented.grant(csr, presented) if presented is not None else est_presented.Grant()
         # Sign the CSR
         cert_pem, serial = CAService.sign_csr_from_crypto(
             ca=ca,
@@ -731,6 +771,8 @@ def simple_enroll(label=None):
             validity_days=days,
             source='est',
             cert_type='device_cert',
+            override_san=granted.san,
+            template_ekus=_dotted(granted.ekus),
         )
         
         # Create audit log
@@ -750,6 +792,8 @@ def simple_enroll(label=None):
         cert = x509.load_pem_x509_certificate(cert_pem.encode(), default_backend())
         return _certs_only_response(cert, ca=ca)
         
+    except est_presented.NotCarried as e:
+        return _deny(presented, str(e), 'simpleenroll', csr.subject.rfc4514_string())
     except PolicyViolation as e:
         logger.warning(f"EST simpleenroll refused by policy: {e}")
         return Response(f"Policy violation: {e}", status=400)
@@ -1042,6 +1086,9 @@ def server_keygen(label=None):
             return Response('CSR subject must include a non-empty CN', status=400)
         subject_cn = str(cn_attrs[0].value).strip()
 
+        presented = _binding_certificate()
+        granted = est_presented.grant(csr, presented) if presented is not None else est_presented.Grant()
+
         # Audit BEFORE issuing — keeps a record even if signing fails
         # mid-flight or the response is dropped on the wire.
         AuditService.log_action(
@@ -1117,6 +1164,7 @@ def server_keygen(label=None):
         cert_pem, serial = CAService.sign_csr_from_crypto(
             ca=ca, csr=new_csr, validity_days=days, source='est',
             cert_type='device_cert',
+            override_san=granted.san, template_ekus=_dotted(granted.ekus),
         )
         
         cert = x509.load_pem_x509_certificate(cert_pem.encode(), default_backend())
@@ -1149,6 +1197,8 @@ Content-Transfer-Encoding: base64\r
             content_type=f'{MULTIPART_MIXED}; boundary={boundary}'
         )
         
+    except est_presented.NotCarried as e:
+        return _deny(presented, str(e), 'serverkeygen', csr.subject.rfc4514_string())
     except PolicyViolation as e:
         logger.warning(f"EST serverkeygen refused by policy: {e}")
         return Response(f"Policy violation: {e}", status=400)
