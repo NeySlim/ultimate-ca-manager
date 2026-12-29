@@ -42,6 +42,14 @@ class MicrosoftCACertsMixin:
         if not msca.enabled:
             raise ValueError('Microsoft CA connection is disabled')
 
+        from cryptography import x509
+        from services.acme.compromised_keys import refuse_compromised_csr
+        try:
+            csr = x509.load_pem_x509_csr(csr_pem.encode() if isinstance(csr_pem, str) else csr_pem)
+        except ValueError as e:
+            raise ValueError('The certificate request cannot be read') from e
+        refuse_compromised_csr(csr)
+
         client = None
         try:
             client = MicrosoftCAConnectionMixin._get_client(msca)

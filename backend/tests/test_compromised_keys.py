@@ -69,7 +69,8 @@ def test_an_external_ca_key_revoked_as_compromised_then_deleted_is_refused(app, 
 
 def test_a_row_revoked_before_the_table_leaves_its_key_at_deletion(bench):
     row = db.session.get(Certificate, bench.cert_id)
-    row.revoked, row.revoke_reason = True, 'key_compromise'
+    db.session.execute(Certificate.__table__.update().where(Certificate.id == row.id)
+                       .values(revoked=True, revoke_reason='key_compromise'))
     db.session.commit()
     assert _record(bench) is None
     assert CertificateService.delete_certificate(bench.cert_id, username='admin')
@@ -147,8 +148,7 @@ def test_a_key_that_cannot_be_read_never_fails_the_revocation(bench):
 
 
 def test_a_record_that_cannot_be_written_never_fails_the_revocation(bench):
-    with patch.object(CompromisedKeyRecord, 'query', new_callable=lambda: property(
-            lambda _self: (_ for _ in ()).throw(RuntimeError('no table')))):
+    with patch('models.compromised_key._insert_absent', side_effect=RuntimeError('no table')):
         CertificateService.revoke_certificate(bench.cert_id, reason='keyCompromise', username='admin')
     db.session.expire_all()
     assert db.session.get(Certificate, bench.cert_id).revoked is True
@@ -175,28 +175,3 @@ def test_a_backup_carries_the_compromised_keys(app, bench):
     apply_section('compromised_keys', rows, RestorePlan.build({'compromised_keys': rows}))
     db.session.commit()
     assert _record(bench).cert_refid == bench.refid
-
-
-@pytest.mark.parametrize('reason', ['superseded', 'key_compromise', 'keyCompromise\n', '\tKEYCOMPROMISE '])
-def test_the_fallback_scan_reads_only_rows_revoked_as_compromised(app, create_cert, monkeypatch, reason):
-    """The scan behind the two tables is not O(revoked): other reasons stay in the database."""
-    import base64
-    from cryptography.hazmat.primitives.asymmetric import ec
-    info = create_cert(cn=f'scan-{reason.strip().replace("_", "-")}.example.test')
-    with app.app_context():
-        row = db.session.get(Certificate, info['id'])
-        row.revoked, row.revoke_reason = True, reason
-        db.session.commit()
-        held = x509.load_pem_x509_certificate(base64.b64decode(row.crt)).public_key()
-        CompromisedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(held)).delete()
-        db.session.commit()
-        read = []
-        real = compromised_keys.revoked_as_compromised
-        monkeypatch.setattr(compromised_keys, 'revoked_as_compromised',
-                            lambda r: read.append(r.id) or real(r))
-        assert not compromised_keys.key_revoked_as_compromised(
-            ec.generate_private_key(ec.SECP256R1()).public_key())
-        compromised = reason != 'superseded'  # a legacy reason with stray whitespace still counts
-        assert (info['id'] in read) is compromised
-        # The row revoked as compromised still refuses its key
-        assert compromised_keys.key_revoked_as_compromised(held) is compromised

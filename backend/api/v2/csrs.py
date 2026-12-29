@@ -252,6 +252,12 @@ def _malformed_request_refusal(cert, cert_type, template_id=None):
     return None
 
 
+def _refuse_compromised_key(cert):
+    """CompromisedKey when the key of the stored request was revoked as compromised."""
+    from services.acme.compromised_keys import refuse_compromised_csr
+    refuse_compromised_csr(x509.load_pem_x509_csr(base64.b64decode(cert.csr)))
+
+
 def _names_issued(cert, cert_type, template_id, extra_san):
     """The entries of the certificate the signature gives, for the policies and the approver: the names
     of the request, else those its subject implies, and the ones added to it."""
@@ -1133,6 +1139,7 @@ def sign_csr(csr_id):
         return error_response(f'Invalid CSR: {e}', 400)
     if malformed:
         return error_response(malformed, 400)
+    _refuse_compromised_key(cert)  # never queued for an approver either
 
     refusal, validity_days, validity_notice = _policy_rule_refusal(
         ca, cert, data.get('template_id'), validity_days,
@@ -1308,6 +1315,7 @@ def bulk_sign_csrs():
             if refusal:
                 results['failed'].append({'id': csr_id, 'error': refusal})
                 continue
+            _refuse_compromised_key(cert)
             refusal, item_validity, _item_notice = _policy_rule_refusal(
                 ca, cert, data.get('template_id'), validity_days)
             if refusal:

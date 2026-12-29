@@ -215,16 +215,11 @@ def test_a_key_that_cannot_be_read_never_fails_the_revocation(bench, create_ca):
         CertificateService.revoke_certificate(bench.cert_id, reason='keyCompromise', username='admin')
     record = RevokedSerial.query.filter_by(certificate_id=bench.cert_id).one()
     assert record.public_key_sha256 is None
-    # The row is still there: the comparison of the certificate rows answers
-    assert compromised_keys.key_revoked_as_compromised(bench.key.public_key())
-
-
-def test_a_row_that_fails_to_load_says_nothing_of_the_key(bench):
-    row = bench.row()
-    row.revoked, row.revoke_reason = True, 'keyCompromise'
+    # The row is still there: the next pass reads its key
+    from models.compromised_key import remember_revoked_keys
+    remember_revoked_keys()
     db.session.commit()
-    with patch.object(compromised_keys, '_row_public_key_der', side_effect=RuntimeError('FIPS provider')):
-        assert compromised_keys.key_revoked_as_compromised(bench.key.public_key()) is False
+    assert compromised_keys.key_revoked_as_compromised(bench.key.public_key())
 
 
 def test_a_backup_carries_the_key_digest(app, bench, create_ca):

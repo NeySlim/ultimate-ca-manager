@@ -162,6 +162,10 @@ def _validate_csr(csr, require_pop=True, allow_naked_subject=False):
                 )
             return 'CSR signature invalid (proof of possession failed)'
 
+    from services.acme.compromised_keys import COMPROMISED_CSR, holds_compromised_key
+    if holds_compromised_key(csr):
+        return COMPROMISED_CSR
+
     if not allow_naked_subject and _is_naked_csr(csr):
         return 'CSR subject must include a non-empty CN or a SubjectAltName'
 
@@ -1309,15 +1313,16 @@ def _renewable_certificate(ca, cert):
     and still holds; (row or None, error) otherwise. Serial and subject are
     public, so a self-signed lookalike must not pass."""
     from services.cert.issued_lookup import (
-        OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, issued_certificate_status,
+        COMPROMISED_KEY, OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, protocol_renewal_status,
     )
-    db_cert, status = issued_certificate_status(ca, cert)
+    db_cert, status = protocol_renewal_status(ca, cert)
     if status != OK:
         return db_cert, {
             REVOKED: 'Signing certificate has been revoked',
             EXPIRED: 'Signing certificate has expired',
             NOT_YET_VALID: 'Signing certificate is not yet valid',
             SUPERSEDED: 'Signing certificate has been superseded by a newer one',
+            COMPROMISED_KEY: 'The key of the signing certificate was revoked as compromised',
         }.get(status, 'Signing certificate is not recognized')
     return db_cert, None
 

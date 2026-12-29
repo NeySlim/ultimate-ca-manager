@@ -195,14 +195,15 @@ class SCEPService:
         self.ca_cert = x509.load_pem_x509_certificate(
             base64.b64decode(self.ca.crt), default_backend()
         )
+        from services.acme.compromised_keys import guard
         from services.hsm.ca_key_loader import bind_signature_scheme
         from utils.signature_watch import loading_key, watched
         with loading_key():
             ca_key_pem = load_pem_bytes(self.ca.prv, context=f"SCEP CA {self.ca.id}")
             refuse_eddsa_key(ca_key_pem, f"CA '{self.ca.descr}'")
-            self.ca_key = watched(bind_signature_scheme(serialization.load_pem_private_key(
+            self.ca_key = guard(watched(bind_signature_scheme(serialization.load_pem_private_key(
                 ca_key_pem, password=None, backend=default_backend(),
-            ), self.ca.signature_scheme))
+            ), self.ca.signature_scheme)))
 
     # ------------------------------------------------------------------
     # Public protocol methods
@@ -1042,6 +1043,9 @@ class SCEPService:
 
     def _content_refusal(self, csr, renewal_of):
         """Why issuance would refuse the request's key, hash, subject, names or usages, else None."""
+        from services.acme.compromised_keys import COMPROMISED_CSR, holds_compromised_key
+        if holds_compromised_key(csr):
+            return COMPROMISED_CSR
         _, policy_violations = self._policy_signing_hash(csr)
         if policy_violations:
             return 'Policy violation: ' + '; '.join(policy_violations)
@@ -1134,9 +1138,9 @@ class SCEPService:
             # serial column mixing decimal and hexadecimal forms), not
             # expired -- the one rule shared with EST and WSTEP.
             from services.cert.issued_lookup import (
-                OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, issued_certificate_status,
+                COMPROMISED_KEY, OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, protocol_renewal_status,
             )
-            _row, status = issued_certificate_status(self.ca, signer_cert)
+            _row, status = protocol_renewal_status(self.ca, signer_cert)
             if status != OK:
                 logger.warning(
                     f"SCEP renewal: signer cert refused ({status}) "
@@ -1149,6 +1153,7 @@ class SCEPService:
                         EXPIRED: "Renewal: signer certificate is expired",
                         NOT_YET_VALID: "Renewal: signer certificate is not yet valid",
                         SUPERSEDED: "Renewal: signer certificate has been superseded by a newer one",
+                        COMPROMISED_KEY: "Renewal: the key of the signer certificate was revoked as compromised",
                     }.get(status, "Renewal: signer certificate is not recognized"),
                 )
             # UCM policy, not an RFC 8894 rule: a renewal keeps the identity,
@@ -1358,10 +1363,13 @@ class SCEPService:
         from utils.ca_signing_window import check_issuer_window
         check_issuer_window(self.ca_cert)
         if renewal_of is not None:
-            # A manual approval may come after the renewed certificate was revoked
+            # A manual approval may come after the renewed certificate was revoked, or its key
+            from services.acme.compromised_keys import holds_compromised_key
             from services.cert.issued_lookup import REVOKED, issued_certificate_status
             if issued_certificate_status(self.ca, renewal_of)[1] == REVOKED:
                 raise ValueError('Signing certificate has been revoked')
+            if holds_compromised_key(renewal_of):
+                raise ValueError('The key of the signing certificate was revoked as compromised')
         # A RenewalReq keeps the renewed certificate's SID extension, resolved at signing
         from services.ad_connector.renewal_identity import renewal_requester_sid
         requester_sid = renewal_requester_sid(renewal_of, self.ca_cert, 'SCEP') if renewal_of is not None else None

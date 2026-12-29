@@ -21,6 +21,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.serialization import Encoding
 
 from models import CA, Certificate, RevokedSerial, db
+from models.compromised_key import remember_if_compromised
 from utils.datetime_utils import utc_isoformat, utc_now
 from utils.serial_format import serial_named_by, serial_to_int, serial_variants, unambiguous_serial_spellings
 
@@ -30,6 +31,8 @@ REVOKED = 'revoked'
 EXPIRED = 'expired'
 NOT_YET_VALID = 'not_yet_valid'
 SUPERSEDED = 'superseded'
+# Protocols only: its key was revoked as compromised, the certificate itself not
+COMPROMISED_KEY = 'compromised_key'
 
 
 def find_issued_rows(ca: CA, cert: x509.Certificate) -> list:
@@ -310,6 +313,7 @@ def _mark_while_recorded(row: Certificate, record) -> bool:
     if done:
         for field, value in values.items():
             set_committed_value(row, field, value)
+        remember_if_compromised(row)
     return bool(done)
 
 
@@ -383,6 +387,16 @@ def issued_certificate_status(ca: CA, cert: x509.Certificate) -> Tuple[Optional[
     if not_after <= now or (row.valid_to and row.valid_to < now):
         return row, EXPIRED
     return row, OK
+
+
+def protocol_renewal_status(ca: CA, cert: x509.Certificate) -> Tuple[Optional[Certificate], str]:
+    """``issued_certificate_status`` for a protocol that takes ``cert`` as proof of its holder: a valid
+    one whose key was revoked as compromised answers COMPROMISED_KEY: whoever holds the key could ask."""
+    from services.acme.compromised_keys import holds_compromised_key
+    row, status = issued_certificate_status(ca, cert)
+    if status == OK and holds_compromised_key(cert):
+        return row, COMPROMISED_KEY
+    return row, status
 
 
 def _san_identity(cert_or_csr):

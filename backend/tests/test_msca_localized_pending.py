@@ -96,7 +96,26 @@ def _make_conn(app):
         return m.id
 
 
+def _csr_pem():
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    return (x509.CertificateSigningRequestBuilder().subject_name(x509.Name([]))
+            .sign(ec.generate_private_key(ec.SECP256R1()), hashes.SHA256())
+            .public_bytes(serialization.Encoding.PEM).decode())
+
+
 class TestSubmitAndPollLocalized:
+
+    def test_a_request_ucm_cannot_read_is_not_submitted(self, app, monkeypatch):
+        """Its key could be one revoked as compromised."""
+        msca_id = _make_conn(app)
+        from services.msca.connection import MicrosoftCAConnectionMixin
+        monkeypatch.setattr(MicrosoftCAConnectionMixin, '_get_client',
+                            staticmethod(lambda msca: pytest.fail('AD CS was asked')))
+        with app.app_context(), pytest.raises(ValueError, match='cannot be read'):
+            MicrosoftCAService.submit_csr(
+                msca_id, '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n', 'WebServer')
 
     def test_submit_pending_on_french_ca(self, app, monkeypatch):
         """A French-CA pending submission must return status 'pending', not raise."""
@@ -109,8 +128,7 @@ class TestSubmitAndPollLocalized:
                             staticmethod(lambda c: None))
 
         with app.app_context():
-            csr_pem = '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----\n'
-            result = MicrosoftCAService.submit_csr(msca_id, csr_pem, 'WebServer')
+            result = MicrosoftCAService.submit_csr(msca_id, _csr_pem(), 'WebServer')
             assert result['status'] == 'pending'
             assert result['ms_request_id'] == 25
 

@@ -443,7 +443,8 @@ def _deny(cert, reason, operation, asked=None):
 def _presented_certificate_refusal(ca, operation='simpleenroll'):
     """A 403 when the certificate the TLS layer presented may no longer act:
     its account is disabled, ``ca`` signed it and no longer holds it as valid,
-    or another CA of this server revoked it or holds it as expired. TLS only proved the key."""
+    another CA of this server revoked it or holds it as expired, or its key was
+    revoked as compromised, whoever signed it. TLS only proved the key."""
     try:
         cert = _client_certificate()
     except Exception as exc:
@@ -455,6 +456,18 @@ def _presented_certificate_refusal(ca, operation='simpleenroll'):
     disabled = account_refusal(cert)
     if disabled:
         return _deny(cert, disabled, operation)
+    from services.acme.compromised_keys import holds_compromised_key
+    refused = _standing_refusal(ca, cert, operation)
+    if refused is None and holds_compromised_key(cert):
+        return _deny(cert, COMPROMISED_CLIENT, operation)
+    return refused
+
+
+COMPROMISED_CLIENT = 'The key of the client certificate was revoked as compromised'
+
+
+def _standing_refusal(ca, cert, operation):
+    """What the CA that signed ``cert`` says of it, as a 403; None when nothing opposes it."""
     from utils.cert_issuer import certificate_signed_by
     try:
         ca_cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt), default_backend())
@@ -868,15 +881,16 @@ def simple_reenroll(label=None):
             # (a revoked one, or one from another CA sharing the names,
             # used to be re-enrolled and even graced its EKUs and names)
             from services.cert.issued_lookup import (
-                OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, issued_certificate_status,
+                COMPROMISED_KEY, OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, protocol_renewal_status,
             )
-            renewed_row, status = issued_certificate_status(ca, client_cert_obj)
+            renewed_row, status = protocol_renewal_status(ca, client_cert_obj)
             if status != OK:
                 return _deny(client_cert_obj, {
                     REVOKED: 'Client certificate has been revoked',
                     EXPIRED: 'Client certificate has expired',
                     NOT_YET_VALID: 'Client certificate is not yet valid',
                     SUPERSEDED: 'Client certificate has been superseded by a newer one',
+                    COMPROMISED_KEY: COMPROMISED_CLIENT,
                 }.get(status, 'Client certificate was not issued by this CA'), 'simplereenroll', asked)
         except Exception as e:
             logger.error(f"EST reenroll: failed to parse client cert: {e}")

@@ -1206,6 +1206,12 @@ def create_app(config_name=None):
             from compliance_profiles import ProfileRestricted, PROBLEM_TYPE as PROFILE_PROBLEM
             from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
             from utils.response import build_problem, PROBLEM_CONTENT_TYPE
+            from services.acme import compromised_keys
+            if isinstance(e, compromised_keys.CompromisedKey):
+                response = flask_jsonify(build_problem(
+                    str(e), 400, problem_type=compromised_keys.PROBLEM_TYPE))
+                response.mimetype = PROBLEM_CONTENT_TYPE
+                return response, 400
             if isinstance(e, UnsupportedForKeyAlgorithm):
                 from utils.algorithm_refusal import PROBLEM_TYPE as ALGORITHM_PROBLEM
                 response = flask_jsonify(build_problem(
