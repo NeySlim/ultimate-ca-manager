@@ -18,7 +18,7 @@ export default function UnlistedNotice({ ca, reload }) {
   const [uploading, setUploading] = useState(false)
   const { cause, todo } = causeOf(ca.signing_block || 'not_signed_yet', t)
   // Signed elsewhere: the list goes to the machine that holds the key, the CRL comes back
-  const elsewhere = ['ca_offline', 'no_key'].includes(ca.signing_block)
+  const elsewhere = ['ca_offline', 'no_key', 'crl_unreadable'].includes(ca.signing_block)
   const download = async () => {
     try {
       downloadBlob(await casService.missingRevocations(ca.id), `${nameOf(ca)}-revocations.csv`)

@@ -4,7 +4,7 @@
  * interface's language. status: partial (OCSP answers, the CRL does not), pending, local.
  */
 const CAUSES = ['ca_offline', 'no_key', 'awaiting_certificate', 'hsm_unreachable', 'key_unreadable', 'key_mismatch',
-  'refused', 'signing_error', 'not_signed_yet', 'not_served']
+  'refused', 'crl_unreadable', 'signing_error', 'not_signed_yet', 'not_served']
 
 /** Why the CRL of an authority is not signed, and what to do; an unknown code reads as a failure to sign. */
 export function causeOf(code, t) {

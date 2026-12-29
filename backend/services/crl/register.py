@@ -12,6 +12,7 @@ import time
 from typing import List, Optional
 
 from cryptography import x509
+from sqlalchemy import func
 
 from models import CA, Certificate, RevokedSerial, db
 from models.crl import CRLMetadata
@@ -22,6 +23,14 @@ from utils.serial_format import canonical_serial
 logger = logging.getLogger(__name__)
 
 BATCH = 500
+
+
+# A longer serial fits no column of the register (RFC 5280 §4.1.2.2 allows 20 octets)
+_TOO_LONG = 10 ** RevokedSerial.__table__.c.serial_number.type.length
+
+
+def fits_register(serial: int) -> bool:
+    return serial < _TOO_LONG
 
 
 class RegisterIncomplete(ValueError):
@@ -42,14 +51,52 @@ def _pending_rows(ca_ids) -> list:
 
 def record_pending_crls(ca: CA, username: str = 'system') -> int:
     """Record every external CRL of *ca*'s key not recorded yet, the oldest first; returns the number
-    of records written. Raises when one cannot be read: nothing is signed over an unknown revocation."""
+    of records written. One that cannot be read is set aside, audited, once a newer one is recorded;
+    raises until then: nothing is signed over an unknown revocation."""
     from services.ocsp_service import twin_ca_ids
     if not cas_with_pending_crls():
         return 0  # one statement where nothing waits: every CRL signed asks
-    written = 0
-    for row_id, ca_id in _pending_rows(twin_ca_ids(ca.id)):
-        written += record_crl_entries(ca_id, row_id, username)
+    written, unreadable, ca_ids = 0, [], twin_ca_ids(ca.id)
+    for row_id, ca_id in _pending_rows(ca_ids):
+        try:
+            written += record_crl_entries(ca_id, row_id, username)
+        except RegisterIncomplete as e:
+            unreadable.append((row_id, e))
+    for row_id, error in unreadable:
+        if not _set_aside(row_id, ca_ids, username):
+            raise error
     return written
+
+
+def _set_aside(row_id: int, ca_ids, username) -> bool:
+    """Mark unreadable CRL *row_id* recorded when a newer external CRL of its key is: that one is complete."""
+    from services.audit.staging import stage_audit_entry
+    from services.crl.failures import CRL_UNREADABLE
+    row = db.session.get(CRLMetadata, row_id)
+    newer = db.session.query(func.max(CRLMetadata.crl_number)).filter(
+        CRLMetadata.ca_id.in_(ca_ids), CRLMetadata.is_external.is_(True),
+        CRLMetadata.entries_recorded.is_(True), CRLMetadata.crl_number > row.crl_number).scalar()
+    if newer is None:
+        return False
+    if CRLMetadata.query.filter(CRLMetadata.id == row_id, CRLMetadata.entries_recorded.isnot(True)).update(
+            {'entries_recorded': True}, synchronize_session='fetch'):
+        CA.query.filter(CA.id.in_(ca_ids), CA.crl_failure == CRL_UNREADABLE).update(
+            {'crl_failure': None, 'crl_failed_at': None}, synchronize_session='fetch')
+        stage_audit_entry(
+            action='external_crl_unreadable', resource_type='ca', resource_id=str(row.ca_id),
+            resource_name=row.ca.descr, username=username, success=False,
+            details=f'The external CRL #{row.crl_number} of CA {row.ca.descr} cannot be read: what it alone '
+                    f'revoked is not in the register. The external CRL #{newer} replaces it')
+    db.session.commit()
+    return True
+
+
+def waits_for_a_newer_crl(ca: CA) -> bool:
+    """Whether an external CRL of *ca*'s key cannot be read: UCM signs none until a newer one is uploaded."""
+    from services.crl.external import stored_entries
+    from services.ocsp_service import twin_ca_ids
+    return any(stored_entries(db.session.get(CRLMetadata, row_id)) is None
+               for row_id, _ in _pending_rows(twin_ca_ids(ca.id)))
 
 
 def cas_with_pending_crls() -> List[int]:
@@ -62,12 +109,12 @@ def record_crl_entries(ca_id: int, row_id: int, username: str = 'system') -> int
     """Record the entries of external CRL *row_id*. A suspension counts only on the CRL served: an
     older one may have been lifted since. Commits each batch, then the mark."""
     from services.crl.content import NOT_FINAL
-    from services.crl.external import parsed_entries
+    from services.crl.external import stored_entries
     row = db.session.get(CRLMetadata, row_id)
     ca = db.session.get(CA, ca_id)
     if row is None or ca is None or row.entries_recorded:
         return 0
-    entries = parsed_entries(row.crl_der)
+    entries = stored_entries(row)
     if entries is None:
         raise RegisterIncomplete(f"The external CRL #{row.crl_number} of CA {ca.descr} cannot be read: "
                                  "its revocations are not in the register")
@@ -77,7 +124,10 @@ def record_crl_entries(ca_id: int, row_id: int, username: str = 'system') -> int
     kept = {}
     for serial, entry in entries.items():
         facts = _facts(entry)
-        if serial > 0 and facts[1] != 'removeFromCRL' and not (newer and facts[1] in NOT_FINAL):
+        if not fits_register(serial):
+            logger.warning("External CRL #%s of CA %s: a serial of %s bits is too long, not recorded",
+                           row.crl_number, ca.descr, serial.bit_length())
+        elif serial > 0 and facts[1] != 'removeFromCRL' and not (newer and facts[1] in NOT_FINAL):
             kept[canonical_serial(serial)] = facts
     number, columns, written = row.crl_number, sorted(kept), 0
     authorities = _authorities(ca)

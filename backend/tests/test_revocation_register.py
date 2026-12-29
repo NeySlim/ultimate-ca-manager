@@ -198,18 +198,140 @@ def test_a_recording_cut_short_is_finished_before_a_crl_is_signed(app, auth_clie
         assert set(_entries_of(CRLService.generate_crl(root['id']))) == set(serials)
 
 
-def test_nothing_is_signed_over_an_external_crl_that_cannot_be_read(app, auth_client, root):
-    assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], entries=[
-        (77, _ago(hours=1), R.superseded, None)])).status_code == 200
-    _give_key(app, root)
+def _unreadable(app, root, pem='not a CRL'):
+    """The CRL served can no longer be read, its entries never recorded; returns its row id."""
     with app.app_context():
         row = _served(root)
         _forget_register(row.id, root)
-        db.session.get(CRLMetadata, row.id).crl_der = b'not a CRL'
+        row = db.session.get(CRLMetadata, row.id)
+        row.crl_der, row.crl_pem = b'not a CRL', pem if pem is not None else row.crl_pem
         db.session.commit()
+        from services.crl import external
+        external._ENTRY_CACHE.clear()
+        return row.id
+
+
+def _uploaded(app, auth_client, root, serial=77, number=5):
+    assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], number=number, entries=[
+        (serial, _ago(hours=1), R.superseded, None)])).status_code == 200
+
+
+def test_nothing_is_signed_over_an_external_crl_that_cannot_be_read(app, auth_client, root):
+    """The refusal names its cause and the way out: a newer CRL, taken although the CA holds its key."""
+    from services.crl import failures
+    from services.crl_scheduler_task import CRLSchedulerTask
+    _uploaded(app, auth_client, root)
+    _give_key(app, root)
+    newer = _crl(root['key'], root['cert'], number=6, entries=[(77, _ago(hours=1), R.superseded, None)])
+    assert _upload(auth_client, root['id'], newer).status_code == 409  # UCM signs its CRLs
+    row_id = _unreadable(app, root)
+    with app.app_context():
         with pytest.raises(ValueError, match='cannot be read'):
             CRLService.generate_crl(root['id'])
-        assert _served(root).id == row.id
+        assert _served(root).id == row_id
+        assert db.session.get(CA, root['id']).crl_failure == failures.CRL_UNREADABLE
+        run = CRLSchedulerTask.execute()
+        assert run['status'] == 'failed' and 'not recorded' in run['reason']
+    r = auth_client.post(f"/api/v2/crl/{root['id']}/regenerate")
+    assert r.status_code == 500 and 'cannot be read' in get_json(r)['message']
+    assert 'Upload a newer complete CRL' in get_json(r)['message']
+    assert get_json(auth_client.get(f"/api/v2/crl/{root['id']}"))['data']['signing_block'] == 'crl_unreadable'
+
+    assert _upload(auth_client, root['id'], newer).status_code == 200
+    with app.app_context():
+        assert db.session.get(CA, root['id']).crl_failure is None
+        assert 77 in _entries_of(CRLService.generate_crl(root['id']))
+
+
+def test_a_newer_crl_replaces_an_unreadable_one_which_the_audit_names(app, auth_client, root):
+    _uploaded(app, auth_client, root)
+    _unreadable(app, root)
+    with app.app_context():
+        with pytest.raises(register.RegisterIncomplete):
+            register.record_pending_crls(db.session.get(CA, root['id']))
+    kept = x509.random_serial_number()
+    assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], number=6, entries=[
+        (kept, _ago(hours=1), R.superseded, None)])).status_code == 200
+
+    def named():
+        return [a.details for a in AuditLog.query.filter_by(action='external_crl_unreadable', resource_type='ca',
+                                                            resource_id=str(root['id']))]
+    with app.app_context():
+        told = named()
+        assert len(told) == 1 and '#5' in told[0] and '#6' in told[0]
+        assert root['id'] not in register.cas_with_pending_crls()
+        assert _record(root, kept) is not None
+        # A restore reads every uploaded CRL again: the one set aside does not come back in the way
+        from services.backup.restore.revocations import read_uploaded_crls_again
+        read_uploaded_crls_again()
+        db.session.commit()
+        register.record_pending_crls(db.session.get(CA, root['id']))
+        assert root['id'] not in register.cas_with_pending_crls()
+
+
+def test_an_unreadable_der_is_read_from_its_pem(app, auth_client, root):
+    _uploaded(app, auth_client, root)
+    row_id = _unreadable(app, root, pem=None)
+    with app.app_context():
+        from services.crl.external import _served_entries
+        assert set(_served_entries(root['id'], row_id)) == {77}
+        assert register.record_pending_crls(db.session.get(CA, root['id'])) == 1
+        assert _record(root, 77) is not None
+
+
+def _signed_again(root, crl_pem, edit):
+    """*crl_pem* with the entries *edit* rewrote, signed again: what no builder of ours writes."""
+    from asn1crypto import crl as asn1_crl
+    from cryptography.hazmat.primitives.asymmetric import padding
+    loaded = asn1_crl.CertificateList.load(x509.load_pem_x509_crl(crl_pem).public_bytes(serialization.Encoding.DER))
+    edit(loaded['tbs_cert_list']['revoked_certificates'])
+    loaded['signature'] = root['key'].sign(loaded['tbs_cert_list'].dump(force=True), padding.PKCS1v15(), hashes.SHA256())
+    return x509.load_der_x509_crl(loaded.dump(force=True)).public_bytes(serialization.Encoding.PEM)
+
+
+def test_an_entry_of_unknown_reason_loses_no_other(app, auth_client, root):
+    """Taken by a release that did not read the reasons: it stays revoked, and the others with it."""
+    first, odd, last = 71, 72, 73
+    _uploaded(app, auth_client, root)
+    der = x509.load_pem_x509_crl(_crl(root['key'], root['cert'], number=5, entries=[
+        (s, _ago(hours=1), R.privilege_withdrawn if s == odd else R.superseded, None)
+        for s in (first, odd, last)])).public_bytes(serialization.Encoding.DER)
+    reason = bytes.fromhex('0603551d1504030a01')
+    assert der.count(reason + b'\x09') == 1
+    crl = x509.load_der_x509_crl(der.replace(reason + b'\x09', reason + b'\x07'))
+    with app.app_context():
+        row = _served(root)
+        _forget_register(row.id, root)
+        row = db.session.get(CRLMetadata, row.id)
+        row.crl_der = crl.public_bytes(serialization.Encoding.DER)
+        db.session.commit()
+        register.record_pending_crls(db.session.get(CA, root['id']))
+        assert {s: _record(root, s).revoke_reason for s in (first, odd, last)} == {
+            first: 'superseded', odd: 'unspecified', last: 'superseded'}
+
+
+@pytest.mark.parametrize('digits', [120, 5000])
+def test_a_serial_too_long_for_the_register_stops_nothing(app, auth_client, root, caplog, digits):
+    kept, long_one = x509.random_serial_number(), 10 ** digits
+    crl = _crl(root['key'], root['cert'], number=5, entries=[
+        (kept, _ago(hours=1), R.superseded, None), (72, _ago(hours=1), R.superseded, None)])
+
+    def lengthen(entries):
+        entries[1]['user_certificate'] = long_one
+    with caplog.at_level('WARNING'):
+        r = _upload(auth_client, root['id'], _signed_again(root, crl, lengthen))
+    assert r.status_code == 200, r.data[:300]
+    assert 'too long' in caplog.text
+    _give_key(app, root)
+    with app.app_context():
+        assert root['id'] not in register.cas_with_pending_crls()
+        assert [record.serial_number for record in RevokedSerial.query.filter_by(caref=root['refid'])] == [str(kept)]
+        assert set(_entries_of(CRLService.generate_crl(root['id']))) == {kept}
+        # Nor the deletion of the CA, which keeps what its CRLs list
+        from services.crl.kept import to_keep
+        CRLMetadata.query.filter_by(ca_id=root['id'], is_external=True).update({'entries_recorded': None})
+        db.session.commit()
+        assert {one.serial for one in to_keep(db.session.get(CA, root['id']))} == {kept}
 
 
 def test_a_hold_leaves_with_the_crl_that_lists_it_no_more_and_a_local_hold_stays(app, auth_client, root):

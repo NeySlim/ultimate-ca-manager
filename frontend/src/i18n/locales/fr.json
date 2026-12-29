@@ -3547,6 +3547,7 @@
         "key_unreadable": "la clé de l’AC émettrice est illisible sur ce serveur",
         "key_mismatch": "la clé de l’AC émettrice ne correspond pas à son certificat",
         "refused": "le mode de conformité de l’AC émettrice refuse sa CRL",
+        "crl_unreadable": "la CRL téléversée est illisible, ses révocations ne sont donc pas connues",
         "signing_error": "la CRL n’a pas pu être signée",
         "not_signed_yet": "la CRL n’est pas encore signée",
         "not_served": "l’AC émettrice n’a ni distribution de CRL ni OCSP"
@@ -3559,6 +3560,7 @@
         "key_unreadable": "Vérifiez la clé de chiffrement de la base de données, puis publiez la CRL.",
         "key_mismatch": "Importez la clé correspondante, puis publiez la CRL.",
         "refused": "Publiez la CRL pour lire ce que le mode refuse.",
+        "crl_unreadable": "Téléversez une CRL complète plus récente, signée avec la clé de l’AC.",
         "signing_error": "Publiez de nouveau la CRL ; le journal du serveur donne l’erreur.",
         "not_signed_yet": "Publiez-la maintenant, ou attendez le passage horaire.",
         "not_served": "Activez l’un des deux."

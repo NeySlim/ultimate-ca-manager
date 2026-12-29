@@ -32,6 +32,8 @@ CAUSES = {
     failures.KEY_MISMATCH: ('the key of {ca} does not match its certificate',
                             'Import the matching key, then publish the CRL.'),
     failures.REFUSED: ('the compliance mode of {ca} refuses its CRL', 'Publish the CRL to read what it refuses.'),
+    failures.CRL_UNREADABLE: ('the CRL uploaded for {ca} cannot be read, so its revocations are not known',
+                              'Upload a newer complete CRL signed with the key of the CA.'),
     failures.SIGNING_ERROR: ('the CRL of {ca} could not be signed',
                              'Publish the CRL again; the server log gives the error.'),
     NOT_SIGNED_YET: ('the CRL of {ca} is not signed yet', 'Publish the CRL now, or wait for the hourly pass.'),

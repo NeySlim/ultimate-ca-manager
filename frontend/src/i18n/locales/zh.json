@@ -6371,6 +6371,7 @@
         "key_unreadable": "此服务器无法读取签发 CA 的密钥",
         "key_mismatch": "签发 CA 的密钥与其证书不匹配",
         "refused": "签发 CA 的合规模式拒绝其 CRL",
+        "crl_unreadable": "上传的 CRL 无法读取，因此其中的吊销信息未知",
         "signing_error": "CRL 无法签名",
         "not_signed_yet": "CRL 尚未签名",
         "not_served": "签发 CA 既没有 CRL 分发也没有 OCSP"
@@ -6383,6 +6384,7 @@
         "key_unreadable": "请检查数据库加密密钥，然后发布 CRL。",
         "key_mismatch": "请导入匹配的密钥，然后发布 CRL。",
         "refused": "发布 CRL 以查看该模式拒绝的内容。",
+        "crl_unreadable": "请上传用该 CA 的密钥签名的更新的完整 CRL。",
         "signing_error": "请重新发布 CRL；服务器日志中有错误详情。",
         "not_signed_yet": "请立即发布，或等待每小时的例行处理。",
         "not_served": "请启用其中之一。"

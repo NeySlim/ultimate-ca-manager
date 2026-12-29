@@ -130,7 +130,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
   const nextAt = crl?.next_update ? serverMs(crl.next_update) : null
   const crlDue = !revokedCa && nextAt && nextAt - Date.now() < DAY
   const ocspActive = !!(ca.ocsp_enabled && ocsp?.enabled)
-  const crlEligible = !ca.pending && (ca.offline || !ca.has_private_key)
+  const crlEligible = !ca.pending && (ca.offline || !ca.has_private_key || crl?.signing_block === 'crl_unreadable')
   const storage = ca.uses_hsm ? 'hsm' : ca.offline ? 'offline' : ca.has_private_key ? 'software' : 'none'
   const signature = ca.signature_algorithm || ca.hash_algorithm
   const serial = ca.serial_number || ca.serial

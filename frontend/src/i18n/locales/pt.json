@@ -6371,6 +6371,7 @@
         "key_unreadable": "a chave da CA emissora não pode ser lida neste servidor",
         "key_mismatch": "a chave da CA emissora não corresponde ao certificado dela",
         "refused": "o modo de conformidade da CA emissora recusa a CRL dela",
+        "crl_unreadable": "a CRL enviada não pode ser lida, por isso as suas revogações não são conhecidas",
         "signing_error": "não foi possível assinar a CRL",
         "not_signed_yet": "a CRL ainda não foi assinada",
         "not_served": "a CA emissora não tem distribuição de CRL nem OCSP"
@@ -6383,6 +6384,7 @@
         "key_unreadable": "Verifique a chave de criptografia do banco de dados e publique a CRL.",
         "key_mismatch": "Importe a chave correspondente e publique a CRL.",
         "refused": "Publique a CRL para ver o que o modo recusa.",
+        "crl_unreadable": "Envie uma CRL completa mais recente, assinada com a chave da CA.",
         "signing_error": "Publique a CRL novamente; o log do servidor mostra o erro.",
         "not_signed_yet": "Publique-a agora, ou aguarde a passagem de cada hora.",
         "not_served": "Ative um dos dois."

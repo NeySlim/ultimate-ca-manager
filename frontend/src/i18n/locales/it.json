@@ -6371,6 +6371,7 @@
         "key_unreadable": "la chiave della CA emittente non può essere letta su questo server",
         "key_mismatch": "la chiave della CA emittente non corrisponde al suo certificato",
         "refused": "la modalità di conformità della CA emittente rifiuta la sua CRL",
+        "crl_unreadable": "la CRL caricata non è leggibile, quindi le sue revoche non sono note",
         "signing_error": "non è stato possibile firmare la CRL",
         "not_signed_yet": "la CRL non è ancora firmata",
         "not_served": "la CA emittente non ha né distribuzione CRL né OCSP"
@@ -6383,6 +6384,7 @@
         "key_unreadable": "Controlla la chiave di cifratura del database, poi pubblica la CRL.",
         "key_mismatch": "Importa la chiave corrispondente, poi pubblica la CRL.",
         "refused": "Pubblica la CRL per leggere cosa rifiuta la modalità.",
+        "crl_unreadable": "Carica una CRL completa più recente, firmata con la chiave della CA.",
         "signing_error": "Pubblica di nuovo la CRL; il log del server riporta l'errore.",
         "not_signed_yet": "Pubblicala ora o attendi il passaggio orario.",
         "not_served": "Attivane uno dei due."

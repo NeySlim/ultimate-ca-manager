@@ -106,6 +106,16 @@ describe('CASide: the mockup caSide()', () => {
     expect(api.certs).toHaveBeenCalledWith({ ca_id: 2, status: 'revoked', per_page: 1 })
   })
 
+  it('takes a CRL for a CA that holds its key only when the one uploaded cannot be read', async () => {
+    const { unmount } = renderSide(2)
+    await waitFor(() => expect(row('cas.side.crlNumber')).toHaveTextContent('1842'))
+    expect(screen.queryByRole('button', { name: 'cas.uploadCrl' })).toBeNull()
+    unmount()
+    api.getForCA.mockResolvedValue({ data: { crl_number: 7, this_update: '2026-11-08T06:00:00Z', next_update: LATER, is_external: true, signing_block: 'crl_unreadable' } })
+    renderSide(2)
+    expect(await screen.findByRole('button', { name: 'cas.uploadCrl' })).toBeInTheDocument()
+  })
+
   it('names the authority in Identité, its description below, and renames it in the head (#459)', async () => {
     const renamed = { ...family()[1], name: 'Gateway Issuing', descr: 'Gateway Issuing', description: 'VPN only' }
     // The announced change reloads the detail: the server then answers with the renamed authority
