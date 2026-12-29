@@ -278,7 +278,7 @@ What an earlier version stored without a word is to be checked once:
 #### Alerts
 
 - **To switch the alerts of CAs off**, clear every day under **CA alert days before expiry** in **Settings** > **E-mail and alerts**, or send `"ca_alert_days": []` to `PUT /api/v2/system/alerts/expiry`.
-- **Failure e-mails go to the recipients of the expiry alerts** while these are on. To switch one off, send `PATCH /api/v2/settings/notifications` with `{"notification_type": "deploy_failed", "enabled": false}`; the other types are `acme_renewal_failed` and `auto_renewal`. For automatic renewal, the addresses set in **Automatic renewal** are used instead when there are any, and only clearing **Email me on failed renewals** stops these e-mails.
+- **Failure e-mails go to the recipients of the expiry alerts** while these are on. To switch one off, send `PATCH /api/v2/settings/notifications` with `{"notification_type": "deploy_failed", "enabled": false}`; the other types are `acme_renewal_failed` and `auto_renewal`. For automatic renewal, the addresses set in **Automatic renewal** are used instead when there are any; only clearing **Email me on failed renewals** then stops these e-mails.
 - A certificate that automatic renewal cannot renew is announced once, not every 12 hours; **To handle** keeps it in sight.
 - A deployment that failed before the upgrade appears in **To handle** only when that failure is its last delivery and is not older than the retention of the deliveries (30 days by default).
 

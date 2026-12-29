@@ -6573,7 +6573,7 @@ Content-Type: application/json
 
 A vote that completes the approvals issues the request. When the issuance is refused, the answer
 is `200` with `certificate_issued` `false` and the reason in `issue_error`, the vote not kept and the
-request still pending; a refusal of the CA/Browser Forum mode also carries `issue_refusal`, the problem the
+request still pending; a refusal of the CA/Browser Forum mode, or of a compromised key (type `urn:ucm:problem:compromised-key`), also carries `issue_refusal`, the problem the
 direct route would answer: `{"type": "urn:ucm:problem:cabf-refused", "details": {"br_version",
 "violations": [{"section", "code", "message"}]}}`.
 
