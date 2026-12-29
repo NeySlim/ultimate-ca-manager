@@ -61,13 +61,13 @@ def remember_compromised_key(digest, source, *, revoked_at=None, cert_refid=None
 
 
 def _insert_absent(connection, values) -> None:
-    """One statement: a key recorded meanwhile by another worker is left as it is."""
+    """*values*: one row or a list. A key recorded meanwhile by another worker is left as it is."""
     if connection.dialect.name == 'postgresql':
         from sqlalchemy.dialects.postgresql import insert
     else:
         from sqlalchemy.dialects.sqlite import insert
-    connection.execute(insert(CompromisedKeyRecord.__table__).values(values)
-                       .on_conflict_do_nothing(index_elements=['public_key_sha256']))
+    connection.execute(insert(CompromisedKeyRecord.__table__)
+                       .on_conflict_do_nothing(index_elements=['public_key_sha256']), values)
 
 
 def exposed(row) -> bool:
@@ -148,18 +148,52 @@ def _remember_flushed(session, _context):
         remember_if_compromised(kept[digest], digest, session)
 
 
+def _unrecorded():
+    """(digest, values) of each row revoked as compromised, the certificates an earlier pass read aside: read
+    in pages, without the columns no one needs."""
+    from sqlalchemy import func
+    from sqlalchemy.orm import load_only
+    from models import CA, CACrossCertificate, Certificate
+    for model in (Certificate, CA, CACrossCertificate):
+        needed = [getattr(model, name) for name in (
+            'crt', 'revoked', 'revoke_reason', 'revoked_at', 'subject', 'refid', 'caref', 'source', 'issuer_caref')
+            if name in inspect(model).column_attrs]
+        rows = model.query.options(load_only(*needed)).filter(
+            model.revoked.is_(True), func.lower(model.revoke_reason).like('%key%compromise%'))
+        if hasattr(model, 'refid'):
+            # Joined, not NOT EXISTS: cert_refid has no index, SQLite then scans the register for each row
+            rows = rows.outerjoin(CompromisedKeyRecord, CompromisedKeyRecord.cert_refid == model.refid).filter(
+                CompromisedKeyRecord.id.is_(None))
+        for row in rows.order_by(model.id).yield_per(500):
+            digest = _key_digest(row) if exposed(row) else None
+            if digest:
+                yield digest, {
+                    'public_key_sha256': digest, 'source': _source(row), 'revoked_at': row.revoked_at or utc_now(),
+                    'cert_refid': getattr(row, 'refid', None), 'subject': row.subject, 'created_at': utc_now()}
+
+
 def remember_revoked_keys() -> int:
     """Add the keys of the rows revoked as compromised that the register lacks: written before it followed
-    every path. How many rows were read. No commit."""
-    from sqlalchemy import func, or_
-    from models import CA, CACrossCertificate, Certificate
-    read = 0
-    for model in (Certificate, CA, CACrossCertificate):
-        reason = func.lower(model.revoke_reason)
-        rows = model.query.filter(model.revoked.is_(True), reason.like('%key%compromise%'))
-        if hasattr(model, 'refid'):  # not the certificates read by an earlier pass
-            rows = rows.filter(or_(model.refid.is_(None), ~db.session.query(CompromisedKeyRecord.id).filter(
-                CompromisedKeyRecord.cert_refid == model.refid).exists()))
-        for row in rows.order_by(model.id):
-            read += remember_if_compromised(row)
-    return read
+    every path. How many keys were read; never raises. No commit."""
+    try:
+        found = {}
+        for digest, values in _unrecorded():
+            found.setdefault(digest, values)
+        if found:
+            connection = db.session.connection()
+            with connection.begin_nested():
+                _insert_absent(connection, [found[digest] for digest in sorted(found)])
+        return len(found)
+    except Exception as exc:
+        logger.error("Compromised keys of revoked rows not recorded: %s", exc)
+        return 0
+
+
+def commit_revoked_keys() -> None:
+    """``remember_revoked_keys`` on its own: at each start before a request is served, then every hour."""
+    try:
+        remember_revoked_keys()
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        logger.error("Compromised keys of revoked rows not recorded: %s", exc)

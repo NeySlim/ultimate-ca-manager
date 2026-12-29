@@ -166,13 +166,8 @@ def backfill_ski_aki():
     }
 
     # Keys revoked as compromised that compromised_keys lacks: first, a later phase may raise
-    from models.compromised_key import remember_revoked_keys
-    try:
-        remember_revoked_keys()
-        db.session.commit()
-    except Exception as exc:
-        db.session.rollback()
-        logger.error("Compromised keys not recorded: %s", exc, exc_info=True)
+    from models.compromised_key import commit_revoked_keys
+    commit_revoked_keys()
 
     stats['total_cas'] = CA.query.count()
     stats['total_certs'] = Certificate.query.count()

@@ -570,6 +570,10 @@ def create_app(config_name=None):
                 except Exception as e:
                     app.logger.error(f"Stored dates not compared with their certificates: {type(e).__name__}: {e}")
 
+                # Before the first request: a key revoked on a path that recorded nothing is never certified
+                from models.compromised_key import commit_revoked_keys
+                commit_revoked_keys()
+
                 # Run database health check and repair
                 app.logger.info("Running database health check...")
                 from database_health import check_and_repair_database

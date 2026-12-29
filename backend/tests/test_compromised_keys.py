@@ -175,3 +175,44 @@ def test_a_backup_carries_the_compromised_keys(app, bench):
     apply_section('compromised_keys', rows, RestorePlan.build({'compromised_keys': rows}))
     db.session.commit()
     assert _record(bench).cert_refid == bench.refid
+
+
+def test_a_start_records_the_keys_revoked_before_it_serves(app, tmp_path, monkeypatch):
+    """No request is answered, nor scheduled task run, between the start and the register."""
+    import base64
+    import uuid
+    from datetime import datetime
+    from config.settings import TestingConfig
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from tests.fresh_app import fresh_app
+    if ':memory:' in TestingConfig.SQLALCHEMY_DATABASE_URI:  # one database for the two starts
+        monkeypatch.setattr(TestingConfig, 'SQLALCHEMY_DATABASE_URI', f'sqlite:///{tmp_path}/starts.db')
+    key, refid, revoked_at = ec.generate_private_key(ec.SECP256R1()), str(uuid.uuid4()), datetime(2026, 1, 2)
+    name = x509.Name([])
+    certificate = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+                   .serial_number(x509.random_serial_number()).not_valid_before(revoked_at)
+                   .not_valid_after(datetime(2028, 1, 2)).sign(key, hashes.SHA256()))
+    pem = certificate.public_bytes(serialization.Encoding.PEM)
+    with fresh_app() as before, before.app_context():
+        db.session.execute(Certificate.__table__.insert().values(
+            refid=refid, descr='before the start', crt=base64.b64encode(pem).decode(), serial_number='1', revoked=True,
+            revoked_at=revoked_at, revoke_reason='keyCompromise', source='import'))
+        db.session.commit()
+        assert not compromised_keys.key_revoked_as_compromised(key.public_key())
+    with fresh_app() as started, started.app_context():
+        assert compromised_keys.key_revoked_as_compromised(key.public_key())
+        db.session.execute(Certificate.__table__.delete().where(Certificate.refid == refid))
+        CompromisedKeyRecord.query.filter_by(cert_refid=refid).delete()
+        db.session.commit()
+
+
+def test_a_register_that_cannot_be_written_does_not_stop_the_start(app, monkeypatch):
+    from models import compromised_key
+    from tests.fresh_app import fresh_app
+
+    def fails():
+        raise RuntimeError('locked')
+    monkeypatch.setattr(compromised_key, 'remember_revoked_keys', fails)
+    with fresh_app() as started:
+        assert started.test_client().get('/api/health').status_code < 500
