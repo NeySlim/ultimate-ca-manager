@@ -307,6 +307,8 @@ class TestNotifications:
     @pytest.mark.parametrize('raw', ['not json', '"admin@example.test"', '{"to": "a@example.test"}'])
     def test_malformed_recipients_send_nothing(self, app, svc, settings, monkeypatch, raw):
         sent = _mails(monkeypatch)
+        # A failure falls back to the alert recipients, which another test may have saved
+        monkeypatch.setattr('services.notification.recipients.alert_recipients', lambda _kind: [])
         stats = {'renewed': 1, 'failed': 1, 'errors': [{'cert_id': 1, 'common_name': 'x', 'error': 'e'}]}
         with app.app_context():
             _set_raw('auto_renewal_notify_emails', raw)
