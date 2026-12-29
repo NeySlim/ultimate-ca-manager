@@ -6,6 +6,8 @@ and the move left a short-lived pointer to the new identifier, which the sign-ou
 (files, SQL on SQLite and on PostgreSQL shared by two nodes, Redis). A request that only
 finds its session stale follows nothing: the renewed session stays.
 """
+import uuid
+
 import pytest
 
 from tests.test_factor_change_sessions import (  # noqa: F401 (fixtures)
@@ -146,3 +148,30 @@ def test_the_pointer_lies_under_the_store_prefix_and_no_cookie_names_it(nodes):
         assert not _signed_in(this)
     finally:
         _cleanup(first_node, user)
+
+
+@pytest.mark.parametrize('moves', [1, 2])
+def test_a_store_of_many_files_drops_no_session_and_no_pointer(app, moves):
+    """cachelib evicts from 500 entries on, those that expire first: here, a move's pointer."""
+    store = app.session_interface
+    others = [store._get_store_id(f'other-{uuid.uuid4().hex}') for _ in range(520)]
+    user = _make_user(app)
+    try:
+        this = _open_session(app, user)
+        for other in others:
+            store.cache.set(other, {'username': 'other'}, 600)
+        old = this.get_cookie('session').value
+
+        def renewals():
+            _change_password(this, 'Renewed-Once-During-0ut!')
+            if moves == 2:
+                _close_other_sessions(this)
+
+        response = _sign_out_opened_before(app, old, renewals)
+        assert _cookie_deleted(response)
+        assert not _signed_in(this)
+        assert [other for other in others if not store.cache.has(other)] == []
+    finally:
+        for other in others:
+            store.cache.delete(other)
+        _cleanup(app, user)

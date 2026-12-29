@@ -283,13 +283,16 @@ class KeepsRemovedRecordsGone:
 
 class GuardedFileSystemSessionInterface(KeepsRemovedRecordsGone, FileSystemSessionInterface):
     """Check and write are atomic only where the directory takes a flock: NFS refuses
-    an exclusive one, and cachelib's capacity pruning, not a revocation, stays outside."""
+    an exclusive one."""
 
     lock_wait = 2.0
 
     @classmethod
     def adopt(cls, app):
         app.session_interface.__class__ = cls
+        # Past 500 files cachelib evicts live sessions, and first of all the pointers of a move:
+        # no limit, the session_cleanup task removes the expired files
+        app.session_interface.cache._threshold = 0
 
     def _record_exists(self, store_id):
         return self.cache.has(store_id)
