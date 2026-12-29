@@ -19,7 +19,9 @@ from models import CA, db
 from models.hsm import HsmKey
 from services.audit_service import AuditService
 from services.trust_store import TrustStoreService
-from services.import_service import CrossCertificateImport, refused_as_cross_certificate
+from services.acme.compromised_keys import COMPROMISED_CA, key_revoked_as_compromised, refuse_compromised_key
+from services.import_service import (
+    CAKeyCompromised, CrossCertificateImport, new_ca_refusal, refuse_compromised_ca_key, refused_as_cross_certificate)
 from utils.cert_issuer import find_ca_by_ski, is_self_signed
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
 from utils.serial_format import serial_to_int
@@ -188,7 +190,9 @@ class CACreationMixin:
             )
 
         with _discarding_new_hsm_key(hsm_provider_id, hsm_key):
-            return load_hsm_private_key(hsm_key.id), None, hsm_key
+            private_key = load_hsm_private_key(hsm_key.id)
+            refuse_compromised_key(private_key.public_key())  # a root signs itself, a request goes elsewhere
+            return private_key, None, hsm_key
 
     @staticmethod
     def _encode_private_key(key_pem: Optional[bytes]) -> Optional[str]:
@@ -569,6 +573,9 @@ class CACreationMixin:
             imported_from='manual',
             created_by=username
         )
+        refused = new_ca_refusal(ca)
+        if refused:
+            raise CAKeyCompromised(refused)
 
         db.session.add(ca)
         try:
@@ -739,6 +746,7 @@ class CACreationMixin:
                 raise CrossCertificateImport(
                     "This certificate is a cross-certificate of this CA; installing it "
                     "would replace the CA's own certificate, so it is refused", record=ca)
+        refuse_compromised_ca_key(ca, cert)
 
         # 2. CA constraints (same rules as CA import)
         ca_warning = validate_ca_certificate(cert)
@@ -879,6 +887,8 @@ class CACreationMixin:
         from utils.ca_profile import KU_NAME_TO_ATTR
 
         private_key = get_ca_signing_key(ca, allow_revoked=True)  # a CSR issues nothing
+        if key_revoked_as_compromised(private_key.public_key()):
+            raise CAKeyCompromised(COMPROMISED_CA)
 
         subject = None
         key_usage = None

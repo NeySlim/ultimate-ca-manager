@@ -21,7 +21,7 @@ from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.sanitize import sanitize_filename
 from services.ca_service import CAService
 from services.ca.signature_scheme import ca_public_key
-from services.import_service import CrossCertificateImport, cross_mode_from
+from services.import_service import CrossCertificateImport, ImportConflict, cross_mode_from
 from services.crl import CRLService, ExternalCRLConflict
 from models import CA, db
 from utils import key_algorithms, notices as notices_mod
@@ -121,6 +121,9 @@ def install_ca_certificate(ca_id):
     except CrossCertificateImport as e:
         db.session.rollback()
         return error_response(str(e), 409, e.details)
+    except ImportConflict as e:
+        db.session.rollback()
+        return error_response(str(e), 409, e.details, problem_type=e.problem_type)
     except ValueError as e:
         db.session.rollback()
         logger.info(f"Certificate install refused for CA {ca_id}: {e}")
@@ -237,6 +240,9 @@ def renew_ca_csr(ca_id):
     username = _actor_username()
     try:
         CAService.regenerate_ca_csr(ca, digest=digest, username=username)
+    except ImportConflict as e:
+        db.session.rollback()
+        return error_response(str(e), 409, e.details, problem_type=e.problem_type)
     except ValueError as e:
         db.session.rollback()
         logger.info(f"CSR renewal refused for CA {ca_id}: {e}")

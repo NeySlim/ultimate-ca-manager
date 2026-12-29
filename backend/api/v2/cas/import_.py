@@ -17,14 +17,13 @@ from utils.response import success_response, error_response, created_response
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.cert_issuer import private_key_matches
 from services.import_service import (
-    KeyPasswordError, parse_certificate_file, extract_cert_info, find_existing_ca_for_import, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import,
+    KeyPasswordError, parse_certificate_file, extract_cert_info, find_existing_ca_for_import, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, CAKeyCompromised, new_ca_refusal, update_ca_from_import,
     install_on_pending_ca, find_pending_csr_for_certificate,
     relink_parent_caref,
     serialize_cert_to_pem, serialize_key_to_pem
 )
 from security.encryption import encrypt_private_key
 from services.audit_service import AuditService
-from services.ca_service import CAService
 from services.notification_service import NotificationService
 from models import CA, db
 
@@ -104,7 +103,7 @@ def import_ca():
             return error_response(str(e), 409, e.details)
         except ImportConflict as e:
             db.session.rollback()
-            return error_response(str(e), 409)
+            return error_response(str(e), 409, e.details, problem_type=e.problem_type)
         if attached:
             data = finish_cross_attach(existing_ca, attached, username)
             return created_response(data=data, message=f'Cross-certificate attached to CA "{existing_ca.descr}"')
@@ -128,6 +127,9 @@ def import_ca():
                 except CrossCertificateImport as e:
                     db.session.rollback()
                     return error_response(str(e), 409, e.details)
+                except ImportConflict as e:
+                    db.session.rollback()
+                    return error_response(str(e), 409, e.details, problem_type=e.problem_type)
                 except ValueError as e:
                     db.session.rollback()
                     return error_response(str(e), 400)
@@ -146,7 +148,7 @@ def import_ca():
                     key_pem=key_pem, encrypted_prv=encrypted_prv, name=name)
             except ImportConflict as e:
                 db.session.rollback()
-                return error_response(str(e), 409)
+                return error_response(str(e), 409, e.details, problem_type=e.problem_type)
 
             ok, err = safe_commit(logger, "Failed to update CA")
             if not ok:
@@ -189,7 +191,10 @@ def import_ca():
             imported_from='manual'
         )
         # Deleted after its revocation and imported again: still revoked (#343)
-        CAService.apply_persisted_revocation(ca)
+        refused = new_ca_refusal(ca)
+        if refused:
+            db.session.rollback()
+            return error_response(refused, 409, CAKeyCompromised.details, problem_type=CAKeyCompromised.problem_type)
 
         fulfilled = None
         if pending_request is not None:

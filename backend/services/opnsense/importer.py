@@ -70,6 +70,12 @@ class ImportMixin:
                     valid_to=ca_data.get('valid_to'),
                     imported_from='opnsense'
                 )
+                from services.import_service import new_ca_refusal
+                refused = new_ca_refusal(ca)
+                if refused:
+                    stats['skipped'] += 1
+                    stats['errors'].append(f"CA {refid}: {refused}")
+                    continue
 
                 if not ca_data.get('is_root', False):
                     # Chained under the stored CA whose key signed it, never a namesake

@@ -22,6 +22,7 @@ from utils.ssrf_protection import (
     pin_host, validate_url_not_cloud_metadata, validated_addresses)
 from services.audit_service import AuditService
 from services.ca import cross_certs
+from services.import_service import new_ca_refusal
 from services.cert.issued_lookup import apply_persisted_revocation
 
 # Setup logging
@@ -673,6 +674,11 @@ def import_items():
                 imported_from='opnsense',
                 created_by='import'
             )
+            refused = new_ca_refusal(ca)
+            if refused:
+                stats['cas_skipped'] += 1
+                stats['errors'].append(f"CA '{_display_name(ca_data, item_id)}': {refused}")
+                continue
             
             db.session.add(ca)
             created_cas.append(ca)

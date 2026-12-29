@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives import serialization
 import re
 import base64
 from datetime import datetime, timezone
+from services.acme import compromised_keys
 from utils.cert_issuer import cas_by_ski, is_self_signed
 from utils.foreign_algorithms import describe_public_key, spki_der
 from fips_mode import FipsRestricted
@@ -249,6 +250,41 @@ class CrossCertificateImport(AmbiguousImportTarget):
 class ImportConflict(ValueError):
     """The record cannot be updated from the imported certificate; nothing was changed."""
 
+    details = problem_type = None
+
+
+class CAKeyCompromised(ImportConflict):
+    """The key of the certificate was revoked as compromised: no CA takes another certificate of it."""
+
+    details = {'code': 'ca_key_compromised'}
+    problem_type = compromised_keys.PROBLEM_TYPE
+
+
+def refuse_compromised_ca_key(ca, cert):
+    """CAKeyCompromised when *cert*, of a compromised key, is not the one *ca* already holds: taking that one
+    again, for its key, certifies nothing new."""
+    if compromised_keys.holds_compromised_key(cert) and not _holds_certificate(ca, cert):
+        raise CAKeyCompromised(compromised_keys.COMPROMISED_CA)
+
+
+def new_ca_refusal(ca):
+    """For a new record *ca*, marked revoked when its issuer revoked its certificate (#343): otherwise why it
+    is not created, its key being compromised, '' when it can be."""
+    from services.ca_service import CAService
+    if CAService.apply_persisted_revocation(ca):
+        return ''
+    try:
+        cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt or ''))
+    except ValueError:  # what cannot be read certifies nothing
+        return ''
+    return compromised_keys.COMPROMISED_CA if compromised_keys.holds_compromised_key(cert) else ''
+
+
+def _holds_certificate(ca, cert):
+    held = _record_identity(ca)[0] if ca.crt else None
+    return held is not None and held.public_bytes(serialization.Encoding.DER) == cert.public_bytes(
+        serialization.Encoding.DER)
+
 
 def _spki(public_key):
     return public_key.public_bytes(
@@ -371,6 +407,7 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     """
     from services.ca_service import CAService
     from utils.cert_issuer import stored_private_key_matches, hsm_key_binding_matches
+    refuse_compromised_ca_key(existing_ca, cert)
     # An HSM lookup may commit its public key cache, so the key is decided before the record is touched
     key_dropped = False
     if key_pem:
@@ -657,6 +694,8 @@ def find_existing_ca_for_import(cert_info, cert, cross_mode='auto', username='sy
         from services.ca import cross_certs
         try:
             return record, cross_certs.attach_certificate(record, cert, username, commit=False)
+        except cross_certs.CrossCertKeyCompromised as err:
+            raise CAKeyCompromised(err.message) from err
         except cross_certs.CrossCertError as err:
             raise ImportConflict(err.message) from err
 

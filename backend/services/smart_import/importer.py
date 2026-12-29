@@ -356,7 +356,7 @@ class SmartImporter:
         ski_to_refid: Dict[str, str] = {}
         bundle_roots = [o for o in ca_objects if o.is_self_signed and o.ski]
         unverified_ids = []
-        from services.import_service import relink_parent_caref  # imported late: import_service imports this package
+        from services.import_service import new_ca_refusal, relink_parent_caref  # imported late: import_service imports this package
 
         for ca_obj in ca_objects:
             counterpart = self._cross_counterpart(ca_obj, bundle_roots)
@@ -445,8 +445,10 @@ class SmartImporter:
                 created_by=username
             )
             # Deleted after its revocation and imported again: still revoked (#343)
-            from services.ca_service import CAService
-            CAService.apply_persisted_revocation(ca)
+            refused = new_ca_refusal(ca)
+            if refused:
+                result.warnings.append(f"Skipped CA {self._get_cn(ca_obj.subject)}: {refused}")
+                continue
             
             db.session.add(ca)
             db.session.flush()

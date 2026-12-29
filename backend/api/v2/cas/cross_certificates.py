@@ -85,7 +85,7 @@ def attach_cross_certificate(ca_id):
         row, warnings = cross_certs.attach_certificate(ca, cert, _username(), served=served)
     except CrossCertError as e:
         db.session.rollback()
-        return error_response(e.message, e.status, details={'code': e.code})
+        return error_response(e.message, e.status, details={'code': e.code}, problem_type=e.problem_type)
     cross_certs.announce(ca, 'attached', row, _username())
     return created_response({**row.to_dict(), 'warnings': warnings}, 'Cross-certificate attached')
 

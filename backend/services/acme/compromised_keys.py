@@ -23,6 +23,8 @@ COMPROMISED_CSR = 'The key of this CSR was revoked as compromised: submit a new 
 COMPROMISED_KEY = 'This key was revoked as compromised, it is never certified again: use a new key'
 COMPROMISED_RENEWAL = ('The key of this certificate was revoked as compromised: issue a new certificate with a new key, '
                        'deploy it, then revoke this one for Key compromise')
+COMPROMISED_CA = ('The key of this CA certificate was revoked as compromised, it is never certified again: '
+                  'have the CA certified with a new key')
 
 
 class CompromisedKey(RequestRejected, FipsRestricted):

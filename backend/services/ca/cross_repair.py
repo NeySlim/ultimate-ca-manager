@@ -289,7 +289,7 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
     """Put a self-signed certificate back on a record that holds a cross-certificate of its key.
 
     The replaced certificate is kept as a cross-certificate; returns ``(record, row, warnings)``."""
-    from services.import_service import extract_cert_info, update_ca_from_import, ImportConflict
+    from services.import_service import CAKeyCompromised, extract_cert_info, update_ca_from_import, ImportConflict
     from utils.cert_issuer import is_self_signed
     record = _record(ca_id)
     ident = _identity(record)
@@ -318,6 +318,9 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
     try:
         update_ca_from_import(record, new, pem, extract_cert_info(new), name=record.descr)
         row, warnings = cross_certs.attach_certificate(record, old, username, commit=False)
+    except CAKeyCompromised as e:
+        db.session.rollback()
+        raise cross_certs.CrossCertKeyCompromised() from e
     except ImportConflict as e:
         db.session.rollback()
         raise CrossCertError(str(e), 409, 'key_unverifiable') from e

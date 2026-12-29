@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives import serialization
 
 from models import CA, db
 from models.ca_cross_certificate import CACrossCertificate
+from services.acme import compromised_keys
 from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,16 @@ class CrossCertError(Exception):
     def __init__(self, message, status=400, code='invalid'):
         super().__init__(message)
         self.message, self.status, self.code = message, status, code
+
+    problem_type = None
+
+
+class CrossCertKeyCompromised(CrossCertError):
+    """The key was revoked as compromised: no CA takes a new cross-certificate of it."""
+    problem_type = compromised_keys.PROBLEM_TYPE
+
+    def __init__(self):
+        super().__init__(compromised_keys.COMPROMISED_CA, 409, 'ca_key_compromised')
 
 
 def parse_certificate(data) -> x509.Certificate:
@@ -221,8 +232,11 @@ def attach_certificate(ca: CA, cert: x509.Certificate, username: str = 'system',
         served=False,
         created_by=username,
     )
-    db.session.add(row)
     _apply_persisted_revocation(row)
+    # Before the row joins the session: a bundle goes on, and commits, after a refusal
+    if not row.revoked and compromised_keys.holds_compromised_key(cert):
+        raise CrossCertKeyCompromised()
+    db.session.add(row)
     db.session.flush()
     if served:
         _serve(ca, row)
