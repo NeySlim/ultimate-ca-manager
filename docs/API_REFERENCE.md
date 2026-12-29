@@ -5353,7 +5353,7 @@ Content-Type: application/json
 }
 ```
 
-It needs `write:certificates`, as the import does. One import holds at most 1000 private keys and 5000 PEM blocks (413 above). A PKCS#12 whose key derivations add up to more than 4,000,000 iterations is not opened, and its entry says so.
+It needs `write:certificates`, as the import does. One import holds at most 1000 private keys and 5000 PEM blocks (413 above). A PKCS#12 with a key derivation of more than 2,000,000 iterations, or whose derivations add up to more than 4,000,000, is not opened, and its entry says so.
 
 With `"include_pem": true` each `certificate` object of `data.objects` also carries its `pem`, and each `private_key` object its unencrypted PKCS#8 `pem` once the password opened it (a key still sealed has none). Without it no object has a `pem`.
 

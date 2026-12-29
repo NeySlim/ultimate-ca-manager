@@ -910,7 +910,7 @@ A renewal writes the new certificate into the record, which keeps its identifier
 - **Device renewals** (EST, SCEP, WSTEP, the ACME server) are unchanged: the device holds its keys.
 - **How long previous versions live.** Until they are deleted by hand. **Auto-delete expired revoked certificates** removes one that is revoked and expired only when UCM does not hold its key: what was encrypted for a previous version is read with its key only. Deleting the record keeps its previous versions, archived. Backups carry them.
 - **Expiry alerts.** A previous version is alerted as "Previous version of", with the date it was replaced, until every deployment was seen using the new certificate. A certificate archived by a SCEP, EST or WSTEP renewal is not alerted; the certificate of a client that renewed over ACME still is.
-- **Exposed key.** Do not renew: issue another certificate with a new key, deploy it, then revoke this one with the reason Key Compromise. UCM refuses to renew a certificate whose key is recorded as compromised.
+- **Exposed key.** Do not renew: issue another certificate with a new key, deploy it, then revoke this one with the reason Key compromise. UCM refuses to renew a certificate whose key is recorded as compromised.
 
 Serials an earlier version of UCM revoked at a renewal stay revoked.
 
@@ -944,7 +944,7 @@ signs a certificate for a key in it, whatever the request came through, and no r
 a Microsoft CA or an ACME CA. The register is in the backups; a restore only adds to it, and deleting the
 certificate or the CA removes nothing from it. The upgrade adds the keys already revoked for one of these
 reasons. A certificate still valid on such a key is not renewed, by the schedule nor by **Renew**, even with a
-new key: issue another one with a new key, deploy it, then revoke this one for Key Compromise. EST, SCEP and
+new key: issue another one with a new key, deploy it, then revoke this one for Key compromise. EST, SCEP and
 Windows enrollment refuse its renewal too, and EST any request it authenticates.
 
 A certificate of a compromised CA key that UCM did not know yet is refused, unless UCM can revoke it: not expired,

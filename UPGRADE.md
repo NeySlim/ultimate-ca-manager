@@ -286,7 +286,7 @@ What an earlier version stored without a word is to be checked once:
 
 - A webhook with a CA filter no longer receives CSR submissions, template events, ACME preflights, update notices, nor any event whose CA is unknown. Add a webhook without a filter if you need them. A `ca_filter` that names no CA is refused with `400`.
 - A webhook subscribed to `*` receives the new events `ca.expiring`, `ca.expired`, `certificate.auto_renewal_failed` and `deployment.failed`.
-- `POST /api/v2/import/analyze` needs `write:certificates` instead of `read:certificates`. One import holds at most 1,000 private keys and 5,000 PEM blocks (`413` beyond), and a PKCS#12 file protected with more than 4,000,000 iterations is not opened. The form of a Microsoft CA connection reads a certificate file through it: an account with `write:settings` and without `write:certificates` pastes the certificate instead.
+- `POST /api/v2/import/analyze` needs `write:certificates` instead of `read:certificates`. One import holds at most 1,000 private keys and 5,000 PEM blocks (`413` beyond), and a PKCS#12 file with a key derivation of more than 2,000,000 iterations, or more than 4,000,000 in all, is not opened. The form of a Microsoft CA connection reads a certificate file through it: an account with `write:settings` and without `write:certificates` pastes the certificate instead.
 - On SQLite, the certificates of an import are written together at its end. Other writes wait for a few seconds with the largest files (5,000 certificates), then answer `503` if the wait passes 5 seconds: send them again.
 
 #### ACME, names and SSH
