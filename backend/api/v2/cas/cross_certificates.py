@@ -9,7 +9,8 @@ from auth.unified import has_permission, require_auth
 from models import CA, db
 from models.ca_cross_certificate import CACrossCertificate
 from services.audit_service import AuditService
-from services.ca import cross_certs
+from services.approval_names import object_names
+from services.ca import ca_approval, cross_certs
 from services.ca.chain_usage import chain_usage
 from services.ca.cross_certs import CrossCertError
 from utils.response import created_response, error_response, no_content_response, success_response
@@ -238,6 +239,11 @@ def cross_sign(ca_id):
     if 'path_length' in data:
         args['path_length'] = data['path_length']
     try:
+        certified = cross_signing.own_certificate(subject, 'subject')
+        refused = ca_approval.refusal(g.current_user, issuer, 'the signing of a cross-certificate',
+                                      lambda: (certified.subject, object_names(certified)))
+        if refused:
+            return refused
         row, warnings = cross_signing.cross_sign(issuer, subject, username=_username(), **args)
     except CrossCertError as e:
         db.session.rollback()

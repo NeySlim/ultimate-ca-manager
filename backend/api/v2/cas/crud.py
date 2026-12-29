@@ -15,6 +15,8 @@ from utils.pagination import parse_request_pagination
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.pagination import paginate
 from utils.dn_validation import validate_dn_field, validate_dn
+from services.approval_names import names_of
+from services.ca import ca_approval
 from services.hsm.base_provider import HsmKeyExistsError
 from utils.process_lock import LockBusyError
 from utils.protocol_url import get_protocol_base_url
@@ -25,6 +27,7 @@ import fips_mode
 from fips_mode import FipsRestricted
 from services.ca_service import CAService
 from services.audit_service import AuditService
+from services.trust_store import TrustStoreService
 from services.smart_import.parser import PasswordNotTried, inspected_key
 import compliance_profiles
 from services.ca.signature_scheme import ca_pss_refusal, normalize_signature_scheme, pss_refusal
@@ -453,6 +456,12 @@ def create_ca():
             except ValueError as e:
                 return error_response(str(e).replace('Issuing CA certificate', 'Parent CA certificate'), 400)
             caref = parent_ca.refid
+            # An intermediate is an issuance of its parent; a root signs itself
+            subject = TrustStoreService.build_subject(dn)
+            refused = ca_approval.refusal(g.current_user, parent_ca, 'the creation of an intermediate CA',
+                                          lambda: (subject, names_of(subject)))
+            if refused:
+                return refused
 
         username = g.user.username if hasattr(g, 'user') else (g.current_user.username if hasattr(g, 'current_user') else 'system')
 

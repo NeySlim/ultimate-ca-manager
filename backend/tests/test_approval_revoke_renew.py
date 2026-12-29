@@ -156,6 +156,12 @@ class TestPolicyOperations:
             assert CertificatePolicy(policy_type='revocation').get_operations() == []
             assert CertificatePolicy(policy_type='renewal').get_operations() == []
 
+    @pytest.mark.parametrize('stored', ['issuance', '{"a": 1}', 'null'])
+    def test_operations_that_do_not_read_govern_everything(self, app, stored):
+        with app.app_context():
+            assert CertificatePolicy(operations=stored).get_operations() == ['issuance', 'renewal', 'revocation']
+            assert CertificatePolicy(operations='["unknown"]').get_operations() == []
+
 
 class TestRevocation:
 
