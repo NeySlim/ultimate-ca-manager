@@ -32,7 +32,7 @@ def clear_request_caches():
     try:
         from flask import g, has_request_context
         if has_request_context():
-            for name in ('_ucm_issuing_ca', '_ucm_persisted_revocation'):
+            for name in ('_ucm_issuing_ca', '_ucm_persisted_revocation', '_ucm_cas_with_uploaded_crl'):
                 if hasattr(g, name):
                     delattr(g, name)
     except Exception:
@@ -343,6 +343,28 @@ class CA(db.Model):
         """Revoked flag, or a revocation the parent still holds for this serial."""
         return bool(self.revoked) or self.persisted_revocation() is not None
 
+    @property
+    def revoked_by_uploaded_crl(self) -> bool:
+        """Whether the CRL uploaded for its issuer (#302) and still served names this CA. The issuer
+        decided it outside UCM: the CA stays revocable here, but nothing below it is valid."""
+        cache = _request_cache('_ucm_cas_with_uploaded_crl')
+        uploaded = cache.get('ids') if cache is not None else None
+        if uploaded is None:
+            from models.crl import CRLMetadata
+            uploaded = {ca_id for (ca_id,) in db.session.query(CRLMetadata.ca_id).filter(
+                CRLMetadata.is_external.is_(True)).distinct()}
+            if cache is not None:
+                cache['ids'] = uploaded
+        # Most installations have none: no statement per CA of a list
+        parent = self.issuing_ca() if uploaded and self.crt else None
+        if parent is None:
+            return False
+        import base64
+        from cryptography import x509
+        from services.cert.issued_lookup import revoked_by_uploaded_crl
+        serial = x509.load_pem_x509_certificate(base64.b64decode(self.crt)).serial_number
+        return revoked_by_uploaded_crl(parent, serial)
+
     # A chain longer than this is either a loop or a hierarchy no relying
     # party would accept; walking it is refused rather than cut short.
     MAX_CHAIN_DEPTH = 64
@@ -364,7 +386,7 @@ class CA(db.Model):
         chain loops or is too deep to walk, None otherwise."""
         ca, depth, seen = self, 0, set()
         while ca is not None:
-            if ca.is_revoked:
+            if ca.is_revoked or ca.revoked_by_uploaded_crl:
                 return 'revoked'
             if ca.id is not None:
                 if ca.id in seen:

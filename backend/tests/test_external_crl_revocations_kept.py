@@ -57,6 +57,12 @@ def _upload(client, keyless, entries, number, at=None):
     assert r.status_code == 200, r.data
 
 
+def _break(app, ca_id, **columns):
+    with app.app_context():
+        CRLMetadata.query.filter_by(ca_id=ca_id).update(columns)
+        db.session.commit()
+
+
 def _import_key(client, keyless):
     key = keyless[0].private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                    serialization.NoEncryption()).decode()
@@ -143,27 +149,54 @@ class TestTheFirstCRLSignedHereCarriesTheUploadedOne:
 
     def test_an_unreadable_uploaded_crl_is_never_signed_over(self, app, auth_client, keyless):
         _upload(auth_client, keyless, [(0x3002, KC)], 47)
-        with app.app_context():
-            CRLMetadata.query.filter_by(ca_id=keyless[2]).update({'crl_der': b'broken'})
-            db.session.commit()
+        _break(app, keyless[2], crl_der=b'broken', crl_pem='broken')
         _import_key(auth_client, keyless)
-        assert auth_client.post(f'/api/v2/crl/{keyless[2]}/regenerate').status_code >= 400
+        r = auth_client.post(f'/api/v2/crl/{keyless[2]}/regenerate')
+        assert (r.status_code, '#47' in r.get_json()['message']) == (409, True), r.data
         with app.app_context():
             assert CRLMetadata.query.filter_by(ca_id=keyless[2], is_external=False).count() == 0
 
+    def test_the_pem_answers_for_a_der_that_does_not_read(self, app, auth_client, keyless):
+        _upload(auth_client, keyless, [(0x3005, KC)], 47)
+        _break(app, keyless[2], crl_der=b'broken')
+        _import_key(auth_client, keyless)
+        assert set(_sign(auth_client, app, keyless[2])) == {0x3005}
+
+    def test_an_entry_of_another_issuer_is_left_out(self, app, auth_client, keyless):
+        """An indirect CRL: certificateIssuer holds for the entries after it too (RFC 5280 §5.3.3)."""
+        def entry(serial, issuer=None):
+            builder = x509.RevokedCertificateBuilder().serial_number(serial).revocation_date(WHEN)
+            if issuer is not None:
+                builder = builder.add_extension(x509.CertificateIssuer([x509.DirectoryName(issuer)]), critical=True)
+            return builder.build()
+        other = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Another issuer')])
+        now = datetime.now(timezone.utc)
+        crl = (x509.CertificateRevocationListBuilder().issuer_name(keyless[1].subject)
+               .last_update(now).next_update(now + timedelta(days=7)).add_extension(x509.CRLNumber(5), critical=False))
+        for one in (entry(0x3101), entry(0x3102, other), entry(0x3103), entry(0x3104, keyless[1].subject)):
+            crl = crl.add_revoked_certificate(one)
+        r = _upload_pem(auth_client, keyless[2],
+                        crl.sign(keyless[0], hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
+        assert r.status_code == 200, r.data
+        assert _ocsp(app, keyless[2], 0x3103)[0] == 'unknown'
+        _import_key(auth_client, keyless)
+        assert set(_sign(auth_client, app, keyless[2])) == {0x3101, 0x3104}
+
     def test_a_crl_signed_by_an_earlier_release_without_them_is_made_good(self, app, auth_client, keyless):
         """Final revocations only: a suspension may have been lifted since."""
-        _upload(auth_client, keyless, [(0x3003, KC), (0x3004, HOLD)], 47)
+        _upload(auth_client, keyless, [(0x3003, KC), (0x3004, HOLD), (0x3006, KC)], 47)
         _import_key(auth_client, keyless)
         _sign(auth_client, app, keyless[2])
         with app.app_context():
             caref = db.session.get(CA, keyless[2]).refid
-            RevokedSerial.query.filter_by(caref=caref).delete()
+            # One of them is known already: the others are still looked for
+            RevokedSerial.query.filter(RevokedSerial.caref == caref,
+                                       RevokedSerial.serial_number != str(0x3006)).delete()
             now = datetime.now(timezone.utc).replace(tzinfo=None)
             db.session.add(OCSPResponse(ca_id=keyless[2], cert_serial='3003', response_der=b'x', status='good',
                                         this_update=now, next_update=now + timedelta(days=1)))
             db.session.commit()
-        assert set(_sign(auth_client, app, keyless[2])) == {0x3003}
+        assert set(_sign(auth_client, app, keyless[2])) == {0x3003, 0x3006}
         with app.app_context():
             assert OCSPResponse.query.filter_by(ca_id=keyless[2]).count() == 0
 
@@ -227,6 +260,47 @@ class TestSuspensions:
             assert row(own).revoked
         _online(auth_client, keyless[2])
         assert set(_sign(auth_client, app, keyless[2])) == {own.serial_number, 0x4003}
+
+
+    def _recorded_hold(self, app, auth_client, keyless):
+        """The laptop on hold by an uploaded CRL, recorded and marked, its CA offline again."""
+        from services.cert.issued_lookup import apply_persisted_revocations
+        leaf = keyless[3]
+        r = auth_client.post('/api/v2/certificates/import', data={'pem_content': _pem(leaf), 'name': 'held'})
+        assert r.status_code in (200, 201), r.data
+        _upload(auth_client, keyless, [(leaf.serial_number, HOLD)], 47)
+        _import_key(auth_client, keyless)
+        _sign(auth_client, app, keyless[2])
+        with app.app_context():
+            apply_persisted_revocations()
+            db.session.commit()
+        _offline(auth_client, keyless[2])
+        return leaf
+
+    def test_a_hold_kept_here_is_made_final_by_the_next_uploaded_crl(self, app, auth_client, keyless):
+        leaf = self._recorded_hold(app, auth_client, keyless)
+        final = WHEN + timedelta(days=1)
+        r = _upload_pem(auth_client, keyless[2], _build_crl(
+            keyless[0], keyless[1], entries=[(leaf.serial_number, final, KC)], number=90,
+            this_update=datetime.now(timezone.utc) + timedelta(seconds=2)))
+        assert r.status_code == 200, r.data
+        expected = final.replace(tzinfo=None)
+        assert _ocsp(app, keyless[2], leaf.serial_number) == ('revoked', expected, KC)
+        with app.app_context():
+            row = Certificate.query.filter_by(serial_number=str(leaf.serial_number)).one()
+            record = RevokedSerial.query.filter_by(serial_number=str(leaf.serial_number)).one()
+            assert (row.revoked, row.revoke_reason, row.revoked_at) == (True, 'keyCompromise', expected)
+            assert (record.revoke_reason, record.revoked_at) == ('keyCompromise', expected)
+
+    def test_a_hold_the_row_has_on_its_own_date_is_not_lifted(self, app, auth_client, keyless):
+        leaf = self._recorded_hold(app, auth_client, keyless)
+        with app.app_context():
+            Certificate.query.filter_by(serial_number=str(leaf.serial_number)).update(
+                {'revoked_at': datetime(2026, 1, 2)})
+            db.session.commit()
+        _upload(auth_client, keyless, [], 90, datetime.now(timezone.utc) + timedelta(seconds=2))
+        with app.app_context():
+            assert Certificate.query.filter_by(serial_number=str(leaf.serial_number)).one().revoked
 
 
 class TestADecisionMadeHere:

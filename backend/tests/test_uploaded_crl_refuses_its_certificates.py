@@ -1,13 +1,17 @@
 """A certificate the CRL uploaded for its CA revokes opens no session, is enrolled on no account and
 does not pass EST; a CRL that is absent or cannot be read refuses nobody."""
+from datetime import datetime, timedelta, timezone
+
 import pytest
-from cryptography.hazmat.primitives import serialization
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from models import CA, Certificate, db
 from models.auth_certificate import AuthCertificate
 from models.crl import CRLMetadata
 from tests.test_external_crl_revocations_kept import (  # noqa: F401  (fixture)
-    KC, LIFTED, _leaf, _pem, _upload, keyless,
+    KC, LIFTED, _break, _leaf, _pem, _upload, keyless,
 )
 
 
@@ -97,8 +101,99 @@ class TestACertificateTheUploadedCRLNames:
             _upload(auth_client, keyless, [
                 (leaf.serial_number, LIFTED if state == 'lifted' else KC), (0x1007, KC)], 47)
         if state == 'unreadable':
-            with app.app_context():
-                CRLMetadata.query.filter_by(ca_id=keyless[2]).update({'crl_der': b'broken'})
-                db.session.commit()
+            _break(app, keyless[2], crl_der=b'broken', crl_pem='broken')
         assert _login(app, leaf) == 200
         assert _enrol(auth_client, _leaf(keyless[0], keyless[1], 'another')) == 201
+
+
+def test_a_record_of_the_same_key_answers_the_same(app, auth_client, keyless):
+    """Two CA records of one subject and key are one issuer."""
+    from services.cert.issued_lookup import REVOKED, UNKNOWN, issued_certificate_status
+    leaf = keyless[3]
+    with app.app_context():
+        ca = db.session.get(CA, keyless[2])
+        twin = CA(refid=f'twin-{ca.id}', descr='twin', crt=ca.crt, subject=ca.subject, issuer=ca.issuer)
+        db.session.add(twin)
+        db.session.commit()
+        twin_id = twin.id
+        assert issued_certificate_status(twin, leaf)[1] == UNKNOWN
+    _upload(auth_client, keyless, [(leaf.serial_number, KC)], 47)
+    with app.app_context():
+        assert issued_certificate_status(db.session.get(CA, twin_id), leaf)[1] == REVOKED
+
+
+@pytest.mark.parametrize('named_by', ['issuer', 'namesake'])
+def test_without_its_pem_any_ca_of_its_issuer_name_closes_it(app, auth_client, keyless, named_by):
+    """As the revocation records do: nothing tells the namesakes apart."""
+    from tests.test_external_crl import _import_root_cert_only, _make_offline_root
+    leaf = keyless[3]
+    name = keyless[1].subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
+    assert _enrol(auth_client, leaf) == 201
+    key, cert = _make_offline_root(name)
+    other = (key, cert, _import_root_cert_only(auth_client, cert)['id'])
+    with app.app_context():
+        AuthCertificate.query.order_by(AuthCertificate.id.desc()).first().cert_pem = None
+        Certificate.query.filter_by(serial_number=str(leaf.serial_number)).delete()
+        db.session.commit()
+    assert _login(app, leaf) == 200
+    _upload(auth_client, other if named_by == 'namesake' else keyless, [(leaf.serial_number, KC)], 47)
+    assert _login(app, leaf) == 401
+
+
+class TestAnIntermediateTheCRLOfItsRootNames:
+
+    @pytest.fixture
+    def intermediate(self, auth_client, keyless):
+        root_key, root_cert, _, _ = keyless
+        now, key = datetime.now(timezone.utc), ec.generate_private_key(ec.SECP256R1())
+        cert = (x509.CertificateBuilder()
+                .subject_name(x509.Name([x509.NameAttribute(
+                    x509.NameOID.COMMON_NAME, f'Intermediate {x509.random_serial_number()}')]))
+                .issuer_name(root_cert.subject).public_key(key.public_key())
+                .serial_number(x509.random_serial_number())
+                .not_valid_before(now - timedelta(hours=1)).not_valid_after(now + timedelta(days=900))
+                .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+                .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+                .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(root_key.public_key()),
+                               critical=False)
+                .sign(root_key, hashes.SHA256()))
+        pem = _pem(cert) + key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+        r = auth_client.post('/api/v2/cas/import', data={'pem_content': pem, 'name': 'Intermediate'})
+        assert r.status_code in (200, 201), r.data
+        return cert, r.get_json()['data']['id'], _leaf(key, cert, 'below')
+
+    def _issue(self, client, ca_id, cn):
+        return client.post('/api/v2/certificates', json={
+            'cn': cn, 'ca_id': ca_id, 'validity_days': 30}).status_code
+
+    def test_neither_signs_in_nor_issues(self, app, auth_client, keyless, intermediate):
+        cert, ca_id, leaf = intermediate
+        assert _enrol(auth_client, leaf) == 201
+        assert (_login(app, leaf), self._issue(auth_client, ca_id, 'a.below.test')) == (200, 201)
+        _upload(auth_client, keyless, [(cert.serial_number, KC)], 47)
+        assert _login(app, leaf) == 401
+        assert self._issue(auth_client, ca_id, 'b.below.test') >= 400
+        assert auth_client.get(f'/api/v2/cas/{ca_id}').get_json()['data']['revoked_in_chain'] is True
+        # Still revocable in UCM: the uploaded CRL is not UCM's own decision
+        with app.app_context():
+            assert not db.session.get(CA, ca_id).is_revoked
+
+    def test_the_list_of_cas_asks_once(self, app, auth_client, keyless, intermediate):
+        """One statement for the whole list where no parent has an uploaded CRL."""
+        from sqlalchemy import event
+        seen = []
+
+        def counted(_conn, _cursor, statement, *_):
+            if 'crl_metadata' in statement:
+                seen.append(statement)
+        with app.app_context():
+            engine = db.engine
+            CRLMetadata.query.filter_by(is_external=True).update({'is_external': False})
+            db.session.commit()
+        event.listen(engine, 'before_cursor_execute', counted)
+        try:
+            assert auth_client.get('/api/v2/cas?per_page=100').status_code == 200
+        finally:
+            event.remove(engine, 'before_cursor_execute', counted)
+        assert len(seen) == 1

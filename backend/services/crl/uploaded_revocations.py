@@ -31,9 +31,9 @@ def record_uploaded_revocations(ca: CA) -> int:
     """Record what the last external CRL of *ca*'s key revokes. No commit: the caller holds the
     issuer's CRL number lock. ValueError when the CRL still served cannot be read.
 
-    A CRL an earlier release already signed over gives its final revocations only, once: a
-    suspension may have been lifted since."""
-    from .external import _external_entries
+    A CRL an earlier release already signed over gives its final revocations only: a suspension
+    may have been lifted since."""
+    from .external import UnreadableExternalCRL, _external_entries
     refids = same_key_refids(ca)
     ca_ids = [row.id for row in CA.query.with_entities(CA.id).filter(CA.refid.in_(refids))]
     full = db.session.query(CRLMetadata.id, CRLMetadata.ca_id, CRLMetadata.crl_number).filter(
@@ -43,18 +43,27 @@ def record_uploaded_revocations(ca: CA) -> int:
     if uploaded is None:
         return 0
     served = full.first().id == uploaded.id
-    if not served and _from_uploads(refids).first() is not None:
-        return 0
     entries = _external_entries(uploaded.ca_id, uploaded.id)
     if entries is None:
         if served:
-            raise ValueError(f"The external CRL #{uploaded.crl_number} of CA {ca.descr} cannot be "
-                             "read: a CRL signed now would drop its revocations")
+            raise UnreadableExternalCRL(
+                f"The external CRL #{uploaded.crl_number} of CA {ca.descr} cannot be read: a CRL signed "
+                "now would drop its revocations. Take the CA offline and upload a newer CRL, with a higher number.")
         return 0
-    return _record(ca, refids, ca_ids, entries, holds=served)
+    if not served:
+        # Every CRL signed asks: columns only, no more when all of them are known
+        entries = {serial: facts for serial, facts in entries.items()
+                   if facts[1] is not x509.ReasonFlags.certificate_hold}
+        for column, reason in db.session.query(RevokedSerial.serial_number, RevokedSerial.revoke_reason).filter(
+                RevokedSerial.caref.in_(refids)):
+            if reason not in HOLD_REASONS:
+                entries.pop(serial_named_by(column), None)
+    if not entries:
+        return 0
+    return _record(ca, refids, ca_ids, entries)
 
 
-def _record(ca, refids, ca_ids, entries, *, holds) -> int:
+def _record(ca, refids, ca_ids, entries) -> int:
     """A final revocation known here keeps its date and reason; a suspension gives way to one."""
     final, held = set(), {}
     for record in RevokedSerial.query.filter(RevokedSerial.caref.in_(refids)).order_by(RevokedSerial.id):
@@ -73,7 +82,7 @@ def _record(ca, refids, ca_ids, entries, *, holds) -> int:
     for serial, (revoked_at, flag, invalidity_at) in entries.items():
         reason = _REASON_NAMES.get(flag, 'unspecified')
         is_hold = reason in HOLD_REASONS
-        if serial in final or (is_hold and (not holds or serial in held or serial in row_holds)):
+        if serial in final or (is_hold and (serial in held or serial in row_holds)):
             continue
         if len(str(serial)) > 100:
             logger.error("CA %s: a serial of its external CRL is too long to be recorded", ca.id)
@@ -97,29 +106,37 @@ def _record(ca, refids, ca_ids, entries, *, holds) -> int:
     return len(fresh) + replaced
 
 
-def lift_uploaded_holds(ca: CA, crl: x509.CertificateRevocationList) -> int:
-    """The suspensions an earlier uploaded CRL left here end when *crl* no longer lists them, with
-    the mark they put on a certificate; one set in UCM is not touched. No commit."""
-    from .external import _entry_facts
+def follow_uploaded_holds(ca: CA, crl: x509.CertificateRevocationList) -> int:
+    """The suspensions an earlier uploaded CRL left here follow *crl*, with the mark they put on a
+    certificate: lifted when it no longer lists them, final when it says so. One set in UCM is not
+    touched. Returns how many were lifted. No commit."""
+    from .external import crl_entries
     refids = same_key_refids(ca)
     records = _from_uploads(refids).filter(RevokedSerial.revoke_reason.in_(HOLD_REASONS)).all()
     if not records:
         return 0
-    listed = {entry.serial_number for entry in crl
-              if _entry_facts(entry)[1] is not x509.ReasonFlags.remove_from_crl}
-    ended = {serial: record for record in records
-             if (serial := serial_named_by(record.serial_number)) not in listed}
-    columns = sorted({form for serial in ended for form in unambiguous_serial_spellings(serial)})
+    entries, changed = crl_entries(crl), {}
+    for record in records:
+        serial = serial_named_by(record.serial_number)
+        revoked_at, flag, invalidity_at = entries.get(serial, (None, None, None))
+        reason = _REASON_NAMES.get(flag, 'unspecified') if serial in entries else None
+        if reason not in HOLD_REASONS:
+            changed[serial] = record, (reason is not None, revoked_at, reason, invalidity_at)
+    columns = sorted({form for serial in changed for form in unambiguous_serial_spellings(serial)})
     for start in range(0, len(columns), 500):
         for cert in Certificate.query.filter(
                 Certificate.caref.in_(refids), Certificate.serial_number.in_(columns[start:start + 500]),
                 Certificate.revoked.is_(True), Certificate.revoke_reason.in_(HOLD_REASONS)).all():
-            record = ended.get(resolve_record_serial(cert))
+            record, state = changed.get(resolve_record_serial(cert), (None, None))
             if record is not None and cert.revoked_at == record.revoked_at:
-                cert.revoked, cert.revoked_at, cert.revoke_reason, cert.invalidity_at = False, None, None, None
-    for record in ended.values():
-        db.session.delete(record)
-    lifted = len(ended)
+                cert.revoked, cert.revoked_at, cert.revoke_reason, cert.invalidity_at = state
+    lifted = 0
+    for record, (revoked, *facts) in changed.values():
+        if revoked:
+            record.revoked_at, record.revoke_reason, record.invalidity_at = facts
+        else:
+            db.session.delete(record)
+            lifted += 1
     if lifted:
         logger.info("CA %s: %d suspension(s) lifted by its new external CRL", ca.id, lifted)
     return lifted

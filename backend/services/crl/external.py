@@ -27,6 +27,10 @@ class ExternalCRLConflict(ValueError):
     """Upload refused because of CA state or CRL monotonicity, not content."""
 
 
+class UnreadableExternalCRL(ValueError):
+    """A CRL is not signed over an uploaded one whose revocations cannot be read."""
+
+
 # Parsed-entry cache: ca_id -> (crl_metadata_id, {serial: (revoked_at, reason, invalidity_at)}).
 # Invalidated when a newer CRL row is served (id mismatch) or on upload.
 _ENTRY_CACHE_GUARD = threading.Lock()
@@ -56,35 +60,47 @@ def _crl_number(crl: x509.CertificateRevocationList) -> Optional[int]:
         return None
 
 
-def _entry_facts(entry) -> Tuple:
-    """``(revoked_at, reason or None, invalidity_at or None)``; an extension that cannot be
-    read never hides the revocation."""
-    def value(extension, attribute):
-        try:
-            return getattr(entry.extensions.get_extension_for_class(extension).value, attribute)
-        except Exception:
-            return None
-    return (_naive_utc(entry.revocation_date_utc), value(x509.CRLReason, 'reason'),
-            _naive_utc(value(x509.InvalidityDate, 'invalidity_date')))
+def _extension_value(entry, extension):
+    """None when the entry has none or it cannot be read: that never hides the revocation."""
+    try:
+        return entry.extensions.get_extension_for_class(extension).value
+    except Exception:
+        return None
+
+
+def crl_entries(crl: x509.CertificateRevocationList) -> dict:
+    """``{serial: (revoked_at, reason or None, invalidity_at or None)}`` of what *crl* revokes for its
+    own issuer. ``removeFromCRL`` revokes nothing (RFC 5280 §5.3.1); in an indirect CRL, a
+    certificateIssuer holds for its entry and those after it (§5.3.3)."""
+    entries, own = {}, True
+    for entry in crl:
+        issuer = _extension_value(entry, x509.CertificateIssuer)
+        if issuer is not None:
+            own = crl.issuer in issuer.get_values_for_type(x509.DirectoryName)
+        reason = getattr(_extension_value(entry, x509.CRLReason), 'reason', None)
+        if own and reason is not x509.ReasonFlags.remove_from_crl:
+            invalidity = getattr(_extension_value(entry, x509.InvalidityDate), 'invalidity_date', None)
+            entries[entry.serial_number] = (
+                _naive_utc(entry.revocation_date_utc), reason, _naive_utc(invalidity))
+    return entries
 
 
 def _external_entries(ca_id: int, row_id: int) -> Optional[dict]:
-    """``{serial: _entry_facts}`` of the external CRL *row_id*, None when it cannot be read.
-    ``removeFromCRL`` revokes nothing (RFC 5280 §5.3.1)."""
+    """``crl_entries`` of the external CRL *row_id*, None when neither its DER nor its PEM reads."""
     with _ENTRY_CACHE_GUARD:
         cached = _ENTRY_CACHE.get(ca_id)
     if cached and cached[0] == row_id:
         return cached[1]
     full = db.session.get(CRLMetadata, row_id)
-    if not full or not full.crl_der:
-        return None
-    try:
-        crl = x509.load_der_x509_crl(full.crl_der, default_backend())
-        facts = ((entry.serial_number, _entry_facts(entry)) for entry in crl)
-        mapping = {serial: fact for serial, fact in facts
-                   if fact[1] is not x509.ReasonFlags.remove_from_crl}
-    except Exception as e:
-        logger.error(f"Failed to parse stored external CRL {row_id}: {e}")
+    mapping = None
+    for load, stored in ((x509.load_der_x509_crl, full and full.crl_der),
+                         (x509.load_pem_x509_crl, full and full.crl_pem)):
+        try:
+            mapping = crl_entries(load(stored.encode() if isinstance(stored, str) else stored))
+            break
+        except Exception as e:
+            logger.error(f"Failed to parse stored external CRL {row_id}: {e}")
+    if mapping is None:
         return None
     with _ENTRY_CACHE_GUARD:
         if len(_ENTRY_CACHE) >= _ENTRY_CACHE_MAX_CAS:
@@ -213,8 +229,8 @@ class ExternalCRLMixin:
             is_external=True,
         )
         db.session.add(crl_metadata)
-        from .uploaded_revocations import lift_uploaded_holds
-        lifted = lift_uploaded_holds(ca, crl)
+        from .uploaded_revocations import follow_uploaded_holds
+        lifted = follow_uploaded_holds(ca, crl)
 
         # Drop the CA's cached OCSP responses in the same transaction: a
         # pre-generated 'good' answer must not outlive a CRL that revokes the
@@ -227,6 +243,9 @@ class ExternalCRLMixin:
         except Exception:
             db.session.rollback()
             raise
+
+        from models.ca import clear_request_caches
+        clear_request_caches()
 
         # After the commit: written before it, an audit failure rolled back
         # the installed CRL and the purge of the cached responses with it,
