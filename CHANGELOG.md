@@ -25,7 +25,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Restore: a backup no longer makes a certificate, a CA, a cross-certificate or an SSH certificate revoked since valid again. The report counts and names the revocations the backup does not carry.
 - Restore: a CSR or a CA restored as it was before a renewal or a signature no longer comes back revoked by the revocation of the certificate received since, which stays on the CRL.
 - Restore: a hold made by an uploaded CRL ends when the CRL served no longer lists it, even when a backup brought it back. A hold decided in UCM is never lifted by a CRL.
-- Backup: the uploaded CRL each CA serves is in the backup, so a new server distributes it at once. A restore never brings back a CRL older than the last one published here, and says so.
+- Backup: the uploaded CRL each CA serves is in the backup, so a new server distributes it at once. A restore never brings back a CRL older than the last one published here.
 - CRL: when an uploaded CRL cannot be read, UCM says that this is why it signs none, and accepts a newer one, with a warning that the revocations the unreadable one alone listed are unknown. An entry it cannot read, or a serial number of more than 100 digits, no longer stops the others.
 - EST: a device that authenticates with a certificate obtains only names its own certificate carries, and no key usage it lacks. The new setting **Names a certificate may request** restores the previous behavior.
 - EST: the sign-in certificate of a disabled account, one disabled for sign-in, and a certificate its renewal replaced are refused.

@@ -1329,7 +1329,7 @@
     "crlInstalled": "CRL externa instalada",
     "crlInstalledCas": "CRL externa instalada. Autoridades revogadas: {{revoked}}, suspensas: {{held}}",
     "crlInstalledIncomplete_one": "CRL externa instalada. Ela não lista {{count}} revogação conhecida: os clientes ainda aceitam esse certificado.",
-    "crlInstalledUnreadable": "CRL externa instalada. Uma CRL anterior não pôde ser lida: o UCM não conhece as revogações que só ela listava.",
+    "crlInstalledUnreadable": "Uma CRL anterior não pôde ser lida: o UCM não conhece as revogações que só ela listava.",
     "crlInstalledIncomplete_other": "CRL externa instalada. Ela não lista {{count}} revogações conhecidas: os clientes ainda aceitam esses certificados.",
     "crlLacks_one": "Esta CRL não lista {{count}} revogação conhecida. Se você a instalar, os clientes voltarão a aceitar esse certificado. Nada foi instalado ainda.",
     "crlLacks_other": "Esta CRL não lista {{count}} revogações conhecidas. Se você a instalar, os clientes voltarão a aceitar esses certificados. Nada foi instalado ainda.",

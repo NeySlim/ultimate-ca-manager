@@ -328,7 +328,7 @@ def test_a_ca_deleted_since_does_not_come_back_with_a_crl_older_than_its_last(ta
     results = _restore(blob, mode=mode)
 
     assert _served('gone-root') is None and results['uploaded_crls'] == 0
-    assert any('gone-root' in told and 'CRL #7' in told and '#9' in told for told in results['warnings'])
+    assert any('gone-root' in told and 'CRL #7' in told and '#9 is the last' in told for told in results['warnings'])
 
 
 def test_the_last_crl_of_a_ca_deleted_since_comes_back_with_it(target):
@@ -391,3 +391,14 @@ def test_a_crl_that_is_not_what_the_archive_says_is_left_out(target, edit):
     assert _served('false-root') is None and results['uploaded_crls'] == 0
     assert CRLNumberCounter.query.one().last_number == 4
     assert any('uploaded_crls' in told for told in results['warnings'])
+
+
+def test_a_crl_numbered_by_date_comes_back(target):
+    """RFC 5280 §5.2.3 allows 20 octets: kept wherever the column does, 32 bits on PostgreSQL."""
+    _user('dated-admin')
+    issuer = _root('dated-root')
+    number = 20261229101500 if db.session.get_bind().dialect.name == 'sqlite' else 2026122901
+    _upload(issuer, number)
+    blob = _snapshot()
+    _new_server()
+    assert _restore(blob)['uploaded_crls'] == 1 and _served('dated-root').crl_number == number

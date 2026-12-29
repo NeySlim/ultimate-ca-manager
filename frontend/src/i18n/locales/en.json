@@ -1329,7 +1329,7 @@
     "crlInstalled": "External CRL installed",
     "crlInstalledCas": "External CRL installed. Authorities revoked: {{revoked}}, on hold: {{held}}",
     "crlInstalledIncomplete_one": "External CRL installed. It does not list {{count}} known revocation: clients still accept that certificate.",
-    "crlInstalledUnreadable": "External CRL installed. An earlier CRL could not be read: UCM does not know the revocations it alone listed.",
+    "crlInstalledUnreadable": "An earlier CRL could not be read: UCM does not know the revocations it alone listed.",
     "crlInstalledIncomplete_other": "External CRL installed. It does not list {{count}} known revocations: clients still accept those certificates.",
     "crlLacks_one": "This CRL does not list {{count}} known revocation. If you install it, clients will accept that certificate again. Nothing is installed yet.",
     "crlLacks_other": "This CRL does not list {{count}} known revocations. If you install it, clients will accept those certificates again. Nothing is installed yet.",

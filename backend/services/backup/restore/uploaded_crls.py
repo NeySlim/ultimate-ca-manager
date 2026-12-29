@@ -16,7 +16,8 @@ from .transaction import tick
 
 logger = logging.getLogger(__name__)
 
-MAX_NUMBER = 2 ** 31 - 1  # the column's
+# What the column holds; SQLite has 64 bits for the dates and times some CAs number their CRLs with
+MAX_NUMBER, MAX_NUMBER_SQLITE = 2 ** 31 - 1, 2 ** 63 - 1
 
 
 def published_numbers() -> Dict[str, int]:
@@ -39,7 +40,7 @@ def restore_uploaded_crls(rows, plan, published: Mapping[str, int]) -> int:
         number, crl, issuer = row.get('crl_number'), _archived(row), _certificate_of(ca)
         if crl is None or not _numbered(crl, number) or not _signed_by(crl, issuer):
             plan.warnings.append(f"uploaded_crls: CRL #{number} of CA {ca.descr} was not restored: it cannot be "
-                                 "read, or is not signed by this CA. Upload the current one")
+                                 "read, is not signed by this CA, or has a number UCM cannot keep. Upload the current one")
             continue
         this_update = _naive_utc(crl.last_update_utc)
         served = _served(ca)
@@ -47,8 +48,8 @@ def restore_uploaded_crls(rows, plan, published: Mapping[str, int]) -> int:
             continue
         last = published.get(crl_issuer_key(issuer)) or 0
         if number < last and (served is None or served.crl_number < number):
-            plan.warnings.append(f"uploaded_crls: CRL #{number} of CA {ca.descr} was not restored: #{last} was "
-                                 "published here since. Upload a newer one")
+            plan.warnings.append(f"uploaded_crls: CRL #{number} of CA {ca.descr} was not restored: #{last} is "
+                                 "the last number used here for this CA. Upload a newer one")
             continue
         db.session.add(CRLMetadata(
             ca_id=ca.id, crl_number=number, this_update=this_update, next_update=_naive_utc(crl.next_update_utc),
@@ -73,7 +74,10 @@ def _archived(row) -> Optional[x509.CertificateRevocationList]:
 def _numbered(crl, number) -> bool:
     """Whether *number* is the CRL's own (UCM numbers one that has none) and one UCM can keep."""
     from services.crl.external import _crl_number
-    return type(number) is int and 0 < number <= MAX_NUMBER and _crl_number(crl) in (None, number)
+    own = _crl_number(crl)
+    sqlite = db.session.get_bind().dialect.name == 'sqlite'
+    highest = MAX_NUMBER_SQLITE if own is not None and sqlite else MAX_NUMBER
+    return type(number) is int and 0 < number <= highest and own in (None, number)
 
 
 def _certificate_of(ca) -> Optional[x509.Certificate]:
