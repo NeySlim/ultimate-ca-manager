@@ -3,7 +3,8 @@ import { test, expect, createCA, issueCert, derHasSerial, pemBody } from './supp
 
 // A CA opens its detail from its name in the list (the mockup's module list and dock)
 const openCa = async (page, ca) => {
-  await page.goto('/crl-ocsp')
+  // The console may still be writing the address of the page left, which aborts this navigation
+  await expect(() => page.goto('/crl-ocsp')).toPass({ timeout: 15000 })
   await page.getByRole('searchbox').fill(ca.common_name)
   await page.getByRole('main').getByRole('button', { name: new RegExp(`^${ca.common_name}$`) }).first().click()
   return page.getByRole('complementary').filter({ hasText: ca.common_name })
