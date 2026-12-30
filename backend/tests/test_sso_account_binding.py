@@ -36,7 +36,7 @@ def providers(app):
 
     def make(**fields):
         with app.app_context():
-            base = dict(name=f'{PREFIX}-p-{uuid.uuid4().hex[:6]}', provider_type='oauth2',
+            base = dict(name=f'{PREFIX}-p{len(made)}-{tag}', provider_type='oauth2',
                         enabled=False, oauth2_client_id='c', oauth2_client_secret='s',
                         auto_create_users=True, default_role='viewer')
             base.update(fields)
