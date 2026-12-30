@@ -300,6 +300,12 @@ def _release_node():
     release_claimed_node()
 
 def when_ready(server):
+    # A timer still pending at the fork (the in-memory rate limiter starts one of 10 ms as it
+    # loads) would end in the worker too, with a KeyError in its log
+    import threading
+    for thread in threading.enumerate():
+        if isinstance(thread, threading.Timer):
+            thread.join(timeout=1)
     from scheduler_supervisor import supervisor
     # Run as soon as the master stops (beside the workers' drain), else by on_exit
     supervisor.start(server, on_stopped=_release_node)
