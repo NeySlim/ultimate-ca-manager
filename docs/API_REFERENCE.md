@@ -6121,6 +6121,10 @@ On `google-kms`, each version of a key pair that is enabled is a key of its own,
 `/cryptoKeyVersions/{n}`. The label is the name of the key, followed by `/{n}` from version 2 on. A symmetric key is one row, without a version. A row an earlier
 version of UCM stored without its version keeps its `id` and takes the identifier and the label of its version.
 
+A sync of a `google-kms` provider reads for up to one and a half times `call_timeout`. When the key ring is too large for that,
+the answer counts it in `listing_errors` and nothing is removed; the next sync goes on with the keys not read yet, the new ones
+first. Raise `call_timeout` to read the ring in one sync.
+
 ### List HSM Keys
 ```http
 GET /api/v2/hsm/keys

@@ -719,6 +719,66 @@ def test_a_sync_too_long_stops_by_itself(app, auth_client, client, kms, ring):  
     _works(app, auth_client, client, ca)
 
 
+@pytest.fixture
+def large_ring(kms, ring, monkeypatch):  # noqa: F811
+    """(its provider's id, its 12 key pairs): 6 with nothing to list, more than one sync has the time to read."""
+    monkeypatch.setattr('services.hsm.gcp_provider._READ', {}, raising=False)
+    names = [kms.key(f'k{n:02}') for n in range(12)]
+    for name in names[:6]:
+        kms.set(f'{name}/cryptoKeyVersions/1', State.DISABLED)
+    provider_id = ring(call_timeout=1)
+    kms.slow = {'ListCryptoKeyVersions': 0.35}
+    return provider_id, names
+
+
+def test_the_syncs_of_a_large_ring_read_it_all_in_turn(app, auth_client, kms, large_ring):  # noqa: F811
+    provider_id, names = large_ring
+
+    def syncs(count):
+        kms.calls.clear()
+        for _ in range(count):
+            done = _sync(auth_client, provider_id)
+            assert done['listing_errors'] and done['removed'] == 0
+        return set(kms.asked('ListCryptoKeyVersions'))
+    first = syncs(1)
+    assert first != set(names)
+    assert first | syncs(2) == set(names) and len(_rows(app, provider_id)) == 6
+    assert syncs(3) == set(names), 'each in turn, those already read included'
+
+
+def test_a_new_key_at_the_end_of_a_large_ring_is_found_at_once(app, auth_client, kms, large_ring):  # noqa: F811
+    provider_id, names = large_ring
+    kms.slow = {}
+    _sync(auth_client, provider_id)
+    from services.hsm import gcp_provider
+    gcp_provider._READ.clear()  # another process, which has only the rows to go by
+    kms.key('zz')
+    for name in names[:6]:  # they have no row either
+        del kms.keys[name]
+    kms.slow = {'ListCryptoKeyVersions': 0.6}
+    assert _sync(auth_client, provider_id)['listing_errors']
+    assert 'zz/cryptoKeyVersions/1' in _rows(app, provider_id)
+
+
+def test_a_large_ring_leaves_time_to_name_the_key_of_a_ca(app, auth_client, kms, large_ring):  # noqa: F811
+    provider_id, names = large_ring
+    kms.slow = {}
+    ca = _made(auth_client, _new_ca(auth_client, provider_id, label='zz'))
+    key_id = _row(app, ca)[0]
+    _without_version(app, key_id)
+    kms.slow = {'ListCryptoKeyVersions': 0.35}
+    assert _sync(auth_client, provider_id)['listing_errors']
+    assert _rows(app, provider_id)['zz/cryptoKeyVersions/1'] == key_id
+
+
+def test_a_ring_whose_names_alone_take_too_long(app, auth_client, client, kms, large_ring):  # noqa: F811
+    provider_id, _names = large_ring
+    ca = _made(auth_client, _new_ca(auth_client, provider_id, label='zz'))
+    kms.slow = {'ListCryptoKeys': 0.8}
+    assert _sync(auth_client, provider_id)['listing_errors'] == 1
+    _works(app, auth_client, client, ca)
+
+
 def test_a_request_without_an_answer_ends_a_sync_not_the_signatures(app, auth_client, client, kms, ring):  # noqa: F811
     provider_id = ring(call_timeout=1)
     ca = _made(auth_client, _new_ca(auth_client, provider_id, label='ca'))

@@ -39,6 +39,8 @@ UNTESTED_ALGORITHMS = frozenset({'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'})
 KMS_SIGN_DATA_MAX = 64 * 1024
 ML_DSA_VERSIONS = {}  # KMS algorithm -> label, versions that sign the data itself
 VERSION = '/cryptoKeyVersions/'
+# {key ring: {CryptoKey: when this process last read its versions}}: a large ring takes several syncs
+_READ = {}
 # Requests made for one answer: what comes back damaged is asked again (AsymmetricSignResponse, PublicKey)
 INTEGRITY_ATTEMPTS = 3
 # RSA_SIGN_PKCS1_3072_SHA256: what a version signs with, and nothing else
@@ -301,23 +303,43 @@ class GcpKmsProvider(BaseHsmProvider):
         if not self._client:
             raise HsmOperationError("Not connected")
         
-        keys = []
         self.list_errors = []  # an unread key is not an absent key (sync_keys)
         # A request begun before that end is over before the whole call is given up: past it the module would be
         # said not to answer, and nothing would be signed for a while
-        self._list_until = time.monotonic() + self.call_seconds * (LONG_CALL - 1.5)
+        self._list_until = time.monotonic() + self.call_seconds * (LONG_CALL - 2.5)  # then one more for version_among
+        crypto_keys, infos = [], {}
 
         with _asking("Failed to list keys", self._key_ring_path):
             for crypto_key in self._client.list_crypto_keys(parent=self._key_ring_path, **self._bounded()):
-                try:
-                    keys.extend(self._key_infos(crypto_key))
-                except Exception as e:
-                    logger.warning(f"Failed to read key: {e}")
-                    self.list_errors.append(f"{getattr(crypto_key, 'name', '?')}: {e}")
+                crypto_keys.append(crypto_key)
                 if self._list_ended():
-                    self.list_errors.append("the keys that follow were not read in time")
                     break
-        return keys
+        read = _READ.setdefault(self._key_ring_path, {})
+        for crypto_key in self._in_turn(crypto_keys, read):
+            name = crypto_key.name
+            if self._list_ended():
+                self.list_errors.append("the other keys were not read in time")
+                break
+            try:
+                infos[name] = self._key_infos(crypto_key)
+            except Exception as e:
+                logger.warning(f"Failed to read key: {e}")
+                self.list_errors.append(f"{name}: {e}")
+                if self._list_ended():
+                    break
+            read[name] = time.monotonic()
+        return [info for crypto_key in crypto_keys for info in infos.get(crypto_key.name, ())]
+
+    def _in_turn(self, crypto_keys, read):
+        """The keys nothing is asked for, those with a row that lacks its version, those new to UCM, then the others,
+        the one read the longest ago first."""
+        rows = self.known_identifiers
+        known = {identifier.partition(VERSION)[0] for identifier in rows}
+
+        def rank(name):
+            return 3 if name in read else 1 if name in rows else 3 if name in known else 2
+        return sorted(crypto_keys, key=lambda k: (
+            0 if k.purpose in SECRET_PURPOSES else rank(k.name), read.get(k.name, 0)))
 
     def _bounded(self) -> dict:
         """One request ends within the provider's time limit; the library would ask again for a minute."""
@@ -357,7 +379,7 @@ class GcpKmsProvider(BaseHsmProvider):
         if spki is None and len(versions) != 1:
             return None
         for info in versions:
-            if self._list_ended():
+            if time.monotonic() >= self._list_until + self.call_seconds:
                 return None
             with _asking("Failed to get public key", info.key_identifier):
                 info.public_key_pem = self._public_key(info.key_identifier, info.algorithm, **self._bounded())

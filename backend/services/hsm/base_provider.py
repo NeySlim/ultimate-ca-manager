@@ -81,6 +81,8 @@ class BaseHsmProvider(ABC):
     COUNTS_REFUSALS = True
     # True when generate_key returns before the key can be used: finish_key then says when it can
     MAKES_KEYS_LATER = False
+    # The identifiers UCM has a row for, given before list_keys to what cannot read every key in one call
+    known_identifiers = frozenset()
     # True when hash_for_key asks the provider, over an open connection
     HASH_NEEDS_CONNECTION = False
 

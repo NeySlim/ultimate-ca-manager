@@ -1046,8 +1046,9 @@ class HsmService:
         try:
             hsm = cls._get_provider_instance(provider)
             # Rows without a version; of one nothing uses, the listing says enough
-            several = [k for k in HsmKey.query.filter_by(provider_id=provider_id)
-                       if cls._names_several(provider, k.key_identifier)]
+            rows = HsmKey.query.filter_by(provider_id=provider_id).all()
+            hsm.known_identifiers = frozenset(k.key_identifier for k in rows)
+            several = [k for k in rows if cls._names_several(provider, k.key_identifier)]
             used = cls._referenced_hsm_key_ids() if several else ()
             unsettled = {k.key_identifier: key_binding.expected_spki(k) for k in several if k.id in used}
             hsm_keys, versions = provider_guard.run(
