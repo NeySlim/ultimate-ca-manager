@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.x509 import ocsp
 
 from config.settings import Config
-from models import CA, Certificate, SystemConfig, db
+from models import CA, Certificate, RevokedSerial, SystemConfig, db
 from models.hsm import HsmKey, HsmProvider
 from services.hsm import HsmService
 from services.hsm import pkcs11_provider
@@ -144,7 +144,8 @@ def ca(app, auth_client, provider):
         for model in (CRLMetadata, OCSPResponse):
             model.query.filter_by(ca_id=ca['id']).delete()
         row = db.session.get(CA, ca['id'])
-        Certificate.query.filter_by(caref=row.refid).delete()
+        for model in (RevokedSerial, Certificate):
+            model.query.filter_by(caref=row.refid).delete()
         db.session.delete(row)
         db.session.commit()
 

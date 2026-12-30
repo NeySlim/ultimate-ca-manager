@@ -185,8 +185,16 @@ def test_a_start_records_the_keys_revoked_before_it_serves(app, tmp_path, monkey
     from config.settings import TestingConfig
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
+    from tests import pg_app_harness
     from tests.fresh_app import fresh_app
-    if ':memory:' in TestingConfig.SQLALCHEMY_DATABASE_URI:  # one database for the two starts
+    if pg_app_harness.ENABLED:  # one database for the two starts
+        from utils.db_url import sqlalchemy_url
+        schema = f'{pg_app_harness.SCHEMA}_{len(pg_app_harness._schemas)}'
+        pg_app_harness._new_schema(pg_app_harness._marker[0].cursor(), schema)
+        monkeypatch.setattr(pg_app_harness, '_creating_session_app', [True])
+        monkeypatch.setenv('DATABASE_URL', pg_app_harness.app_url(schema))
+        monkeypatch.setattr(TestingConfig, 'SQLALCHEMY_DATABASE_URI', sqlalchemy_url(pg_app_harness.app_url(schema)))
+    elif ':memory:' in TestingConfig.SQLALCHEMY_DATABASE_URI:
         monkeypatch.setattr(TestingConfig, 'SQLALCHEMY_DATABASE_URI', f'sqlite:///{tmp_path}/starts.db')
     key, refid, revoked_at = ec.generate_private_key(ec.SECP256R1()), str(uuid.uuid4()), datetime(2026, 1, 2)
     name = x509.Name([])

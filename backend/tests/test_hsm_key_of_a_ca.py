@@ -1,10 +1,13 @@
 """The key of the HSM that backs a CA signs through that CA only, whichever row of hsm_keys names it."""
 import base64
+import threading
 import uuid
 from contextlib import contextmanager
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from models import CA, AuditLog, db
 from models.hsm import HsmKey
@@ -16,6 +19,12 @@ from tests.test_issue_366_hsm_ecdsa_der import _hsm_ec_key
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
 
+def _end_requests():
+    """The context the fixture keeps open lends its session to the requests of the test client, which do not
+    close it: a lock they took stays until here. In service each request closes its own (see the last test)."""
+    db.session.rollback()
+
+
 @contextmanager
 def _key(app, algorithm):
     """A key of the HSM: (id, public key, digest); the CAs a test puts on it go before it."""
@@ -23,6 +32,7 @@ def _key(app, algorithm):
         try:
             yield key
         finally:
+            _end_requests()
             CA.query.filter_by(hsm_key_id=key[0]).delete()
             db.session.commit()
 
@@ -56,6 +66,7 @@ def _twin(app, key_id, public_key_pem=None):
     try:
         yield twin_id
     finally:
+        _end_requests()
         with app.app_context():
             CA.query.filter_by(hsm_key_id=twin_id).delete()
             HsmKey.query.filter_by(id=twin_id).delete()
@@ -148,3 +159,32 @@ def test_no_second_ca_is_created_on_the_same_token_key(app, auth_client, hsm, ki
         assert r.status_code == 400 and 'already bound to another CA' in r.get_json()['message'], r.get_json()
         with app.app_context():
             assert CA.query.filter(CA.subject.contains(name)).count() == 0
+
+
+def test_a_refused_creation_leaves_the_key_unlocked(app, auth_client, hsm):
+    """In service no context surrounds a request: its session, and its lock on the key, end with it."""
+    if db.engine.dialect.name != 'postgresql':
+        pytest.skip('row locks are PostgreSQL behaviour')
+    key_id = hsm[0]
+    _bind(app, key_id)
+
+    def create():
+        r = auth_client.post('/api/v2/cas', json={
+            'type': 'root', 'commonName': f'Second {uuid.uuid4().hex[:6]}', 'hsm_key_id': key_id, 'validityYears': 2})
+        assert r.status_code == 400 and 'already bound' in r.get_json()['message'], r.get_json()
+        return True
+
+    def locked():
+        with db.engine.connect() as other:
+            try:
+                other.execute(select(HsmKey.id).where(HsmKey.id == key_id).with_for_update(nowait=True))
+                return False
+            except OperationalError:
+                return True
+    assert create() and locked()  # the context of the fixture surrounds this one
+    _end_requests()
+    answers = []
+    sender = threading.Thread(target=lambda: answers.append(create()))  # a thread inherits no context
+    sender.start()
+    sender.join(60)
+    assert answers == [True] and not locked()
