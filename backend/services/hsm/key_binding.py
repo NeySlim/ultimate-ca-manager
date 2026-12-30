@@ -208,9 +208,10 @@ def _refuse_untold(authorities):
 
 def token_key_holders(key, reread=False):
     """Names of the authorities whose key *key* names, through its row or another. A public key UCM lacks,
-    or any with *reread*, is asked of the module (its HsmError goes up) and kept on the row, not flushed:
-    no write waits for what the module is asked next. HsmKeyBound when nothing tells, or with *reread*
-    when the module does not: what UCM read before may be another key's by now."""
+    or any with *reread*, is asked of the module (its HsmError goes up). HsmKeyBound when nothing tells, or
+    with *reread* when the module does not: what UCM read before may be another key's by now. What was
+    read is kept on the row, not flushed; with *reread* only for a refusal: nothing is written, even by a
+    query, before the module has deleted."""
     authorities = _authorities()
     held = [a.name for a in authorities if a.key_id == key.id]
     # A symmetric key is nobody's, but a module signs and erases by identifier, whatever the row says it is
@@ -223,9 +224,9 @@ def token_key_holders(key, reread=False):
         from services.hsm.hsm_service import HsmService
         pem = HsmService.read_public_key(key)
         told = spki_of_pem(pem)
-        if known is None and told is not None:
-            key.public_key_pem = pem
     held = [a.name for a in authorities if a.spkis & {known, told}]
+    if known is None and told is not None and (held or not reread):
+        key.public_key_pem = pem
     if not held:
         if told is None:
             raise HsmKeyBound(f"UCM cannot tell HSM key '{key.label}' from the key of a CA: the module gives no public "

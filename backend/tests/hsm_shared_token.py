@@ -1,10 +1,15 @@
 """One token several HSM providers open: software keys by identifier, and what the module was asked."""
 import base64
+import re
 import uuid
+from contextlib import contextmanager
 
 import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding as pad, rsa
+
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 
 from models import CA, HsmKey, HsmProvider, db
 from models.ssh import SSHCertificateAuthority
@@ -21,6 +26,34 @@ def pem_of(key, form=SPKI):
     return text.replace('RSA PUBLIC KEY', 'PUBLIC KEY')
 
 
+_WRITES = re.compile(r'\s*(INSERT|UPDATE|DELETE|REPLACE)\b|.*\bFOR UPDATE\b', re.I | re.S)
+
+
+@contextmanager
+def _writes_noted():
+    """Each connection knows whether its transaction has written, or locked a row."""
+    def wrote(conn, _cursor, statement, *_args):
+        if _WRITES.match(statement):
+            conn.info['wrote'] = statement[:80]
+
+    def over(conn):
+        conn.info.pop('wrote', None)
+    listened = (('before_cursor_execute', wrote), ('commit', over), ('rollback', over))
+    for name, listener in listened:
+        event.listen(Engine, name, listener)
+    try:
+        yield
+    finally:
+        for name, listener in listened:
+            event.remove(Engine, name, listener)
+
+
+def _write_held():
+    """What the transaction of the module's caller has written and not committed, or None."""
+    session = db.session()
+    return session.connection().info.get('wrote') if session.in_transaction() else None
+
+
 class Token(BaseHsmProvider):
     NATIVE_CALLS = False
     PARALLEL_CALLS = 16
@@ -29,7 +62,7 @@ class Token(BaseHsmProvider):
 
     @classmethod
     def reset(cls):
-        cls.keys, cls.symmetric, cls.hidden, cls.calls = {}, set(), set(), []
+        cls.keys, cls.symmetric, cls.hidden, cls.calls, cls.held = {}, set(), set(), [], []
         cls.down = cls.before = cls.unreadable = None
         cls.secrets_first = cls.pss_only = False
 
@@ -39,6 +72,8 @@ class Token(BaseHsmProvider):
 
     def _ask(self, what, identifier):
         self.calls.append((what, identifier))
+        if what == 'delete':
+            self.held.append(_write_held())
         if type(self).before:
             type(self).before(what, identifier)
         if what != 'delete' and identifier not in self.keys:
@@ -166,10 +201,13 @@ def rows(app, monkeypatch):
     Token.reset()
     module_lane.forget()
     made = Rows(app)
-    yield made
+    with _writes_noted():
+        yield made
+    held = Token.held
     Token.reset()
     made.clear()
     module_lane.forget()
+    assert not any(held), 'the module was asked to delete while a write was held'
 
 
 # -- the authorities that take a key

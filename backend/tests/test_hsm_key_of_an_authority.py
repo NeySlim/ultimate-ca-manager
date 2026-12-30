@@ -164,6 +164,17 @@ def test_a_free_key_signs_and_is_erased(app, auth_client, rows, held):  # noqa: 
         assert _last_audit(app, 'hsm_key_deleted', free)[0] is True
 
 
+@pytest.mark.parametrize('stored', ['missing', 'pkcs1', 'its own'])
+def test_a_key_that_never_signed_is_erased_with_nothing_held(app, auth_client, rows, held, stored):  # noqa: F811
+    """What the module says of it on the way is not written while the module deletes (see ``rows``)."""
+    held()
+    identifier = rows.key('RSA-2048')
+    free, _ = rows.row(identifier, pem={
+        'missing': None, 'its own': True, 'pkcs1': pem_of(Token.keys[identifier], serialization.PublicFormat.PKCS1)}[stored])
+    assert auth_client.delete(f'/api/v2/hsm/keys/{free}').status_code == 204
+    assert Token.held == [None] and identifier not in Token.keys
+
+
 def test_without_an_authority_on_an_hsm_the_module_is_asked_nothing_more(app, auth_client, rows):  # noqa: F811
     with app.app_context():
         assert not key_binding.bound_key_ids(), 'left by another test'
