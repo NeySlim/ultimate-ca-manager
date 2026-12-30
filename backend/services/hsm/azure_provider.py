@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from services.hsm.base_provider import (
     REMOTE_CALLS, BaseHsmProvider, HsmKeyInfo,
     HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmConfigError,
-    HsmNoPublicKey, HsmSecretKey
+    HsmKeyDisabled, HsmNoPublicKey, HsmSecretKey
 )
 
 from utils.key_algorithms import label_for_curve_name
@@ -81,6 +81,13 @@ def _token_refused(error) -> bool:
     """Whether the vault itself answered 401 to the token. A 403 is a missing right, or its firewall."""
     return (getattr(error, 'status_code', None) == 401
             and getattr(getattr(error, 'error', None), 'code', None) == 'Unauthorized')
+
+
+def _key_disabled(error) -> bool:
+    """Whether the vault refused because the key is disabled: a 403 too, told by its inner code."""
+    inner = getattr(getattr(error, 'error', None), 'innererror', None)
+    return (getattr(error, 'status_code', None) == 403
+            and isinstance(inner, dict) and inner.get('code') == 'KeyDisabled')
 
 
 def _is_secret(key) -> bool:
@@ -465,6 +472,8 @@ class AzureKeyVaultProvider(BaseHsmProvider):
         except ResourceNotFoundError:
             raise HsmKeyNotFoundError(f"Key not found: {key_identifier}")
         except AzureError as e:
+            if _key_disabled(e):
+                raise HsmKeyDisabled(f"Key {key_name} is disabled") from e
             raise HsmOperationError(f"Failed to get public key: {str(e)}")
     
     _EC_CURVE_HASH = {'EC-P256': 'sha256', 'EC-P384': 'sha384', 'EC-P521': 'sha512'}

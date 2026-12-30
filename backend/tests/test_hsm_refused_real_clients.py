@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 
-from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused
+from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused, HsmError
 
 SECRET = 's3cret-value'
 
@@ -171,6 +171,19 @@ def test_azure_cut_off(azure, known):
     with pytest.raises(HsmConnectionError) as raised:
         azure.new().connect()
     assert not isinstance(raised.value, HsmCredentialsRefused)
+
+
+@pytest.mark.parametrize('message, inner, cause', [
+    ('Operation get is not allowed on a disabled key.', 'KeyDisabled', 'key_disabled'),
+    ('The user does not have keys get permission.', 'AccessDenied', 'operation_failed'),
+    ('Caller is not authorized.', 'ForbiddenByRbac', 'operation_failed')])
+def test_azure_a_disabled_key_is_said_to_be(azure, message, inner, cause):
+    hsm = azure.new()
+    hsm.connect()
+    azure.vault = 403, {'error': {'code': 'Forbidden', 'message': message, 'innererror': {'code': inner}}}
+    with pytest.raises(HsmError) as raised:
+        hsm.get_public_key(f'{hsm.vault_url}/keys/k/1')
+    assert raised.value.cause == cause
 
 
 # ---------------------------------------------------------------- Google Cloud KMS

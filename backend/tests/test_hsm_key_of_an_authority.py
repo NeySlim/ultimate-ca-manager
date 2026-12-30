@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import serialization
 from models import CA, AuditLog, HsmKey, db
 from models.ssh import SSHCertificateAuthority
 from services.hsm import HsmService, key_binding, provider_guard
-from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused, HsmError, HsmOperationError
+from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyDisabled, HsmOperationError
 from services.hsm.key_binding import HsmKeyBound
 from tests.test_last_admin_concurrency import bound  # noqa: F401 - fixture
 from tests.hsm_shared_token import (  # noqa: F401 - fixture
@@ -425,6 +425,32 @@ def test_a_missing_right_is_not_the_answer_that_there_is_no_public_key(app, auth
         r = _sign(auth_client, second)
         assert r.status_code == 500 and 'cannot tell' not in r.get_json()['message'], r.data
     assert Token.asked('delete') == Token.asked('sign') == [] and rows.get(second, 'id')
+
+
+def test_a_disabled_key_says_what_to_do(app, auth_client, rows, held):  # noqa: F811
+    held()
+    free, _ = rows.row()
+    Token.unreadable = HsmKeyDisabled('403 KeyDisabled')
+    r = auth_client.delete(f'/api/v2/hsm/keys/{free}')
+    said = r.get_json()
+    assert r.status_code == 409 and said['details']['cause'] == 'key_disabled', r.data
+    assert 'enable it' in said['message'] and "service's own tools" in said['message']
+    assert Token.asked('delete') == [] and rows.get(free, 'id')
+
+
+@pytest.mark.parametrize('path, body', [
+    ('/api/v2/cas', {'type': 'root', 'commonName': 'no public half', 'validityYears': 1}),
+    ('/api/v2/ssh/cas', {'descr': 'no public half', 'ca_type': 'user'})], ids=['x509', 'ssh'])
+def test_an_authority_on_a_key_without_a_public_half(app, auth_client, rows, path, body):  # noqa: F811
+    key_id, identifier = rows.row(pem=None)
+    for refusal, cause, said_to_do in ((None, 'public_key_missing', 'restore it in the module'),
+                                       (HsmKeyDisabled('403'), 'key_disabled', 'enable it')):
+        Token.hidden.add(identifier)
+        Token.unreadable = refusal
+        r = auth_client.post(path, json={**body, 'hsm_key_id': key_id})
+        said = r.get_json()
+        assert r.status_code == 409 and said['details']['cause'] == cause, r.data
+        assert said_to_do in said['message']
 
 
 # ---------------------------------------------------------------- keys to choose from

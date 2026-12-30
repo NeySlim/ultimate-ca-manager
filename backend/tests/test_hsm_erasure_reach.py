@@ -11,7 +11,7 @@ from models import HsmProvider, db
 from services.hsm import HsmService, module_lane
 from services.hsm.azure_provider import AzureKeyVaultProvider
 from services.hsm.base_provider import (
-    HsmKeyNotFoundError, HsmNoPublicKey, HsmOperationError, HsmSecretKey)
+    HsmKeyDisabled, HsmKeyNotFoundError, HsmNoPublicKey, HsmOperationError, HsmSecretKey)
 from services.hsm.gcp_provider import GcpKmsProvider
 from services.hsm.openbao_provider import OpenBaoProvider
 from services.hsm.pkcs11_provider import AwsCloudHsmProvider, Pkcs11Provider

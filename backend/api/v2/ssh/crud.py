@@ -7,9 +7,9 @@ from flask import request, g
 from auth.unified import hsm_binding_refusal, require_auth
 from fips_mode import FipsRestricted
 from services.hsm.base_provider import (HsmConfigError, HsmConnectionError, HsmError,
-                                        HsmKeyNotFoundError, HsmWrongKey)
+                                        HsmKeyDisabled, HsmKeyNotFoundError, HsmNoPublicKey, HsmWrongKey)
 from services.hsm.key_binding import HsmKeyBound
-from services.hsm.provider_guard import told
+from services.hsm.provider_guard import PROBLEM, sentence, told
 from utils.ha import HaRestricted
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.pagination import parse_request_pagination
@@ -49,6 +49,8 @@ _HSM_ERRORS = (
 
 
 def _hsm_error_response(e):
+    if isinstance(e, (HsmNoPublicKey, HsmKeyDisabled)):  # as an X.509 CA on such a key is answered
+        return error_response(sentence(e), 409, {'cause': e.cause}, PROBLEM)
     for kind, status, message in _HSM_ERRORS:
         if isinstance(e, kind):
             return error_response(told(e, message) if kind is HsmConnectionError else message, status)

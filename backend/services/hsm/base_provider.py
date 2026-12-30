@@ -358,6 +358,11 @@ class HsmSecretKey(HsmNoPublicKey):
     cause = 'symmetric_key'
 
 
+class HsmKeyDisabled(HsmOperationError):
+    """The service keeps the key, disabled: it does not even give its public half"""
+    cause = 'key_disabled'
+
+
 class HsmWrongKey(HsmOperationError):
     """What the module signed does not verify with the public key it signs for"""
     cause = 'wrong_key'
