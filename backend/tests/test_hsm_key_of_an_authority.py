@@ -473,6 +473,23 @@ def test_whoever_waits_too_long_is_told_to_try_again(app, bound, rows, monkeypat
     assert rows.get(other, 'id')
 
 
+def test_a_lock_that_cannot_be_had_is_not_a_matter_of_time(app, auth_client, rows, monkeypatch):  # noqa: F811
+    """A data directory without file locks: no erasure, on any try; the creations go on."""
+    import errno
+    from utils import process_lock
+    free, identifier = rows.row()
+
+    def flock(fd, operation):
+        raise OSError(errno.ENOLCK, 'No locks available')
+    monkeypatch.setattr(process_lock.fcntl, 'flock', flock)
+    r = auth_client.delete(f'/api/v2/hsm/keys/{free}')
+    said = r.get_json()['message']
+    assert r.status_code == 409 and 'file locks' in said and 'ry again' not in said, r.data
+    assert identifier in Token.keys and Token.asked('delete') == []
+    with app.app_context():
+        assert root(free).id
+
+
 def test_two_authorities_are_made_side_by_side(app, bound, rows):  # noqa: F811
     """Nobody but an erasure makes a creation wait."""
     one, other = rows.row()[0], rows.row()[0]
@@ -498,6 +515,45 @@ def test_a_creation_that_has_written_gives_way_to_an_erasure(app, bound, rows): 
     outcome = meeting.run(('erase', lambda: HsmService.delete_key(erased)), ('approve', approved), 15)
     assert outcome['erase'] is True and isinstance(outcome['approve'], HsmKeyBound), outcome
     assert meeting.overtook and rows.get(erased, 'id') is None and _on(app, other) == []
+
+
+@pytest.mark.parametrize('row', ['same', 'other'])
+@pytest.mark.parametrize('stored', ['missing', 'pkcs1'])
+@pytest.mark.parametrize('make', sorted(MAKERS))
+def test_an_erasure_ends_while_a_creation_that_read_the_key_waits(app, bound, rows, make, stored, row, monkeypatch):  # noqa: F811
+    """What the creation read or repaired is not left unwritten in a transaction the erasure then waits for."""
+    monkeypatch.setattr(key_binding, 'TURN_TIMEOUT', 9)
+    from tests import hsm_shared_token
+    erased, identifier = rows.row(rows.key('RSA-2048'))
+    taken = erased if row == 'same' else rows.row(rows.key('RSA-2048'))[0]
+    monkeypatch.setitem(hsm_shared_token._ORIGINALS, identifier, Token.keys[identifier])
+    read = {'missing': None, 'pkcs1': pem_of(Token.keys[rows.get(taken, 'key_identifier')],
+                                             serialization.PublicFormat.PKCS1)}[stored]
+
+    def take():
+        rows.set(taken, public_key_pem=read)  # once the erasure has read its own row
+        return MAKERS[make](taken).id
+    outcome = _Meeting(app, ('erase', 'delete')).run(('erase', lambda: HsmService.delete_key(erased)), ('take', take), 2)
+    assert outcome['erase'] is True and rows.get(erased, 'id') is None, outcome
+    if row == 'other':
+        assert isinstance(outcome['take'], int), outcome
+    else:
+        assert isinstance(outcome['take'], (ValueError, HsmError)), outcome
+        assert not isinstance(outcome['take'], key_binding.HsmKeysBusy), outcome
+
+
+def test_a_creation_read_for_its_approver_takes_no_key(app, rows, monkeypatch):  # noqa: F811
+    """It stops where it would sign: nothing committed, nothing waited for."""
+    from services.ca_service import CAService
+    from utils import signature_watch
+    key_id, _ = rows.row(pem=None)
+    monkeypatch.setattr(key_binding, 'no_erasure', lambda *a: pytest.fail('it takes a key'))
+    with app.app_context():
+        parent = CAService.create_internal_ca(descr='reader', dn={'CN': 'reader'}, key_type='prime256v1')
+        with pytest.raises(signature_watch.Rehearsed), signature_watch.rehearsal():
+            CAService.create_internal_ca(descr='read', dn={'CN': 'read'}, hsm_key_id=key_id, caref=parent.refid)
+        db.session.rollback()
+    assert _on(app, key_id) == []
 
 
 def test_an_erasure_waits_with_nothing_held(app, rows, monkeypatch):  # noqa: F811
@@ -601,6 +657,20 @@ def test_creations_leave_the_logins_their_connections(app, cluster, rows):  # no
                 engine.pool._timeout = 1
             with provider_guard._login_turn(provider, 5) as connection:
                 assert connection is not None
+
+
+def test_more_creations_than_connections_are_told_to_try_again(app, cluster, rows, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(key_binding, 'TURN_TIMEOUT', 1.5)
+    other, _ = rows.row()
+    with app.app_context():
+        from contextlib import ExitStack
+        with ExitStack() as creations:
+            for _ in range(5):  # all that the pool gives
+                creations.enter_context(key_binding._cluster_turn(True, 'taking an HSM key', 1))
+            with pytest.raises(key_binding.HsmKeysBusy, match='Try again shortly'):
+                root(other)
+        db.session.rollback()
+        assert root(other).id
 
 
 @pytest.mark.parametrize('first', ['erase', 'take'])

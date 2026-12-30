@@ -230,9 +230,10 @@ def _write_pending(session, transaction):
 _cluster_engines = {}
 
 
-def _cluster_connection(turn='login'):
+def _cluster_connection(turn='login', wait=30):
     """A connection outside the application pool, whose every connection a waiting caller may hold; the
-    callers inside one kind of *turn* do not keep another from being taken."""
+    callers inside one kind of *turn* do not keep another from being taken. *wait*: the seconds it may take,
+    one value per *turn*."""
     from sqlalchemy import create_engine
     from services.scheduler_leader import application_url
     from utils.db_url import postgres_engine_options
@@ -240,7 +241,7 @@ def _cluster_connection(turn='login'):
     key = os.getpid(), url, turn
     if key not in _cluster_engines:
         _cluster_engines[key] = create_engine(
-            url, pool_size=1, max_overflow=4, hide_parameters=True,
+            url, pool_size=1, max_overflow=4, pool_timeout=wait, hide_parameters=True,
             **postgres_engine_options(url.render_as_string(hide_password=False)))
     return _cluster_engines[key].connect()
 

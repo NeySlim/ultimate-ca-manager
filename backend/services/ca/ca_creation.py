@@ -141,7 +141,8 @@ def _keeping(hsm_key, writing=False):
     """No erasure of an HSM key while a CA is made on one: inside ``_discarding_new_hsm_key``, whose own
     erasure comes after."""
     from services.hsm import key_binding
-    return nullcontext() if hsm_key is None else key_binding.no_erasure(writing)
+    # A reading for an approver takes no key, and commits nothing
+    return nullcontext() if hsm_key is None or signature_watch.rehearsing() else key_binding.no_erasure(writing)
 
 
 def _refuse_on_violations(violations):

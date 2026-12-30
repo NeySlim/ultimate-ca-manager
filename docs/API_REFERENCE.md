@@ -6166,7 +6166,8 @@ same module, the answer is `409` as well: delete the key with the tools of the m
 Once a CA uses an HSM key, the public key is read in the module first. `409` when the module gives none, since UCM cannot tell
 the key from the key of a CA, even if UCM read one before. When the module does not answer or refuses to give it, nothing is
 deleted. When the module no longer holds the key, the row alone is deleted. `409` too when a CA is still being created
-on an HSM key after 60 seconds: try again. A refusal for a CA is audited (`hsm_key_deleted`, failed).
+on an HSM key after 60 seconds: try again. `409` at every try when the data directory does not support file locks: the message
+says so. A refusal for a CA is audited (`hsm_key_deleted`, failed).
 
 ### Get Public Key
 ```http

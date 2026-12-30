@@ -22,6 +22,7 @@ from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from sqlalchemy import text, update
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from config.settings import Config
 from models import CA, db
@@ -45,7 +46,11 @@ class HsmKeyBound(ValueError):
 
 
 class HsmKeysBusy(HsmKeyBound, LockBusyError):
-    """An erasure and a binding met: the later one waited long enough."""
+    """An erasure and a binding met: the later one waited long enough. Or the lock cannot be had at all."""
+
+    def __str__(self):
+        said = super().__str__()
+        return said if self.unavailable else f'{said} Try again shortly.'
 
 
 class _Authority(NamedTuple):
@@ -82,10 +87,6 @@ def lock_public_key(public_key):
                            {'k': int.from_bytes(digest[:8], 'big', signed=True)})
 
 
-def _busy(message):
-    return HsmKeysBusy(f'{message} Try again shortly.')
-
-
 @contextmanager
 def _turn(shared, purpose, most=None):
     """The erasure lock, shared by the bindings: a file for the processes of a node, and a connection of
@@ -93,7 +94,7 @@ def _turn(shared, purpose, most=None):
     seconds = min(most or TURN_TIMEOUT, TURN_TIMEOUT)
     path = Path(Config.DATA_DIR) / '.ucm_hsm_erasure.lock'
     with process_lock(path, timeout=seconds, shared=shared, fail_open=shared, purpose=purpose,
-                      subject='operation on HSM keys', busy_error=_busy):
+                      subject='operation on HSM keys', busy_error=HsmKeysBusy):
         if ha_enabled() and db.engine.dialect.name == 'postgresql':
             with _cluster_turn(shared, purpose, seconds):
                 yield
@@ -106,21 +107,36 @@ def _cluster_turn(shared, purpose, seconds):
     from services.hsm.provider_guard import _cluster_connection
     ask = text(f"SELECT pg_try_advisory_xact_lock{'_shared' if shared else ''}(:a, 0)")
     deadline = time.monotonic() + seconds
-    with _cluster_connection('erasure') as connection:
+
+    def late(where):
+        return HsmKeysBusy(f'Another operation on HSM keys is still in progress on {where}; {purpose} was not started.')
+    connection = None
+    while connection is None:
+        try:
+            connection = _cluster_connection('erasure', wait=1)
+        except PoolTimeout:  # as many callers as the pool has connections hold their turn
+            if time.monotonic() >= deadline:
+                raise late('this node') from None
+    with connection:
         while not connection.execute(ask, {'a': _ERASURE_LOCK}).scalar():
             connection.rollback()
             if time.monotonic() >= deadline:
-                raise _busy(f'Another operation on HSM keys is still in progress on another node; '
-                            f'{purpose} was not started.')
+                raise late('another node')
             time.sleep(0.05)
         yield
 
 
+@contextmanager
 def no_erasure(writing=False):
     """No HSM key is erased inside the block, by this node or another. Around the module's proof that it
     holds the key of a new authority, up to that authority's commit; other bindings are not kept waiting.
-    *writing*: the caller may hold the write lock of SQLite, which the erasure needs to end within 5 s."""
-    return _turn(True, 'taking an HSM key', 2 if writing else None)
+    What the caller has read or cached is committed first: an erasure ends by a write, which nothing may
+    hold back while its end is waited for. *writing*: the transaction is not the caller's to commit, and
+    may hold the write lock of SQLite: the wait is then shorter than the 5 s an erasure has to write."""
+    if not writing:
+        db.session.commit()
+    with _turn(True, 'taking an HSM key', 2 if writing else None):
+        yield
 
 
 def erasing():

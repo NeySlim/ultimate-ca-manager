@@ -191,9 +191,9 @@ Two HSM providers can open the same token, and UCM then lists the same key twice
 - `DELETE /api/v2/hsm/keys/{id}` also answers `409` when the module would delete the key of a CA with the one you name. Azure Key Vault, Google Cloud KMS and OpenBao delete every version of a name at once, so after a rotation the new version stays as long as a CA uses the old one. PKCS#11 deletes every object of an identifier. When UCM cannot tell whether two providers open the same module, it refuses: delete the key with the tools of the module, then sync the keys.
 - `DELETE /api/v2/hsm/keys/{id}` and `POST /api/v2/hsm/keys/{id}/sign` answer `409` when a CA uses an HSM and UCM cannot tell the key from the key of that CA, because the module gives no public key for it. Restore the public key in the module, then sync the keys of the provider.
 - Both read the public key in the module when they need it. When the module does not answer or refuses to give it, nothing is signed nor deleted. A key that is no longer in the module only leaves UCM.
-- A deletion waits up to 60 seconds for the CAs being created on HSM keys, and they wait for it; past that, `409`: try again. The deletion of an HSM key is refused when the data directory does not support file locks.
+- A deletion waits up to 60 seconds for the CAs being created on HSM keys, and they wait for it; past that, `409`: try again.
 
-Without a CA on an HSM, nothing changes.
+One change applies without a CA on an HSM: deleting an HSM key needs file locks in the data directory. Where it has none, as on some network file systems, every deletion answers `409` and trying again does not help: move the data directory, or delete the key with the tools of the module, then sync the keys.
 
 ### Upgrading to v3.14
 
