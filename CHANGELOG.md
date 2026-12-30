@@ -22,7 +22,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - HSM: creating an intermediate CA on an HSM key, existing or new, asks the module for a signature first, so a key that is no longer in the module is refused at once.
 - HSM: a key whose public half is missing in the module is reported as such (`409`, cause `public_key_missing`), and no longer as a missing key or a server error.
-- Tools: the SSL Checker checks 4 hosts of a list at the same time instead of one, so hosts that do not answer hold up the others far less. The results stay in the order of the list, and a server busy with name resolutions is retried for up to a minute instead of showing the host as failed (#531, reported by @Justman100, by @Hemsby).
+- Tools: the SSL Checker checks 4 hosts of a list at the same time instead of one, so hosts that do not answer hold up the others far less. The results stay in the order of the list, and a server busy with name resolutions is tried again, until it has answered no host for a minute, instead of showing the host as failed (#531, reported by @Justman100, by @Hemsby).
 
 ### Fixed
 

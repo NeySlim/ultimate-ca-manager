@@ -54,7 +54,7 @@ Inspecter le certificat SSL/TLS d’un serveur distant. Le vérificateur ouvre u
 
 1. Entrez un **hôte** par ligne (par ex. \`google.com\`) : un hôte, \`hôte:port\`, \`[IPv6]:port\` ou une URL https, autant qu’il en faut ; sous le champ, leur nombre et la durée maximale de la vérification si aucun ne répond (15 secondes par hôte, 4 hôtes à la fois)
 2. Changez optionnellement le **port** (par défaut : 443), pris pour une ligne qui n’en donne pas
-3. Cliquez sur **Vérifier SSL** ; une liste qui atteint la limite de requêtes d’UCM attend le délai donné par le serveur, toutes ses vérifications ensemble, puis réessaie l’hôte ; un hôte que le serveur, trop occupé, n’a pas vérifié est réessayé pendant une minute au plus. Ces attentes s’ajoutent à la durée affichée, et **Arrêter** y met fin
+3. Cliquez sur **Vérifier SSL** ; une liste qui atteint la limite de requêtes d’UCM attend le délai donné par le serveur, toutes ses vérifications ensemble, puis réessaie l’hôte ; un hôte d’une liste que le serveur, trop occupé, n’a pas vérifié est réessayé, jusqu’à ce que le serveur n’ait répondu à aucun hôte pendant une minute. Ces attentes s’ajoutent à la durée affichée, et **Arrêter** y met fin
 
 **Protocole** dit ce qui est échangé avant TLS, pour chaque hôte de la liste : **Automatique** ouvre STARTTLS sur les ports 25 et 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) et 21 (FTP) et TLS direct sur tout autre port ; **TLS direct**, SMTP, IMAP, POP3, LDAP ou FTP en impose un. STARTTLS n’envoie aucun identifiant et compte dans les 15 secondes par hôte ; un serveur qui ne le propose pas, ou le refuse, est signalé avec son protocole. Le résultat indique le protocole utilisé.
 

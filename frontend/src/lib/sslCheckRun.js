@@ -38,7 +38,10 @@ export async function runChecks(items, check, { stopped, onStart, onEnd }) {
       } catch (error) {
         const now = Date.now()
         if (error?.status === 429) {
-          resumeAt = Math.max(resumeAt, now + waitMs(error, RATE_LIMIT_SECONDS))
+          const free = Math.max(resumeAt, now)
+          resumeAt = Math.max(free, now + waitMs(error, RATE_LIMIT_SECONDS))
+          // A wait the request limit imposes is no time the server was busy
+          if (busySince !== null) busySince += resumeAt - free
           continue
         }
         if (error?.status !== 503) {

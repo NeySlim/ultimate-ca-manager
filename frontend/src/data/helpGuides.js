@@ -2852,7 +2852,7 @@ Inspect a remote server's SSL/TLS certificate. The checker opens a connection to
 
 1. Enter one **host** per line (e.g., \`google.com\`): a host, \`host:port\`, \`[IPv6]:port\` or an https URL, as many as needed; under the field, their number and the longest the check can take if none answers (15 seconds per host, 4 hosts at a time)
 2. Optionally change the **port** (default: 443), used for a line that gives none
-3. Click **Check SSL**; a list that meets UCM's request limit waits the time the server gives, all its checks together, then tries the host again; a host the server was too busy to check is tried again for up to a minute. These waits add to the time shown, and **Stop** ends them
+3. Click **Check SSL**; a list that meets UCM's request limit waits the time the server gives, all its checks together, then tries the host again; a host of a list the server was too busy to check is tried again, until the server has answered no host for a minute. These waits add to the time shown, and **Stop** ends them
 
 **Protocol** says what is spoken before TLS, for every host of the list: **Automatic** opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP) and uses direct TLS on any other port; **Direct TLS**, SMTP, IMAP, POP3, LDAP or FTP forces one. STARTTLS sends no credentials and counts in the 15 seconds per host; a server that does not offer it, or refuses it, is named with its protocol. The result shows the protocol used.
 

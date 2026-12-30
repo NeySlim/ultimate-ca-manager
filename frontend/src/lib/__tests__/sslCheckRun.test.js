@@ -141,6 +141,28 @@ describe('runChecks', () => {
     expect(outcomes.h2).toEqual({ response: 'h2' })
   })
 
+  it('counts it again from zero once a host was refused for another reason', async () => {
+    // Nothing but the refusal of h1, at 55 s, tells that the server is no longer busy
+    const began = Date.now()
+    start(hosts(2), async (host) => {
+      if (host === 'h1') { await after(55); throw refusal(400) }
+      if (Date.now() - began < 85000) throw refusal(503)
+      return host
+    })
+    await run(200)
+    expect(outcomes.h0).toEqual({ response: 'h0' })
+  })
+
+  it('leaves the waits of the request limit out of the busy time', async () => {
+    const answers = [refusal(503), refusal(429, 60), refusal(503)]
+    start(['h0'], async (host) => {
+      if (answers.length) throw answers.shift()
+      return host
+    })
+    await run(200)
+    expect(outcomes.h0).toEqual({ response: 'h0' })
+  })
+
   it.each([429, 503])('ends the wait of a %i on a stop, the host left unchecked', async (status) => {
     start(['h0'], async () => { throw refusal(status, 40) })
     await run(1)
