@@ -11,6 +11,7 @@ from pathlib import Path
 import hashlib
 import json
 import logging
+import time
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
@@ -26,11 +27,13 @@ from services.hsm.ecdsa_signature import coordinate_bytes, ecdsa_to_der
 from services.hsm import key_binding, provider_guard
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, call_seconds_error, mldsa_refusal,
-    HsmBusy, HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyUnsettled,
-    HsmNoPublicKey, HsmOperationError, HsmSecretKey, HsmSecretUnreadable, HsmSuspended, HsmTimeout, HsmWrongKey
+    HsmBusy, HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyNeverMade, HsmKeyUnsettled,
+    HsmNewKeyLeft, HsmNewKeyNotReady, HsmNoPublicKey, HsmOperationError, HsmSecretKey, HsmSecretUnreadable, HsmSuspended,
+    HsmProviderGone, HsmTimeout, HsmWrongKey, LONG_CALL
 )
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
+from utils.db_transaction import release_connection
 from utils.encryption import SecretUnreadable
 from utils.ha import SOFTHSM_LOCAL, ha_enabled, refuse_softhsm_in_ha
 from utils.process_lock import LockBusyError, process_lock
@@ -52,6 +55,8 @@ def authority_signing():
 
 # Seconds a key generation waits for another on the same provider (RSA-4096 on a device is slow)
 GENERATE_LOCK_TIMEOUT = 60
+# Seconds between two looks at a key its service is making
+READY_POLL = 1
 
 
 
@@ -527,9 +532,7 @@ class HsmService:
         if purpose not in HsmKey.VALID_PURPOSES:
             raise ValueError(f"Invalid purpose: {purpose}")
         
-        # Determine key type
-        key_type = 'symmetric' if algorithm.startswith('AES') else 'asymmetric'
-        
+        later, name, born = cls.makes_keys_later(provider), provider.name, provider.created_at
         try:
             # A request queued behind another must not hold a database connection while it waits
             if not keep_transaction:
@@ -545,37 +548,20 @@ class HsmService:
                     purpose=purpose,
                     extractable=extractable
                 ), long=True)
+                if not later:
+                    key = cls._record_new_key(provider, key_info, keep_transaction)
+            if later:
+                def still_there(lock=False):
+                    return cls._still_there(provider_id, name, born, key_info, lock)
+                key_info = cls._finished(still_there, key_info)
+                key = cls._record_new_key(still_there(lock=True), key_info, keep_transaction)
 
-                # Save to database
-                key = HsmKey(
-                    provider_id=provider_id,
-                    key_identifier=key_info.key_identifier,
-                    label=key_info.label,
-                    algorithm=key_info.algorithm,
-                    key_type=key_info.key_type,
-                    purpose=key_info.purpose,
-                    public_key_pem=key_info.public_key_pem,
-                    is_extractable=key_info.is_extractable,
-                    extra_data=json.dumps(key_info.metadata) if key_info.metadata else None
-                )
-
-                try:
-                    if key_info.public_key_pem:  # a key pair UCM generated (BR 6.1.1.3)
-                        from cryptography.hazmat.primitives.serialization import load_pem_public_key
-                        from models.generated_key import remember_generated_key
-                        remember_generated_key(load_pem_public_key(key_info.public_key_pem.encode()))
-                    db.session.add(key)
-                    db.session.flush() if keep_transaction else db.session.commit()
-                except Exception:
-                    cls.drop_unrecorded_key(provider, key_info)
-                    raise
-
-            logger.info(f"Generated HSM key: {label} ({algorithm}) in {provider.name}")
+            logger.info(f"Generated HSM key: {label} ({algorithm}) in {name}")
             return key
 
         except HsmTimeout as e:
             if e.unread:
-                raise provider_guard.noted(HsmKeyUnsettled(str(e)), provider.name) from e
+                raise provider_guard.noted(HsmKeyUnsettled(str(e)), name) from e
             raise
         except (HsmError, LockBusyError):
             raise
@@ -583,6 +569,89 @@ class HsmService:
             logger.exception(f"Failed to generate HSM key: {label}")
             raise HsmOperationError(f"Failed to generate key: {str(e)}")
     
+    @classmethod
+    def makes_keys_later(cls, provider: HsmProvider) -> bool:
+        """Whether a new key of *provider* is waited for: never under a lock, nor in a transaction that wrote."""
+        return bool(getattr(cls._provider_registry.get(provider.type), 'MAKES_KEYS_LATER', False))
+
+    @classmethod
+    def _still_there(cls, provider_id, name, born, key_info, lock=False) -> HsmProvider:
+        """The provider as it is now, when it is still the one that was asked for *key_info*, else HsmProviderGone.
+        *lock*: it stays until the commit."""
+        db.session.rollback()
+        db.session.expire_all()  # a connection given back meanwhile expired nothing
+        provider = cls._lock_provider(provider_id) if lock else db.session.get(HsmProvider, provider_id)
+        if provider is not None and provider.created_at == born:
+            return provider
+        gone = HsmProviderGone(f'HSM provider {name} was deleted while it made {key_info.key_identifier}', key_info.label)
+        cls.tell_of_a_key_left(key_info, gone)
+        raise provider_guard.noted(gone, name)
+
+    @staticmethod
+    def tell_of_a_key_left(key, error, key_id=None) -> None:
+        """In the audit log: *key*, new and not kept, is still in its module. Never raises."""
+        try:
+            from services.audit_service import AuditService
+            db.session.rollback()
+            AuditService.log_action(
+                action='hsm_key_deleted', resource_type='hsm_key', resource_id=key_id, resource_name=key.label,
+                details=f'The new HSM key {key.label} ({key.key_identifier}) was not kept and could not be deleted: '
+                        f'{error}', success=False)
+        except Exception:
+            logger.exception("HSM key %s left in its module: not told in the audit log", key.key_identifier)
+
+    @classmethod
+    def _finished(cls, still_there, key_info) -> HsmKeyInfo:
+        """*key_info* once its service has made the key. Between two looks no database connection, no lock and no
+        place among the calls to the provider is kept. HsmNewKeyLeft when it cannot be told: the key is there."""
+        provider = still_there()
+        name, deadline = provider.name, time.monotonic() + provider.call_seconds * (LONG_CALL - 1)
+        while True:
+            try:
+                made = cls._with_provider(provider, lambda hsm: hsm.finish_key(key_info))
+                error = HsmNewKeyNotReady(f'{key_info.key_identifier} is still being made')
+            except HsmKeyNeverMade:
+                raise
+            except HsmError as e:
+                made, right = None, getattr(e, 'permission', None)
+                error = HsmNewKeyLeft(f'{key_info.key_identifier} was made and not read: {e}',
+                                      f': the account lacks the permission {right}' if right else '')
+                if not isinstance(e, HsmBusy):
+                    still_there()
+                    raise provider_guard.noted(error, name) from e
+            if made is not None:
+                return made
+            provider = still_there()
+            if time.monotonic() >= deadline:
+                raise provider_guard.noted(error, name)
+            release_connection()
+            time.sleep(READY_POLL)
+
+    @classmethod
+    def _record_new_key(cls, provider, key_info, keep_transaction=False) -> HsmKey:
+        key = HsmKey(
+            provider_id=provider.id,
+            key_identifier=key_info.key_identifier,
+            label=key_info.label,
+            algorithm=key_info.algorithm,
+            key_type=key_info.key_type,
+            purpose=key_info.purpose,
+            public_key_pem=key_info.public_key_pem,
+            is_extractable=key_info.is_extractable,
+            extra_data=json.dumps(key_info.metadata) if key_info.metadata else None
+        )
+        try:
+            if key_info.public_key_pem:  # a key pair UCM generated (BR 6.1.1.3)
+                from cryptography.hazmat.primitives.serialization import load_pem_public_key
+                from models.generated_key import remember_generated_key
+                remember_generated_key(load_pem_public_key(key_info.public_key_pem.encode()))
+            db.session.add(key)
+            db.session.flush() if keep_transaction else db.session.commit()
+        except Exception:
+            cls.drop_unrecorded_key(provider, key_info)
+            raise
+        return key
+
     @classmethod
     def drop_unrecorded_key(cls, provider, key_info) -> None:
         """A key whose row could not be stored leaves the HSM, unless a row of its provider holds its name or
@@ -600,9 +669,10 @@ class HsmService:
                                    key_info.key_identifier)
                     return
                 cls._with_provider(provider, lambda hsm: hsm.delete_key(key_info.key_identifier))
-        except Exception:
+        except Exception as e:
             logger.warning("HSM key %s was not recorded and could not be deleted",
                            key_info.key_identifier, exc_info=True)
+            cls.tell_of_a_key_left(key_info, e if provider is not None else 'its provider was deleted')
 
     @classmethod
     def delete_key(cls, key_id: int) -> bool:
@@ -631,9 +701,9 @@ class HsmService:
         
         try:
             # Delete from HSM
-            identifier = key.key_identifier
+            identifier = cls._identified(key)
             if key_binding.refuse_erasure(key):
-                cls._with_provider(provider, lambda hsm: hsm.delete_key(identifier))
+                cls._with_provider(provider, lambda hsm: hsm.delete_key(identifier(hsm)))
             
             # Delete from database
             db.session.delete(key)
@@ -675,8 +745,8 @@ class HsmService:
         # Fetch from HSM
         provider = key.provider
         try:
-            identifier = key.key_identifier
-            pem = cls._with_provider(provider, lambda hsm: hsm.get_public_key(identifier))
+            identifier = cls._identified(key)
+            pem = cls._with_provider(provider, lambda hsm: hsm.get_public_key(identifier(hsm)))
             
             # Cache it. Flushed, not committed: the lookup runs inside the
             # caller's transaction (issuance, import) and a commit here would
@@ -697,9 +767,9 @@ class HsmService:
         """The PEM the module gives for *key* now, None when it holds the key and answers that it has no
         public half to give. HsmSecretKey when it is symmetric; anything else is the usual HsmError; nothing is
         stored."""
-        identifier = key.key_identifier
+        identifier = cls._identified(key)
         try:
-            return cls._with_provider(key.provider, lambda hsm: hsm.get_public_key(identifier))
+            return cls._with_provider(key.provider, lambda hsm: hsm.get_public_key(identifier(hsm)))
         except HsmSecretKey:
             raise
         except HsmNoPublicKey as e:
@@ -737,15 +807,20 @@ class HsmService:
         # No SPKI, no cache: the row has no version to bind to; wrappers load the SPKI first, so one round trip.
         if fingerprint and cache_key in cls._signing_hash_cache:
             return cls._signing_hash_cache[cache_key]
+        told_by_service = False
         try:
             hsm = cls._get_provider_instance(key.provider)
-            arguments = key.key_identifier, key_algorithm or key.algorithm, requested
+            arguments = key_algorithm or key.algorithm, requested
             if getattr(hsm, 'HASH_NEEDS_CONNECTION', False):
-                name = provider_guard.run(key.provider, hsm, lambda opened: opened.hash_for_key(*arguments))
+                identifier, told_by_service = cls._identified(key), True
+                name = provider_guard.run(key.provider, hsm, lambda opened: opened.hash_for_key(
+                    identifier(opened), *arguments))
             else:
-                name = hsm.hash_for_key(*arguments)
+                name = hsm.hash_for_key(key.key_identifier, *arguments)
             name = name or requested
         except Exception as e:
+            if told_by_service and isinstance(e, HsmError):
+                raise  # a guess may be another digest than the one the key is bound to
             # An unreachable or unavailable provider cannot bind anything:
             # the request stands, and signing itself will say what is wrong
             logger.debug(f"Signing digest for HSM key {key_id} left as requested: {e}")
@@ -758,6 +833,21 @@ class HsmService:
     def _with_provider(cls, provider: HsmProvider, work, long: bool = False):
         """``work(hsm)`` on the open provider: the one door to a module (services/hsm/provider_guard.py)."""
         return provider_guard.run(provider, cls._get_provider_instance(provider), work, long=long)
+
+    @classmethod
+    def _names_several(cls, provider: HsmProvider, identifier: str) -> bool:
+        kind = cls._provider_registry.get(provider.type)
+        return kind is not None and kind.names_several(identifier)
+
+    @classmethod
+    def _identified(cls, key: HsmKey):
+        """What gives, on the open provider, the identifier of the one key *key* means. The database is read here,
+        not there: the provider works on a thread of its own."""
+        identifier = key.key_identifier
+        if not cls._names_several(key.provider, identifier):
+            return lambda hsm: identifier
+        spki = key_binding.expected_spki(key)
+        return lambda hsm: hsm.version_of(identifier, spki)
 
     @staticmethod
     def _cached_public_key(key: HsmKey):
@@ -852,9 +942,9 @@ class HsmService:
                 if not getattr(hsm, 'SIGNS_PSS', False):
                     raise HsmOperationError(f"HSM provider type '{provider.type}' does not sign RSA-PSS")
                 extra['padding'] = 'pss'
-            identifier = key.key_identifier
+            identifier = cls._identified(key)
             signature = provider_guard.run(provider, hsm, lambda opened: opened.sign(
-                identifier, data, algorithm, hash_algorithm=hash_algorithm, **extra))
+                identifier(opened), data, algorithm, hash_algorithm=hash_algorithm, **extra))
 
             # PKCS#11 and Azure return ECDSA as raw r || s; X.509 needs DER (#366).
             if not pure:
@@ -893,6 +983,21 @@ class HsmService:
     # Sync keys from HSM
     # =========================================================================
     
+    @staticmethod
+    def _list_keys(hsm, unsettled):
+        """(the keys of the module, {identifier: the listed one it means}) for the *unsettled* identifiers, given with
+        the public key each means; those that cannot be told now are left out."""
+        listed, versions = hsm.list_keys(), {}
+        for identifier, spki in unsettled.items():
+            try:
+                info = hsm.version_among(identifier, spki, listed)
+            except HsmError as e:
+                logger.info("HSM key %s: its version cannot be told: %s", identifier, e)
+                continue
+            if info is not None:
+                versions[identifier] = info
+        return listed, versions
+
     @classmethod
     def _refresh_reading(cls, known: HsmKey, key_info: HsmKeyInfo) -> bool:
         """Refresh readable material; return whether a previously known key changed."""
@@ -940,13 +1045,32 @@ class HsmService:
         
         try:
             hsm = cls._get_provider_instance(provider)
-            hsm_keys = provider_guard.run(provider, hsm, lambda opened: opened.list_keys(), long=True)
+            # Rows without a version; of one nothing uses, the listing says enough
+            rows = HsmKey.query.filter_by(provider_id=provider_id).all()
+            hsm.known_identifiers = frozenset(k.key_identifier for k in rows)
+            several = [k for k in rows if cls._names_several(provider, k.key_identifier)]
+            used = cls._referenced_hsm_key_ids() if several else ()
+            unsettled = {k.key_identifier: key_binding.expected_spki(k) for k in several if k.id in used}
+            hsm_keys, versions = provider_guard.run(
+                provider, hsm, lambda opened: cls._list_keys(opened, unsettled), long=True)
             listing_errors = len(getattr(hsm, 'list_errors', None) or [])
 
             # Rows read under the provider lock: a concurrent sync commits first, then this one
             # finds its rows, as a sync run after it would (the token is read outside the lock)
             cls._lock_provider(provider_id)
             db_keys = {k.key_identifier: k for k in HsmKey.query.filter_by(provider_id=provider_id)}
+            # A row that named its key without the version is that version's from now on, under its own id. A row
+            # the version has already gives way when an authority is on the first and nothing on the second
+            used = cls._referenced_hsm_key_ids() if versions else ()
+            for identifier, info in versions.items():
+                row, twin = db_keys.get(identifier), db_keys.get(info.key_identifier)
+                if row is None or twin is not None and (twin.id in used or row.id not in used):
+                    continue
+                if twin is not None:
+                    db.session.delete(twin)
+                    db.session.flush()  # the identifier is free before the other row takes it
+                db_keys[info.key_identifier] = db_keys.pop(identifier)
+                row.key_identifier, row.label, row.public_key_pem = info.key_identifier, info.label, info.public_key_pem
             # One key per identifier: a pair before the secret key it shares its identifier with, whatever
             # their order, and the first pair, which signs
             listed = {}

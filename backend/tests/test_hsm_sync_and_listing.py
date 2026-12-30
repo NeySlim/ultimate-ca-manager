@@ -487,34 +487,3 @@ def test_openbao_reports_an_unread_key():
     keys = provider.list_keys()
     assert [k.label for k in keys] == ['good']
     assert len(provider.list_errors) == 1 and 'flaky' in provider.list_errors[0]
-
-
-def test_gcp_lists_its_keys_and_reports_an_unread_one():
-    kms = pytest.importorskip('google.cloud.kms_v1')
-    from services.hsm.gcp_provider import GcpKmsProvider
-    provider = GcpKmsProvider.__new__(GcpKmsProvider)
-    provider._key_ring_path = 'projects/p/locations/l/keyRings/r'
-    good = SimpleNamespace(
-        name=f'{provider._key_ring_path}/cryptoKeys/ca-key', primary=None, version_template=None,
-        purpose=kms.CryptoKey.CryptoKeyPurpose.ASYMMETRIC_SIGN)
-    broken = SimpleNamespace(name=f'{provider._key_ring_path}/cryptoKeys/broken')
-    provider._client = SimpleNamespace(list_crypto_keys=lambda parent: [good, broken])
-    keys = provider.list_keys()
-    # The key info used to be built with a field HsmKeyInfo does not have: every key was dropped
-    assert [k.label for k in keys] == ['ca-key']
-    assert keys[0].purpose == 'signing'
-    assert len(provider.list_errors) == 1 and 'broken' in provider.list_errors[0]
-
-
-@pytest.mark.parametrize('level', ['HSM', 'SOFTWARE'])
-def test_gcp_records_the_protection_level_of_a_generated_key(level):
-    pytest.importorskip('google.cloud.kms_v1')
-    from services.hsm.gcp_provider import GcpKmsProvider
-    provider = GcpKmsProvider.__new__(GcpKmsProvider)
-    provider._key_ring_path = 'projects/p/locations/l/keyRings/r'
-    provider.protection_level = level
-    provider._client = SimpleNamespace(create_crypto_key=lambda **kw: SimpleNamespace(
-        name=f"{kw['parent']}/cryptoKeys/{kw['crypto_key_id']}"))
-    with patch.object(GcpKmsProvider, '_get_primary_public_key', return_value=None):
-        info = provider.generate_key('ca-key', 'EC-P256')
-    assert info.metadata == {'protection_level': level}

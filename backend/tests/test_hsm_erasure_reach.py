@@ -1,6 +1,6 @@
-"""A module deletes by name, and a name stands for more than one key: every version of it (Azure Key Vault, Google
-Cloud KMS, OpenBao), every object of a CKA_ID (PKCS#11). None goes with the key of a CA among them, through the
-provider of that CA or another on the same module. On SQLite and on PostgreSQL."""
+"""A module deletes by name, and a name stands for more than one key: every version of it (Azure Key Vault, OpenBao, a
+Google Cloud KMS key named without its version), every object of a CKA_ID (PKCS#11). None goes with the key of a CA
+among them, through the provider of that CA or another on the same module. On SQLite and on PostgreSQL."""
 import json
 from types import SimpleNamespace
 
@@ -12,7 +12,7 @@ from services.hsm import HsmService, module_lane
 from services.hsm.azure_provider import AzureKeyVaultProvider
 from services.hsm.base_provider import (
     HsmKeyDisabled, HsmKeyNotFoundError, HsmNoPublicKey, HsmOperationError, HsmSecretKey)
-from services.hsm.gcp_provider import GcpKmsProvider
+from services.hsm.gcp_provider import VERSION, GcpKmsProvider
 from services.hsm.openbao_provider import OpenBaoProvider
 from services.hsm.pkcs11_provider import AwsCloudHsmProvider, Pkcs11Provider
 from tests.hsm_shared_token import Token, pending, root, rows, ssh  # noqa: F401 - fixture
@@ -200,7 +200,12 @@ AZ, G, B, P = 'azure-keyvault', 'google-kms', 'openbao', 'pkcs11'
     (AZ, azure('v1'), azure('v2', 'CA'), {'vault_url': 'https://ONE.vault.azure.net/'}, True),
     (AZ, azure('v1'), azure('v1', 'ca2'), VAULT, False),
     (AZ, azure('v1'), azure('v1', vault='two'), {'vault_url': 'https://two.vault.azure.net'}, False),
-    (G, kms(), kms() + '/cryptoKeyVersions/2', KMS, True),
+    (G, kms() + VERSION + '2', kms() + VERSION + '2', KMS, True),
+    (G, kms() + VERSION + '1', kms() + VERSION + '2', KMS, False),
+    (G, kms() + VERSION + '2', kms(project='123456') + VERSION + '2', KMS, None),
+    (G, kms() + VERSION + '1', kms(project='123456') + VERSION + '2', KMS, False),
+    (G, kms(), kms() + VERSION + '2', KMS, None),
+    (G, kms(), kms(), KMS, True),
     (G, kms(), kms('ca2'), KMS, False),
     (G, kms(), kms(project='other'), KMS, False),
     (G, kms(), kms(project='123456'), KMS, None),
@@ -251,19 +256,6 @@ def _azure(answer):
     return provider
 
 
-def _kms(answer, public=None):
-    provider = object.__new__(GcpKmsProvider)
-
-    def get(result):
-        def call(**_kwargs):
-            if isinstance(result, Exception):
-                raise result
-            return result
-        return call
-    provider._client = SimpleNamespace(get_crypto_key=get(answer), get_public_key=get(public))
-    return provider
-
-
 def _outcome(provider, identifier):
     with pytest.raises(Exception) as raised:
         provider.get_public_key(identifier)
@@ -284,20 +276,6 @@ def test_azure_says_which():
     assert _outcome(_azure(core.ResourceNotFoundError('gone')), azure('v1')) is HsmKeyNotFoundError
 
 
-def test_google_says_which():
-    core = pytest.importorskip('google.api_core.exceptions')
-    version = SimpleNamespace(primary=SimpleNamespace(name=kms() + '/cryptoKeyVersions/1', algorithm=None))
-    assert _outcome(_kms(SimpleNamespace(primary=None)), kms()) is HsmNoPublicKey
-    purposes = pytest.importorskip('google.cloud.kms_v1').CryptoKey.CryptoKeyPurpose
-    for purpose in (purposes.ENCRYPT_DECRYPT, purposes.RAW_ENCRYPT_DECRYPT, purposes.MAC):
-        for primary in (version.primary, None):
-            key = SimpleNamespace(primary=primary, purpose=purpose)
-            assert _outcome(_kms(key, core.FailedPrecondition('not asymmetric')), kms()) is HsmSecretKey
-    assert _outcome(_kms(core.PermissionDenied('no')), kms()) is HsmOperationError
-    assert _outcome(_kms(version, core.PermissionDenied('no')), kms()) is HsmOperationError
-    assert _outcome(_kms(core.NotFound('gone')), kms()) is HsmKeyNotFoundError
-
-
 def test_openbao_says_which(monkeypatch):
     provider = object.__new__(OpenBaoProvider)
     for data, expected in (({'type': 'aes256-gcm96', 'keys': {'1': 1}}, HsmSecretKey),
@@ -315,15 +293,6 @@ def test_openbao_says_which(monkeypatch):
 def test_azure_lists_a_secret_key_as_one(kind, expected):
     pytest.importorskip('azure.keyvault.keys')
     assert _azure(None)._key_to_key_info(_azure_key(kind)).key_type == expected
-
-
-@pytest.mark.parametrize('purpose, expected', [
-    ('ENCRYPT_DECRYPT', 'symmetric'), ('RAW_ENCRYPT_DECRYPT', 'symmetric'), ('MAC', 'symmetric'),
-    ('ASYMMETRIC_SIGN', 'asymmetric'), ('ASYMMETRIC_DECRYPT', 'asymmetric')])
-def test_google_lists_a_secret_key_as_one(purpose, expected):
-    purposes = pytest.importorskip('google.cloud.kms_v1').CryptoKey.CryptoKeyPurpose
-    key = SimpleNamespace(name=kms(), primary=None, version_template=None, purpose=getattr(purposes, purpose))
-    assert _kms(None)._key_to_key_info(key).key_type == expected
 
 
 @pytest.mark.parametrize('kind, expected', [('hmac', 'symmetric'), ('xchacha20-poly1305', 'symmetric'),

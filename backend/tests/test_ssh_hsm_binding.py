@@ -2,7 +2,6 @@
 import base64
 import struct
 import uuid
-from types import SimpleNamespace
 
 import pytest
 from cryptography.hazmat.primitives import hashes, serialization
@@ -12,9 +11,10 @@ from models import db
 from models.hsm import HsmKey, HsmProvider
 from models.ssh import SSHCertificate, SSHCertificateAuthority
 from services.hsm import HsmService
-from services.hsm.base_provider import HsmConnectionError, HsmWrongKey
+from services.hsm.base_provider import HsmConnectionError, HsmSignsOtherwise, HsmWrongKey
 from services.ssh_ca_service import SSHCAService
 from services.ssh_cert import SSHCertificateService
+from tests.kms_service import Algorithm, google, kms, kms_server  # noqa: F401 - fixtures
 from tests.test_hsm_sync_and_listing import needs_softhsm, softhsm_token  # noqa: F401
 
 
@@ -272,24 +272,16 @@ def test_rsa_fixed_sha256_signature_is_never_recorded_as_sha512(token):
     assert ca.serial_counter == 1
 
 
-def test_gcp_sign_ignores_requested_hash_and_is_rejected_at_issuance(token, monkeypatch):
-    pytest.importorskip('google.cloud.kms_v1')
-    from services.hsm.gcp_provider import GcpKmsProvider
+def test_gcp_never_signs_with_another_digest_than_ssh_names(token, google, kms, monkeypatch):  # noqa: F811
     key = rsa.generate_private_key(65537, 2048)
     row, _ = token(key, 'RSA-2048')
     ca = create(row)
-    provider = GcpKmsProvider.__new__(GcpKmsProvider)
-    provider.config = {}
-    provider._client = SimpleNamespace(
-        get_crypto_key=lambda **kw: SimpleNamespace(primary=SimpleNamespace(name='version/1')),
-        get_crypto_key_version=lambda **kw: SimpleNamespace(algorithm='RSA_SIGN_PKCS1_2048_SHA256'),
-        asymmetric_sign=lambda **kw: SimpleNamespace(signature=key.sign(
-            kw['digest']['sha256'], padding.PKCS1v15(), utils.Prehashed(hashes.SHA256()))))
-    monkeypatch.setattr(provider, 'connect', lambda: True)
-    monkeypatch.setattr(provider, 'disconnect', lambda: None)
-    monkeypatch.setattr(HsmService, '_get_provider_instance', lambda *a: provider)
-    with pytest.raises(HsmWrongKey, match='signature.*verif'):
+    row.key_identifier = kms.rotate(kms.key('ssh', Algorithm.RSA_SIGN_PKCS1_2048_SHA256, versions=0), material=key)
+    db.session.commit()
+    monkeypatch.setattr(HsmService, '_get_provider_instance', lambda *a: google)
+    with pytest.raises(HsmSignsOtherwise, match='SHA-256'):
         issue(ca)
+    assert kms.asked('AsymmetricSign') == []
     assert SSHCertificate.query.filter_by(ssh_ca_id=ca.id).count() == 0
 
 

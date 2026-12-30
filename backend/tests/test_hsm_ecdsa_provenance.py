@@ -16,6 +16,7 @@ from models.hsm import HsmKey
 from services.hsm import HsmService
 from services.hsm.openbao_provider import OpenBaoProvider
 from services.hsm.pkcs11_provider import AwsCloudHsmProvider, Pkcs11Provider
+from tests.kms_service import google, kms, kms_server  # noqa: F401 - fixtures
 from tests.test_hsm_key_material import pem
 from tests.test_hsm_sync_and_listing import (
     Attribute, KeyType, ObjectClass, _FakeObject, _FakeSession, _provider_with_keys,
@@ -115,14 +116,11 @@ def _azure(key, monkeypatch):
     return provider
 
 
-def _gcp(key, monkeypatch):
-    from services.hsm.gcp_provider import GcpKmsProvider
-    provider = GcpKmsProvider.__new__(GcpKmsProvider)
-    provider._client = SimpleNamespace(
-        get_crypto_key=lambda **kw: SimpleNamespace(primary=SimpleNamespace(name='v/1')),
-        get_crypto_key_version=lambda **kw: SimpleNamespace(algorithm='EC_SIGN_P256_SHA256'),
-        asymmetric_sign=lambda **kw: SimpleNamespace(signature=key.sign(  # DER
-            kw['digest']['sha256'], ec.ECDSA(Prehashed(hashes.SHA256())))))
+def _gcp(key, monkeypatch, request):
+    """The real client library, on tests/kms_service.py."""
+    kms = request.getfixturevalue('kms')
+    provider = request.getfixturevalue('google')
+    provider.holds = kms.rotate(kms.key('ca', versions=0), material=key)
     return provider
 
 
@@ -156,16 +154,18 @@ def _pkcs11(key, monkeypatch, cls=Pkcs11Provider):
 @pytest.mark.parametrize('build', [_azure, _gcp, _openbao, _pkcs11,
                                    lambda k, m: _pkcs11(k, m, AwsCloudHsmProvider)],
                          ids=['azure', 'gcp', 'openbao', 'pkcs11', 'aws-cloudhsm'])
-def test_each_provider_declares_the_ecdsa_encoding_its_service_returns(app, monkeypatch, build):
+def test_each_provider_declares_the_ecdsa_encoding_its_service_returns(app, request, monkeypatch, build):
     key = ec.generate_private_key(ec.SECP256R1())
     message = b'provider contract'
-    provider = build(key, monkeypatch)
+    provider = build(key, monkeypatch, request) if build is _gcp else build(key, monkeypatch)
     monkeypatch.setattr(provider, 'connect', lambda: True, raising=False)
     monkeypatch.setattr(provider, 'disconnect', lambda: None, raising=False)
     monkeypatch.setattr(HsmService, '_get_provider_instance', lambda *a: provider)
     with _provider_with_keys(app, f'contract-{build.__name__}', ['01']) as (_, ids, _):
         with app.app_context():
-            db.session.get(HsmKey, ids['01']).public_key_pem = pem(key.public_key())
+            row = db.session.get(HsmKey, ids['01'])
+            row.public_key_pem = pem(key.public_key())
+            row.key_identifier = getattr(provider, 'holds', row.key_identifier)
             db.session.commit()
             signature = HsmService.sign(ids['01'], message, hash_algorithm='sha256')
     key.public_key().verify(signature, message, ec.ECDSA(hashes.SHA256()))

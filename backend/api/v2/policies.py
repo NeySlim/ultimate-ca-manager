@@ -1886,16 +1886,19 @@ def approve_approval_request(request_id, comment=None, as_read=None):
     from services.protocol_approval import directory_asked
     # The directory may take seconds: it answers before the row is locked, and the state is read again under the lock
     with directory_asked(_issued_by_this_vote(user, request_id), lambda: _outcome_of(request_id)) as outcome:
-        try:
-            return _approve_locked(request_id, comment, user, user_id, username, outcome, as_read)
-        except signature_watch.NotAsRead as e:
-            # Changed between the reading and the signature: nothing was signed, no vote is kept
-            db.session.rollback()
-            if outcome.of_related:
-                logger.warning('Approval #%s: %s', request_id, outcome.error)
-                outcome = outcome._replace(error=_told_of_second(db.session.get(ApprovalRequest, request_id), outcome.error))
-            return refused_as_not_read(outcome, e.certificate, 'approval', request_id, f'Approval #{request_id}',
-                                       'approval_issue_failed', username)
+        def decide():
+            try:
+                return _approve_locked(request_id, comment, user, user_id, username, outcome, as_read)
+            except signature_watch.NotAsRead as e:
+                # Changed between the reading and the signature: nothing was signed, no vote is kept
+                db.session.rollback()
+                told = outcome
+                if outcome.of_related:
+                    logger.warning('Approval #%s: %s', request_id, outcome.error)
+                    told = outcome._replace(error=_told_of_second(db.session.get(ApprovalRequest, request_id), outcome.error))
+                return refused_as_not_read(told, e.certificate, 'approval', request_id, f'Approval #{request_id}',
+                                           'approval_issue_failed', username)
+        return ca_approval.key_made_first(decide)
 
 
 def refused_as_not_read(outcome, certificate, kind, request_id, label, action, username):
@@ -1923,7 +1926,7 @@ def _outcome_of(request_id):
 
 def terms_changed(changes):
     return error_response(
-        'What this request would issue changed since you read it: read it again, then decide', 409,
+        ca_approval.with_key_advice('What this request would issue changed since you read it: read it again, then decide'), 409,
         details={'changes': changes}, problem_type=approval_terms.CHANGED_PROBLEM)
 
 
@@ -1948,6 +1951,8 @@ def issue_error_text(e) -> str:
     from services.hsm.base_provider import HsmError
     if isinstance(e, HsmError):
         return provider_guard.sentence(e)
+    if isinstance(e, ca_approval.NewKeyLeft):
+        return str(e)
     if isinstance(e, compromised_keys.CompromisedKey):
         return compromised_keys.told(e)
     if isinstance(e, SubjectTaken):
@@ -1975,14 +1980,20 @@ def _vote_refused(approval, message, status):
     entry = audit_entry(approval, 'approval_vote_refused', f'Vote refused: {message}', success=False)
     db.session.rollback()
     AuditService.log_action(**entry)
-    return error_response(message, status)
+    return error_response(ca_approval.with_key_advice(message), status)
 
 
 def _voter_refusal(user, approval):
     """``(message, status)`` when the current user may not vote on *approval*, read under its lock."""
-    if user is not None and getattr(user, 'id', None) is not None and not db.session.query(
-            User.id).filter(User.id == user.id, User.active.is_(True)).first():
-        return 'Your account is disabled', 403
+    if user is not None and getattr(user, 'id', None) is not None:
+        from services.approval_votes import may_decide
+        user_id = user.id
+        db.session.expire_all()  # its rights were read before the lock was waited for, or a key made
+        user = User.query.filter(User.id == user_id, User.active.is_(True)).first()
+        if user is None:
+            return 'Your account is disabled', 403
+        if not may_decide(user, approval):
+            return 'Your account no longer has the right to decide this request', 403
     allowed, reason = _user_can_act_on_approval(user, approval)
     return None if allowed else (reason or 'Not authorized to act on this request', 403)
 
@@ -2111,6 +2122,7 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
                 # The target went away, its protocol refused it or the stored request is invalid: closed now
                 record_refusal(approval, e)
                 return _close_request_target_gone(approval, issue_error, user_id, username)
+            issue_error = ca_approval.with_key_advice(issue_error, e)
 
     ok, _err = safe_commit(logger, "Failed to approve request")
     if not ok:

@@ -79,6 +79,10 @@ class BaseHsmProvider(ABC):
     # True when the module counts refused logins, and locks or erases itself after a few: its logins
     # then follow each other, across processes and nodes. Else only the first one of a process does
     COUNTS_REFUSALS = True
+    # True when generate_key returns before the key can be used: finish_key then says when it can
+    MAKES_KEYS_LATER = False
+    # The identifiers UCM has a row for, given before list_keys to what cannot read every key in one call
+    known_identifiers = frozenset()
     # True when hash_for_key asks the provider, over an open connection
     HASH_NEEDS_CONNECTION = False
 
@@ -205,6 +209,25 @@ class BaseHsmProvider(ABC):
         """
         pass
 
+    @classmethod
+    def names_several(cls, key_identifier: str) -> bool:
+        """Whether *key_identifier* may stand for several keys, of which its row means one, which
+        ``version_of`` finds."""
+        return False
+
+    def version_of(self, key_identifier: str, spki: Optional[bytes]) -> str:
+        """The identifier of the one key a row means by *key_identifier*: the key whose public key is *spki*
+        (DER), or when that is unknown the only one that can be used. HsmError when there is none, never another."""
+        return key_identifier
+
+    def version_among(self, key_identifier: str, spki: Optional[bytes], listed: List[HsmKeyInfo]):
+        """As ``version_of``, the one of the keys just *listed*; None when it is not among them."""
+        return None
+
+    def finish_key(self, made: HsmKeyInfo) -> Optional[HsmKeyInfo]:
+        """The key ``generate_key`` returned, once it can be used; None before that."""
+        return made
+
     @abstractmethod
     def get_public_key(self, key_identifier: str) -> str:
         """
@@ -308,6 +331,11 @@ class HsmBusy(HsmConnectionError):
     cause = 'busy'
 
 
+class HsmOverQuota(HsmBusy):
+    """The service takes no more requests for now"""
+    told_as = 'over_quota'
+
+
 BRAINPOOL_ALGORITHMS = ('EC-BP256', 'EC-BP384', 'EC-BP512')
 
 
@@ -348,6 +376,16 @@ class HsmKeyNotFoundError(HsmError):
     cause = 'key_missing'
 
 
+class HsmKeyToBeDestroyed(HsmKeyNotFoundError):
+    """No longer usable, and destroyed soon: the service can still restore it"""
+    told_as = 'key_to_be_destroyed'
+
+
+class HsmKeyNeverMade(HsmKeyNotFoundError):
+    """The service failed to make or to import it"""
+    told_as = 'key_never_made'
+
+
 class HsmNoPublicKey(HsmOperationError):
     """The module holds the key and has no public half of it to give"""
     cause = 'public_key_missing'
@@ -361,6 +399,54 @@ class HsmSecretKey(HsmNoPublicKey):
 class HsmKeyDisabled(HsmOperationError):
     """The service keeps the key, disabled: it does not even give its public half"""
     cause = 'key_disabled'
+
+
+class HsmKeyNotReady(HsmOperationError):
+    """The service is still making or importing the key"""
+    cause = 'key_not_ready'
+
+
+class HsmNewKeyLeft(HsmOperationError):
+    """The service made the key asked for and UCM could not read it: it has no row, and its name is taken"""
+    cause = 'key_unread'
+
+    def __init__(self, message, why=''):
+        super().__init__(message)
+        self.why = why
+
+
+class HsmNewKeyUnsure(HsmNewKeyLeft):
+    """The service failed as it was asked for a key: it may have made it"""
+    told_as = 'new_key_unsure'
+
+
+class HsmNewKeyNotReady(HsmNewKeyLeft):
+    """The service is still making it"""
+    cause = 'key_not_ready'
+    told_as = 'new_key_not_ready'
+
+
+class HsmProviderGone(HsmOperationError):
+    """The provider was deleted while it made a key: nothing of UCM leads to that key any more"""
+    cause = 'provider_deleted'
+
+    def __init__(self, message, label=''):
+        super().__init__(message)
+        self.label = label
+
+
+class HsmKeyAmbiguous(HsmOperationError):
+    """The name stands for several keys, and nothing tells which one is meant"""
+    cause = 'key_ambiguous'
+
+
+class HsmSignsOtherwise(HsmOperationError):
+    """The key is bound to another digest or padding than the one asked for"""
+    cause = 'signs_otherwise'
+
+    def __init__(self, signs):
+        super().__init__(f'The key signs only with {signs}')
+        self.signs = signs
 
 
 class HsmWrongKey(HsmOperationError):

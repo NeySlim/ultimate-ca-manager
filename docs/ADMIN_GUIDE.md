@@ -735,6 +735,30 @@ A CA on an HSM key depends on its module. UCM keeps the outage of one module awa
 
 Raise the time limit for a module that is slow by nature, such as a smart card or a distant service. Calls to a PKCS#11 module, and those to Google Cloud KMS past four at once, wait their turn, for one minute or for the time limit when it is longer, and up to 200 of them. Azure Key Vault and OpenBao serve many calls at once. A caller that waits keeps no database connection, except when UCM has written or locked part of its work already: an approval, an order for a device certificate, or, on PostgreSQL, the renewal of a certificate whose key UCM holds. Such a caller keeps its connection until the module answers, and waits for its turn for the time limit only.
 
+## Google Cloud KMS keys
+
+In Google Cloud KMS the key of a CA is one version of a key. UCM lists each enabled version as a key of its own, and a CA signs with its version only.
+
+- **Rotation.** A new version made at Google changes nothing for the CA, which keeps the version its certificate names. Sync the keys to use the new version for another CA.
+- **Version disabled or scheduled for destruction.** The CA stops signing and the message says why; no other version signs in its place. Enable the version again, or restore it before Google destroys it. Google may still accept a version just disabled for about one minute, in exceptional cases for several hours ([Cloud KMS resource consistency](https://docs.cloud.google.com/kms/docs/consistency)): to stop it sooner, remove the right of the service account to use it.
+- **New key.** Google makes a key after it has answered, and UCM waits for it. When it is not ready in time or cannot be read, the message says so and the key stays at Google under its name: sync the keys, then create the CA with **that existing key**. A request for approval that asked for the new key cannot take it: reject it and make it again with the synced key. When the sync does not list the key, UCM deleted it because the CA could not be made: Google keeps its name, so use another key name.
+- **Large key ring.** A sync reads for up to one and a half times the time limit of the provider (`call_timeout`), about 22 seconds by default, the keys UCM does not know first. When it says that keys were not read, sync again to go on, or raise the time limit: a key gone from Google leaves the list only after a sync that read the whole ring.
+- **Deletion.** Deleting a key in UCM schedules the destruction of its version only.
+- **Algorithm.** A version signs with one digest and one padding. A key made by UCM uses RSA PKCS#1 v1.5 (SHA-256, and SHA-512 for RSA-4096), ECDSA (P-256 with SHA-256, P-384 with SHA-384) or ML-DSA. UCM lists an RSA-PSS version but does not sign with it.
+- **Integrity.** UCM checks the CRC32C checksums and the resource name of each signature and public key, asks again up to three times, then refuses the answer.
+
+The service account needs these permissions on the key ring:
+
+| Permission | Used to |
+|------------|---------|
+| `cloudkms.keyRings.get` | connect |
+| `cloudkms.cryptoKeys.list`, `cloudkms.cryptoKeyVersions.list` | sync the keys, and see that a new key is ready |
+| `cloudkms.cryptoKeys.get`, `cloudkms.cryptoKeyVersions.get`, `cloudkms.cryptoKeyVersions.viewPublicKey`, `cloudkms.cryptoKeyVersions.useToSign` | sign |
+| `cloudkms.cryptoKeys.create` | generate a key |
+| `cloudkms.cryptoKeyVersions.destroy` | delete a key |
+
+This follows the published API and its client library; it has not been run against a real Google Cloud account.
+
 ## CA/Browser Forum mode
 
 ### What the mode does

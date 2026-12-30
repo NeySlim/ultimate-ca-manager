@@ -109,7 +109,9 @@ def _discard_generated_hsm_key(key_id, named):
     from services.hsm import HsmService
     try:
         db.session.rollback()
-        if db.session.get(HsmKey, key_id) is None:  # generated in the CA's own transaction, now undone
+        row = db.session.get(HsmKey, key_id)
+        # Made in the CA's own transaction, now undone; or the row is another key's by now
+        if row is None or row.key_identifier != named.key_identifier:
             HsmService.drop_unrecorded_key(db.session.get(HsmProvider, named.provider_id), named)
             return
         # Its CA's commit may have gone through unseen, or another request may have bound it
@@ -117,9 +119,69 @@ def _discard_generated_hsm_key(key_id, named):
             logger.warning("HSM key %s is held by a CA: kept", key_id)
             return
         HsmService.delete_key(key_id)
-    except Exception:
+    except Exception as e:
         logger.warning("HSM key %s generated for a failed CA could not be deleted",
                        key_id, exc_info=True)
+        HsmService.tell_of_a_key_left(named, e, key_id)
+
+
+# A service keeps the name of a key it deleted, and UCM takes no key by its name alone
+NAME_TAKEN = ("The name '{name}' is taken in the HSM and this request cannot use it: sync the keys, then reject this request "
+              "and have it made again with that key, or under another key name if the sync does not list it.")
+
+
+class NewKeyNeeded(BaseException):
+    """The caller holds a lock and the CA needs a new key its service takes time to make: nothing was done, make the
+    key first (``NewKey``). A BaseException: no ``except Exception`` on the way takes it for a failure."""
+
+    def __init__(self, *asked):
+        super().__init__('A new HSM key is needed first')
+        self.asked = asked
+
+
+class NewKey:
+    """The key *asked* for (provider id, label, algorithm), made with nothing locked, or the error met. The CA
+    ``take``s it under the lock; one no CA took is deleted by ``drop``."""
+
+    def __init__(self, asked):
+        from services.hsm import HsmService
+        self.asked, self.error, self._named, self._taken = asked, None, None, False
+        self.of_the_request = True  # False once the request asks for another key
+        provider_id, label, algorithm = asked
+        try:
+            key = HsmService.generate_key(provider_id=provider_id, label=label, algorithm=algorithm, purpose='signing')
+            self._named = SimpleNamespace(id=key.id, provider_id=provider_id, key_identifier=key.key_identifier,
+                                          label=key.label, public_key_pem=key.public_key_pem)
+        except Exception as e:  # noqa: BLE001 - raised where the key is taken, for the one answer there is
+            db.session.rollback()
+            self.error = e
+
+    def take(self, *asked) -> HsmKey:
+        if asked != self.asked:
+            self.of_the_request = False
+            raise ValueError('The request changed while its key was being made: read it again')
+        if self.error is not None:
+            raise self.error
+        key = db.session.get(HsmKey, self._named.id)
+        if key is None or key.key_identifier != self._named.key_identifier:
+            raise ValueError('The key made for this request was deleted meanwhile')
+        self._taken = True  # from here on the creation deletes it if it fails
+        return key
+
+    @property
+    def advice(self) -> str:
+        """What to do with a request left pending once its key was made: its name is taken, whatever became of it."""
+        from services.hsm.base_provider import HsmKeyUnsettled, HsmNewKeyLeft, HsmProviderGone
+        from services.hsm.provider_guard import sentence
+        if isinstance(self.error, HsmProviderGone):
+            return sentence(self.error)
+        if not self.of_the_request or not (self._named or isinstance(self.error, (HsmNewKeyLeft, HsmKeyUnsettled))):
+            return ''
+        return NAME_TAKEN.format(name=self.asked[1])
+
+    def drop(self):
+        if self._named is not None and not self._taken:
+            _discard_generated_hsm_key(self._named.id, self._named)
 
 
 @contextmanager
@@ -210,6 +272,7 @@ class CACreationMixin:
         hsm_key_label: Optional[str],
         hsm_key_algorithm: Optional[str],
         keep_transaction: bool = False,
+        new_key: Optional[NewKey] = None,
     ):
         """Resolve the CA signing key: local generation, existing HSM key, or
         new HSM key.
@@ -251,20 +314,28 @@ class CACreationMixin:
                     "hsm_provider_id, hsm_key_label and hsm_key_algorithm "
                     "are all required to generate a new HSM key"
                 )
-            key_binding.refuse_node_local_in_ha(db.session.get(HsmProvider, hsm_provider_id))
+            provider = db.session.get(HsmProvider, hsm_provider_id)
+            key_binding.refuse_node_local_in_ha(provider)
             if signature_watch.rehearsing():
                 # A reading makes no key on the device: one of the same kind, forgotten at once, stands for it
                 from utils import key_algorithms
                 alg = key_algorithms.get(hsm_key_algorithm)
                 return TrustStoreService.generate_private_key(
                     (alg.trust_store_id if alg is not None else None) or hsm_key_algorithm), None, None
-            hsm_key = HsmService.generate_key(
-                provider_id=hsm_provider_id,
-                label=hsm_key_label,
-                algorithm=hsm_key_algorithm,
-                purpose='signing',
-                **({'keep_transaction': True} if keep_transaction else {}),
-            )
+            asked = hsm_provider_id, hsm_key_label, hsm_key_algorithm
+            if new_key is not None:
+                hsm_key = new_key.take(*asked)
+            elif keep_transaction and provider is not None and HsmService.makes_keys_later(provider):
+                signature_watch.refuse_unread()
+                raise NewKeyNeeded(*asked)
+            else:
+                hsm_key = HsmService.generate_key(
+                    provider_id=hsm_provider_id,
+                    label=hsm_key_label,
+                    algorithm=hsm_key_algorithm,
+                    purpose='signing',
+                    **({'keep_transaction': True} if keep_transaction else {}),
+                )
 
         with _discarding_new_hsm_key(hsm_provider_id, hsm_key):
             wrapper = load_hsm_private_key(hsm_key.id)
@@ -338,6 +409,7 @@ class CACreationMixin:
         no_expiry: bool = False,
         tag: Optional[str] = None,
         keep_transaction: bool = False,
+        new_key: Optional[NewKey] = None,
     ) -> CA:
         """
         Create an internal Certificate Authority.
@@ -363,7 +435,8 @@ class CACreationMixin:
                 checked, a TLS subordinate of a CA in it is in it (services.cabf.activation)
             cabf_validation_type: dv, ov, iv or ev, DV when the mode is on and none is given
             keep_transaction: the caller holds a lock (an approval request): nothing is committed
-                before the CA itself
+                before the CA itself, and NewKeyNeeded is raised for a key that takes time to make
+            new_key: that key, made before the lock
 
         Returns:
             CA model instance
@@ -493,7 +566,7 @@ class CACreationMixin:
 
         # Resolve signing key - local generation, existing HSM key, or new HSM key
         private_key, key_pem, hsm_key = CACreationMixin._resolve_signing_key(
-            key_type, hsm_provider_id, hsm_key_id, hsm_key_label, hsm_key_algorithm, keep_transaction
+            key_type, hsm_provider_id, hsm_key_id, hsm_key_label, hsm_key_algorithm, keep_transaction, new_key
         )
         with _discarding_new_hsm_key(hsm_provider_id, hsm_key), _keeping(hsm_key, keep_transaction):
             use_hsm = hsm_key is not None

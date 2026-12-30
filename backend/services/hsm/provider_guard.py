@@ -493,6 +493,24 @@ _SENTENCES = {
     'symmetric_key': "This key is symmetric in HSM '{name}': it has no public key. Sync the keys.",
     'key_disabled': "The key is disabled in HSM '{name}': enable it, or delete it with the service's own tools, then "
                     "sync the keys.",
+    'over_quota': "HSM '{name}' refused the request: its quota is exceeded. Try again shortly.",
+    'key_not_ready': "HSM '{name}' is not done making or importing the key: sync the keys in a moment, then try again.",
+    'new_key_not_ready': "HSM '{name}' has the new key and is not done making it. In a moment, sync the keys, then choose "
+                         "it as an existing key instead of making a new one.",
+    'key_unread': "HSM '{name}' made the key, but UCM could not read it{why}. Once this is solved, sync the keys, then "
+                  "choose it as an existing key instead of making a new one.",
+    'new_key_unsure': "HSM '{name}' failed and may have made the key: sync the keys, then if it is there choose it as an "
+                      "existing key instead of making a new one.",
+    'provider_deleted': "HSM provider '{name}' was deleted while the key '{label}' was being made: the key stays in the "
+                        "module, delete it with the module's own tools.",
+    'key_never_made': "HSM '{name}' could not make or import the key, which can never be used: make another one, under "
+                      "another name.",
+    'key_to_be_destroyed': "The key is scheduled for destruction in HSM '{name}': if a CA uses it, restore it there "
+                           "and enable it before it is destroyed for good.",
+    'key_ambiguous': "The key has several versions in HSM '{name}' and UCM cannot tell which one is meant: sync the keys, "
+                     "then use the version you want.",
+    'signs_otherwise': "The key in HSM '{name}' signs only with {signs}, and this operation asks for something else: "
+                       "use another key.",
     'wrong_key': 'The key in the module is not the key of {holder}: nothing was signed.',
 }
 PROBLEM = 'urn:ucm:problem:hsm'
@@ -516,7 +534,9 @@ def sentence(error) -> str:
     known = _SENTENCES.get(getattr(error, 'told_as', None) or getattr(error, 'cause', None))
     if not known:
         return 'The HSM refused the operation.'
-    return known.format(name=getattr(error, 'provider_name', None) or '', holder=getattr(error, 'holder', 'this CA'))
+    return known.format(name=getattr(error, 'provider_name', None) or '', holder=getattr(error, 'holder', 'this CA'),
+                        signs=getattr(error, 'signs', ''), why=getattr(error, 'why', ''),
+                        label=getattr(error, 'label', ''))
 
 
 def told(error, otherwise: str) -> str:

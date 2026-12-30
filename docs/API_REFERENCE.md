@@ -6058,11 +6058,16 @@ An API request that needs the module answers with the cause, in `details.cause`,
 | `suspended` | `503` | it refused them before, and was not asked again |
 | `timeout` | `503` | it did not answer within `call_timeout`, or a call that had no answer still holds it. When a key was being made, the message says that the module may still make it: sync the keys before you ask again |
 | `unreachable` | `503` | the library, the token or the service cannot be reached |
-| `busy` | `503` | other calls were using it for the whole wait, one minute or `call_timeout` when that is longer (`call_timeout` alone for work already partly written, such as an approval) |
-| `key_missing` | `409` | the key is no longer in the module |
+| `busy` | `503` | other calls were using it for the whole wait, one minute or `call_timeout` when that is longer (`call_timeout` alone for work already partly written, such as an approval), or the quota of Google Cloud KMS is exceeded |
+| `key_missing` | `409` | the key is no longer in the module. For Google Cloud KMS, the message tells apart a version scheduled for destruction, which can still be restored there, and one the service could not make or import, which never existed |
 | `public_key_missing` | `409` | the module holds the key and gives no public key for it: restore it in the module, then sync the keys |
 | `symmetric_key` | `409` | the key is symmetric in the module and has no public key: sync the keys |
-| `key_disabled` | `409` | Azure Key Vault keeps the key disabled: enable it, or delete it with the tools of the vault, then sync the keys |
+| `key_disabled` | `409` | Azure Key Vault or Google Cloud KMS keeps the key disabled: enable it, or delete it with the tools of the service, then sync the keys |
+| `key_not_ready` | `409` | Google Cloud KMS is still making or importing the key: sync the keys in a moment, then try again. For a key just asked for, choose it as an existing key once synced: its name is taken |
+| `key_unread` | `409` | Google Cloud KMS made the new key, or may have, and UCM could not read it: the message names the missing permission when there is one. Sync the keys, then choose it as an existing key |
+| `provider_deleted` | `409` | the provider was deleted while a new Google Cloud KMS key was being made: the key stays in the service, delete it there |
+| `key_ambiguous` | `409` | UCM knows a Google Cloud KMS key without its version and it has several, none known as the one meant: sync the keys, then use the version you want |
+| `signs_otherwise` | `409` | the Google Cloud KMS version signs only with the digest and the padding its algorithm names, and the operation asks for others: the message names them. No signature was asked |
 | `wrong_key` | `409` | what the module signed does not verify with the public key of the CA: nothing is issued |
 
 After a call without an answer, UCM waits 30 seconds before the next one, then up to 5 minutes, and answers
@@ -6119,6 +6124,14 @@ In HA mode, syncing a SoftHSM provider answers `409` with code `ha_mode`: its ke
 
 A key the token no longer lists is removed, except a key an X.509 or SSH CA holds (counted in `missing_kept`) or any key when the listing reported errors (`listing_errors`); the CA keeps its key and its signing fails until the key is back on the token.
 
+On `google-kms`, each version of a key pair that is enabled is a key of its own, and `key_identifier` ends with
+`/cryptoKeyVersions/{n}`. The label is the name of the key, followed by `/{n}` from version 2 on. A symmetric key is one row, without a version. A row an earlier
+version of UCM stored without its version keeps its `id` and takes the identifier and the label of its version.
+
+A sync of a `google-kms` provider reads for up to one and a half times `call_timeout`. When the key ring is too large for that,
+the answer counts it in `listing_errors` and nothing is removed; the next sync goes on with the keys not read yet, the new ones
+first. Raise `call_timeout` to read the ring in one sync.
+
 ### List HSM Keys
 ```http
 GET /api/v2/hsm/keys
@@ -6151,6 +6164,16 @@ refuses ML-DSA on every provider, whatever the loaded FIPS module approves: the 
 Google Cloud KMS signs at most 64 KiB of data with it, so a larger CRL fails with a message
 that says so.
 
+Google Cloud KMS makes a key after it has answered: UCM waits for it, for up to three times `call_timeout` (45 seconds by
+default), then answers `409` with the cause `key_not_ready`, or `key_unread` when it cannot read it. The key stays in the
+service: sync the keys, then create the CA with its `hsm_key_id`. A second attempt under the same name is refused.
+
+When a CA held for approval asks for a new Google Cloud KMS key, the vote that decides makes the key while the
+request is not locked, then locks it and reads it again. If it was rejected, expired, changed or carried out meanwhile, the key is deleted; a
+deletion that fails is audited (`hsm_key_deleted`, failed). When the CA cannot be made on the key, `issue_error` says so and the
+request stays pending: no later vote takes a key by its name alone, and Google keeps the name of a deleted key. Sync the keys,
+reject the request and make it again with that key, or under another key name if the sync does not list it.
+
 In HA mode, a key on a SoftHSM provider answers `409` with code `ha_mode`.
 
 ### Get HSM Key
@@ -6167,9 +6190,10 @@ Destroys the key in the module. `409`, naming the X.509 or SSH CA, while the key
 row of the same token key (a second provider on one token). To remove such a duplicate from UCM, delete its provider: the keys
 stay in the module.
 
-`409` too when the module would delete the key of a CA with this one, on the same provider or on another one: Azure Key Vault,
-Google Cloud KMS and OpenBao delete every version of a name at once, PKCS#11 every object of an identifier. After a rotation,
-the new version stays as long as a CA uses the old one. When the configurations do not tell whether two providers open the
+`409` too when the module would delete the key of a CA with this one, on the same provider or on another one: Azure Key Vault
+and OpenBao delete every version of a name at once, PKCS#11 every object of an identifier. After a rotation,
+the new version stays as long as a CA uses the old one. On Google Cloud KMS the version of the key alone is scheduled for
+destruction, and the other versions stay; a symmetric key goes with all its versions. When the configurations do not tell whether two providers open the
 same module, the answer is `409` as well: delete the key with the tools of the module, then sync the keys.
 
 Once a CA uses an HSM key, the public key is read in the module first. `409` when the module gives none, since UCM cannot tell
@@ -6606,6 +6630,9 @@ Content-Type: application/json
 ```
 
 `terms_digest` is the `request_summary.terms.digest` the approver read, optional; send it empty when the terms could not be told (`terms_error`), and nothing is signed if they can be told since. UCM issues these terms or nothing: when the request would now issue others, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed` and the differing fields in `details.changes`; read the request again, then send its new digest. Without `terms_digest`, the terms compared are those at the time of the request. Each approval in `approvals` carries the digest it was given on (`terms`); once the terms change, it is marked `outdated`, no longer counts, and its author may approve again. `POST /api/v2/scep/{request_id}/approve` takes `terms_digest` too.
+
+The account and its rights are read again when the vote is recorded: `403` when it was disabled or lost `write:approvals` since
+the request began. The same holds for a rejection.
 
 A vote that completes the approvals issues the request. When the issuance is refused, the answer
 is `200` with `certificate_issued` `false` and the reason in `issue_error`, the vote not kept and the
