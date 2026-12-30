@@ -508,20 +508,26 @@ def test_a_caller_that_has_written_waits_two_seconds_at_most(app, module, provid
 def acme_issuer(app, ca, own_connections):
     """The CA issues for ACME; the orders leave before it."""
     from models.acme_models import AcmeAccount, AcmeOrder
-    issuer = {'key': 'acme.issuing_ca_id'}
+
+    def choose(value):
+        """The setting as given, None for no row; what it was."""
+        rows = SystemConfig.query.filter_by(key='acme.issuing_ca_id')
+        before = rows.with_entities(SystemConfig.value).scalar()
+        rows.delete()
+        if value is not None:
+            db.session.add(SystemConfig(key='acme.issuing_ca_id', value=value))
+        db.session.commit()
+        return before
     with app.app_context():
         floors = [(model, db.session.query(db.func.max(model.id)).scalar() or 0) for model in (AcmeOrder, AcmeAccount)]
-        assert SystemConfig.query.filter_by(**issuer).first() is None
-        db.session.add(SystemConfig(value=str(ca['id']), **issuer))
-        db.session.commit()
+        before = choose(str(ca['id']))
     yield
     with app.app_context():
         for model, floor in floors:
             for row in model.query.filter(model.id > floor):
                 db.session.delete(row)
             db.session.flush()
-        SystemConfig.query.filter_by(**issuer).delete()
-        db.session.commit()
+        choose(before)
 
 
 def test_a_module_in_use_elsewhere_fails_no_acme_order_and_no_approval(
