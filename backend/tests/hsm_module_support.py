@@ -119,8 +119,9 @@ def ocsp_request(app, ca_id, serial=4242):
     digest = hashes.Hash(hashes.SHA256())
     digest.update(cert.subject.public_bytes())
     key = hashes.Hash(hashes.SHA256())
-    from asn1crypto.x509 import Certificate
-    key.update(bytes(Certificate.load(cert.public_bytes(serialization.Encoding.DER)).public_key['public_key']))
+    from asn1crypto.core import Sequence
+    spki = cert.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    key.update(Sequence.load(spki)[1].contents[1:])  # the bit string without its count of unused bits
     return (ocsp.OCSPRequestBuilder()
             .add_certificate_by_hash(digest.finalize(), key.finalize(), serial, hashes.SHA256())
             .add_extension(x509.OCSPNonce(os.urandom(16)), critical=False)

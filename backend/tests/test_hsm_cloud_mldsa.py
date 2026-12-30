@@ -2,16 +2,14 @@
 the data itself and serves their public key in NIST_PQC form (mapped, not tested
 against the real service). Azure Key Vault has no ML-DSA: every path says so."""
 import pytest
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import mldsa
 
 from services.hsm.base_provider import HsmOperationError
+from tests.kms_service import Algorithm, google, kms, kms_server  # noqa: F401 - fixtures
 from utils import key_algorithms
 
 pytestmark = pytest.mark.skipif(not key_algorithms.mldsa_supported(), reason='this build has no ML-DSA')
 
-LEVELS = {'ML-DSA-44': mldsa.MLDSA44PrivateKey, 'ML-DSA-65': mldsa.MLDSA65PrivateKey,
-          'ML-DSA-87': mldsa.MLDSA87PrivateKey}
+LEVELS = ('ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87')
 
 
 def _gcp():
@@ -25,49 +23,7 @@ def _gcp():
     return gcp_provider, types
 
 
-class _Obj:
-    def __init__(self, **kw):
-        self.__dict__.update(kw)
-
-
-class _KmsClient:
-    """The KMS calls the provider makes, answered for one ML-DSA key version."""
-
-    def __init__(self, types, label):
-        self.key = LEVELS[label].generate()
-        self.algorithm = getattr(types.CryptoKeyVersion.CryptoKeyVersionAlgorithm,
-                                 f"PQ_SIGN_{label.replace('-', '_')}")
-        self.version = _Obj(name='k/cryptoKeyVersions/1', algorithm=self.algorithm)
-        self.calls = []
-
-    def get_crypto_key(self, name):
-        return _Obj(name=name, primary=self.version)
-
-    def get_crypto_key_version(self, name):
-        return self.version
-
-    def get_public_key(self, request=None, name=None):
-        self.calls.append(('get_public_key', request or {'name': name}))
-        from google.cloud.kms_v1 import types
-        if (request or {}).get('public_key_format') != types.PublicKey.PublicKeyFormat.NIST_PQC:
-            raise ValueError('PEM is not served for a post-quantum key version')
-        return _Obj(pem='', public_key=_Obj(data=self.key.public_key().public_bytes_raw()))
-
-    def asymmetric_sign(self, name, digest=None, data=None):
-        self.calls.append(('asymmetric_sign', digest, data))
-        if digest is not None:
-            raise ValueError('ML-DSA versions sign data, not a digest')
-        return _Obj(signature=self.key.sign(data))
-
-
-def _gcp_provider(label):
-    gcp_provider, types = _gcp()
-    provider = object.__new__(gcp_provider.GcpKmsProvider)
-    provider._client = _KmsClient(types, label)
-    return provider
-
-
-@pytest.mark.parametrize('label', sorted(LEVELS))
+@pytest.mark.parametrize('label', LEVELS)
 def test_gcp_maps_ml_dsa_both_ways(label):
     gcp_provider, types = _gcp()
     algorithm = getattr(types.CryptoKeyVersion.CryptoKeyVersionAlgorithm, f"PQ_SIGN_{label.replace('-', '_')}")
@@ -75,56 +31,29 @@ def test_gcp_maps_ml_dsa_both_ways(label):
     assert gcp_provider.GCP_ALGORITHM_NAMES[algorithm] == label
 
 
-@pytest.mark.parametrize('label', sorted(LEVELS))
-def test_gcp_signs_the_data_itself(label):
-    provider = _gcp_provider(label)
-    signature = provider.sign('k', b'tbs certificate', label)
-    provider._client.key.public_key().verify(signature, b'tbs certificate')
-    assert provider._client.calls == [('asymmetric_sign', None, b'tbs certificate')]
+@pytest.fixture
+def ml_dsa(google, kms):  # noqa: F811
+    """(the provider, a version that signs with ML-DSA-65, its public key)"""
+    version = kms.key('pq', Algorithm.PQ_SIGN_ML_DSA_65) + '/cryptoKeyVersions/1'
+    return google, version, kms.material[version].public_key()
 
 
-def test_gcp_names_no_digest_for_an_ml_dsa_version():
-    provider = _gcp_provider('ML-DSA-65')
-    assert provider._digest_of_version(provider._client.version) is None
-
-
-def test_gcp_refuses_a_version_that_names_no_digest_it_knows():
-    gcp_provider, types = _gcp()
-    raw = _Obj(algorithm=types.CryptoKeyVersion.CryptoKeyVersionAlgorithm.RSA_SIGN_RAW_PKCS1_2048)
-    with pytest.raises(HsmOperationError, match='RSA_SIGN_RAW_PKCS1_2048'):
-        gcp_provider.GcpKmsProvider._digest_of_version(raw)
-
-
-@pytest.mark.parametrize('label', sorted(LEVELS))
-def test_gcp_public_key_is_asked_in_nist_form_and_returned_as_spki(label):
-    provider = _gcp_provider(label)
-    pem = provider.get_public_key('k')
-    public = serialization.load_pem_public_key(pem.encode())
-    assert key_algorithms.label_for_public_key(public) == label
-    assert public == provider._client.key.public_key()
-
-
-def test_gcp_ml_dsa_refuses_a_digest():
-    provider = _gcp_provider('ML-DSA-65')
+def test_gcp_ml_dsa_refuses_a_digest(ml_dsa, kms):  # noqa: F811
+    provider, version, _public = ml_dsa
     with pytest.raises(HsmOperationError, match='ML-DSA'):
-        provider.sign('k', b'tbs', 'ML-DSA-65', hash_algorithm='sha256')
-    assert provider._client.calls == []
+        provider.sign(version, b'tbs', 'ML-DSA-65', hash_algorithm='sha256')
+    assert kms.asked('AsymmetricSign') == []
 
 
-def test_gcp_ml_dsa_signs_data_up_to_the_kms_cap():
-    gcp_provider, _types = _gcp()
-    provider = _gcp_provider('ML-DSA-65')
-    data = b'\x30' * gcp_provider.KMS_SIGN_DATA_MAX
-    provider._client.key.public_key().verify(provider.sign('k', data, 'ML-DSA-65'), data)
-
-
-def test_gcp_ml_dsa_refuses_data_over_the_kms_cap_before_the_call():
-    gcp_provider, _types = _gcp()
-    assert gcp_provider.KMS_SIGN_DATA_MAX == 64 * 1024
-    provider = _gcp_provider('ML-DSA-65')
+def test_gcp_ml_dsa_signs_data_up_to_the_kms_cap(ml_dsa, kms):  # noqa: F811
+    from services.hsm.gcp_provider import KMS_SIGN_DATA_MAX
+    provider, version, public = ml_dsa
+    data = b'\x30' * KMS_SIGN_DATA_MAX
+    public.verify(provider.sign(version, data, 'ML-DSA-65'), data)
+    assert KMS_SIGN_DATA_MAX == 64 * 1024 and len(kms.asked('AsymmetricSign')) == 1
     with pytest.raises(HsmOperationError, match='64 KiB'):
-        provider.sign('k', b'\x30' * (gcp_provider.KMS_SIGN_DATA_MAX + 1), 'ML-DSA-65')
-    assert [call for call in provider._client.calls if call[0] == 'asymmetric_sign'] == []
+        provider.sign(version, data + b'\x30', 'ML-DSA-65')
+    assert len(kms.asked('AsymmetricSign')) == 1, 'refused before the call'
 
 
 # ---- Azure Key Vault --------------------------------------------------------------

@@ -206,6 +206,20 @@ def _refuse_untold(authorities):
                               f"sync the keys of the HSM provider of '{label_of(authority.key_id)}', then try again")
 
 
+def expected_spki(key):
+    """What tells the key of this row from the others its identifier may stand for: the public key its authority
+    certifies, else the one UCM read, else None. Reads alone: what the caller has not written stays so."""
+    with db.session.no_autoflush:
+        for crt, csr in db.session.query(CA.crt, CA.csr).filter(CA.hsm_key_id == key.id):
+            if spki := _spki_of_ca(crt, csr):
+                return spki
+        for (public,) in db.session.query(SSHCertificateAuthority.public_key).filter(
+                SSHCertificateAuthority.hsm_key_id == key.id):
+            if spki := _spki_of_ssh(public):
+                return spki
+    return spki_of_pem(key.public_key_pem)
+
+
 def token_key_holders(key, reread=False):
     """Names of the authorities whose key *key* names, through its row or another. A public key UCM lacks,
     or any with *reread*, is asked of the module (its HsmError goes up). HsmKeyBound when nothing tells, or

@@ -69,12 +69,11 @@ class TestProvidersHonourTheDigest:
 
     def test_gcp_reads_the_digest_off_the_key_version(self):
         from services.hsm.gcp_provider import GcpKmsProvider as Provider
-        version = MagicMock(); version.algorithm = MagicMock(); version.algorithm.name = 'RSA_SIGN_PKCS1_3072_SHA256'
-        assert Provider._digest_of_version(version) == 'sha256'
-        version.algorithm.name = 'EC_SIGN_P384_SHA384'
-        assert Provider._digest_of_version(version) == 'sha384'
-        version.algorithm.name = 'RSA_SIGN_PKCS1_4096_SHA512'
-        assert Provider._digest_of_version(version) == 'sha512'
+        Version = pytest.importorskip('google.cloud.kms_v1').CryptoKeyVersion
+        for algorithm in Version.CryptoKeyVersionAlgorithm:
+            named = algorithm.name.rsplit('_', 1)[-1]
+            if '_SIGN_' in algorithm.name and algorithm.name.startswith(('RSA_', 'EC_')) and named.startswith('SHA'):
+                assert Provider._signs_with(Version(algorithm=algorithm))[1] == named.lower(), algorithm.name
 
 
 class TestOcspNamesTheDigestUsed:

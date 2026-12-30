@@ -205,6 +205,17 @@ class BaseHsmProvider(ABC):
         """
         pass
 
+    @classmethod
+    def names_several(cls, key_identifier: str) -> bool:
+        """Whether *key_identifier* may stand for several keys, of which its row means one, which
+        ``version_of`` finds."""
+        return False
+
+    def version_of(self, key_identifier: str, spki: Optional[bytes]) -> str:
+        """The identifier of the one key a row means by *key_identifier*: the key whose public key is *spki*
+        (DER), or when that is unknown the only one that can be used. HsmError when there is none, never another."""
+        return key_identifier
+
     @abstractmethod
     def get_public_key(self, key_identifier: str) -> str:
         """
@@ -348,6 +359,11 @@ class HsmKeyNotFoundError(HsmError):
     cause = 'key_missing'
 
 
+class HsmKeyToBeDestroyed(HsmKeyNotFoundError):
+    """No longer usable, and destroyed soon: the service can still restore it"""
+    told_as = 'key_to_be_destroyed'
+
+
 class HsmNoPublicKey(HsmOperationError):
     """The module holds the key and has no public half of it to give"""
     cause = 'public_key_missing'
@@ -361,6 +377,25 @@ class HsmSecretKey(HsmNoPublicKey):
 class HsmKeyDisabled(HsmOperationError):
     """The service keeps the key, disabled: it does not even give its public half"""
     cause = 'key_disabled'
+
+
+class HsmKeyNotReady(HsmOperationError):
+    """The service is still making or importing the key"""
+    cause = 'key_not_ready'
+
+
+class HsmKeyAmbiguous(HsmOperationError):
+    """The name stands for several keys, and nothing tells which one is meant"""
+    cause = 'key_ambiguous'
+
+
+class HsmSignsOtherwise(HsmOperationError):
+    """The key is bound to another digest or padding than the one asked for"""
+    cause = 'signs_otherwise'
+
+    def __init__(self, signs):
+        super().__init__(f'The key signs only with {signs}')
+        self.signs = signs
 
 
 class HsmWrongKey(HsmOperationError):

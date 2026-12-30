@@ -631,9 +631,9 @@ class HsmService:
         
         try:
             # Delete from HSM
-            identifier = key.key_identifier
+            identifier = cls._identified(key)
             if key_binding.refuse_erasure(key):
-                cls._with_provider(provider, lambda hsm: hsm.delete_key(identifier))
+                cls._with_provider(provider, lambda hsm: hsm.delete_key(identifier(hsm)))
             
             # Delete from database
             db.session.delete(key)
@@ -675,8 +675,8 @@ class HsmService:
         # Fetch from HSM
         provider = key.provider
         try:
-            identifier = key.key_identifier
-            pem = cls._with_provider(provider, lambda hsm: hsm.get_public_key(identifier))
+            identifier = cls._identified(key)
+            pem = cls._with_provider(provider, lambda hsm: hsm.get_public_key(identifier(hsm)))
             
             # Cache it. Flushed, not committed: the lookup runs inside the
             # caller's transaction (issuance, import) and a commit here would
@@ -697,9 +697,9 @@ class HsmService:
         """The PEM the module gives for *key* now, None when it holds the key and answers that it has no
         public half to give. HsmSecretKey when it is symmetric; anything else is the usual HsmError; nothing is
         stored."""
-        identifier = key.key_identifier
+        identifier = cls._identified(key)
         try:
-            return cls._with_provider(key.provider, lambda hsm: hsm.get_public_key(identifier))
+            return cls._with_provider(key.provider, lambda hsm: hsm.get_public_key(identifier(hsm)))
         except HsmSecretKey:
             raise
         except HsmNoPublicKey as e:
@@ -739,11 +739,13 @@ class HsmService:
             return cls._signing_hash_cache[cache_key]
         try:
             hsm = cls._get_provider_instance(key.provider)
-            arguments = key.key_identifier, key_algorithm or key.algorithm, requested
+            arguments = key_algorithm or key.algorithm, requested
             if getattr(hsm, 'HASH_NEEDS_CONNECTION', False):
-                name = provider_guard.run(key.provider, hsm, lambda opened: opened.hash_for_key(*arguments))
+                identifier = cls._identified(key)
+                name = provider_guard.run(key.provider, hsm, lambda opened: opened.hash_for_key(
+                    identifier(opened), *arguments))
             else:
-                name = hsm.hash_for_key(*arguments)
+                name = hsm.hash_for_key(key.key_identifier, *arguments)
             name = name or requested
         except Exception as e:
             # An unreachable or unavailable provider cannot bind anything:
@@ -758,6 +760,21 @@ class HsmService:
     def _with_provider(cls, provider: HsmProvider, work, long: bool = False):
         """``work(hsm)`` on the open provider: the one door to a module (services/hsm/provider_guard.py)."""
         return provider_guard.run(provider, cls._get_provider_instance(provider), work, long=long)
+
+    @classmethod
+    def _names_several(cls, provider: HsmProvider, identifier: str) -> bool:
+        kind = cls._provider_registry.get(provider.type)
+        return kind is not None and kind.names_several(identifier)
+
+    @classmethod
+    def _identified(cls, key: HsmKey):
+        """What gives, on the open provider, the identifier of the one key *key* means. The database is read here,
+        not there: the provider works on a thread of its own."""
+        identifier = key.key_identifier
+        if not cls._names_several(key.provider, identifier):
+            return lambda hsm: identifier
+        spki = key_binding.expected_spki(key)
+        return lambda hsm: hsm.version_of(identifier, spki)
 
     @staticmethod
     def _cached_public_key(key: HsmKey):
@@ -852,9 +869,9 @@ class HsmService:
                 if not getattr(hsm, 'SIGNS_PSS', False):
                     raise HsmOperationError(f"HSM provider type '{provider.type}' does not sign RSA-PSS")
                 extra['padding'] = 'pss'
-            identifier = key.key_identifier
+            identifier = cls._identified(key)
             signature = provider_guard.run(provider, hsm, lambda opened: opened.sign(
-                identifier, data, algorithm, hash_algorithm=hash_algorithm, **extra))
+                identifier(opened), data, algorithm, hash_algorithm=hash_algorithm, **extra))
 
             # PKCS#11 and Azure return ECDSA as raw r || s; X.509 needs DER (#366).
             if not pure:
@@ -893,6 +910,22 @@ class HsmService:
     # Sync keys from HSM
     # =========================================================================
     
+    @staticmethod
+    def _list_keys(hsm, unsettled):
+        """(the keys of the module, {identifier: the listed one it means}) for the *unsettled* identifiers, those
+        that cannot be told now left out."""
+        listed, versions = hsm.list_keys(), {}
+        by_identifier = {info.key_identifier: info for info in listed}
+        for identifier, identified in unsettled.items():
+            try:
+                info = by_identifier.get(identified(hsm))
+                if info is not None and info.key_identifier != identifier:
+                    info.public_key_pem = hsm.get_public_key(info.key_identifier)
+                    versions[identifier] = info
+            except HsmError as e:
+                logger.info("HSM key %s: its version cannot be told: %s", identifier, e)
+        return listed, versions
+
     @classmethod
     def _refresh_reading(cls, known: HsmKey, key_info: HsmKeyInfo) -> bool:
         """Refresh readable material; return whether a previously known key changed."""
@@ -940,13 +973,28 @@ class HsmService:
         
         try:
             hsm = cls._get_provider_instance(provider)
-            hsm_keys = provider_guard.run(provider, hsm, lambda opened: opened.list_keys(), long=True)
+            unsettled = {k.key_identifier: cls._identified(k) for k in HsmKey.query.filter_by(provider_id=provider_id)
+                         if cls._names_several(provider, k.key_identifier)}
+            hsm_keys, versions = provider_guard.run(
+                provider, hsm, lambda opened: cls._list_keys(opened, unsettled), long=True)
             listing_errors = len(getattr(hsm, 'list_errors', None) or [])
 
             # Rows read under the provider lock: a concurrent sync commits first, then this one
             # finds its rows, as a sync run after it would (the token is read outside the lock)
             cls._lock_provider(provider_id)
             db_keys = {k.key_identifier: k for k in HsmKey.query.filter_by(provider_id=provider_id)}
+            # A row that named its key without the version is that version's from now on, under its own id. A row
+            # the version has already gives way when an authority is on the first and nothing on the second
+            used = cls._referenced_hsm_key_ids() if versions else ()
+            for identifier, info in versions.items():
+                row, twin = db_keys.get(identifier), db_keys.get(info.key_identifier)
+                if row is None or twin is not None and (twin.id in used or row.id not in used):
+                    continue
+                if twin is not None:
+                    db.session.delete(twin)
+                    db.session.flush()  # the identifier is free before the other row takes it
+                db_keys[info.key_identifier] = db_keys.pop(identifier)
+                row.key_identifier, row.label, row.public_key_pem = info.key_identifier, info.label, info.public_key_pem
             # One key per identifier: a pair before the secret key it shares its identifier with, whatever
             # their order, and the first pair, which signs
             listed = {}
