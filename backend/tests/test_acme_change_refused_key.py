@@ -353,6 +353,22 @@ def test_a_renewal_that_reused_its_key_generates_the_one_chosen(client, bench):
     assert _read(bench.parent_id).key_source == 'generate'
 
 
+def test_the_schedule_resumes_with_the_type_chosen_when_the_ca_was_down(client, bench):
+    """The choice is a fresh start: an order slowed to once a day is not left so, and keeps the type."""
+    _refused_renewal(bench)
+    parent = _read(bench.parent_id)
+    parent.renewal_failures = 9
+    db.session.commit()
+    bench.ca.on_finalize_request = lambda *_a: problem(503, 'serverInternal', 'down')
+    answer = bench.renew(call=lambda: client.post(f'{ORDERS}/{bench.parent_id}/renew', json={'key_type': 'EC-P384'}))
+    assert answer.status_code == 422, answer.get_json()
+    parent = _read(bench.parent_id)
+    assert (parent.renewal_failures, parent.key_type, parent.csr_refused) == (1, 'EC-P384', False)
+    bench.ca.on_finalize_request = lambda _url, csr: _only_p384(bench, csr)
+    bench.renew()
+    assert _read(bench.parent_id).status == 'issued' and isinstance(_stored_key(bench.row()).curve, ec.SECP384R1)
+
+
 def test_a_renewal_does_not_change_its_key_outside_a_refusal(client, bench):
     answer = bench.renew(call=lambda: client.post(f'{ORDERS}/{bench.parent_id}/renew', json={'key_type': 'EC-P384'}))
     assert answer.status_code == 409 and answer.get_json()['message'] == order_key.NOT_REFUSED
