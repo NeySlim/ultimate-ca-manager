@@ -381,7 +381,8 @@ export default function DiscoveryPage() {
   const runViews = [{ id: '', label: t('common.all'), count: runs.length },
     ...runPresent.map((s) => ({ id: s, label: t(`discovery.runs.state.${s}`), count: runs.filter((r) => runState(r) === s).length }))]
   const foundViews = [
-    { id: '', label: t('common.all'), count: stats.total ?? found.total },
+    // The list shows the endpoints in error too, which the total of the server leaves out
+    { id: '', label: t('common.all'), count: stats.total == null ? found.total : stats.total + (stats.errors ?? 0) },
     { id: 'managed', label: t('discovery.found.state.managed'), count: stats.managed ?? 0 },
     { id: 'unmanaged', label: t('discovery.found.state.unmanaged'), count: stats.unmanaged ?? 0 },
     // Counted by the server as it filters them: past their end date, or ending within 30 days

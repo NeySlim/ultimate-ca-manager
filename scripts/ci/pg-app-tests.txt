@@ -305,3 +305,4 @@ tests/test_acme_superseded_held.py
 tests/test_protocol_renewal*.py
 tests/test_import_audit_chain.py
 tests/test_sso_strict_bodies.py
+tests/test_discovery_inventory_link.py

@@ -1439,7 +1439,7 @@ Configure certificate discovery under **Certificates** > **Discovery**:
 5. **SNI support**: Enable SNI for virtual host scanning
 6. **Run history**: The outcome of each host of a run, with its error, as a list to filter and export
 
-Results are written while a scan runs, so a scan cut short (a restart, a node lost) keeps the hosts and certificates it had read. The list of hosts is kept for the last ended run of each analysis, the last 20 ended quick scans and the running ones; the count of each outcome is kept with every run.
+Results are written while a scan runs, so a scan cut short (a restart, a node lost) keeps the hosts and certificates it had read. A host whose answer the database refuses is an error of that host alone. The list of hosts is kept for the last ended run of each analysis, the last 20 ended quick scans and the running ones; the count of each outcome is kept with every run.
 
 Name lookups made in number (scans, reverse DNS names, the SSL Checker) run on threads of their own in each worker process, at most 100 at once for the scans, so names that do not answer never hold up those of ACME, webhooks, e-mail or LDAP. A scanned name that does not resolve within 15 seconds counts as an unknown name, for that host alone.
 

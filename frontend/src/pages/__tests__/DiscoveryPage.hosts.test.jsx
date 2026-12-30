@@ -56,7 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   state.permissions = ['*']
   svc.getProfiles.mockResolvedValue({ data: [] })
-  svc.getStats.mockResolvedValue({ data: { total: 2, managed: 0, unmanaged: 1, errors: 1 } })
+  svc.getStats.mockResolvedValue({ data: { total: 1, managed: 0, unmanaged: 1, errors: 1 } })
   svc.getAll.mockResolvedValue({ data: { items: [LISTED, FAILED], total: 2 } })
   svc.getById.mockResolvedValue({ data: FOUND })
   svc.getRunHosts.mockResolvedValue({ data: HOSTS })
@@ -108,12 +108,12 @@ describe('the hosts of a scan', () => {
     await waitFor(() => expect(saved).toHaveBeenCalledWith(expect.any(Blob), `discovery_scan_${RUN.id}_hosts.csv`))
   })
 
-  it.each([[RUN.outcomes, h.notKept], [null, h.notRecorded]])('says when the hosts are not there (%o)', async (outcomes, words) => {
+  it.each([[RUN.outcomes, h.notKept], [null, h.notRecorded], [{}, h.noneRecorded]])('says when the hosts are not there (%o)', async (outcomes, words) => {
     given({ ...RUN, outcomes, hosts_kept: false })
     renderAtUrl(<DiscoveryPage />, `/discovery?tab=history&item=${RUN.id}`)
     const d = await dock()
     expect(await within(d).findByText(words)).toBeInTheDocument()
-    expect(within(d).queryByText(h.outcome.timeout) !== null).toBe(Boolean(outcomes))
+    expect(within(d).queryByText(h.outcome.timeout) !== null).toBe(Boolean(outcomes?.timeout))
   })
 
   it('follows a running scan found on opening the page, from its notice to its last host', async () => {
@@ -227,5 +227,19 @@ describe('the certificates ticked', () => {
     renderAtUrl(<DiscoveryPage />, '/discovery?tab=discovered')
     await screen.findByRole('button', { name: 'tls.test' })
     expect(document.querySelector('thead input[type=checkbox]')).toBeNull()
+  })
+})
+
+describe('the state chips of the found certificates', () => {
+  const all = () => within(screen.getByRole('group', { name: en.discovery.filterByState })).getAllByRole('button')[0].textContent
+  it('count under All every row of the list, those in error too, whichever analysis is chosen', async () => {
+    svc.getProfiles.mockResolvedValue({ data: [{ id: 7, name: 'Paris', targets: ['192.0.2.0/24'], ports: [443] }] })
+    svc.getStats.mockImplementation(async (profile) => ({ data: profile
+      ? { total: 5, managed: 2, unmanaged: 3, errors: 4 } : { total: 14, managed: 0, unmanaged: 14, errors: 3 } }))
+    renderAtUrl(<DiscoveryPage />, '/discovery?tab=discovered')
+    await waitFor(() => expect(all()).toBe('All17'))
+    fireEvent.change(screen.getByDisplayValue(en.discovery.allProfiles), { target: { value: '7' } })
+    await waitFor(() => expect(all()).toBe('All9'))
+    expect(svc.getStats).toHaveBeenLastCalledWith('7')
   })
 })

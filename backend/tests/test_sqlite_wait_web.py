@@ -168,3 +168,23 @@ def test_an_executemany_that_wrote_rows_is_never_run_again(app, written, retried
             with pytest.raises(sqlite3.OperationalError):
                 sqlite_wait._do_executemany(cursor, 'INSERT', [(1,), (2,), (3,)], _context())
     assert cursor.calls == (2 if retried else 1)
+
+
+@pytest.mark.parametrize('web', [True, False])
+def test_a_bounded_wait_ends_soon_and_costs_the_request_nothing(app, wal_engine, web):
+    engine, path = wal_engine
+    other = _writer(path)
+    with app.test_request_context() if web else app.app_context():
+        from flask import g
+        started = time.monotonic()
+        with pytest.raises(OperationalError), sqlite_wait.wait_at_most(0.3), engine.begin() as conn:
+            conn.exec_driver_sql('INSERT INTO t VALUES (1)')
+        took = time.monotonic() - started
+        assert 0.15 < took < 1.5, took
+        assert not g.get(sqlite_wait._WAITED) and not g.get(sqlite_wait._LOCK_MET)
+    other.execute('ROLLBACK')
+    other.close()
+    with engine.connect() as conn:  # the next one waits as before
+        assert conn.exec_driver_sql('PRAGMA busy_timeout').scalar() == 5000
+
+

@@ -8252,6 +8252,7 @@
       "certificateGone": "Its certificate was removed from the found certificates.",
       "notKept": "The list of hosts of this scan is no longer kept: UCM keeps it for the last scan of each analysis and for the last 20 quick scans. The counts stay.",
       "notRecorded": "This scan ran before UCM recorded what became of each host.",
+      "noneRecorded": "This scan stopped before it recorded a first host.",
       "outcome": {
         "found": "New certificate",
         "changed": "Changed",

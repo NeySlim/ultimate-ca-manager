@@ -37,6 +37,7 @@ from models.msca import MicrosoftCA, MSCARequest
 from models.ad_connector import ADConnectorConfig
 from models.windows_profile import WindowsEnrollmentProfile, WindowsProfileTemplate
 from models.discovered_certificate import ScanProfile, ScanRun, DiscoveryHostResult, DiscoveredCertificate
+from models import discovery_inventory
 from models.ca_template_pin import CATemplatePin
 from models.ca_cross_certificate import CACrossCertificate
 from models.ca_previous_certificate import CAPreviousCertificate

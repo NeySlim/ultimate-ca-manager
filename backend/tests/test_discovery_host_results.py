@@ -387,3 +387,79 @@ def test_the_dates_of_the_scan_are_those_of_before(app, tag, monkeypatch):
         row = DiscoveredCertificate.query.filter_by(target=host).one()
         assert row.first_seen == before and row.previous_fingerprint == 'AA' * 32
         assert row.last_seen == row.last_changed_at > before + timedelta(days=1)
+
+
+def test_what_a_server_sends_never_fails_the_scan(app, auth_client, tag, monkeypatch):
+    """Longer than any column, a NUL, half a character: stored, or an error of that host alone."""
+    odd = {'subject': 'CN=a\x00b' + 'x' * 9000, 'issuer': 'CN=\udce9', 'serial_number': 'F' * 120,
+           'tls_version': 'TLSv1.3' * 40, 'cipher': 'C' * 300, 'san_dns_names': ['n\x00' * 900, '\udcff'],
+           'san_ip_addresses': ['1' * 500], 'san_emails': ['e\x00'], 'san_uris': ['u' * 5000],
+           'dns_hostname': 'p\x00' + 'd' * 2000}
+    host, plain, banner, long = (f'{tag}-{n}' for n in ('odd', 'plain', 'banner', 'l' * 1500))
+    with app.app_context():
+        run_id = scan(monkeypatch, tag, {
+            host: cert(host, 443, 'AA' * 32, **odd), plain: cert(plain, 443, 'BB' * 32),
+            banner: failure(banner, 443, 'starttls', '500 go\x00away \udce9'),
+            long: failure(long, 443, 'dns', 'x' * 9000)})
+        run = db.session.get(ScanRun, run_id)
+        assert (run.status, run.targets_scanned, run.certs_found, run.errors) == ('completed', 4, 2, 2)
+        assert run.outcomes == {'found': 2, 'tls': 1, 'dns': 1}
+        row = DiscoveredCertificate.query.filter_by(target=host).one()
+        assert row.serial_number == 'F' * 120 and '\x00' not in row.subject
+        assert auth_client.get(f'/api/v2/discovery/{row.id}').status_code == 200
+        hosts = auth_client.get(f'/api/v2/discovery/runs/{run_id}/hosts').get_json()['data']
+        assert hosts['total'] == 4
+
+
+@pytest.mark.parametrize('refusal', ['value', 'database'])
+def test_a_host_the_database_refuses_is_an_error_alone(app, tag, monkeypatch, refusal):
+    """Whatever it is that the columns do not take: the others of its batch are written, each once."""
+    good = [f'{tag}-{n}' for n in range(4)]
+    bad = f'{tag}-bad'
+    monkeypatch.setattr(ledger, 'FLUSH_SECONDS', 60)
+    with app.app_context():
+        if refusal == 'value':
+            wrong = {'subject': object()}
+        elif db.engine.dialect.name == 'postgresql':
+            wrong = {'fingerprint_sha256': 'AB' * 80}  # VARCHAR(64)
+        else:
+            wrong = {'subject': 2 ** 70}  # no SQLite integer
+        answers = {h: cert(h, 443, f'{n:02d}' * 32) for n, h in enumerate(good)}
+        answers[bad] = {**cert(bad, 443, 'AB' * 32), **wrong}
+        run_id = scan(monkeypatch, tag, answers)
+        run = db.session.get(ScanRun, run_id)
+        assert run.outcomes == {'found': 4, 'error': 1}
+        assert (run.status, run.targets_scanned, run.certs_found, run.new_certs, run.errors) == (
+            'completed', 5, 4, 4, 1)
+        rows = rows_of(run_id)
+        assert len(rows) == 5 and DiscoveryHostResult.query.filter_by(run_id=run_id).count() == 5
+        assert rows[(bad, '')].outcome == 'error' and 'object' not in rows[(bad, '')].error
+
+
+def test_a_run_that_failed_before_its_first_host_says_so(app, auth_client, tag):
+    with app.app_context():
+        for counts, recorded in (('{}', False), ('{"timeout": 3}', True), (None, None)):
+            run_id = new_run(tag)
+            ScanRun.query.filter_by(id=run_id).update({'status': 'failed', 'outcome_counts': counts})
+            db.session.commit()
+            shown = auth_client.get(f'/api/v2/discovery/runs/{run_id}').get_json()['data']
+            assert shown['hosts_kept'] is False
+            assert (None if shown['outcomes'] is None else bool(shown['outcomes'])) is recorded
+
+
+def test_the_list_holds_what_the_counters_add_up_to(app, auth_client, tag):
+    """'total' leaves the errors out and the list shows them: the page adds the two."""
+    with app.app_context():
+        profile = ScanProfile(name=f'{tag}-p')
+        db.session.add(profile)
+        db.session.flush()
+        for n, status in enumerate(('managed', 'unmanaged', 'unmanaged', 'error')):
+            db.session.add(DiscoveredCertificate(target=f'{tag}-{n}', port=443, status=status,
+                                                 scan_profile_id=profile.id if n else None))
+        db.session.commit()
+        for query in ('', f'?profile_id={profile.id}'):
+            stats = auth_client.get(f'/api/v2/discovery/stats{query}').get_json()['data']
+            listed = auth_client.get(f'/api/v2/discovery{query}').get_json()['data']['total']
+            assert listed == stats['total'] + stats['errors']
+            assert stats['total'] == stats['managed'] + stats['unmanaged']
+        assert (listed, stats['errors']) == (3, 1)

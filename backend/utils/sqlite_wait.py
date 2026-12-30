@@ -9,6 +9,7 @@ the restore's transaction holds the database. Elsewhere (the scheduler process) 
 in C, as a thread can. A request that met a lock and would answer 500 answers 503.
 """
 import contextlib
+import contextvars
 import logging
 import sqlite3
 import time
@@ -37,6 +38,10 @@ SQLITE_BUSY_SNAPSHOT = getattr(sqlite3, 'SQLITE_BUSY_SNAPSHOT', 517)
 BUSY_MESSAGE = 'The database is busy with another write: retry shortly.'
 # The mark clients know the answer by (contracts/database_busy.json)
 BUSY_PROBLEM = 'urn:ucm:problem:database-busy'
+
+
+# Set by wait_at_most: what the statements of the block may wait, whatever the process
+_AT_MOST = contextvars.ContextVar('ucm_lock_wait_at_most', default=None)
 
 
 def is_locked(exc) -> bool:
@@ -115,7 +120,8 @@ def _on_checkout(dbapi_connection, record, proxy):
         # In WAL a commit never waits for a lock (its writer holds it): every wait is a
         # statement's, which Python can retry. Elsewhere a commit needs the handler in C.
         info[_WAL] = dbapi_connection.execute('PRAGMA journal_mode').fetchone()[0] == 'wal'
-    wanted = IN_C_MS if _mode(info) else info[_BUSY_INFO + '_default']
+    bound = _AT_MOST.get()
+    wanted = IN_C_MS if _mode(info) else info[_BUSY_INFO + '_default'] if bound is None else bound * 1000
     if info[_BUSY_INFO] != wanted:
         dbapi_connection.execute(f'PRAGMA busy_timeout = {int(wanted)}')
         info[_BUSY_INFO] = wanted
@@ -131,6 +137,8 @@ def _execute(cursor, statement, parameters, context, many=False):
     run = cursor.executemany if many else cursor.execute
     budget = REQUEST_LOCK_WAIT_SECONDS if state == 'gate' else WEB_LOCK_WAIT_SECONDS
     shared = has_request_context() or (state != 'web' and has_app_context())
+    if _AT_MOST.get() is not None:
+        budget, shared = min(budget, _AT_MOST.get()), False
     delay, waited_here = RETRY_FIRST, 0.0
     while True:
         changes = cursor.connection.total_changes
@@ -202,6 +210,22 @@ def lock_not_marked():
         g.pop(_LOCK_MET, None)
     else:
         setattr(g, _LOCK_MET, before)
+
+
+@contextlib.contextmanager
+def wait_at_most(seconds):
+    """The connections taken inside wait this long at most for a lock; the wait is not counted on the
+    request, nor a lock met there held against it."""
+    from flask import g, has_app_context
+    within = has_app_context()
+    met = g.get(_LOCK_MET) if within else None
+    token = _AT_MOST.set(seconds)
+    try:
+        yield
+    finally:
+        _AT_MOST.reset(token)
+        if within:
+            setattr(g, _LOCK_MET, met)
 
 
 _installed = []

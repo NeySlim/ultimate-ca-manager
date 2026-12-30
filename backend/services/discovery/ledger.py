@@ -13,11 +13,12 @@ from collections import Counter
 from sqlalchemy import delete, exists, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from models import DiscoveredCertificate, DiscoveryHostResult, ScanProfile, ScanRun, db
+from models import Certificate, DiscoveredCertificate, DiscoveryHostResult, ScanProfile, ScanRun, db
 from utils.datetime_utils import utc_now
-from utils.db_transaction import is_deadlock
+from utils.db_locks import give_way, is_deadlock, is_lock_timeout
 from utils.sqlite_wait import is_locked
 
+from .fingerprint import _fingerprint
 from .helpers import _parse_iso
 from .reverse_dns import ABSENT
 
@@ -89,7 +90,8 @@ class RunLedger:
                 db.session.rollback()
                 # Another scan met the same host, or another writer holds the rows: read again and write
                 collisions += isinstance(e, IntegrityError)
-                if (not (isinstance(e, IntegrityError) or is_locked(e) or is_deadlock(e))
+                if (not (isinstance(e, IntegrityError) or is_locked(e) or is_deadlock(e)
+                             or is_lock_timeout(e))
                         or collisions > MAX_COLLISIONS or time.monotonic() >= deadline):
                     raise
                 time.sleep(0.1)
@@ -110,16 +112,19 @@ class RunLedger:
         return {(row.target, row.port, row.sni_hostname): row for row in rows}
 
     def _write(self, batch, run_values):
+        # A certificate being stored or deleted never waits long for a scan, nor in a circle with it
+        give_way(db.session.connection())
         if self._profile_id and db.session.get(ScanProfile, self._profile_id) is None:
             self._profile_id = None  # deleted while its scan runs
         # Only a host that spoke TLS has a record among the certificates found
         recorded = [r for r in batch if r.get('error_type') not in UNREACHED]
         known = self._known(recorded)
+        holders = self._holders(recorded, known)
         new, changed, rows = [], [], []
         for result in batch:
             record, error = None, None
             if 'fingerprint_sha256' in result:
-                record, outcome = self._certificate(result, known, new, changed)
+                record, outcome = self._certificate(result, known, holders, new, changed)
             else:
                 outcome, error = failure_outcome(result.get('error_type')), result.get('error')
                 if result.get('error_type') not in UNREACHED and 'error' in result:
@@ -141,12 +146,32 @@ class RunLedger:
         db.session.commit()
         return outcomes, new, changed
 
-    def _certificate(self, result, known, new, changed):
+    def _holders(self, batch, known, again=True):
+        """{fingerprint: number of the certificate UCM holds it in}, read in the rows themselves: one replaced
+        or deleted since the inventory was read, or since it was linked, holds the former one no longer."""
+        wanted = {}
+        for result in batch:
+            if 'fingerprint_sha256' in result:
+                fingerprint, row = result['fingerprint_sha256'], known.get(_key(result))
+                wanted[fingerprint] = {self._held.certificate(fingerprint), row and row.ucm_certificate_id}
+        numbers = set().union(*wanted.values()) - {None}
+        current = {number: _fingerprint(crt) for number, crt in db.session.query(
+            Certificate.id, Certificate.crt).filter(Certificate.id.in_(numbers), Certificate.crt.isnot(None))
+        } if numbers else {}
+        listed = {f: self._held.certificate(f) for f in wanted}
+        if again and any(n is not None and current.get(n) != f for f, n in listed.items()):
+            # A record changed without a trace the index follows: it is built again, once
+            self._service.invalidate_fingerprint_cache()
+            self._held = self._service.inventory()
+            return self._holders(batch, known, again=False)
+        return {fingerprint: number for fingerprint, among in wanted.items()
+                for number in sorted(among - {None}) if current.get(number) == fingerprint}
+
+    def _certificate(self, result, known, holders, new, changed):
         """The record of a certificate read, and its outcome beside the previous scan's."""
         fingerprint, row = result['fingerprint_sha256'], known.get(_key(result))
-        ucm_id, managed = self._held.get(fingerprint)
-        if row is not None and row.fingerprint_sha256 == fingerprint and row.ucm_certificate_id and not ucm_id:
-            ucm_id, managed = row.ucm_certificate_id, True  # stored since the inventory was read
+        ucm_id = holders.get(fingerprint)
+        managed = ucm_id is not None or self._held.is_authority(fingerprint)
         outcome = 'found'
         if row is None:
             row = DiscoveredCertificate(target=result['target'], port=result['port'],

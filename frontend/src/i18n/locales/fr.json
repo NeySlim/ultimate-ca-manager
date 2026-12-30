@@ -8251,6 +8251,7 @@
       "certificateGone": "Son certificat a été retiré des certificats trouvés.",
       "notKept": "La liste des hôtes de cette analyse n’est plus conservée : UCM la garde pour la dernière exécution de chaque analyse et pour les 20 dernières analyses rapides. Les totaux restent.",
       "notRecorded": "Cette analyse a eu lieu avant qu’UCM note le résultat de chaque hôte.",
+      "noneRecorded": "Cette analyse s’est arrêtée avant d’enregistrer un premier hôte.",
       "outcome": {
         "found": "Nouveau certificat",
         "changed": "Modifié",

@@ -84,7 +84,7 @@ export function RunHosts({ run, onOpenFound }) {
   if (!kept) {
     return (
       <div className="module-detail">
-        <Notice>{t(outcomes ? 'discovery.hosts.notKept' : 'discovery.hosts.notRecorded')}</Notice>
+        <Notice>{t(!outcomes ? 'discovery.hosts.notRecorded' : total ? 'discovery.hosts.notKept' : 'discovery.hosts.noneRecorded')}</Notice>
         {present.length > 0 && <Facts items={present.map((o) => ({ label: t(`discovery.hosts.outcome.${o}`), value: outcomes[o] }))} />}
       </div>
     )

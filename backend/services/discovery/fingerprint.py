@@ -1,19 +1,15 @@
 """
 Fingerprint cache mixin — builds and caches a SHA-256 → cert_id index.
 """
-import base64
-import hashlib
 import logging
 import time
 from functools import lru_cache
 from typing import Dict
 
-from cryptography import x509
-from cryptography.hazmat.primitives import serialization
-
 from sqlalchemy import func
 
 from models import CA, Certificate, db
+from models.discovery_inventory import certificate_digest
 from utils.cooperative import give_turn
 
 logger = logging.getLogger(__name__)
@@ -25,13 +21,7 @@ _cache_state = None
 _CACHE_TTL_SECONDS = 300  # 5 min
 
 
-@lru_cache(maxsize=4096)
-def _fingerprint(crt_b64):
-    try:
-        cert = x509.load_pem_x509_certificate(base64.b64decode(crt_b64))
-    except Exception:
-        return None
-    return hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest().upper()
+_fingerprint = lru_cache(maxsize=4096)(certificate_digest)
 
 
 def _prints(rows):
@@ -50,10 +40,12 @@ class Inventory:
     def __init__(self, certificates, authorities):
         self._certificates, self._authorities = certificates, authorities
 
-    def get(self, fingerprint):
-        """(certificate id or None, whether UCM holds it)."""
-        number = self._certificates.get(fingerprint)
-        return number, number is not None or fingerprint in self._authorities
+    def certificate(self, fingerprint):
+        """The number of the certificate last read with this fingerprint, or None."""
+        return self._certificates.get(fingerprint)
+
+    def is_authority(self, fingerprint):
+        return fingerprint in self._authorities
 
 
 class FingerprintMixin:

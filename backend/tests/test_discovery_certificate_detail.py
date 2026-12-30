@@ -152,7 +152,7 @@ def test_a_certificate_stored_in_an_existing_row_shows_at_once(app, found, pki):
         row = db.session.get(DiscoveredCertificate, row_id)
         assert (row.status, row.ucm_certificate_id) == ('managed', request.id)
         # And the index a scan reads knows it, although no row was added
-        assert DiscoveryService().inventory().get(row.fingerprint_sha256) == (request.id, True)
+        assert DiscoveryService().inventory().certificate(row.fingerprint_sha256) == request.id
         db.session.delete(request)
         db.session.commit()
 
@@ -200,8 +200,8 @@ def test_the_index_reads_only_the_certificates_added(app, monkeypatch):
         db.session.commit()
         held = service.inventory()
         assert len(read) == 1 and read[0] <= 1
-        assert held.get(former) == (None, False)
-        assert held.get(fingerprint._fingerprint(rows[0].crt)) == (rows[0].id, True)
+        assert held.certificate(former) is None
+        assert held.certificate(fingerprint._fingerprint(rows[0].crt)) == rows[0].id
         for row in rows:
             db.session.delete(row)
         db.session.commit()

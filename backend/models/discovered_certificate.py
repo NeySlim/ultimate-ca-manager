@@ -1,18 +1,10 @@
 """
 Discovery Models — ScanProfile, ScanRun, DiscoveryHostResult, DiscoveredCertificate
 """
-import base64
-import binascii
-import hashlib
 import json
-import ssl
 from datetime import datetime, timezone
 
-from sqlalchemy import event, inspect
-
 from models import db
-from models.ca import CA
-from models.certificate import Certificate
 from utils.datetime_utils import utc_isoformat, utc_now
 
 
@@ -278,37 +270,3 @@ class DiscoveredCertificate(db.Model):
             'scan_error': self.scan_error,
             'protocol': self.protocol or 'tls',
         }
-
-
-# --- A certificate enters the inventory -------------------------------------------
-
-def _digest(crt):
-    """The SHA-256 a scan records for the certificate stored in ``crt`` (base64 of its PEM)."""
-    try:
-        return hashlib.sha256(ssl.PEM_cert_to_DER_cert(base64.b64decode(crt).decode('ascii').strip())).hexdigest().upper()
-    except (binascii.Error, TypeError, ValueError):
-        return None
-
-
-def _now_held(connection, record, certificate_id):
-    """The endpoints that serve *record* are known at once, whichever import or issuance stored it."""
-    digest = _digest(record.crt) if record.crt else None
-    if digest is None:
-        return
-    seen = DiscoveredCertificate.__table__
-    connection.execute(seen.update().where(
-        seen.c.fingerprint_sha256 == digest, seen.c.status == 'unmanaged',
-    ).values(status='managed', ucm_certificate_id=certificate_id))
-
-
-@event.listens_for(Certificate, 'after_insert')
-@event.listens_for(CA, 'after_insert')
-def _stored(_mapper, connection, record):
-    _now_held(connection, record, record.id if isinstance(record, Certificate) else None)
-
-
-@event.listens_for(Certificate, 'after_update')
-@event.listens_for(CA, 'after_update')
-def _replaced(_mapper, connection, record):
-    if inspect(record).attrs.crt.history.has_changes():
-        _now_held(connection, record, record.id if isinstance(record, Certificate) else None)

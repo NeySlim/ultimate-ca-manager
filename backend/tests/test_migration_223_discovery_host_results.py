@@ -70,10 +70,12 @@ def test_postgres():
             conn.execute(text(f'CREATE SCHEMA {schema}'))
             conn.execute(text(f'SET search_path TO {schema}'))
             for table in (RUNS, FOUND):
-                conn.execute(text(f'CREATE TABLE {table} (id SERIAL PRIMARY KEY, name TEXT)'))
+                conn.execute(text(f'CREATE TABLE {table} (id SERIAL PRIMARY KEY, name TEXT, serial_number VARCHAR(100))'))
                 conn.execute(text(f"INSERT INTO {table} (name) VALUES ('before')"))
             _upgrade(conn)
             _check(conn, schema=schema)
+            kinds = {c['name']: str(c['type']) for c in inspect(conn).get_columns(FOUND, schema=schema)}
+            assert {kinds[n] for n in ('serial_number', 'tls_version', 'cipher')} == {'TEXT'}
         finally:
             conn.rollback()
             conn.execute(text(f'DROP SCHEMA IF EXISTS {schema} CASCADE'))
