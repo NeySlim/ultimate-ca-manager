@@ -107,7 +107,7 @@ def login_turn(provider_id, name, kind, config, retry_of=None):
                           timeout=0 if _holds_write_lock() else LOGIN_LOCK_TIMEOUT,
                           purpose='logging in to an HSM', subject='HSM login'):
             if provider_id in _unsaved and not _holds_write_lock():
-                _record(db.engine, provider_id, _unsaved[provider_id][0])
+                _write_row(db.engine, provider_id, _unsaved[provider_id][0])
             since = refused_since(provider_id)
             if since and since != retry_of:
                 raise HsmSuspended(f"HSM '{name}' is suspended. {SUSPENDED}")
@@ -138,16 +138,16 @@ def _suspend(provider_id, kind, config):
     except OSError as e:
         logger.error("HSM provider %s: its refused PIN could not be noted on disk: %s", provider_id, e)
         told = False
-    record = partial(_record, db.engine, provider_id, since)
+    write = partial(_write_row, db.engine, provider_id, since)
     session = db.session()
     # Without the file, the row alone tells the other processes: at once when it can be written
     if session.in_transaction() and (told or _holds_write_lock()):
-        session.info.setdefault(_PENDING, []).append(record)
+        session.info.setdefault(_PENDING, []).append(write)
     else:
-        record()
+        write()
 
 
-def _record(engine, provider_id, since):
+def _write_row(engine, provider_id, since):
     """Write the row of the refusal met at *since*, unless that was done, or the refusal lifted, meanwhile."""
     refusal = _unsaved.get(provider_id)
     if refusal is None or refusal[0] != since:
@@ -203,10 +203,10 @@ def _store(connection, provider_id, kind, config, since):
 
 
 @event.listens_for(Session, 'after_transaction_end')
-def _record_pending(session, transaction):
+def _write_pending(session, transaction):
     if transaction.parent is None:
-        for record in session.info.pop(_PENDING, ()):
-            record()
+        for write in session.info.pop(_PENDING, ()):
+            write()
 
 
 @event.listens_for(HsmProvider, 'before_update')
