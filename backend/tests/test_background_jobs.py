@@ -322,9 +322,16 @@ def test_a_run_that_ends_during_a_maintenance_concludes_once_it_is_lifted(app, o
                                                                         monkeypatch):
     """Its conclusion waits for the maintenance, lease kept: the result is not lost."""
     from services import cluster_maintenance
-    monkeypatch.setattr(runner, 'CONCLUDE_RETRY_SECONDS', 0.05)
     view = cluster_maintenance.view_of(app)
-    held = threading.Event()
+    held, waiting = threading.Event(), threading.Event()
+
+    def sleep(seconds):
+        # Off the tests' one SQLite connection (StaticPool): only now may this thread read
+        if seconds == runner.CONCLUDE_RETRY_SECONDS:
+            waiting.set()
+            seconds = 0.05
+        time.sleep(seconds)
+    monkeypatch.setattr(runner, 'time', types.SimpleNamespace(sleep=sleep, monotonic=time.monotonic))
     monkeypatch.setattr(view, 'active', held.is_set)
     gate = Gate(monkeypatch, 3)
     before = _lines(app, operation)
@@ -333,7 +340,8 @@ def test_a_run_that_ends_during_a_maintenance_concludes_once_it_is_lifted(app, o
     held.set()
     try:
         gate.release.set()
-        assert not runner.join_local(job_id, 0.5), 'the run gave up its conclusion'
+        assert waiting.wait(30), 'the run never waited for the end of the maintenance'
+        assert not runner.join_local(job_id, 0.2), 'the run gave up its conclusion'
         with app.app_context():
             row = _row(job_id)
             assert (row['state'], row['reason']) == ('running', None)
