@@ -227,6 +227,7 @@ DEPENDENT_TABLES: Dict[str, str] = {
     'scep_requests': 'history, carried only when asked for',
     'discovery_scan_runs': 'history, carried only when asked for',
     'discovered_certificates': 'history, carried only when asked for',
+    'discovery_host_results': 'what the last scans made of each host, removed with its scan',
     'revoked_serials': 'a revocation outlives its certificate; the serial stays revoked',
     # Queues: a pending delivery would reach whichever row takes the number
     'webhook_deliveries': 'delivery queue, removed with its endpoint as deleting it does',

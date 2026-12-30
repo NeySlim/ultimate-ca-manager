@@ -161,6 +161,8 @@ B2_GRID = {
     ('POST', '/api/v2/discovery/scan'): GLOBAL_ONLY,
     ('GET', '/api/v2/discovery/runs'): GLOBAL_ONLY,
     ('GET', '/api/v2/discovery/runs/<int:run_id>'): GLOBAL_ONLY,
+    ('GET', '/api/v2/discovery/runs/<int:run_id>/hosts'): GLOBAL_ONLY,
+    ('GET', '/api/v2/discovery/runs/<int:run_id>/hosts/export'): GLOBAL_ONLY,
     ('GET', '/api/v2/discovery'): GLOBAL_ONLY,
     ('GET', '/api/v2/discovery/stats'): GLOBAL_ONLY,
     ('GET', '/api/v2/discovery/<int:disc_id>'): GLOBAL_ONLY,

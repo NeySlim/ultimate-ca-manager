@@ -6,18 +6,63 @@ import threading
 import time
 import ipaddress
 import logging
-from datetime import datetime, timedelta
-from typing import List, Tuple, Dict
-from concurrent.futures import ThreadPoolExecutor, as_completed, wait, FIRST_COMPLETED
+from datetime import timedelta
+from functools import partial
+from typing import List, Tuple
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
-from models import db, ScanRun, DiscoveredCertificate, ScanProfile
+from models import db, ScanRun, ScanProfile
 from utils.datetime_utils import utc_now
 
 from .helpers import (_validate_port, _scan_semaphore, _MAX_CONCURRENT_SCANS,
-                      _MAX_SCAN_HOSTS, _MAX_SCAN_JOBS, _parse_target, _parse_iso)
-from .reverse_dns import ABSENT
+                      _MAX_SCAN_HOSTS, _MAX_SCAN_JOBS, _parse_target)
+from . import ledger as _ledger
+from .ledger import RunLedger, prune_host_results
 
 logger = logging.getLogger(__name__)
+
+
+def _windowed(checks, max_workers, ledger):
+    """(key, result) of each (key, check), as they end; what the ledger holds is written in time
+    even while no check ends."""
+    window = max(max_workers * 4, 64)
+    checks = iter(checks)
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        pending = {pool.submit(check): key for key, check in itertools.islice(checks, window)}
+        while pending:
+            done, _waiting = wait(pending, timeout=_ledger.FLUSH_SECONDS, return_when=FIRST_COMPLETED)
+            for future in done:
+                yield pending.pop(future), future.result()
+            ledger.flush_if_due()
+            # Refill the window with one new probe per completed one
+            pending.update((pool.submit(check), key) for key, check in itertools.islice(checks, len(done)))
+
+
+def _names_to_try(result, protocol, sni_jobs):
+    """The names of a certificate an address presented: each may be served another one."""
+    if 'fingerprint_sha256' not in result:
+        return
+    try:
+        ipaddress.ip_address(result['target'])
+    except ValueError:
+        return  # Only SNI-probe IP targets
+    for san in (result.get('san_dns_names') or [])[:20]:
+        if not san.startswith('*.') and san != result['target']:
+            sni_jobs.setdefault((result['target'], result['port'], san),
+                                (result['fingerprint_sha256'], result.get('protocol', protocol)))
+
+
+class _Progress:
+    """The progress event of a run, every 10 hosts or 3 seconds."""
+
+    def __init__(self, run_id, ledger):
+        self._run_id, self._ledger, self._last = run_id, ledger, time.time()
+
+    def show(self, total):
+        from websocket.emitters import on_discovery_scan_progress
+        if self._ledger.scanned % 10 == 0 or (time.time() - self._last) > 3:
+            on_discovery_scan_progress(self._run_id, self._ledger.scanned, total, self._ledger.found)
+            self._last = time.time()
 
 
 class ScannerMixin:
@@ -87,6 +132,8 @@ class ScannerMixin:
             for p in scan_ports:
                 jobs.append((host, p))
 
+        jobs = list(dict.fromkeys(jobs))  # a host listed twice, or in two ranges, is checked once
+
         # Cap total probes, not just hosts per subnet: a /16 across 9 ports is
         # ~590k probes — unfinishable within any realistic schedule interval
         if len(jobs) > _MAX_SCAN_JOBS:
@@ -108,6 +155,7 @@ class ScannerMixin:
             timeout=scan_timeout,
             max_workers=scan_workers,
             resolve_dns=resolve_dns,
+            outcome_counts='{}',
         )
         db.session.add(run)
         try:
@@ -170,226 +218,58 @@ class ScannerMixin:
                  timeout: int = 5, max_workers: int = 20, resolve_dns: bool = False,
                  protocol: str = 'auto'):
         """Core scanning logic running in background."""
-        import json as _json
-        from websocket.emitters import (on_discovery_scan_started,
-                                        on_discovery_scan_progress,
-                                        on_discovery_scan_complete,
-                                        on_discovery_new_cert,
-                                        on_discovery_cert_changed)
+        from websocket.emitters import on_discovery_scan_complete, on_discovery_scan_started
 
         run = db.session.get(ScanRun, run_id)
         if not run:
             return
 
         profile_name = run.profile.name if run.profile else 'Ad-hoc scan'
+        db.session.rollback()  # no connection kept while hosts are awaited
         on_discovery_scan_started(run_id, profile_name, len(jobs))
         logger.info(f"Discovery scan {run_id} started: {len(jobs)} targets (timeout={timeout}s, workers={max_workers}, rdns={resolve_dns})")
 
-        # Build fingerprint index for matching
-        fp_index = self._build_fingerprint_index()
-
-        # Only cert-bearing results and TLS-level errors are kept: connection
-        # failures (refused/timeout/dns/network) are counted then dropped —
-        # on large subnet scans they are the overwhelming majority and
-        # retaining every result dict exhausts memory (#293)
-        results = []
-        scanned = 0
-        found = 0
-        errors_real = 0
-        new_certs = 0
-        changed_certs = 0
         now = utc_now()
-        last_progress = time.time()
+        ledger = RunLedger(self, run_id, profile_id, now)
+        progress = _Progress(run_id, ledger)
+
+        def probe(host, port, *args, **options):
+            try:
+                return self.probe_tls(host, port, timeout, *args, **options)
+            except Exception as e:
+                # One host the probe failed on ends as an error of its own, not the scan's
+                logger.error(f"Discovery probe of {host}:{port} failed: {e}", exc_info=True)
+                return {'target': host, 'port': port, 'error': 'The check failed on this host', 'error_type': 'internal'}
 
         # Submit probes in a bounded window instead of all at once: queueing
         # every (host, port) up front keeps one Future per job alive for the
         # whole scan — ~65k live objects on the largest allowed scan (#293)
-        window = max(max_workers * 4, 64)
-        jobs_iter = iter(jobs)
-        with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            pending = {pool.submit(self.probe_tls, h, p, timeout, resolve_dns, protocol=protocol)
-                       for h, p in itertools.islice(jobs_iter, window)}
-
-            while pending:
-                done, pending = wait(pending, return_when=FIRST_COMPLETED)
-                for future in done:
-                    r = future.result()
-                    scanned += 1
-
-                    # Emit progress every 10 targets or every 3 seconds
-                    if scanned % 10 == 0 or (time.time() - last_progress) > 3:
-                        on_discovery_scan_progress(run_id, scanned, len(jobs), found)
-                        last_progress = time.time()
-                        # Update run record periodically
-                        run.targets_scanned = scanned
-                        try:
-                            db.session.commit()
-                        except Exception as _commit_err:
-                            db.session.rollback()
-                            logger.error(f"Commit failed in services/discovery/scanner.py:178: {_commit_err}", exc_info=True)
-                            raise
-
-                    has_cert = 'fingerprint_sha256' in r
-                    has_error = 'error' in r
-                    is_refused = r.get('error_type') == 'refused'
-
-                    if has_cert:
-                        found += 1
-                        results.append(r)
-                    elif has_error:
-                        if not is_refused:
-                            errors_real += 1
-                        if r.get('error_type') not in ('refused', 'network', 'timeout', 'dns'):
-                            results.append(r)
-
-                # Refill the window with one new probe per completed one
-                pending.update(pool.submit(self.probe_tls, h, p, timeout, resolve_dns, protocol=protocol)
-                               for h, p in itertools.islice(jobs_iter, len(done)))
+        sni_jobs = {}  # (host, port, sni) -> (default_fingerprint, protocol it was read with)
+        checks = ((job, partial(probe, *job, resolve_dns, protocol=protocol)) for job in jobs)
+        for _job, r in _windowed(checks, max_workers, ledger):
+            ledger.add(r)
+            _names_to_try(r, protocol, sni_jobs)
+            progress.show(len(jobs))
 
         # SNI probing — re-probe IP targets with SAN hostnames to discover multi-cert proxies
-        sni_jobs = {}  # (host, port, sni) -> (default_fingerprint, protocol it was read with)
-        for r in results:
-            if 'fingerprint_sha256' not in r:
-                continue
-            try:
-                ipaddress.ip_address(r['target'])
-            except ValueError:
-                continue  # Only SNI-probe IP targets
-            for san in (r.get('san_dns_names') or [])[:20]:
-                if san.startswith('*.') or san == r['target']:
-                    continue
-                key = (r['target'], r['port'], san)
-                if key not in sni_jobs:
-                    sni_jobs[key] = (r['fingerprint_sha256'], r.get('protocol', protocol))
-
         if sni_jobs:
             logger.info(f"SNI probing: {len(sni_jobs)} additional probes for scan {run_id}")
             total_with_sni = len(jobs) + len(sni_jobs)
-            run.total_targets = total_with_sni
-            try:
-                db.session.commit()
-            except Exception as _commit_err:
-                db.session.rollback()
-                logger.error(f"Commit failed in services/discovery/scanner.py:209: {_commit_err}", exc_info=True)
-                raise
+            ledger.flush(total_targets=total_with_sni)
+            checks = (((h, p, sni, seen), partial(probe, h, p, False, sni, protocol=used))
+                      for (h, p, sni), (seen, used) in sni_jobs.items())
+            for (h, p, sni, orig_fp), r in _windowed(checks, max_workers, ledger):
+                if 'fingerprint_sha256' in r and r['fingerprint_sha256'] != orig_fp:
+                    logger.info(f"SNI discovery: {h}:{p} SNI={sni} → different cert ({r['fingerprint_sha256'][:16]})")
+                    ledger.add(r)
+                    ledger.new += 1
+                else:
+                    ledger.scanned += 1
+                progress.show(total_with_sni)
 
-            with ThreadPoolExecutor(max_workers=max_workers) as pool:
-                sni_futures = {
-                    pool.submit(self.probe_tls, h, p, timeout, False, sni, protocol=used): (h, p, sni, orig_fp)
-                    for (h, p, sni), (orig_fp, used) in sni_jobs.items()
-                }
-                for future in as_completed(sni_futures):
-                    h, p, sni, orig_fp = sni_futures[future]
-                    r = future.result()
-                    scanned += 1
-                    if scanned % 10 == 0 or (time.time() - last_progress) > 3:
-                        on_discovery_scan_progress(run_id, scanned, total_with_sni, found)
-                        last_progress = time.time()
-                    if 'fingerprint_sha256' in r and r['fingerprint_sha256'] != orig_fp:
-                        logger.info(f"SNI discovery: {h}:{p} SNI={sni} → different cert ({r['fingerprint_sha256'][:16]})")
-                        results.append(r)
-                        found += 1
-                        new_certs += 1
-
-        # Save results to DB
-        for r in results:
-            error_type = r.get('error_type', '')
-            if 'error' in r and 'fingerprint_sha256' not in r:
-                # Skip connection-level errors (not TLS endpoints)
-                if error_type in ('refused', 'network', 'timeout', 'dns'):
-                    continue
-                # Only save TLS-level errors (SNI rejected, cert parse, etc.)
-                self._save_error(r, profile_id, now)
-                continue
-
-            fp = r['fingerprint_sha256']
-            ucm_id = fp_index.get(fp)
-            status = 'managed' if ucm_id else 'unmanaged'
-            sni = r.get('sni_hostname', '')
-
-            existing = DiscoveredCertificate.query.filter_by(
-                target=r['target'], port=r['port'], sni_hostname=sni
-            ).first()
-
-            san_dns_json = _json.dumps(r.get('san_dns_names', []))
-            san_ips_json = _json.dumps(r.get('san_ip_addresses', []))
-            san_emails_json = _json.dumps(r.get('san_emails', []))
-            san_uris_json = _json.dumps(r.get('san_uris', []))
-
-            if existing:
-                # Change detection
-                if existing.fingerprint_sha256 and existing.fingerprint_sha256 != fp:
-                    changed_certs += 1
-                    existing.previous_fingerprint = existing.fingerprint_sha256
-                    existing.last_changed_at = now
-                    on_discovery_cert_changed(
-                        r['target'], r['port'],
-                        existing.subject or '', r.get('subject', ''))
-
-                existing.subject = r.get('subject')
-                existing.issuer = r.get('issuer')
-                existing.serial_number = r.get('serial_number')
-                existing.not_before = _parse_iso(r.get('not_before'))
-                existing.not_after = _parse_iso(r.get('not_after'))
-                existing.fingerprint_sha256 = fp
-                existing.pem_certificate = r.get('pem_certificate')
-                existing.status = status
-                existing.ucm_certificate_id = ucm_id
-                existing.scan_profile_id = profile_id or existing.scan_profile_id
-                existing.last_seen = now
-                existing.scan_error = None
-                existing.protocol = r.get('protocol')
-                existing.san_dns_names = san_dns_json
-                existing.san_ip_addresses = san_ips_json
-                existing.san_emails = san_emails_json
-                existing.san_uris = san_uris_json
-                # A scan with the option refreshes the name: replaced when found, cleared when
-                # the DNS says there is none, kept when it did not answer
-                if r.get('dns_hostname'):
-                    existing.dns_hostname = r['dns_hostname']
-                elif r.get('dns_lookup') == ABSENT:
-                    existing.dns_hostname = None
-            else:
-                new_certs += 1
-                dc = DiscoveredCertificate(
-                    scan_profile_id=profile_id,
-                    target=r['target'], port=r['port'],
-                    sni_hostname=sni,
-                    subject=r.get('subject'),
-                    issuer=r.get('issuer'),
-                    serial_number=r.get('serial_number'),
-                    not_before=_parse_iso(r.get('not_before')),
-                    not_after=_parse_iso(r.get('not_after')),
-                    fingerprint_sha256=fp,
-                    pem_certificate=r.get('pem_certificate'),
-                    status=status,
-                    ucm_certificate_id=ucm_id,
-                    dns_hostname=r.get('dns_hostname'),
-                    san_dns_names=san_dns_json,
-                    san_ip_addresses=san_ips_json,
-                    san_emails=san_emails_json,
-                    san_uris=san_uris_json,
-                    protocol=r.get('protocol'),
-                    first_seen=now, last_seen=now,
-                )
-                db.session.add(dc)
-                if status == 'unmanaged':
-                    on_discovery_new_cert(r['target'], r['port'], r.get('subject', ''))
-
-        # Finalize scan run
-        run.completed_at = utc_now()
-        run.status = 'completed'
-        run.targets_scanned = scanned
-        run.certs_found = found
-        run.new_certs = new_certs
-        run.changed_certs = changed_certs
-        run.errors = errors_real
-        try:
-            db.session.commit()
-        except Exception as _commit_err:
-            db.session.rollback()
-            logger.error(f"Commit failed in services/discovery/scanner.py:316: {_commit_err}", exc_info=True)
-            raise
+        ledger.flush(status='completed', completed_at=utc_now())
+        found, errors_real, new_certs, changed_certs = ledger.found, ledger.errors, ledger.new, ledger.changed
+        prune_host_results()
 
         expiring_certs, newly_expiring = self._expiring_in_window(profile_id)
 
@@ -422,29 +302,9 @@ class ScannerMixin:
         # Send email notifications if configured
         self._send_notifications(profile_id, summary, new_certs, changed_certs, newly_expiring)
 
-    def _save_error(self, r: Dict, profile_id: int, now: datetime):
-        """Save a scan error (not connection_refused)."""
-        sni = r.get('sni_hostname', '')
-        existing = DiscoveredCertificate.query.filter_by(
-            target=r['target'], port=r['port'], sni_hostname=sni
-        ).first()
-        if existing:
-            existing.last_seen = now
-            existing.scan_error = r.get('error')
-            existing.status = 'error'
-            existing.protocol = r.get('protocol')
-        else:
-            dc = DiscoveredCertificate(
-                scan_profile_id=profile_id,
-                target=r['target'], port=r['port'],
-                sni_hostname=sni,
-                status='error', scan_error=r.get('error'), protocol=r.get('protocol'),
-                first_seen=now, last_seen=now,
-            )
-            db.session.add(dc)
-
     def _fail_run(self, run_id: int, error: str):
         """Mark a scan run as failed."""
+        db.session.rollback()
         run = db.session.get(ScanRun, run_id)
         if run:
             run.status = 'failed'

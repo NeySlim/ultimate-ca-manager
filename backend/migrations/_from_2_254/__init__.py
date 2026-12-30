@@ -37,6 +37,7 @@ STEPS = (
     '214_revocation_register', '215_ca_previous_certificate_issuer', '217_approval_evidence',
     '218_hsm_provider_failure', '219_failures_that_stay_visible', '220_keys_already_revoked_as_compromised',
     '221_kept_revocations', '222_crl_number_bigint',
+    '223_discovery_host_results', '224_discovered_certificate_handshake',
 )
 
 

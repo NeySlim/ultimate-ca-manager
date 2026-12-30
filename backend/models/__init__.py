@@ -36,7 +36,7 @@ from models.ssh import (SSHCertificateAuthority, SSHCertificate, SSHKRL, SSHHost
 from models.msca import MicrosoftCA, MSCARequest
 from models.ad_connector import ADConnectorConfig
 from models.windows_profile import WindowsEnrollmentProfile, WindowsProfileTemplate
-from models.discovered_certificate import ScanProfile, ScanRun, DiscoveredCertificate
+from models.discovered_certificate import ScanProfile, ScanRun, DiscoveryHostResult, DiscoveredCertificate
 from models.ca_template_pin import CATemplatePin
 from models.ca_cross_certificate import CACrossCertificate
 from models.ca_previous_certificate import CAPreviousCertificate
@@ -75,7 +75,7 @@ __all__ = [
     "AcmeProxyChallengeLink",
     "AcmeClientAccount", "AcmeDnsUpdateKey", "AcmeProxyDnsChallenge",
     "HsmProvider", "HsmKey",
-    "ScanProfile", "ScanRun", "DiscoveredCertificate",
+    "ScanProfile", "ScanRun", "DiscoveryHostResult", "DiscoveredCertificate",
     "SSHCertificateAuthority", "SSHCertificate", "SSHKRL", "SSHHost", "SSHHostEnrollmentToken",
     "SSHRevocationTombstone",
     "CATemplatePin", "CAPreviousCertificate", "CustomRoleCAScope", "GroupCAScope",

@@ -10,17 +10,16 @@ from time import monotonic
 from flask import request
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives.serialization import Encoding
-from cryptography.x509.oid import ExtensionOID
 
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.lookup_threads import LookupThreads
 from utils.ssrf_protection import validated_addresses
+from utils.tls_peer import sent_certificates
 from services.tls_starttls import StartTLSError, negotiate, resolve_protocol
 
-from . import tools_bp, cert_to_dict, get_extension_value, logger
-from .chain import chain_entry, issuance_order
+from . import tools_bp, logger
+from .presented import presentation
 
 
 def _is_ip(value):
@@ -104,38 +103,6 @@ def _connect(addresses, port, deadline):
     raise last
 
 
-def _presented_chain(leaf, presented_ders):
-    """The certificates the server sent, the leaf first, then each one that names the previous
-    one's issuer as subject (RFC 8446 §4.4.2 order, the server's own order not trusted), then
-    the rest in the order sent, on_path telling them apart (whole Names compared, never the lossy
-    dict of format_name). Read from the handshake already made: no other connection."""
-    leaf_der = leaf.public_bytes(Encoding.DER)
-    others, seen = [], {leaf_der}
-    for index, der in enumerate(presented_ders or ()):
-        if der in seen:
-            continue
-        seen.add(der)
-        try:
-            others.append((index, x509.load_der_x509_certificate(der)))
-        except ValueError:
-            continue
-    path, rest = issuance_order((0, leaf), others)
-    return ([chain_entry(cert, index, True) for index, cert in path]
-            + [chain_entry(cert, index, False) for index, cert in rest])
-
-
-def _unverified_chain_ders(ssock):
-    """DER certificates the peer sent. SSLSocket.get_unverified_chain is Python 3.13+; on 3.10-3.12
-    the private SSL object has it (Certificate objects); without either, the leaf stands alone."""
-    public = getattr(ssock, 'get_unverified_chain', None)
-    if public is not None:
-        return public() or []
-    private = getattr(getattr(ssock, '_sslobj', None), 'get_unverified_chain', None)
-    if private is None:
-        return []
-    return [c.public_bytes(ssl._ssl.ENCODING_DER) for c in (private() or [])]
-
-
 @tools_bp.route('/check-ssl', methods=['POST'])
 @require_auth(['admin:system'])
 def check_ssl():
@@ -188,65 +155,11 @@ def check_ssl():
                 der_cert = ssock.getpeercert(binary_form=True)
                 cert = x509.load_der_x509_certificate(der_cert, default_backend())
 
-                # Get cipher info
                 cipher = ssock.cipher()
-                tls_version = ssock.version()
-
-                # Parse certificate
-                cert_info = cert_to_dict(cert)
-                cert_info['hostname'] = hostname
-                cert_info['port'] = port
-                cert_info['protocol'] = protocol
-                cert_info['cipher'] = {
-                    'name': cipher[0] if cipher else None,
-                    'version': cipher[1] if cipher else None,
-                    'bits': cipher[2] if cipher else None
-                }
-                cert_info['tls_version'] = tls_version
-                cert_info['pem'] = cert.public_bytes(Encoding.PEM).decode('ascii')
-                cert_info['chain'] = _presented_chain(cert, _unverified_chain_ders(ssock))
-                # The leaf the page offers to import is announced as the decoder announces it
-                from .decoder import _completes_pending_request
-                cert_info['chain'][0]['completes_pending_request'] = _completes_pending_request(cert)
-
-                # Check hostname match
-                san = get_extension_value(cert, ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
-                hostname_match = False
-                if san:
-                    for name in san:
-                        if isinstance(name, x509.DNSName):
-                            if name.value == hostname:
-                                hostname_match = True
-                                break
-                            # Wildcard matching
-                            if name.value.startswith('*.'):
-                                domain = name.value[2:]
-                                if hostname.endswith(domain) and hostname.count('.') == domain.count('.') + 1:
-                                    hostname_match = True
-                                    break
-
-                cert_info['hostname_match'] = hostname_match
-
-                # Check if self-signed
-                cert_info['self_signed'] = cert.subject == cert.issuer
-
-                # Issues list
-                issues = []
-                if cert_info['status'] == 'expired':
-                    issues.append('Certificate has expired')
-                elif cert_info['status'] == 'not_yet_valid':
-                    issues.append('Certificate is not yet valid')
-                if not hostname_match:
-                    issues.append(f'Hostname mismatch: {hostname} not in SANs')
-                if cert_info['self_signed']:
-                    issues.append('Self-signed certificate')
-                left = cert_info['days_until_expiry']  # None: without expiry (#497)
-                if left is not None and left < 30 and cert_info['status'] == 'valid':
-                    issues.append(f'Expires in {cert_info["days_until_expiry"]} days')
-
-                cert_info['issues'] = issues
-                cert_info['has_issues'] = len(issues) > 0
-
+                cert_info = presentation(
+                    cert, sent_certificates(ssock), hostname, port, protocol, ssock.version(),
+                    {'name': cipher[0] if cipher else None, 'version': cipher[1] if cipher else None,
+                     'bits': cipher[2] if cipher else None})
                 return success_response(data=cert_info)
 
     except socket.timeout:

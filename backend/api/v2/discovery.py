@@ -325,6 +325,74 @@ def get_run(run_id):
     return success_response(data=run)
 
 
+def _hosts_filter():
+    """The `outcome` (repeatable) and `search` of the hosts of a run, or a 400 for an unknown outcome."""
+    from services.discovery.ledger import OUTCOMES
+    outcomes = request.args.getlist('outcome')
+    if any(outcome not in OUTCOMES for outcome in outcomes):
+        return None, error_response(f"outcome must be one of: {', '.join(OUTCOMES)}", 400)
+    return {'outcomes': outcomes, 'search': request.args.get('search', '').strip() or None}, None
+
+
+@bp.route('/api/v2/discovery/runs/<int:run_id>/hosts', methods=['GET'])
+@require_auth(['read:certificates'])
+def list_run_hosts(run_id):
+    """The hosts a scan handled so far with their outcome, paged, while it runs and after."""
+    from models import DiscoveryHostResult as H, ScanRun
+    from services.discovery.ledger import OUTCOMES
+    if db.session.get(ScanRun, run_id) is None:
+        return error_response("Scan run not found", 404)
+    filters, err = _hosts_filter()
+    if err:
+        return err
+    sort = parse_request_sort({'checked_at': H.id, 'target': H.target, 'outcome': rank_of(H.outcome, OUTCOMES)},
+                              ('checked_at', 'asc'), tiebreak=H.id)
+    page, per_page = parse_request_pagination(default_per_page=50, max_per_page=200)
+    items, total = _get_service().get_run_hosts(run_id, limit=per_page, offset=(page - 1) * per_page,
+                                                order_by=sort.clauses, **filters)
+    return success_response(data={'items': items, 'total': total})
+
+
+@bp.route('/api/v2/discovery/runs/<int:run_id>/hosts/export', methods=['GET'])
+@require_auth(['read:certificates'])
+def export_run_hosts(run_id):
+    """The hosts of a scan as CSV or JSON, narrowed as the list."""
+    import csv
+    import io
+    import json
+    from flask import Response
+    from models import ScanRun
+    from utils.csv_cells import csv_row
+    if db.session.get(ScanRun, run_id) is None:
+        return error_response("Scan run not found", 404)
+    fmt = request.args.get('format', 'csv')
+    if fmt not in ('csv', 'json'):
+        return error_response("format must be csv or json", 400)
+    filters, err = _hosts_filter()
+    if err:
+        return err
+    output, count = io.StringIO(), 0
+    if fmt == 'csv':
+        writer = csv.writer(output)
+        writer.writerow(['target', 'port', 'sni_hostname', 'outcome', 'error', 'checked_at', 'certificate_id',
+                         'subject', 'issuer', 'not_after', 'status', 'dns_hostname'])
+    for item in _get_service().iter_run_hosts(run_id, **filters):
+        if fmt == 'csv':
+            cert = item['certificate'] or {}
+            writer.writerow(csv_row([item[k] for k in ('target', 'port', 'sni_hostname', 'outcome', 'error',
+                                                       'checked_at')]
+                                    + [cert.get(k) for k in ('id', 'subject', 'issuer', 'not_after', 'status',
+                                                             'dns_hostname')]))
+        else:
+            output.write((',\n' if count else '[\n') + json.dumps(item))
+        count += 1
+    if fmt == 'json':
+        output.write('\n]' if count else '[]')
+    _audit('discovery_export', resource_id=run_id, details=f"{fmt.upper()} export: {count} hosts of scan {run_id}")
+    return Response(output.getvalue(), mimetype='application/json' if fmt == 'json' else 'text/csv',
+                    headers={'Content-Disposition': f'attachment; filename=discovery_scan_{run_id}_hosts.{fmt}'})
+
+
 # ==================== Results ====================
 
 def _expiry_arg():
@@ -407,8 +475,41 @@ def get_discovered(disc_id):
                 data['fingerprint_sha256'] = cert_info.get('fingerprint_sha256')
         except Exception:
             pass
+        data['inspection'] = _inspection(cert)
+        if cert.status == 'managed' and not cert.ucm_certificate_id:
+            data['ucm_ca_id'] = _get_service().authority_of(cert.fingerprint_sha256)
 
     return success_response(data=data)
+
+
+def _inspection(cert):
+    """The certificate found as the SSL Checker answers one, from what the scan kept; `handshake_kept`
+    is False when it kept no TLS version, cipher nor chain (scanned before 3.15). None: unreadable."""
+    import re
+    import ssl
+    from cryptography import x509
+    from api.v2.tools.presented import presentation
+    kept = cert.handshake_kept
+    try:
+        sent = [ssl.PEM_cert_to_DER_cert(pem) for pem in re.findall(
+            '-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----', (kept and cert.presented_chain) or '', re.S)]
+        name = cert.sni_hostname or cert.target
+        info = presentation(
+            x509.load_pem_x509_certificate(cert.pem_certificate.encode()), sent, name, cert.port,
+            cert.protocol or 'tls', cert.tls_version if kept else None,
+            {'name': cert.cipher} if kept and cert.cipher else None, name_known=not _is_address(name))
+    except Exception as e:
+        logger.warning(f'Discovered certificate {cert.id} could not be read: {e}')
+        return None
+    return {**info, 'handshake_kept': kept}
+
+
+def _is_address(host):
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False
 
 
 @bp.route('/api/v2/discovery/<int:disc_id>', methods=['DELETE'])

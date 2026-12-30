@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 
 from services.tls_starttls import StartTLSError, negotiate, resolve_protocol
 from utils.lookup_threads import LookupThreads
+from utils.tls_peer import sent_certificates
 
 from .helpers import _is_blocked_ip
 from .reverse_dns import FOUND, reverse_lookup
@@ -182,6 +183,9 @@ class TLSProbeMixin:
                             'san_ip_addresses': san_ips,
                             'san_emails': san_emails,
                             'san_uris': san_uris,
+                            'tls_version': tls.version(),
+                            'cipher': (tls.cipher() or (None,))[0],
+                            'presented_ders': sent_certificates(tls),
                         })
 
                 # Reverse DNS of a host that answered, with the lookup's deadline; the outcome

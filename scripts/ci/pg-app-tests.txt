@@ -245,11 +245,14 @@ tests/test_migration_210*.py
 tests/test_migration_213*.py
 tests/test_migration_220*.py
 tests/test_migration_221*.py
+tests/test_migration_223*.py
 tests/test_compromised_key*.py
 tests/test_builtin_role_parent.py
 tests/test_ca_tag.py
 tests/test_webhook_payload_template.py
 tests/test_discovery_protocol.py
+tests/test_discovery_host_results.py
+tests/test_discovery_certificate_detail.py
 tests/test_cabf_generated_keys.py
 tests/test_cabf_generated_key_paths.py
 tests/test_validity_seconds.py
