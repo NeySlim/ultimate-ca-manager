@@ -5738,7 +5738,7 @@ the key of the certificate renewed.
 
 A failure answers `409` when the renewal is blocked before the CA (account gone, key revoked
 as compromised, DNS provider disabled, CSR refused by the CA, or three orders of this renewal still waiting at the CA, the
-newest less than a week old) and `422` otherwise, with the reason; both are counted
+newest too recent: the message says when another may be opened) and `422` otherwise, with the reason; both are counted
 on the order and emit `acme_order.renewal_failed`. `409` also answers while another renewal or
 finalization of the order runs, and that one is not counted.
 

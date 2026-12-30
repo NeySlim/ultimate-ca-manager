@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from models import db
 from models.acme_models import AcmeClientOrder
 from services import acme_renewal_service as renew_mod
+from services.acme import http01 as http01_mod
 from services.acme.acme_client_service import AcmeClientService
 from tests.acme_fake_ca import key_pem, leaf_of, problem
 from tests.test_acme_finalize_key_kept import LOST, OUTAGE, _read_order
@@ -556,3 +557,192 @@ def test_a_pending_order_never_submitted_is_taken_up_again_whatever_its_age(benc
     _elapse(bench, timedelta(days=1, minutes=5))
     assert _passes(bench, 1, until_renewed=True) == 0
     bench.client.create_order.assert_not_called()
+
+
+# ---- a CA that validates slower than UCM polls ----------------------------------------------------------
+
+class Zone:
+    """The TXT values in place at the DNS provider."""
+
+    def __init__(self):
+        self.values = set()
+
+    def create_txt_record(self, domain, record_name, record_value, ttl=300):
+        self.values.add(record_value)
+        return True, 'ok'
+
+    def delete_txt_record(self, domain, record_name, record_value=None):
+        self.values.discard(record_value)
+        return True, 'ok'
+
+
+@pytest.fixture(params=['dns-01', 'http-01'])
+def slow(request, bench, monkeypatch):
+    """Orders a renewal opens are pending at the CA; ``proofs()`` are the tokens still in place."""
+    bench.dns, tokens = Zone(), []
+    monkeypatch.setattr('services.acme.acme_client_service.create_provider', lambda *_a: bench.dns)
+    monkeypatch.setattr(renew_mod, 'wait_for_http01', lambda *_a: {'ok': True})
+    bench.parent().challenge_type = request.param
+    db.session.commit()
+
+    def create(**_kwargs):
+        token = f'token{len(tokens)}{uuid.uuid4().hex[:6]}'
+        tokens.append(token)
+        order = bench.child(status='pending')
+        order.challenge_type = request.param
+        order.set_challenges_dict({bench.name: {
+            'token': token, 'key_authorization': f'{token}.k', 'dns_txt_value': token,
+            'dns_txt_name': f'_acme-challenge.{bench.name}'}})
+        db.session.commit()
+        return True, 'ok', order
+
+    def proofs():
+        if request.param == 'dns-01':
+            return [t for t in tokens if t in bench.dns.values]
+        return [t for t in tokens if http01_mod.key_authorization_for_token(t)]
+
+    bench.client.create_order.side_effect = create
+    return SimpleNamespace(tokens=tokens, proofs=proofs)
+
+
+def _states_from(bench, state_of):
+    """Before each pass, the CA says ``state_of(age, position)`` of each order never finalized."""
+    for position, order_id in enumerate(bench.extra_orders):
+        order = _read_order(order_id)
+        if order is not None and not order.sent_csr:
+            bench.ca.orders[order.order_url]['status'] = state_of(utc_now() - order.created_at, position)
+
+
+@pytest.mark.parametrize('failures', [0, 9])
+@pytest.mark.parametrize('hours', [6, 12, 20, 30, 50, 72, 100])
+def test_an_order_validated_in_hours_renews_the_certificate(bench, slow, hours, failures):
+    bench.parent().renewal_failures = failures
+    db.session.commit()
+    for number in range(40):
+        if number:
+            _elapse(bench, PASS)
+        assert len(slow.proofs()) == len(slow.tokens)  # each one stays while it may be validated
+        _states_from(bench, lambda age, _n: 'ready' if age >= timedelta(hours=hours) else 'pending')
+        if _passes(bench, 1, until_renewed=True) == 0:
+            break
+    # Slowed to a pass a day, it is read at the next one
+    assert number * PASS <= timedelta(hours=hours) + (timedelta(days=1) if number > 5 or failures else PASS)
+    assert len(slow.tokens) <= renew_mod.KEPT_BESIDE
+    assert slow.proofs() == []
+    assert not [i for i in bench.extra_orders if _read_order(i)]
+
+
+@pytest.mark.parametrize('failures', [0, 4, 9])
+@pytest.mark.parametrize('state', ['pending', 'processing', 400, 403, 500, LOST])
+def test_an_order_never_validated_delays_the_renewal_by_a_day_at_most(bench, slow, state, failures):
+    bench.parent().renewal_failures = failures
+    db.session.commit()
+    create = bench.client.create_order.side_effect
+
+    def opened(**kwargs):
+        done = create(**kwargs)
+        bench.ca.orders[done[2].order_url]['status'] = state if len(slow.tokens) == 1 else 'ready'
+        return done
+
+    bench.client.create_order.side_effect = opened
+    assert _passes(bench, 12, until_renewed=True) in range(1, PASSES_IN_A_DAY + 1)
+    assert slow.proofs() == []
+
+
+def test_orders_never_validated_are_bounded(bench, slow):
+    _passes(bench, 6 * PASSES_IN_A_DAY)
+    assert len(slow.tokens) == renew_mod.KEPT_BESIDE == len(slow.proofs())
+    assert 'validating' in _read_order(bench.parent_id).error_message
+
+
+@pytest.mark.parametrize('state', ['invalid', 'gone'])
+def test_an_order_the_ca_fails_to_validate_goes_with_its_proof(bench, slow, state):
+    _passes(bench, 1)
+    (first,), (token,) = bench.extra_orders, slow.tokens
+    assert slow.proofs() == [token]
+    bench.ca.orders[_read_order(first).order_url]['status'] = state
+    _passes(bench, 1)
+    assert _read_order(first) is None and token not in slow.proofs()
+    assert len(slow.tokens) == 2  # another one, in the same pass
+
+
+def test_the_proof_is_submitted_again_while_the_order_is_waited_for(bench, slow):
+    """RFC 8555 §8.2: a client asks for a retry by sending its response again."""
+    submitted = []
+    bench.client.verify_challenge = lambda order, _domain: submitted.append(order.id) or (True, 'submitted')
+    _passes(bench, 2)
+    assert submitted == bench.extra_orders * 2
+
+
+def test_an_order_whose_proof_the_ca_did_not_take_is_not_kept(bench, slow):
+    bench.client.verify_challenge = lambda *_a: (False, 'refused')
+    _passes(bench, 1)
+    assert _read_order(bench.extra_orders[0]) is None and slow.proofs() == []
+
+
+def test_a_request_the_ca_took_is_waited_for_before_an_order_validated_late(bench, slow):
+    _passes(bench, 1)
+    late = _read_order(bench.extra_orders[0])
+    taken, _key = _left(bench, 'processing')
+    bench.ca.orders[late.order_url]['status'] = 'ready'
+    asked = _answer(bench, None, 'valid')
+    _passes(bench, 1)
+    assert not asked and _read_order(taken.id) is not None
+
+
+def test_an_order_validated_late_goes_before_one_that_is_not(bench, slow):
+    _passes(bench, 1)
+    _elapse(bench, timedelta(days=1))
+    _passes(bench, 1)
+    late, recent = bench.extra_orders
+    bench.ca.orders[_read_order(late).order_url]['status'] = 'ready'
+    assert _passes(bench, 1, until_renewed=True) == 0
+    assert _read_order(recent) is None and slow.proofs() == []
+
+
+def test_an_order_left_beside_is_read_only(bench, slow):
+    submitted = []
+    bench.client.verify_challenge = lambda order, _domain: submitted.append(order.id) or (True, 'submitted')
+    _passes(bench, 1)
+    first = bench.extra_orders[0]
+    _elapse(bench, timedelta(days=1))
+    _passes(bench, 1)
+    assert submitted.count(first) == 1 and len(bench.extra_orders) == 2
+
+
+def test_the_records_of_an_order_are_removed_once(bench, slow, monkeypatch):
+    """Validated, then its request refused: nothing of its validation is left to undo."""
+    removed = []
+    clean = AcmeClientService.cleanup_dns_challenge
+    monkeypatch.setattr(renew_mod.AcmeClientService, 'cleanup_dns_challenge',
+                        staticmethod(lambda order: removed.append(order.id) or clean(order)))
+    _passes(bench, 1)
+    first = bench.extra_orders[0]
+    bench.ca.orders[_read_order(first).order_url]['status'] = 'ready'
+    _answer(bench, *ANSWERS['malformed'])
+    _passes(bench, 2 * PASSES_IN_A_DAY)
+    assert removed.count(first) == 1
+
+
+def test_an_order_taken_up_again_keeps_the_key_it_sent_once_another_renews(bench, http01):
+    first = http01().id
+    bench.ca.orders[_read_order(first).order_url]['status'] = 'ready'
+    _answer(bench, *ANSWERS['taken, then 403'], only_first=True)
+    assert _passes(bench, 30, until_renewed=True) == PASSES_IN_A_DAY
+    assert _read_order(first).pending_key
+
+
+@pytest.mark.parametrize('failures', [1, 9])
+def test_orders_being_validated_count_in_the_pace_too(bench, slow, failures):
+    _passes(bench, 2 * PASSES_IN_A_DAY + 1)
+    assert len(slow.tokens) == renew_mod.KEPT_BESIDE
+    newest = _read_order(bench.extra_orders[-1])
+    parent = bench.parent()
+    parent.expires_at = newest.created_at  # over: 34 hours
+    db.session.commit()
+    _elapse(bench, timedelta(hours=33))
+    bench.parent().renewal_failures, bench.parent().last_error_at = failures, utc_now()
+    db.session.commit()
+    _elapse(bench, timedelta(hours=2))
+    _passes(bench, 1)
+    assert len(slow.tokens) == renew_mod.KEPT_BESIDE + 1

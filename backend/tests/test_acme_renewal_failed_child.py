@@ -101,14 +101,14 @@ def test_a_renewal_that_fails_before_issuance_removes_its_order(app, orders):
         assert db.session.get(AcmeClientOrder, child_id) is None
 
 
-def test_an_order_still_pending_at_the_deadline_fails_with_its_status_and_is_removed(app, orders):
+def test_an_order_still_pending_at_the_deadline_fails_with_its_status_and_is_kept(app, orders):
     parent_id, child_id, _ = orders
     with app.app_context():
         client = _client(child_id, waited=('pending', {}))
         with pytest.raises(Exception, match=r'Order not ready after polling \(status: pending\)'):
             _renew(parent_id, client)
         client.finalize_order.assert_not_called()
-        assert db.session.get(AcmeClientOrder, child_id) is None
+        assert db.session.get(AcmeClientOrder, child_id).status == 'pending'
 
 
 # 'error' is what a finalize that failed after its request was sent leaves behind

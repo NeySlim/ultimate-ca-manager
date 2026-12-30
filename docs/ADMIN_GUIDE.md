@@ -1108,12 +1108,20 @@ A CA that answers 404 for an order proves nothing either: once its request was s
 **Error**. The same holds for any order a renewal opened and could not finish, whatever the CA answers about it. The next
 renewals treat such an order this way:
 
-- they wait for it for a day at most, while the CA works on it, refuses to read it or refuses its request;
+- they wait for it for a day at most when the CA refuses to read it, does not find it or refuses its request. When the CA
+  took the request and reports the order as `processing`, they wait for a third of the time the certificate had left when
+  the order was opened: a day at least, a week at most, so the wait ends before the certificate;
 - then they leave it beside and open another order. They still read the old one each time they run;
 - a certificate the old order finally brings is imported only if no other order has renewed the certificate since, and if
   it ends later than the one in place. Otherwise the certificate in place is neither replaced nor revoked;
-- once three orders wait, another opens only a week after the newest. A CA that answers neither its directory nor a new
-  order gets none.
+- once three orders wait, another opens only after a third of the time the certificate had left when the newest was
+  opened: 34 hours at least, a week at most, and no more than five orders in seven days. These are the limits of Let's
+  Encrypt for one set of names. A CA that answers neither its directory nor a new order gets none.
+
+A CA may also take hours or days to validate the names. The order of the renewal then stays, with its HTTP-01 file or its
+DNS records, and the renewal goes on once the CA reports the order as `ready`. For a day, each renewal asks the CA to
+validate it again; then another order opens beside it, within the bounds above. The file and the records are removed once
+the order is ready, invalid or replaced, or a week after its creation if it has expired by then.
 
 An order left this way is removed when a renewal reads it `invalid` at the CA, or 30 days after its expiry at the CA (120
 days after its creation when the CA gave no expiry). If no other order has renewed the certificate, UCM reads it one last

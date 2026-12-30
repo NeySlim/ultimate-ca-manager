@@ -9,7 +9,7 @@ import random
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import CA, Certificate, DnsProvider, RevokedSerial, SystemConfig, db
@@ -37,7 +37,7 @@ from utils.acme_debug import acme_log
 from utils.datetime_utils import utc_now
 from utils.san_parse import strip_wildcard
 from services.acme.dns_txt_lock import txt_record_lock
-from services.acme.single_txt_value import keep_for_another_order, txt_lock_name
+from services.acme.single_txt_value import IN_PROGRESS, keep_for_another_order, txt_lock_name
 from utils.db_transaction import commit_or_rollback
 
 logger = logging.getLogger(__name__)
@@ -159,8 +159,8 @@ def _pending_http01_order(order, account_id):
     """Unexpired pending HTTP-01 order for the same names, CA account and environment.
 
     A blocked HTTP-01 renewal leaves its order pending; the next attempt reuses it
-    instead of opening one more order per scheduler tick. Not one the CA was asked for in vain for
-    KEPT_WAIT, nor one whose request was sent (``_resume_kept_order``).
+    instead of opening one more order per scheduler tick. Not one already submitted to the CA, which
+    ``_resume_kept_order`` reads again.
     """
     now = utc_now()
     wanted = sorted(order.domains_list)
@@ -176,7 +176,7 @@ def _pending_http01_order(order, account_id):
     for candidate in candidates:
         if candidate.is_proxy_order or (candidate.expires_at and candidate.expires_at <= now):
             continue
-        if candidate.awaits_certificate or (candidate.last_error_at and candidate.created_at <= now - KEPT_WAIT):
+        if candidate.awaits_certificate or candidate.last_error_at is not None:
             continue
         challenges = candidate.challenges_dict
         # An order whose authorizations were never fetched cannot be answered: open a new one.
@@ -462,10 +462,31 @@ def _a_wait_ended(order, now=None) -> bool:
         if not child.renewed_since(order)]
     ends = [child.created_at + KEPT_WAIT for child in opened]
     ends += [_waited_until(order, child, child.status) for child in opened]
-    another = _another_opens_at(order, [child for child in opened if child.awaits_certificate])
+    another = _another_opens_at(order, [
+        child for child in opened if child.awaits_certificate or _being_validated(child)])
     if another is not None:
         ends.append(another)
     return any(order.last_error_at < end <= (now or utc_now()) for end in ends)
+
+
+def _being_validated(kept) -> bool:
+    """Its challenges were submitted by a renewal, which marked it, and no request was sent since: its
+    proof stays in place until the CA has decided."""
+    return kept.last_error_at is not None and not kept.awaits_certificate
+
+
+def _withdraw_proof(kept):
+    """The TXT records of an order no longer being validated; an HTTP-01 file goes with its status."""
+    if _being_validated(kept):
+        AcmeClientService.cleanup_dns_challenge(kept)
+        kept.last_error_at = None
+
+
+def _submit_again(acme_client, kept):
+    """Ask the CA to retry a validation (RFC 8555 §8.2) and read the order for a while: its status."""
+    for domain in kept.challenges_dict:
+        acme_client.verify_challenge(kept, domain)
+    return acme_client.wait_for_order(kept)[0]
 
 
 def _third_of_life(order, since, at_least):
@@ -717,6 +738,12 @@ def _renew(order, lease, requester=None) -> tuple:
     cert_id, useless = _resume_kept_order(acme_client, order, account_id, lease, requester)
     if cert_id is None:
         cert_id = _renew_with_new_order(acme_client, order, account_id, old_certificate, lease, requester)
+    for left in AcmeClientOrder.query.filter(
+            AcmeClientOrder.renewal_of_order_id == order.id, AcmeClientOrder.status.in_(IN_PROGRESS)).all():
+        if _being_validated(left):  # nothing to finish any more
+            _withdraw_proof(left)
+            db.session.delete(left)
+            commit_or_rollback(logger, f"Order {left.id}, replaced before its validation, not removed")
     for kept_id in useless:
         db.session.delete(db.session.get(AcmeClientOrder, kept_id))
         commit_or_rollback(logger, f"Order {kept_id}, certified for another key, not removed")
@@ -759,7 +786,8 @@ def _kept_renewal_orders(order, account_id):
         AcmeClientOrder.renewal_of_order_id == order.id,
         AcmeClientOrder.status != 'issued',
         or_(AcmeClientOrder.status.in_(_RESUMABLE), AcmeClientOrder._pending_key.isnot(None),
-            AcmeClientOrder.sent_csr.isnot(None)),
+            AcmeClientOrder.sent_csr.isnot(None),
+            and_(AcmeClientOrder.status == 'pending', AcmeClientOrder.last_error_at.isnot(None))),
     ).order_by(AcmeClientOrder.id.desc()).all()
     usable = []
     for child in linked:
@@ -786,6 +814,7 @@ def renewal_parent(order):
 
 
 def _drop_kept_order(kept):
+    _withdraw_proof(kept)
     db.session.delete(kept)
     if not commit_or_rollback(logger, f"Could not remove the stale renewal order {kept.id}"):
         raise RuntimeError(f"Could not remove the stale renewal order {kept.id}")
@@ -804,14 +833,20 @@ def _state_at_ca(acme_client, kept):
 _RESUME_FIRST = {'valid': 0, 'processing': 1, None: 2, 'ready': 4}
 
 
+def _resume_rank(kept, state):
+    # Not validated yet, it has no certificate to come: it holds back no order that may be finished
+    return 5 if _being_validated(kept) and state != 'ready' else _RESUME_FIRST.get(state, 3)
+
+
 def _resume_kept_order(acme_client, order, account_id, lease, requester=None) -> tuple:
     """Finish an order an earlier renewal left at the CA: ``(certificate id, useless)``, the id None when
     another order is to be opened. ``useless`` are the ids of the orders certified for another key.
 
     An order that may still bring a certificate is waited for during KEPT_WAIT, or a third of the
     certificate's life left once the CA took its request, then left beside and read again by each
-    renewal: it never stops the renewal for longer, whatever the CA answers about it.
-    One read invalid, or whose request was never sent, has none to come: removed."""
+    renewal: it never stops the renewal for longer, whatever the CA answers about it. So is one the CA
+    is still validating, finished once read ready. One read invalid, or neither sent a request nor being
+    validated, has none to come: removed."""
     orders = _kept_renewal_orders(order, account_id)
     if not orders:
         return None, []
@@ -822,12 +857,20 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
         raise RuntimeError(f"Could not set the key of the renewal orders of order {order.id}")
     states = {kept.id: _state_at_ca(acme_client, kept) for kept in orders}
     beside, useless = [], []
-    for kept in sorted(orders, key=lambda k: _RESUME_FIRST.get(states[k.id][0], 3)):
+    for kept in sorted(orders, key=lambda k: _resume_rank(k, states[k.id][0])):
         state, unread = states[kept.id]
+        validating, waited_for = _being_validated(kept), utc_now() < _waited_until(order, kept, None)
+        if validating and state == 'pending' and waited_for:
+            state = _submit_again(acme_client, kept)
+        validating = validating and state not in ('ready', 'valid', 'invalid', 'gone')
+        if validating and waited_for:
+            raise RuntimeError(unread or f'The CA is still validating order {kept.id}: each renewal reads it again')
         resumable = state == 'ready' or (
             state in ('processing', 'valid') and acme_client.held_finalize_key(kept)[1] is None)
         if resumable:
             logger.info("Renewal of order %s resumes order %s (%s at the CA)", order.id, kept.id, state)
+            _withdraw_proof(kept)
+            commit_or_rollback(logger, f"End of the validation of order {kept.id} not saved")
             ok, message, cert_id = acme_client.finalize_order(
                 kept, renews=order, lease=lease, requester=requester, resumed=True)
             if ok:
@@ -849,7 +892,7 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
                 and utc_now() < _waited_until(order, kept, state):
             raise RuntimeError(unread or (
                 RENEWAL_NOT_FOUND_KEPT if state == 'gone' else f'Order {kept.id} is {state} at the CA'))
-        if state == 'invalid' or (state is not None and not resumable and not kept.awaits_certificate):
+        if state == 'invalid' or not (state is None or resumable or validating or kept.awaits_certificate):
             logger.info("Renewal of order %s drops order %s (%s at the CA)", order.id, kept.id, state)
             _drop_kept_order(kept)
             continue
@@ -865,8 +908,9 @@ def _refuse_one_more_beside(order, kept):
     again = _another_opens_at(order, kept)
     if again is not None and again > utc_now():
         raise RenewalBlocked(csr_refusal_message(order) if order.csr_refused else (
-            f'{len(kept)} orders of this renewal wait at the CA, which may have issued their certificates. Each renewal '
-            f'reads them again: another order opens from {again:%Y-%m-%d %H:%M} UTC, or once one is deleted'))
+            f'{len(kept)} orders of this renewal wait at the CA, which may have issued their certificates or still be '
+            f'validating them. Each renewal reads them again: another order opens from {again:%Y-%m-%d %H:%M} UTC, '
+            f'or once one is deleted'))
 
 
 def _finalize_failure(order, child, message):
@@ -967,6 +1011,7 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
     
     challenges = new_order.challenges_dict
     dns_txt_created = False
+    validating = False  # left at the CA, which has not decided yet: its proof stays
 
     def _cleanup_dns_txt_records():
         for domain, challenge_info in challenges.items():
@@ -1063,9 +1108,11 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
             raise RenewalInProgress(LEASE_LOST)
 
         # Submit challenges for validation
+        submitted = True
         for domain in challenges.keys():
             success_ch, msg = acme_client.verify_challenge(new_order, domain)
             if not success_ch:
+                submitted = False
                 logger.warning(f"Challenge submission warning for {domain}: {msg}")
 
         # Wait for validation
@@ -1078,6 +1125,7 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
                 f"Order became invalid: {_order_invalid_detail(acme_client, new_order, order_data)}"
             )
         if status != 'ready':
+            validating = submitted
             raise Exception(f"Order not ready after polling (status: {status})")
 
         # Writes the certificate into the renewed row and folds new_order into ``order``
@@ -1096,18 +1144,18 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
     except (RenewalBlocked, RenewalInProgress):
         raise  # a blocked HTTP-01 order stays pending; a taken-over one is its new holder's
     except Exception as exc:
-        if not reused_order:
+        if not (reused_order or validating):
             _discard_failed_renewal_order(new_order)
             raise
         db.session.rollback()
-        new_order.last_error_at = utc_now()  # submitted in vain: not taken up again past KEPT_WAIT
+        new_order.last_error_at = utc_now()  # submitted: the next renewals read it (_being_validated)
         marked = commit_or_rollback(logger, f"Failure of the pending order {new_order.id} not saved")
         if not marked or new_order.awaits_certificate or utc_now() - new_order.created_at < KEPT_WAIT:
             raise
         logger.warning("Renewal of order %s opens another order than %s: %s", order.id, new_order.id, exc)
         return _renew_with_new_order(acme_client, order, account_id, old_certificate, lease, requester)
     finally:
-        if dns_txt_created:
+        if dns_txt_created and not validating:
             _cleanup_dns_txt_records()
 
 

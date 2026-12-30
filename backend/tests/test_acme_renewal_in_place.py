@@ -56,6 +56,8 @@ def _restore_config(key, previous):
 class Bench:
     """An issued order, its certificate imported from the fake CA, and what a renewal needs."""
 
+    dns = None  # the DNS provider of its renewals, a mock when None
+
     def __init__(self, name):
         self.name = name
         self.ca = FakeCA(base=f'https://ca-{uuid.uuid4().hex[:8]}.example')
@@ -103,9 +105,10 @@ class Bench:
 
     def renew(self, parent_id=None, wait=None, call=None, **kwargs):
         """A renewal against the fake CA; *call* makes it another way than the service, by its route."""
-        dns = MagicMock()
-        dns.create_txt_record.return_value = (True, 'ok')
-        dns.delete_txt_record.return_value = (True, 'ok')
+        dns = self.dns or MagicMock()
+        if self.dns is None:
+            dns.create_txt_record.return_value = (True, 'ok')
+            dns.delete_txt_record.return_value = (True, 'ok')
         waited = wait or (lambda *_a, **_k: {'ok': True, 'missing': [], 'waited': 0})
         with patch('services.acme.dns_providers.create_provider', return_value=dns), \
                 patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=self.client), \
