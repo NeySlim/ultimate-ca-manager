@@ -575,7 +575,7 @@ def pin_host(host: str, ip):
             pinned[key] = prev
 
 
-def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
+def _resolve_and_validate(url: str, allow_loopback: bool = False, threads=None) -> tuple:
     """Resolve URL hostname to its safe IPs. Returns (host, [ips]).
 
     Every validated address comes back (deduplicated, in resolver order),
@@ -604,7 +604,8 @@ def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
         return host, [str(ip_obj)]
 
     try:
-        addrs = socket.getaddrinfo(host, None)
+        addrs = (threads.call(socket.getaddrinfo, host, None) if threads
+                 else socket.getaddrinfo(host, None))
     except (socket.gaierror, UnicodeError) as e:  # UnicodeError: idna cannot encode the name
         raise HostUnresolvable(f"Cannot resolve {host}: {e}")
 
@@ -624,7 +625,7 @@ def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
     return host, chosen
 
 
-def validated_addresses(url: str, allow_loopback: bool = False) -> tuple:
+def validated_addresses(url: str, allow_loopback: bool = False, threads=None) -> tuple:
     """The host and the addresses `url` resolves to, once vetted.
 
     The three helpers below resolve, vet and pin around a single request, and
@@ -637,8 +638,10 @@ def validated_addresses(url: str, allow_loopback: bool = False) -> tuple:
 
     The pin must be entered before the session's first connection: a socket
     already in its pool was created outside it.
+
+    `threads`: the LookupThreads of a caller that resolves names in number.
     """
-    return _resolve_and_validate(url, allow_loopback)
+    return _resolve_and_validate(url, allow_loopback, threads)
 
 
 # Redirects are where a validated request stops being one: the first host is

@@ -15,6 +15,7 @@ from cryptography.x509.oid import ExtensionOID
 
 from auth.unified import require_auth
 from utils.response import success_response, error_response
+from utils.lookup_threads import LookupThreads
 from utils.ssrf_protection import validated_addresses
 from services.tls_starttls import StartTLSError, negotiate, resolve_protocol
 
@@ -37,7 +38,7 @@ def _vetted_addresses(hostname, port):
     literal = f'[{hostname}]' if ':' in hostname else hostname
     # A host named in SSRF_ALLOWED_DOMAINS may be loopback or link-local, never cloud metadata
     allowed = hostname in os.getenv('SSRF_ALLOWED_DOMAINS', '').split(',')
-    addresses = validated_addresses(f'https://{literal}:{port}/', allow_loopback=allowed)[1]
+    addresses = validated_addresses(f'https://{literal}:{port}/', allow_loopback=allowed, threads=_LOOKUPS)[1]
     for address in addresses if not allowed else ():
         ip = ipaddress.ip_address(address)
         if ip.is_link_local or ip.is_multicast:
@@ -52,8 +53,9 @@ CONNECT_TIMEOUT = 10
 
 
 # Lookups left running past their deadline hold a slot until they end: at most this many per worker,
-# below the 10 threads gevent resolves every name of the worker in, so the rest of UCM keeps some
+# on threads of their own, so the rest of UCM keeps those gevent resolves its names in
 MAX_PENDING_LOOKUPS = 6
+_LOOKUPS = LookupThreads(MAX_PENDING_LOOKUPS)
 _PENDING_LOOKUPS = threading.BoundedSemaphore(MAX_PENDING_LOOKUPS)
 
 
