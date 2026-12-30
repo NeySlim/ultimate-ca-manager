@@ -188,13 +188,43 @@ Database migrations run automatically at startup.
 Two HSM providers can open the same token, and UCM then lists the same key twice. The key of an X.509 or SSH CA is now protected through both.
 
 - `DELETE /api/v2/hsm/keys/{id}` answers `409` for every key that is the key of a CA in the module, not only for the one the CA was created on. To remove a duplicate from UCM, delete its **provider**: the keys stay in the module.
-- `DELETE /api/v2/hsm/keys/{id}` also answers `409` when the module would delete the key of a CA with the one you name. Azure Key Vault, Google Cloud KMS and OpenBao delete every version of a name at once, so after a rotation the new version stays as long as a CA uses the old one. PKCS#11 deletes every object of an identifier. When UCM cannot tell whether two providers open the same module, it refuses: delete the key with the tools of the module, then sync the keys.
+- `DELETE /api/v2/hsm/keys/{id}` also answers `409` when the module would delete the key of a CA with the one you name. Azure Key Vault and OpenBao delete every version of a name at once, so after a rotation the new version stays as long as a CA uses the old one. PKCS#11 deletes every object of an identifier. When UCM cannot tell whether two providers open the same module, it refuses: delete the key with the tools of the module, then sync the keys.
 - `DELETE /api/v2/hsm/keys/{id}` and `POST /api/v2/hsm/keys/{id}/sign` answer `409` when a CA uses an HSM and UCM cannot tell the key from the key of that CA, because the module gives no public key for it. Restore the public key in the module, then sync the keys of the provider.
 - Both read the public key in the module when they need it. When the module does not answer or refuses to give it, nothing is signed nor deleted. A key that is no longer in the module only leaves UCM.
 - `key_type` is now `symmetric` for the symmetric keys of Azure Key Vault and Google Cloud KMS, and for the HMAC and XChaCha20 keys of OpenBao, from the next sync of their provider. It was `asymmetric`. The keys keep their `id`.
 - A deletion waits up to 60 seconds for the CAs being created on HSM keys, and they wait for it; past that, `409`: try again.
 
 One change applies without a CA on an HSM: deleting an HSM key needs file locks in the data directory. Where it has none, as on some network file systems, every deletion answers `409` and trying again does not help: move the data directory, or delete the key with the tools of the module, then sync the keys.
+
+#### Database: migrations 223, 224 and 225
+
+- Migrations 223 and 224 add the table `discovery_host_results`, the outcome counts of a run, and the TLS version, cipher and chain of a found certificate. Nothing is filled in for the past: earlier runs keep their counters without a list of hosts, and a certificate found before shows its chain and TLS version after the next scan of its host.
+- On PostgreSQL, migration 224 also gives the serial number of a found certificate any length. SQLite never limited it.
+- Migration 225 adds two empty columns to `acme_client_orders` (`sent_csr`, `finalize_problem`). Orders finalized before have no CSR to show.
+
+#### Discovery
+
+- The hosts are kept for the last ended run of each analysis, the last 20 ended quick scans and the running ones. They are not part of a backup, which carries the runs and the found certificates as before.
+- A found certificate that belongs to a CA of UCM changes from "Not in inventory" to "In inventory" at the next scan: the counters of the page move accordingly.
+
+#### ACME client
+
+- An order, or a renewal, whose certificate request the CA refuses with `badCSR` now stops until another key is chosen, instead of sending a request again at each run. After `malformed` or `badPublicKey`, the automatic renewal sends the same request again once a day at most. There is no setting to bring the former behavior back.
+- An order that holds a key it sent becomes `error`, no longer `invalid`, when the CA answers 404 for it. A renewal may leave such orders in the list: they are removed when a renewal reads them invalid at the CA, or 30 days after their expiry at the CA (60 days when the CA, read one last time, has the certificate, still works on it or does not answer).
+- A renewal may leave an order pending while the CA validates it, with its TXT records at the DNS provider. They are removed once the order is ready, invalid or replaced, or a week after its creation if it has expired by then.
+- The recipients of the failed public renewals now get an e-mail at the first refusal of a certificate request, besides the one sent after five failures of another kind.
+
+#### Google Cloud KMS
+
+- Sync the keys of the provider after the update. Each enabled version becomes a key of its own, whose identifier ends with `/cryptoKeyVersions/{n}`. A key a CA uses keeps its `id`; a key no CA uses may be replaced by one row for each of its versions, under new ids.
+- The service account now needs `cloudkms.cryptoKeyVersions.list` and `cloudkms.cryptoKeyVersions.get` on the key ring (see the Administration guide).
+- A CA on a new Google Cloud KMS key held for approval: when the key is not usable in time, the request stays pending and cannot take it. Sync the keys, reject the request and make it again with that key, or under another key name if the sync does not list it.
+
+#### High availability: update every node first
+
+- Before you sync or create Google Cloud KMS keys: a node of an earlier release does not read a key named with its version.
+- Before you choose another key for a refused ACME order: a node of an earlier release does not read the recorded refusal and may send the refused type again.
+- A scan run by a node not updated yet records no hosts; its run says so.
 
 ### Upgrading to v3.14
 
