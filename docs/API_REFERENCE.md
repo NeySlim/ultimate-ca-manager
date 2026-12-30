@@ -5564,11 +5564,11 @@ is the CSR of the ACME client. The list does not carry it, and no answer carries
 
 | Field | Description |
 |-------|-------------|
-| `type` | Problem type the CA answered (RFC 8555 §6.7), such as `urn:ietf:params:acme:error:badCSR`; `null` without one |
+| `type` | Problem type the CA answered (RFC 8555 §6.7), such as `urn:ietf:params:acme:error:badCSR` or `urn:ietf:params:acme:error:malformed`; `null` without one |
 | `detail` | Detail the CA gave |
 | `status` | HTTP status of the answer; `null` when the CA first took the request, then made the order invalid |
 | `key_type` | Key type of the CSR sent; `null` when it cannot be read |
-| `csr_refused` | `true` when the CA refused the CSR for certain: UCM does not send it again |
+| `csr_refused` | `true` when the CA refused the certificate request for certain (`badCSR`, `malformed` or `badPublicKey` in a 4xx answer, with the order still `ready` or made `invalid`): UCM does not send it again by itself |
 
 `can_change_key` says whether [Finalize Order](#finalize-order) or [Renew Order](#renew-order) takes another key now.
 
@@ -5690,7 +5690,7 @@ Content-Type: application/json
 Needs `write:acme`. The body is optional: without it UCM sends the CSR of the key chosen with the order. A refusal of the
 CA answers `400` with its detail, and is written on the order (`error_message`, `finalize_problem`).
 
-When the CA refuses the CSR (`badCSR`) and still has the order ready, `can_change_key` is `true` and nothing is sent
+When the CA refuses the request (`badCSR`, `malformed` or `badPublicKey`) and still has the order ready, `can_change_key` is `true` and nothing is sent
 again until another key is chosen: `key_type`, or `csr_pem` for an order placed with an external CSR. The same order is
 then finalized, without new challenges. The new key is checked as in [Request Certificate](#request-certificate)
 (`400`; `409` for a key revoked as compromised). Outside that case a body with `key_type` or `csr_pem` answers `409`:
