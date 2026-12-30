@@ -17,7 +17,7 @@ import { maxCheckSeconds, parseSslTargets, targetKey } from '../lib/sslTargets'
 import { protocolLabel, protocolOptions } from '../lib/starttls'
 import { waitShort } from '../lib/relativeTime'
 import { CertificateSave } from './tools/CertificateSave'
-import { certName } from './tools/chain'
+import { ChainRecords } from './tools/ChainRecords'
 import { SslBatch } from './tools/SslBatch'
 import { SslBatchSave } from './tools/SslBatchSave'
 import { Zone, PageHead, Btn, CodeValue, Pill, Facts, RecordList, RecordRow } from '../components/atelier'
@@ -501,28 +501,9 @@ export default function CertificateToolsPage() {
 
   const statusPill = (ok, words) => <Pill tone={ok ? 'good' : 'bad'} label={words} />
 
-  // The server's certificate or the decoded one first, then the CAs and others it came with
-  const chainRole = (c, i, first) => {
-    if (i === 0) return t(first)
-    if (c.is_ca) return c.self_signed ? t('tools.chainRoleRoot') : t('tools.chainRoleIntermediate')
-    return t('tools.chainRoleOther')
-  }
-  const statusWords = (status) => (status === 'valid' ? t('common.valid') : status === 'expired' ? t('common.expired') : t('tools.notYetValid'))
-
   const renderChain = (list, { legend, hint, first, position }) => (
     <SettingsGroup legend={legend} hint={hint} hintMode="inline" grid={false} wide>
-      <RecordList label={legend}>
-        {list.map((c, i) => (
-          <RecordRow key={c.fingerprints?.sha256 || i} title={certName(c)}
-            meta={[
-              chainRole(c, i, first),
-              t('tools.chainIssuedBy', { issuer: c.issuer?.commonName || c.issuer?.organizationName || '?' }),
-              t('tools.chainValidUntil', { date: dated(c.not_valid_after) }),
-              c.presented_index !== i && t(position, { position: c.presented_index + 1 }),
-            ].filter(Boolean).join(' · ')}
-            badge={statusPill(c.status === 'valid', statusWords(c.status))} />
-        ))}
-      </RecordList>
+      <ChainRecords list={list} label={legend} first={first} position={position} />
     </SettingsGroup>
   )
   const renderSSLChain = (d) => renderChain(d.chain, {

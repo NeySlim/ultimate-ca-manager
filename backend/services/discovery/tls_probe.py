@@ -13,14 +13,40 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 
 from services.tls_starttls import StartTLSError, negotiate, resolve_protocol
+from utils.lookup_threads import LookupThreads
+from utils.tls_peer import sent_certificates
 
 from .helpers import _is_blocked_ip
 from .reverse_dns import FOUND, reverse_lookup
 
 logger = logging.getLogger(__name__)
 
+# The names of every scan of this process. A lookup gets this long once it runs: more than the 5 s
+# the system waits on a DNS server that is down before it asks the next one
+SCAN_LOOKUPS = LookupThreads(100)
+LOOKUP_TIMEOUT = 15
+
 # Sentinel: resolve the PTR-hostname SNI fallback lazily, only when needed
 _PTR_FALLBACK = object()
+
+
+def _resolve(host):
+    """The addresses of *host*, in the resolver's order; OSError when it has none."""
+    try:
+        found = SCAN_LOOKUPS.call(socket.getaddrinfo, host, None, 0, socket.SOCK_STREAM, timeout=LOOKUP_TIMEOUT)
+    except UnicodeError as e:  # idna cannot encode the name
+        raise socket.gaierror(socket.EAI_NONAME, 'invalid host name') from e
+    return list(dict.fromkeys(entry[4][0] for entry in found))
+
+
+def _connect(addresses, port, timeout):
+    """A connection to the first of the *addresses* that answers: those judged, never the name again."""
+    for address in addresses:
+        try:
+            return socket.create_connection((address, port), timeout=timeout)
+        except OSError as e:
+            last = e
+    raise last
 
 
 class TLSProbeMixin:
@@ -35,8 +61,8 @@ class TLSProbeMixin:
         if outcome != FOUND:
             return None
         try:
-            resolved = socket.getaddrinfo(ptr_host, None)[0][4][0]
-        except (socket.gaierror, OSError):
+            resolved = _resolve(ptr_host)[0]
+        except OSError:
             return None
         if resolved != host:
             logger.debug(f"PTR rebinding blocked: {ptr_host} resolves to {resolved}, expected {host}")
@@ -75,6 +101,21 @@ class TLSProbeMixin:
             result['error_type'] = 'blocked'
             return result
 
+        addresses = [host]
+        if not is_ip:
+            # Resolved once and judged before connecting, to the addresses judged
+            try:
+                addresses = _resolve(host)
+            except OSError as e:
+                result['error'] = f'DNS resolution failed: {e}'
+                result['error_type'] = 'dns'
+                return result
+            if _is_blocked_ip(addresses[0]):
+                result['error'] = 'Target hostname resolves to a restricted IP'
+                result['error_type'] = 'blocked'
+                return result
+            addresses = [a for a in addresses if not _is_blocked_ip(a)]
+
         if sni_hostname:
             sni_attempts = [sni_hostname]
         elif is_ip:
@@ -84,15 +125,6 @@ class TLSProbeMixin:
             # subnet scans where most targets are dead (#293)
             sni_attempts = [None, _PTR_FALLBACK]
         else:
-            # For hostnames: resolve and check SSRF before connecting
-            try:
-                resolved = socket.getaddrinfo(host, port)[0][4][0]
-                if _is_blocked_ip(resolved):
-                    result['error'] = 'Target hostname resolves to a restricted IP'
-                    result['error_type'] = 'blocked'
-                    return result
-            except (socket.gaierror, OSError):
-                pass  # Let the connection attempt handle DNS errors
             sni_attempts = [host]
 
         ctx = ssl.create_default_context()
@@ -106,7 +138,7 @@ class TLSProbeMixin:
                 if not sni:
                     break  # No usable PTR hostname — nothing left to try
             try:
-                with socket.create_connection((host, port), timeout=connect_timeout) as sock:
+                with _connect(addresses, port, connect_timeout) as sock:
                     if used != 'tls':
                         # The cleartext exchange gets the probe's timeout in all, the handshake its own
                         negotiate(sock, used, time.monotonic() + connect_timeout)
@@ -151,6 +183,9 @@ class TLSProbeMixin:
                             'san_ip_addresses': san_ips,
                             'san_emails': san_emails,
                             'san_uris': san_uris,
+                            'tls_version': tls.version(),
+                            'cipher': (tls.cipher() or (None,))[0],
+                            'presented_ders': sent_certificates(tls),
                         })
 
                 # Reverse DNS of a host that answered, with the lookup's deadline; the outcome
@@ -182,10 +217,6 @@ class TLSProbeMixin:
             except socket.timeout:
                 result['error'] = 'Connection timed out'
                 result['error_type'] = 'timeout'
-                return result
-            except socket.gaierror as e:
-                result['error'] = f'DNS resolution failed: {e}'
-                result['error_type'] = 'dns'
                 return result
             except OSError as e:
                 result['error'] = str(e)

@@ -1,0 +1,30 @@
+{
+  "_comment": "One completed scan with its count of outcomes. Checked by backend/tests/test_discovery_host_results.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/discovery/runs/<id>",
+  "response": {
+    "certs_found": 3,
+    "changed_certs": 0,
+    "completed_at": "2026-12-30T19:10:46.918402Z",
+    "duration_seconds": 0.002806,
+    "errors": 5,
+    "hosts_kept": true,
+    "id": 14,
+    "max_workers": 20,
+    "new_certs": 3,
+    "outcomes": {
+      "found": 3,
+      "timeout": 4,
+      "tls": 1
+    },
+    "profile_name": null,
+    "resolve_dns": false,
+    "scan_profile_id": null,
+    "started_at": "2026-12-30T19:10:46.915596Z",
+    "status": "completed",
+    "targets_scanned": 8,
+    "timeout": 5,
+    "total_targets": 8,
+    "triggered_by": "manual",
+    "triggered_by_user": "admin"
+  }
+}

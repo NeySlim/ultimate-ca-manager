@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ActionMenu, Btn, CodeValue, Dock, DockBody, Facts, Icon, Pill, RecordList, RecordRow, Section } from '../../components/atelier'
+import { ActionMenu, Btn, CodeValue, Dock, DockBody, Facts, Icon, Notice, Pill, RecordList, RecordRow, Section, TextLink } from '../../components/atelier'
 import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { discoveryService } from '../../services'
 import { formatDate } from '../../lib/utils'
@@ -13,6 +13,10 @@ import { extensionRows, hexOctets, isOctets } from '../../lib/certificateDetail'
 import { digestHex } from '../../lib/digestHex'
 import { keyAlgorithmLabel } from '../../lib/keyAlgorithms'
 import { protocolLabel } from '../../lib/starttls'
+import { PemPanel } from '../certificates/inspector/PemPanel'
+import { CertificateSave } from '../tools/CertificateSave'
+import { ChainRecords } from '../tools/ChainRecords'
+import { RunHosts } from './RunHosts'
 import { FOUND_TONES, RUN_TONES, SCAN_TONES, VALIDITY_TONES, foundValidity, dnParts, durationLabel, errorHint, foundState, portsOf, runState, targetsOf, runTitle, foundTitle, useScanFacts } from './discoveryModel'
 
 const when = (d) => (d ? formatDate(d, { time: true }) : '—')
@@ -48,7 +52,7 @@ export function FoundEnd({ cert, time }) {
   return <>{formatDate(cert.not_after, time ? { time: true } : undefined)}{validity !== 'valid' && validity && <> · <span className={VALIDITY_TONES[validity]}>{words}</span></>}</>
 }
 
-export function ScanDock({ profile, run, runs, state, section, onSection, onClose, actions }) {
+export function ScanDock({ profile, run, runs, state, section, onSection, onClose, onOpenRun, actions }) {
   const { t } = useTranslation()
   const facts = useScanFacts()
   const own = runs.filter((r) => r.scan_profile_id === profile.id)
@@ -62,7 +66,8 @@ export function ScanDock({ profile, run, runs, state, section, onSection, onClos
           <RecordList empty={t('discovery.noHistory')}>
             {own.map((r) => (
               <RecordRow key={r.id} title={when(r.started_at)}
-                meta={t('discovery.runs.summary', { count: r.certs_found ?? 0, targets: r.targets_scanned ?? 0 })} badge={<RunPill run={r} />} />
+                meta={t('discovery.runs.summary', { count: r.certs_found ?? 0, targets: r.targets_scanned ?? 0 })} badge={<RunPill run={r} />}
+                action={onOpenRun && <TextLink onClick={() => onOpenRun(r.id)}>{t('discovery.hosts.see')}</TextLink>} />
             ))}
           </RecordList>
         ) : (
@@ -91,15 +96,16 @@ export function ScanDock({ profile, run, runs, state, section, onSection, onClos
   )
 }
 
-export function RunDock({ run, onClose }) {
+export function RunDock({ run, section, onSection, onClose, onOpenFound }) {
   const { t } = useTranslation()
   const title = runTitle(run, t)
   return (
     <Dock label={t('atelier.detailOf', { name: t('shell.moduleLabel.discovery') })} tabsLabel={t('atelier.openItem')} activeKey={run.id}
       tabs={[{ key: run.id, title, icon: 'clock' }]} onClose={onClose}>
       <DockBody icon="clock" title={title} badge={<RunPill run={run} />}
-        sections={[['overview', t('atelier.overview')]]} section="overview" onSection={() => {}} sectionsLabel={t('atelier.sectionsOf', { name: title })}>
-        <div className="module-detail">
+        sections={[['hosts', t('discovery.hosts.tab')], ['overview', t('atelier.overview')]]}
+        section={section} onSection={onSection} sectionsLabel={t('atelier.sectionsOf', { name: title })}>
+        {section === 'hosts' ? <RunHosts key={run.id} run={run} onOpenFound={onOpenFound} /> : <div className="module-detail">
           <Section title={t('atelier.properties')}>
             <Facts items={[
               [t('discovery.profile'), title],
@@ -114,13 +120,15 @@ export function RunDock({ run, onClose }) {
               { label: t('atelier.state'), state: [RUN_TONES[runState(run)], t(`discovery.runs.state.${runState(run)}`)] },
             ]} />
           </Section>
-        </div>
+        </div>}
       </DockBody>
     </Dock>
   )
 }
 
-export function FoundDock({ cert, onClose, actions }) {
+const FOUND_SECTIONS = { overview: 'atelier.overview', chain: 'inspector.sections.chain', pem: 'inspector.sections.pem', save: 'discovery.found.saveTab' }
+
+export function FoundDock({ cert, section = 'overview', onSection, onClose, onImported, actions }) {
   const { t } = useTranslation()
   const openEntity = useOpenEntity()
   const [detail, setDetail] = useState(null)
@@ -130,7 +138,7 @@ export function FoundDock({ cert, onClose, actions }) {
     let live = true
     discoveryService.getById(cert.id).then((res) => { if (live) setDetail(res?.data || res) }).catch(() => {})
     return () => { live = false }
-  }, [cert?.id, failed])
+  }, [cert?.id, cert?.last_seen, cert?.status, cert?.ucm_certificate_id, failed])
   const c = { ...cert, ...(detail || {}) }
   const title = foundTitle(cert, t)
   const hint = errorHint(cert.scan_error)
@@ -139,12 +147,31 @@ export function FoundDock({ cert, onClose, actions }) {
     return parts.length ? <Facts items={parts.map(([k, val], i) => [`${k}${parts.slice(0, i).some(([x]) => x === k) ? ` (${i})` : ''}`, val])} /> : <p className="muted small">—</p>
   }
   const exts = extensionRows(c.extensions, null, t)
+  // What the scan kept of the handshake, in the shape of the SSL Checker's answer; none for a failure
+  const seen = c.inspection
+  const sections = seen ? Object.keys(FOUND_SECTIONS) : ['overview']
+  const shown = sections.includes(section) ? section : 'overview'
   return (
     <Dock label={t('atelier.detailOf', { name: t('shell.moduleLabel.discovery') })} tabsLabel={t('atelier.openItem')} activeKey={cert.id}
       tabs={[{ key: cert.id, title, icon: 'cert' }]} onClose={onClose}>
       <DockBody icon="cert" title={title} badge={<FoundPill cert={cert} />} actions={actions}
-        sections={[['overview', t('atelier.overview')]]} section="overview" onSection={() => {}} sectionsLabel={t('atelier.sectionsOf', { name: title })}>
-        <div className="module-detail">
+        sections={sections.map((s) => [s, t(FOUND_SECTIONS[s])])} section={shown} onSection={onSection} sectionsLabel={t('atelier.sectionsOf', { name: title })}>
+        {shown === 'chain' && (
+          <div className="module-detail">
+            {!seen.handshake_kept && <Notice>{t('discovery.found.handshakeNotKept')}</Notice>}
+            <Section title={t('tools.presentedChain')}>
+              <p className="muted small">{t('tools.presentedChainHint')}</p>
+              <ChainRecords list={seen.chain} label={t('tools.presentedChain')} />
+            </Section>
+          </div>
+        )}
+        {shown === 'pem' && <PemPanel cert={seen} />}
+        {shown === 'save' && (
+          <CertificateSave key={cert.id} id="found-save" leaf={seen.chain[0]} chain={seen.chain.slice(1)} offerChain={seen.chain.length > 1}
+            fileBase={cert.sni_hostname || cert.target} onImported={onImported} />
+        )}
+        {shown === 'overview' && <div className="module-detail">
+          {seen?.issues?.length > 0 && <Notice tone="warn">{seen.issues.join(' · ')}</Notice>}
           {failed && (
             <div className="notice bad" role="note"><Icon name="warning" /><span><span className="mono">{cert.scan_error}</span>{hint && <><br />{t(hint)}</>}</span></div>
           )}
@@ -156,7 +183,8 @@ export function FoundDock({ cert, onClose, actions }) {
               cert.dns_hostname ? [t('discovery.reverseDnsName'), cert.dns_hostname] : { label: t('discovery.reverseDnsName'), absent: '—' },
               { label: t(failed ? 'atelier.state' : 'discovery.found.inventory'), state: [FOUND_TONES[foundState(cert)], t(`discovery.found.state.${foundState(cert)}`)],
                 action: cert.ucm_certificate_id
-                  && <button type="button" className="text-link" onClick={() => openEntity('certificate', cert.ucm_certificate_id)}>#{cert.ucm_certificate_id}</button> },
+                  ? <button type="button" className="text-link" onClick={() => openEntity('certificate', cert.ucm_certificate_id)}>#{cert.ucm_certificate_id}</button>
+                  : c.ucm_ca_id && <button type="button" className="text-link" onClick={() => openEntity('ca', c.ucm_ca_id)}>{t('discovery.found.heldAsCa')}</button> },
               cert.previous_version_of && { label: t('previousVersions.one'), long: true,
                 value: t('previousVersions.of', { name: cert.previous_version_of.name, date: formatDate(cert.previous_version_of.replaced_at) }) },
               !failed && (cert.serial_number
@@ -166,6 +194,8 @@ export function FoundDock({ cert, onClose, actions }) {
               !failed && [t('common.notAfter'), <FoundEnd key="end" cert={cert} time />],
               c.key_algorithm && [t('common.keyAlgorithm'), `${keyAlgorithmLabel(c.key_algorithm, t, c.security_level)}${c.key_size ? ` ${c.key_size}` : ''}${c.curve ? ` (${c.curve})` : ''}`],
               c.signature_algorithm && [t('common.issuerSignatureAlgorithm'), c.signature_algorithm],
+              seen && (seen.tls_version ? [t('tools.tlsVersion'), seen.tls_version] : { label: t('tools.tlsVersion'), absent: t('discovery.found.nextScan') }),
+              seen?.cipher?.name && [t('tools.cipher'), mono(seen.cipher.name)],
               moment(t('discovery.firstSeen'), cert.first_seen),
               moment(t('discovery.lastSeen'), cert.last_seen),
               cert.last_changed_at && [t('discovery.lastChanged'), when(cert.last_changed_at)],
@@ -194,7 +224,7 @@ export function FoundDock({ cert, onClose, actions }) {
               ]} />
             </Section>
           )}
-        </div>
+        </div>}
       </DockBody>
     </Dock>
   )

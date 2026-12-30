@@ -53,6 +53,13 @@ export const discoveryService = {
   getRun: (id) =>
     apiClient.get(`/discovery/runs/${id}`),
 
+  // What the scan made of each host: { outcome, search, page, per_page }
+  getRunHosts: (id, params = {}) =>
+    apiClient.get(`/discovery/runs/${id}/hosts${buildQueryString(params)}`),
+
+  exportRunHosts: (id, format = 'csv', params = {}) =>
+    apiClient.get(`/discovery/runs/${id}/hosts/export${buildQueryString({ format, ...params })}`, { responseType: 'blob' }),
+
   // ── Export ────────────────────────────────────────────
   export: (format = 'csv', params = {}) =>
     apiClient.get(`/discovery/export${buildQueryString({ format, ...params })}`, { responseType: 'blob' }),

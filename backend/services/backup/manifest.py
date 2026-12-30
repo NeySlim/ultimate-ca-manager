@@ -666,6 +666,8 @@ EXCLUDED_TABLES: Dict[str, str] = {
                      'carried as the https_server files instead'),
     'backup_archives': 'the HA archive store: earlier archives, never carried inside a new one',
     'backup_archive_chunks': 'the bytes of the HA archive store, never carried inside a new archive',
+    'discovery_host_results': ('what the last scans made of each host: another scan writes it again; '
+                               'the count of each outcome travels with its scan_runs row'),
     'file_removals': 'paths a restore removed, deleted by each node from its own disk: never restored',
     'background_jobs': ('backups, restores and audit verifications in progress or done: runtime state '
                         'of this installation, kept across a restore, never exported'),

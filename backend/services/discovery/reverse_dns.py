@@ -15,6 +15,8 @@ import time
 
 import dns.resolver
 
+from utils.lookup_threads import LookupThreads
+
 FOUND, ABSENT, UNKNOWN = 'found', 'absent', 'unknown'
 
 DEFAULT_TIMEOUT = 2.0
@@ -31,6 +33,8 @@ _HOST_LABEL = re.compile(r'(?!-)[A-Za-z0-9_-]{1,63}(?<!-)')
 
 # The lookups of every scan of this process share one bound
 SCAN_SLOTS = threading.BoundedSemaphore(DEFAULT_CONCURRENCY)
+# The system's calls of the scans and of the resolution job, bounded by their slots
+_LOOKUPS = LookupThreads(DEFAULT_CONCURRENCY + MAX_CONCURRENCY)
 
 RESOLV_CONF = '/etc/resolv.conf'
 _resolv_lock = threading.Lock()
@@ -61,7 +65,7 @@ def _address_of(target):
     try:
         return str(ipaddress.ip_address(target))
     except ValueError:
-        return socket.getaddrinfo(target, None)[0][4][0]
+        return _LOOKUPS.call(socket.getaddrinfo, target, None)[0][4][0]
 
 
 def _confirmed_absent(address, deadline):
@@ -97,7 +101,7 @@ def reverse_lookup(address, timeout=None, slots=None):
     def lookup():
         try:
             try:
-                name = socket.gethostbyaddr(address)[0]
+                name = _LOOKUPS.call(socket.gethostbyaddr, address)[0]
                 no_name = name == address
             except socket.herror as e:
                 name, no_name = None, bool(e.args) and e.args[0] in _NO_NAME

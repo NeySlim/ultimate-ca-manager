@@ -8165,7 +8165,17 @@
         "expiring": "30日以内に期限切れ",
         "expired": "期限切れ"
       },
-      "inventory": "インベントリ"
+      "inventory": "インベントリ",
+      "saveTab": "Download and import",
+      "handshakeNotKept": "This certificate was read before UCM kept what the server sends with it: scan the host again to see its chain, TLS version and cipher.",
+      "nextScan": "Known after the next scan",
+      "heldAsCa": "Open the CA",
+      "selected_one": "{{count}} certificate selected",
+      "selected_other": "{{count}} certificates selected",
+      "importSelected": "Download or import…",
+      "importTitle": "Download or import the certificates",
+      "withoutCertificate_one": "{{count}} selected host has no certificate that can be read: it is left out.",
+      "withoutCertificate_other": "{{count}} selected hosts have no certificate that can be read: they are left out."
     },
     "runs": {
       "range_one": "{{count}} 件中 {{shown}} 件の実行",
@@ -8228,7 +8238,42 @@
       "failed": "名前の解決に失敗しました"
     },
     "protocolHint": "分析のすべてのポートに適用されます。自動では、ポート 25 と 587 (SMTP)、143 (IMAP)、110 (POP3)、389 (LDAP)、21 (FTP) で STARTTLS を使い、その他のポートでは直接 TLS を使います。",
-    "errorHintStartTls": "このポートは TLS の前に STARTTLS を必要とする可能性があります。分析の設定でプロトコルを選択してください。"
+    "errorHintStartTls": "このポートは TLS の前に STARTTLS を必要とする可能性があります。分析の設定でプロトコルを選択してください。",
+    "hosts": {
+      "tab": "Hosts",
+      "see": "See the hosts",
+      "filter": "Filter by outcome",
+      "search": "Search a host, a name or an error…",
+      "export": "Export the hosts",
+      "exportAs": "Export as {{format}}",
+      "none": "No host has answered yet.",
+      "loadFailed": "The hosts of this scan could not be read.",
+      "certificateGone": "Its certificate was removed from the found certificates.",
+      "notKept": "The list of hosts of this scan is no longer kept: UCM keeps it for the last scan of each analysis and for the last 20 quick scans. The counts stay.",
+      "notRecorded": "This scan ran before UCM recorded what became of each host.",
+      "noneRecorded": "This scan stopped before it recorded a first host.",
+      "outcome": {
+        "found": "New certificate",
+        "changed": "Changed",
+        "unchanged": "Unchanged",
+        "timeout": "No answer",
+        "refused": "Refused",
+        "dns": "Unknown name",
+        "network": "Unreachable",
+        "tls": "TLS failure",
+        "blocked": "Not allowed",
+        "error": "Check failed"
+      },
+      "why": {
+        "timeout": "Nothing answered in the time given: no host at this address, or a firewall drops the connection.",
+        "refused": "The host answered that nothing listens on this port.",
+        "dns": "The name could not be resolved.",
+        "network": "The network gave no route to this host, or the connection was cut.",
+        "tls": "The port is open, but no certificate could be read.",
+        "blocked": "UCM does not scan this address: link-local, multicast, reserved or cloud metadata.",
+        "error": "UCM could not finish the check; the server log says why."
+      }
+    }
   },
   "compliance": {
     "title": "コンプライアンススコア",

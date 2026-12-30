@@ -1,8 +1,9 @@
 """
-Discovery Models — ScanProfile, ScanRun, DiscoveredCertificate
+Discovery Models — ScanProfile, ScanRun, DiscoveryHostResult, DiscoveredCertificate
 """
 import json
 from datetime import datetime, timezone
+
 from models import db
 from utils.datetime_utils import utc_isoformat, utc_now
 
@@ -103,6 +104,16 @@ class ScanRun(db.Model):
     resolve_dns = db.Column(db.Boolean, nullable=False, default=False)
     # The node whose process runs the scan: HA recovery only fails runs of nodes gone
     node_id = db.Column(db.String(255))
+    # Hosts handled so far by outcome (JSON), kept once their rows are gone; NULL: a run before #531
+    outcome_counts = db.Column(db.Text)
+
+    @property
+    def outcomes(self):
+        try:
+            counts = json.loads(self.outcome_counts or 'null')
+        except ValueError:
+            return None
+        return counts if isinstance(counts, dict) else None
 
     @property
     def duration_seconds(self):
@@ -124,6 +135,7 @@ class ScanRun(db.Model):
             'new_certs': self.new_certs,
             'changed_certs': self.changed_certs,
             'errors': self.errors,
+            'outcomes': self.outcomes,
             'triggered_by': self.triggered_by,
             'triggered_by_user': self.triggered_by_user,
             'timeout': self.timeout,
@@ -131,6 +143,26 @@ class ScanRun(db.Model):
             'resolve_dns': self.resolve_dns,
             'duration_seconds': self.duration_seconds,
         }
+
+
+class DiscoveryHostResult(db.Model):
+    """What a scan made of one host and port (#531), written as the scan goes. Kept for the last
+    scans only (services/discovery/ledger.py); ScanRun.outcome_counts outlives the rows."""
+    __tablename__ = 'discovery_host_results'
+
+    id = db.Column(db.Integer, primary_key=True)
+    run_id = db.Column(db.Integer, db.ForeignKey('discovery_scan_runs.id', ondelete='CASCADE'), nullable=False)
+    target = db.Column(db.String(1024), nullable=False)
+    port = db.Column(db.Integer, nullable=False)
+    # Another certificate of the same address, presented for one of the names of the first
+    sni_hostname = db.Column(db.String(1024), nullable=False, default='')
+    outcome = db.Column(db.String(16), nullable=False)
+    error = db.Column(db.Text)
+    discovered_certificate_id = db.Column(
+        db.Integer, db.ForeignKey('discovered_certificates.id', ondelete='SET NULL'), index=True)
+    checked_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (db.Index('ix_discovery_host_results_run', 'run_id', 'outcome', 'id'),)
 
 
 class DiscoveredCertificate(db.Model):
@@ -144,7 +176,7 @@ class DiscoveredCertificate(db.Model):
     sni_hostname = db.Column(db.String(1024), nullable=False, default='')
     subject = db.Column(db.Text)
     issuer = db.Column(db.Text)
-    serial_number = db.Column(db.String(100))
+    serial_number = db.Column(db.Text)
     not_before = db.Column(db.DateTime)
     not_after = db.Column(db.DateTime)
     fingerprint_sha256 = db.Column(db.String(64), index=True)
@@ -165,6 +197,13 @@ class DiscoveredCertificate(db.Model):
     scan_error = db.Column(db.Text)
     # The protocol the certificate was read with; NULL: direct TLS, as every row found before #496
     protocol = db.Column(db.String(16))
+    # The handshake that presented the certificate of this fingerprint: its details are those of
+    # another certificate once the two differ (a node of the release before writes none), NULL never kept
+    handshake_fingerprint = db.Column(db.String(64))
+    tls_version = db.Column(db.Text)
+    cipher = db.Column(db.Text)
+    # Every certificate the server sent, in its order, PEM one after the other
+    presented_chain = db.Column(db.Text)
 
     ucm_certificate = db.relationship('Certificate', backref='discovered_instances')
 
@@ -185,6 +224,11 @@ class DiscoveredCertificate(db.Model):
     def days_until_expiry(self):
         from utils.days_remaining import days_remaining
         return days_remaining(self.not_after)
+
+    @property
+    def handshake_kept(self):
+        """Whether the TLS version, cipher and chain are those of the certificate shown."""
+        return bool(self.handshake_fingerprint) and self.handshake_fingerprint == self.fingerprint_sha256
 
     @property
     def previous_version_of(self):

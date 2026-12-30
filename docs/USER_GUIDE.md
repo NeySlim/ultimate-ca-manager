@@ -275,7 +275,11 @@ Open **Certificates** > **Discovery**. It scans your network for TLS certificate
 1. The page opens on the analyses: **New analysis…** creates one with its range (hosts, IPs, IPv4 ranges), ports and a schedule
 2. Run it with **Analyse now** in its details or let it run on schedule
 3. Review **Found certificates**: each certificate is **In inventory**, **Not in inventory** or **In error**, and a changed certificate is flagged; the **Expiring within 30 days** and **Expired** views list those near or past their end date
-4. **Run history** lists past runs
+4. Open **Run history** to see what a run made of each host
+
+**What became of each host.** A run opens on its **Hosts**: the count of each outcome (new certificate, changed, unchanged, TLS failure, no answer, refused, unknown name…), then the hosts with the reason of each failure. An outcome narrows the list, the search finds a host, a name or an error, and the ⋯ menu exports the list as CSV or JSON. The hosts appear while the scan runs: the notice of a running scan leads to them, and what was read stays when a scan is cut short. UCM keeps the hosts of the last run of each analysis and of the last 20 quick scans; older runs keep their counts.
+
+**A found certificate** opens on its properties, with the TLS version and cipher of the connection; **Chain** lists the certificates the server sent, **PEM** gives its text, and **Download and import** saves it or imports it into UCM, with its chain to the trust store when asked. The certificate alone is imported, never a private key, and the record reads **In inventory** at once. To take several, tick them in the list, then **Download or import…**. A certificate last read by an earlier version shows its chain and TLS version after the next scan.
 
 The **Protocol** of an analysis or a quick scan applies to all its ports: Automatic uses STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP) and direct TLS elsewhere; choose SMTP, IMAP, POP3, LDAP or FTP for such a service on another port. Each found certificate shows the protocol it was read with.
 

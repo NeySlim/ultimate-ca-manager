@@ -697,3 +697,5 @@
 .atl .mini-notice.plain{color:var(--muted)}
 .atl [data-testid=renew-form] .duration-control{max-width:340px}
 .atl [data-testid=renew-form] :is(.notice,.advanced){margin-top:18px}
+/* The hosts of a scan: the outcomes, the search and the list, one under the other */
+.atl .run-hosts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}

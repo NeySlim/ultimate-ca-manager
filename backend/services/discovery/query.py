@@ -7,14 +7,19 @@ from typing import List, Dict, Optional, Tuple
 
 from sqlalchemy.orm import selectinload
 
-from models import Certificate, db, DiscoveredCertificate, ScanRun
-from utils.datetime_utils import utc_now
+from models import Certificate, db, DiscoveredCertificate, DiscoveryHostResult, ScanRun
+from utils.cooperative import give_turn
+from utils.datetime_utils import utc_isoformat, utc_now
+
+from .ledger import unlink_certificates
 
 logger = logging.getLogger(__name__)
 
 # The expiry views of the list and their counters in get_stats: one definition for both
 EXPIRY_VIEWS = ('expired', 'expiring')
 EXPIRING_DAYS = 30
+# Hosts of a run read at a time by its export
+EXPORT_PAGE = 2000
 
 
 def expiry_clauses(view, now):
@@ -25,6 +30,26 @@ def expiry_clauses(view, now):
     if view == 'expiring':
         return [D.not_after > now, D.not_after <= now + timedelta(days=EXPIRING_DAYS), D.status != 'error']
     raise ValueError(f'unknown expiry view: {view}')
+
+
+def _contains(search, *columns):
+    safe = search.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    return db.or_(*(column.ilike(f'%{safe}%', escape='\\') for column in columns))
+
+
+# The certificate a host of a run presented, as its line names it
+_HOST_CERTIFICATE = (DiscoveredCertificate.subject, DiscoveredCertificate.issuer, DiscoveredCertificate.not_after,
+                     DiscoveredCertificate.status, DiscoveredCertificate.dns_hostname)
+
+
+def _host_dict(row, subject, issuer, not_after, status, dns_hostname):
+    return {
+        'id': row.id, 'target': row.target, 'port': row.port, 'sni_hostname': row.sni_hostname or None,
+        'outcome': row.outcome, 'error': row.error, 'checked_at': utc_isoformat(row.checked_at),
+        'certificate': None if status is None else {
+            'id': row.discovered_certificate_id, 'subject': subject, 'issuer': issuer,
+            'not_after': utc_isoformat(not_after), 'status': status, 'dns_hostname': dns_hostname},
+    }
 
 
 class QueryMixin:
@@ -47,16 +72,10 @@ class QueryMixin:
         if expiry:
             query = query.filter(*expiry_clauses(expiry, utc_now()))
         if search:
-            safe_search = search.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
-            pattern = f'%{safe_search}%'
-            query = query.filter(db.or_(
-                DiscoveredCertificate.subject.ilike(pattern, escape='\\'),
-                DiscoveredCertificate.issuer.ilike(pattern, escape='\\'),
-                DiscoveredCertificate.target.ilike(pattern, escape='\\'),
-                DiscoveredCertificate.serial_number.ilike(pattern, escape='\\'),
-                DiscoveredCertificate.dns_hostname.ilike(pattern, escape='\\'),
-                DiscoveredCertificate.sni_hostname.ilike(pattern, escape='\\'),
-            ))
+            query = query.filter(_contains(
+                search, DiscoveredCertificate.subject, DiscoveredCertificate.issuer, DiscoveredCertificate.target,
+                DiscoveredCertificate.serial_number, DiscoveredCertificate.dns_hostname,
+                DiscoveredCertificate.sni_hostname))
         total = query.count()
         order_by = order_by or [DiscoveredCertificate.last_seen.desc(), DiscoveredCertificate.id.desc()]
         rows = (query.options(selectinload(DiscoveredCertificate.ucm_certificate)
@@ -94,12 +113,51 @@ class QueryMixin:
 
     def get_run(self, run_id: int) -> Optional[Dict]:
         run = db.session.get(ScanRun, run_id)
-        return run.to_dict() if run else None
+        if run is None:
+            return None
+        kept = db.session.query(DiscoveryHostResult.id).filter_by(run_id=run_id).first() is not None
+        return {**run.to_dict(), 'hosts_kept': kept or run.status == 'running'}
+
+    @staticmethod
+    def _hosts_query(run_id, outcomes=None, search=None):
+        query = (db.session.query(DiscoveryHostResult, *_HOST_CERTIFICATE)
+                 .outerjoin(DiscoveredCertificate,
+                            DiscoveredCertificate.id == DiscoveryHostResult.discovered_certificate_id)
+                 .filter(DiscoveryHostResult.run_id == run_id))
+        if outcomes:
+            query = query.filter(DiscoveryHostResult.outcome.in_(outcomes))
+        if search:
+            query = query.filter(_contains(
+                search, DiscoveryHostResult.target, DiscoveryHostResult.sni_hostname, DiscoveryHostResult.error,
+                DiscoveredCertificate.subject, DiscoveredCertificate.dns_hostname))
+        return query
+
+    def get_run_hosts(self, run_id: int, limit: int = 50, offset: int = 0, outcomes=None,
+                      search: str = None, order_by=None) -> Tuple[List[Dict], int]:
+        """The hosts a run handled so far, in the order they ended by default: (items, total)."""
+        query = self._hosts_query(run_id, outcomes, search)
+        rows = query.order_by(*(order_by or [DiscoveryHostResult.id])).offset(offset).limit(limit).all()
+        return [_host_dict(*row) for row in rows], query.count()
+
+    def iter_run_hosts(self, run_id: int, outcomes=None, search: str = None):
+        """Every host of a run, by pages: a run holds up to 65 536."""
+        last = 0
+        while True:
+            rows = (self._hosts_query(run_id, outcomes, search).filter(DiscoveryHostResult.id > last)
+                    .order_by(DiscoveryHostResult.id).limit(EXPORT_PAGE).all())
+            for row in rows:
+                give_turn()
+                yield _host_dict(*row)
+            if len(rows) < EXPORT_PAGE:
+                return
+            last = rows[-1][0].id
+            db.session.expunge_all()
 
     def delete(self, disc_id: int) -> bool:
         row = db.session.get(DiscoveredCertificate, disc_id)
         if not row:
             return False
+        unlink_certificates([disc_id])
         db.session.delete(row)
         try:
             db.session.commit()
@@ -113,6 +171,7 @@ class QueryMixin:
         query = DiscoveredCertificate.query
         if profile_id:
             query = query.filter_by(scan_profile_id=profile_id)
+        unlink_certificates(query.with_entities(DiscoveredCertificate.id).scalar_subquery())
         count = query.delete()
         try:
             db.session.commit()

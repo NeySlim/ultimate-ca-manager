@@ -43,6 +43,27 @@ export function scanState(profile, run) {
 export const RUN_TONES = { running: 'warn', completed: 'good', failed: 'bad' }
 export const runState = (run) => (RUN_TONES[run.status] ? run.status : 'failed')
 
+// What a scan made of a host, in the order the counts are shown: a silent or closed port is the
+// ordinary answer of a range, a service that spoke and failed is not
+export const HOST_TONES = {
+  found: 'good', changed: 'warn', unchanged: 'muted', tls: 'bad', error: 'bad', dns: 'warn', network: 'warn', blocked: 'warn', timeout: 'muted', refused: 'muted',
+}
+// Why a host gave no certificate; `detail`: the message received says more than the reason;
+// `plain`: the outcome says it all, explained once over the list narrowed to it
+export const HOST_REASONS = {
+  timeout: { key: 'discovery.hosts.why.timeout', plain: true }, refused: { key: 'discovery.hosts.why.refused', plain: true },
+  dns: { key: 'discovery.hosts.why.dns', detail: true }, network: { key: 'discovery.hosts.why.network', detail: true },
+  tls: { key: 'discovery.hosts.why.tls', detail: true }, blocked: { key: 'discovery.hosts.why.blocked' },
+  error: { key: 'discovery.hosts.why.error' },
+}
+/** The i18n key of the reason, or null for a host that presented a certificate. */
+export function hostReason(host) {
+  const reason = HOST_REASONS[host.outcome]
+  if (!reason) return null
+  const hint = host.outcome === 'tls' ? errorHint(host.error) : null
+  return ['discovery.errorHintSni', 'discovery.errorHintStartTls'].includes(hint) ? hint : reason.key
+}
+
 export const FOUND_TONES = { managed: 'good', unmanaged: 'warn', error: 'bad' }
 // The views the server narrows by expiry (`expiry`), the others by state (`status`)
 export const EXPIRY_VIEWS = ['expiring', 'expired']

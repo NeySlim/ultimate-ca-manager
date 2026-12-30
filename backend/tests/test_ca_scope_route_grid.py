@@ -142,6 +142,8 @@ ROWS = {
     'GET /api/v2/discovery/profiles/<int:profile_id>': GLOBAL_ONLY,
     'GET /api/v2/discovery/runs': GLOBAL_ONLY,
     'GET /api/v2/discovery/runs/<int:run_id>': GLOBAL_ONLY,
+    'GET /api/v2/discovery/runs/<int:run_id>/hosts': GLOBAL_ONLY,
+    'GET /api/v2/discovery/runs/<int:run_id>/hosts/export': GLOBAL_ONLY,
     'GET /api/v2/microsoft-cas/enabled': GLOBAL_ONLY,
     'GET /api/v2/microsoft-cas/<int:msca_id>/templates': GLOBAL_ONLY,
     'POST /api/v2/microsoft-cas/<int:msca_id>/sign/<int:csr_id>': GLOBAL_ONLY,

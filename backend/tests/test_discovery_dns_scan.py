@@ -48,6 +48,12 @@ class _Conn:
     def getpeercert(self, binary_form=False):
         return self.der
 
+    def version(self):
+        return 'TLSv1.3'
+
+    def cipher(self):
+        return 'TLS_AES_256_GCM_SHA384', 'TLSv1.3', 256
+
 
 @pytest.fixture
 def tls_server(monkeypatch):
