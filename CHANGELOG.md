@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- Startup: on SQLite, every start of 3.14 wrote a `KeyError` traceback to the log. It had no other effect: a short timer of the rate limiter was still pending when the worker was forked (#532, by @Hemsby).
+
 ## [3.14] - 2026-12-29
 
 ### Security
