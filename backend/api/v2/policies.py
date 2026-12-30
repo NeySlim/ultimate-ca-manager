@@ -1887,7 +1887,8 @@ def approve_approval_request(request_id, comment=None, as_read=None):
     # The directory may take seconds: it answers before the row is locked, and the state is read again under the lock
     with directory_asked(_issued_by_this_vote(user, request_id), lambda: _outcome_of(request_id)) as outcome:
         try:
-            return _approve_locked(request_id, comment, user, user_id, username, outcome, as_read)
+            return ca_approval.key_made_first(
+                lambda: _approve_locked(request_id, comment, user, user_id, username, outcome, as_read))
         except signature_watch.NotAsRead as e:
             # Changed between the reading and the signature: nothing was signed, no vote is kept
             db.session.rollback()
@@ -1948,6 +1949,8 @@ def issue_error_text(e) -> str:
     from services.hsm.base_provider import HsmError
     if isinstance(e, HsmError):
         return provider_guard.sentence(e)
+    if isinstance(e, ca_approval.NewKeyLeft):
+        return str(e)
     if isinstance(e, compromised_keys.CompromisedKey):
         return compromised_keys.told(e)
     if isinstance(e, SubjectTaken):

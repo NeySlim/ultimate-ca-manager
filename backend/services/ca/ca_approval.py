@@ -4,6 +4,7 @@ Both are issuances of the CA that signs, held by its issuance policies like any 
 or signed before the decision, which then signs what was read (services.approval_terms). A root signs
 itself and depends on no issuer: no policy holds it.
 """
+from contextvars import ContextVar
 from typing import Optional, Tuple
 
 from models import CA, db
@@ -14,6 +15,12 @@ CREATION, CROSS_SIGNING = 'ca_creation', 'cross_signing'
 REQUEST_TYPES = (CREATION, CROSS_SIGNING)
 # Where a stored request keeps the options of the creation or of the cross-signing
 OPTIONS = 'options'
+# The key made for the decision under way, before its request was locked (services.ca.ca_creation.NewKey)
+_NEW_KEY = ContextVar('ca_approval_new_key', default=None)
+
+
+class NewKeyLeft(Exception):
+    """The new key a request asks for is in the HSM already, or may be: that request cannot use it."""
 
 
 def _blocked(issuer) -> Optional[str]:
@@ -21,10 +28,46 @@ def _blocked(issuer) -> Optional[str]:
     return chain_refusal(issuer, 'The CA that signs is revoked, or sits under a revoked CA')
 
 
-def _create(parent, options, username, keep_transaction=False) -> CA:
+def _create(parent, options, username, keep_transaction=False, **new_key) -> CA:
     from services.ca_service import CAService
     return CAService.create_internal_ca(caref=parent.refid, username=username,
-                                        keep_transaction=keep_transaction, **options)
+                                        keep_transaction=keep_transaction, **new_key, **options)
+
+
+def key_made_first(decide):
+    """``decide()``, which locks a request and carries it out. When that takes a key its service is slow to make,
+    the lock is released, the key made, then the request read again under the lock, as any decision does: refused,
+    expired or carried out meanwhile, it leaves the key to be deleted."""
+    from services.ca.ca_creation import NewKey, NewKeyNeeded
+    try:
+        return decide()
+    except NewKeyNeeded as needed:
+        db.session.rollback()
+        asked = needed.asked
+    key = NewKey(asked)
+    token = _NEW_KEY.set(key)
+    try:
+        return decide()
+    finally:
+        _NEW_KEY.reset(token)
+        key.drop()
+
+
+def _create_approved(issuer, options, username) -> CA:
+    from services.hsm.base_provider import HsmKeyExistsError, HsmKeyUnsettled, HsmNewKeyLeft
+    from services.hsm.provider_guard import sentence
+    key = _NEW_KEY.get()
+    if key is None:
+        return _create(issuer, options, username, keep_transaction=True)
+    try:
+        return _create(issuer, options, username, keep_transaction=True, new_key=key)
+    except HsmKeyExistsError as e:
+        raise NewKeyLeft(f"The HSM already holds a key named '{options.get('hsm_key_label')}'. If another approval of this "
+                         f"request is under way, wait for it. Otherwise UCM takes no key by its name alone: sync the keys, "
+                         f"then reject this request and have it made again with that key") from e
+    except (HsmNewKeyLeft, HsmKeyUnsettled) as e:
+        raise NewKeyLeft(f'{sentence(e)} This request cannot use it: reject this request and have it made again with '
+                         f'that key') from e
 
 
 def _cross_sign(issuer, subject, options, username='system'):
@@ -128,7 +171,7 @@ def issue_approved(request_type, data: dict, username: str) -> dict:
     if _hsm_named(options) != data.get('hsm'):
         raise ValueError('The HSM key or provider named by the request is no longer the same')
     from services.webhook_service import emit_ca_created
-    ca = _create(issuer, options, username, keep_transaction=True)
+    ca = _create_approved(issuer, options, username)
     created = ca.to_dict()
     emit_ca_created(created, actor=username)
     return {'id': None, 'ca_id': created['id'], 'cn': data.get('cn'), 'serial_number': created.get('serial_number')}

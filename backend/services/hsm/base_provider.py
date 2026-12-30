@@ -79,6 +79,8 @@ class BaseHsmProvider(ABC):
     # True when the module counts refused logins, and locks or erases itself after a few: its logins
     # then follow each other, across processes and nodes. Else only the first one of a process does
     COUNTS_REFUSALS = True
+    # True when generate_key returns before the key can be used: finish_key then says when it can
+    MAKES_KEYS_LATER = False
     # True when hash_for_key asks the provider, over an open connection
     HASH_NEEDS_CONNECTION = False
 
@@ -216,6 +218,14 @@ class BaseHsmProvider(ABC):
         (DER), or when that is unknown the only one that can be used. HsmError when there is none, never another."""
         return key_identifier
 
+    def version_among(self, key_identifier: str, spki: Optional[bytes], listed: List[HsmKeyInfo]):
+        """As ``version_of``, the one of the keys just *listed*; None when it is not among them."""
+        return None
+
+    def finish_key(self, made: HsmKeyInfo) -> Optional[HsmKeyInfo]:
+        """The key ``generate_key`` returned, once it can be used; None before that."""
+        return made
+
     @abstractmethod
     def get_public_key(self, key_identifier: str) -> str:
         """
@@ -319,6 +329,11 @@ class HsmBusy(HsmConnectionError):
     cause = 'busy'
 
 
+class HsmOverQuota(HsmBusy):
+    """The service takes no more requests for now"""
+    told_as = 'over_quota'
+
+
 BRAINPOOL_ALGORITHMS = ('EC-BP256', 'EC-BP384', 'EC-BP512')
 
 
@@ -364,6 +379,11 @@ class HsmKeyToBeDestroyed(HsmKeyNotFoundError):
     told_as = 'key_to_be_destroyed'
 
 
+class HsmKeyNeverMade(HsmKeyNotFoundError):
+    """The service failed to make or to import it"""
+    told_as = 'key_never_made'
+
+
 class HsmNoPublicKey(HsmOperationError):
     """The module holds the key and has no public half of it to give"""
     cause = 'public_key_missing'
@@ -382,6 +402,26 @@ class HsmKeyDisabled(HsmOperationError):
 class HsmKeyNotReady(HsmOperationError):
     """The service is still making or importing the key"""
     cause = 'key_not_ready'
+
+
+class HsmNewKeyLeft(HsmOperationError):
+    """The service made the key asked for and UCM could not read it: it has no row, and its name is taken"""
+    cause = 'key_unread'
+
+    def __init__(self, message, why=''):
+        super().__init__(message)
+        self.why = why
+
+
+class HsmNewKeyUnsure(HsmNewKeyLeft):
+    """The service failed as it was asked for a key: it may have made it"""
+    told_as = 'new_key_unsure'
+
+
+class HsmNewKeyNotReady(HsmNewKeyLeft):
+    """The service is still making it"""
+    cause = 'key_not_ready'
+    told_as = 'new_key_not_ready'
 
 
 class HsmKeyAmbiguous(HsmOperationError):

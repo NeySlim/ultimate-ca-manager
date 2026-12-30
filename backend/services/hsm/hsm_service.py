@@ -11,6 +11,7 @@ from pathlib import Path
 import hashlib
 import json
 import logging
+import time
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
@@ -26,11 +27,13 @@ from services.hsm.ecdsa_signature import coordinate_bytes, ecdsa_to_der
 from services.hsm import key_binding, provider_guard
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, call_seconds_error, mldsa_refusal,
-    HsmBusy, HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyUnsettled,
-    HsmNoPublicKey, HsmOperationError, HsmSecretKey, HsmSecretUnreadable, HsmSuspended, HsmTimeout, HsmWrongKey
+    HsmBusy, HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyNeverMade, HsmKeyUnsettled,
+    HsmNewKeyLeft, HsmNewKeyNotReady, HsmNoPublicKey, HsmOperationError, HsmSecretKey, HsmSecretUnreadable, HsmSuspended,
+    HsmTimeout, HsmWrongKey, LONG_CALL
 )
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
+from utils.db_transaction import release_connection
 from utils.encryption import SecretUnreadable
 from utils.ha import SOFTHSM_LOCAL, ha_enabled, refuse_softhsm_in_ha
 from utils.process_lock import LockBusyError, process_lock
@@ -52,6 +55,8 @@ def authority_signing():
 
 # Seconds a key generation waits for another on the same provider (RSA-4096 on a device is slow)
 GENERATE_LOCK_TIMEOUT = 60
+# Seconds between two looks at a key its service is making
+READY_POLL = 1
 
 
 
@@ -527,9 +532,7 @@ class HsmService:
         if purpose not in HsmKey.VALID_PURPOSES:
             raise ValueError(f"Invalid purpose: {purpose}")
         
-        # Determine key type
-        key_type = 'symmetric' if algorithm.startswith('AES') else 'asymmetric'
-        
+        later = cls.makes_keys_later(provider)
         try:
             # A request queued behind another must not hold a database connection while it waits
             if not keep_transaction:
@@ -545,30 +548,10 @@ class HsmService:
                     purpose=purpose,
                     extractable=extractable
                 ), long=True)
-
-                # Save to database
-                key = HsmKey(
-                    provider_id=provider_id,
-                    key_identifier=key_info.key_identifier,
-                    label=key_info.label,
-                    algorithm=key_info.algorithm,
-                    key_type=key_info.key_type,
-                    purpose=key_info.purpose,
-                    public_key_pem=key_info.public_key_pem,
-                    is_extractable=key_info.is_extractable,
-                    extra_data=json.dumps(key_info.metadata) if key_info.metadata else None
-                )
-
-                try:
-                    if key_info.public_key_pem:  # a key pair UCM generated (BR 6.1.1.3)
-                        from cryptography.hazmat.primitives.serialization import load_pem_public_key
-                        from models.generated_key import remember_generated_key
-                        remember_generated_key(load_pem_public_key(key_info.public_key_pem.encode()))
-                    db.session.add(key)
-                    db.session.flush() if keep_transaction else db.session.commit()
-                except Exception:
-                    cls.drop_unrecorded_key(provider, key_info)
-                    raise
+                if not later:
+                    key = cls._record_new_key(provider, key_info, keep_transaction)
+            if later:
+                key = cls._record_new_key(provider, cls._finished(provider, key_info), keep_transaction)
 
             logger.info(f"Generated HSM key: {label} ({algorithm}) in {provider.name}")
             return key
@@ -583,6 +566,60 @@ class HsmService:
             logger.exception(f"Failed to generate HSM key: {label}")
             raise HsmOperationError(f"Failed to generate key: {str(e)}")
     
+    @classmethod
+    def makes_keys_later(cls, provider: HsmProvider) -> bool:
+        """Whether a new key of *provider* is waited for: never under a lock, nor in a transaction that wrote."""
+        return bool(getattr(cls._provider_registry.get(provider.type), 'MAKES_KEYS_LATER', False))
+
+    @classmethod
+    def _finished(cls, provider, key_info) -> HsmKeyInfo:
+        """*key_info* once its service has made the key. Between two looks no database connection, no lock and no
+        place among the calls to the provider is kept. HsmNewKeyLeft when it cannot be told: the key is there."""
+        name, deadline = provider.name, time.monotonic() + provider.call_seconds * (LONG_CALL - 1)
+        while True:
+            try:
+                made = cls._with_provider(provider, lambda hsm: hsm.finish_key(key_info))
+                error = HsmNewKeyNotReady(f'{key_info.key_identifier} is still being made')
+            except HsmKeyNeverMade:
+                raise
+            except HsmError as e:
+                made, right = None, getattr(e, 'permission', None)
+                error = HsmNewKeyLeft(f'{key_info.key_identifier} was made and not read: {e}',
+                                      f': the account lacks the permission {right}' if right else '')
+                if not isinstance(e, HsmBusy):
+                    raise provider_guard.noted(error, name) from e
+            if made is not None:
+                return made
+            if time.monotonic() >= deadline:
+                raise provider_guard.noted(error, name)
+            release_connection()
+            time.sleep(READY_POLL)
+
+    @classmethod
+    def _record_new_key(cls, provider, key_info, keep_transaction=False) -> HsmKey:
+        key = HsmKey(
+            provider_id=provider.id,
+            key_identifier=key_info.key_identifier,
+            label=key_info.label,
+            algorithm=key_info.algorithm,
+            key_type=key_info.key_type,
+            purpose=key_info.purpose,
+            public_key_pem=key_info.public_key_pem,
+            is_extractable=key_info.is_extractable,
+            extra_data=json.dumps(key_info.metadata) if key_info.metadata else None
+        )
+        try:
+            if key_info.public_key_pem:  # a key pair UCM generated (BR 6.1.1.3)
+                from cryptography.hazmat.primitives.serialization import load_pem_public_key
+                from models.generated_key import remember_generated_key
+                remember_generated_key(load_pem_public_key(key_info.public_key_pem.encode()))
+            db.session.add(key)
+            db.session.flush() if keep_transaction else db.session.commit()
+        except Exception:
+            cls.drop_unrecorded_key(provider, key_info)
+            raise
+        return key
+
     @classmethod
     def drop_unrecorded_key(cls, provider, key_info) -> None:
         """A key whose row could not be stored leaves the HSM, unless a row of its provider holds its name or

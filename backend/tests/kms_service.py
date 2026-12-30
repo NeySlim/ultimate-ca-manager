@@ -7,6 +7,7 @@ given; a post-quantum one is given in the NIST_PQC form only; the lists come in 
 import functools
 import hashlib
 import re
+import time
 from concurrent import futures
 
 import pytest
@@ -73,7 +74,8 @@ class Refused(Exception):
 class KmsService:
     """One key ring. ``calls``: (method, name) of each request. ``denied``: methods, or (method, name), the account
     has no right to. ``pending``: how many readings a new version stays in PENDING_GENERATION. ``corrupt``: how many
-    answers to spoil next, and ``spoil`` the way."""
+    answers to spoil next, and ``spoil`` the way. ``during``: {method: what to call, once, before it is answered}.
+    ``fails``: {method: the status it answers, or a list of those of its next answers}. ``slow``: {method: seconds before it answers}."""
 
     def __init__(self):
         self.reset()
@@ -82,6 +84,7 @@ class KmsService:
         self.keys, self.versions, self.material = {}, {}, {}
         self.calls, self.denied, self.waiting = [], set(), {}
         self.pending, self.corrupt, self.spoil, self._serial = 1, 0, None, 0
+        self.during, self.fails, self.failures, self.slow = {}, {}, [], {}
 
     # -- what an operator does at Google
 
@@ -268,7 +271,17 @@ def _handler(service, method, request_type):
         request = request_type.deserialize(raw)
         name = getattr(request, 'name', '') or getattr(request, 'parent', '')
         service.calls.append((method, name))
+        meanwhile = service.during.pop(method, None)
+        if meanwhile is not None:
+            try:
+                meanwhile()
+            except BaseException as e:  # noqa: BLE001 - the test looks at it, this thread cannot fail it
+                service.failures.append(e)
+        time.sleep(service.slow.get(method, 0))
         try:
+            if service.fails.get(method):
+                raise Refused(service.fails[method].pop(0) if isinstance(service.fails[method], list)
+                              else service.fails[method], 'as the test asks')
             if method in service.denied or (method, name) in service.denied:
                 raise Refused('PERMISSION_DENIED', f"Permission denied on resource '{name}' (or it may not exist).")
             message = getattr(service, method)(request)
@@ -281,7 +294,7 @@ def _handler(service, method, request_type):
 @pytest.fixture(scope='module')
 def kms_server():
     service = KmsService()
-    server = grpc.server(futures.ThreadPoolExecutor(4))
+    server = grpc.server(futures.ThreadPoolExecutor(16))
     server.add_generic_rpc_handlers([grpc.method_handlers_generic_handler(
         'google.cloud.kms.v1.KeyManagementService',
         {method: _handler(service, method, request) for method, request in _CALLS.items()})])
@@ -301,6 +314,7 @@ def kms(kms_server, monkeypatch):
                         lambda **_kw: real(transport=KeyManagementServiceGrpcTransport(channel=channel)))
     kms_server.reset()
     yield kms_server
+    assert kms_server.failures == []
     channel.close()
 
 

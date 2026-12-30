@@ -1,6 +1,7 @@
 """Google Cloud KMS, where the key of an authority is a VERSION of a key: UCM names it, waits for it, signs with it
 and deletes it alone. Against tests/kms_service.py, asked by the real client library."""
 import base64
+import time
 import uuid
 
 import pytest
@@ -48,12 +49,21 @@ def _cause(work):
     return raised.value.cause
 
 
+def _make(provider, label, algorithm):
+    """A key asked for, then looked at until it can be used."""
+    asked = provider.generate_key(label, algorithm)
+    for _ in range(9):
+        made = provider.finish_key(asked)
+        if made is not None:
+            return made
+
+
 # ---------------------------------------------------------------- the four operations, on every kind of key
 
 @pytest.mark.parametrize('label', sorted(SIGNING))
 def test_a_key_is_made_read_and_signs(google, kms, label):  # noqa: F811
     algorithm, digest = SIGNING[label]
-    made = google.generate_key('ca', label)
+    made = _make(google, 'ca', label)
     version = f'{RING}/cryptoKeys/ca/cryptoKeyVersions/1'
     assert (made.key_identifier, made.label, made.algorithm) == (version, 'ca', label)
     assert made.metadata['protection_level'] == 'HSM'
@@ -80,7 +90,7 @@ def test_a_pss_version_signs_when_pss_is_asked(google, kms, algorithm, digest): 
 def test_the_protection_level_asked_for(kms, level):  # noqa: F811
     from services.hsm.gcp_provider import GcpKmsProvider
     with GcpKmsProvider({**CONFIG, 'protection_level': level}) as provider:
-        made = provider.generate_key('ca', 'EC-P256')
+        made = _make(provider, 'ca', 'EC-P256')
         assert made.metadata == {'protection_level': level}
         assert [k.metadata for k in provider.list_keys()] == [{'protection_level': level}]
     assert kms.versions[f'{RING}/cryptoKeys/ca'][made.key_identifier].protection_level.name == level
@@ -89,7 +99,7 @@ def test_the_protection_level_asked_for(kms, level):  # noqa: F811
 @needs_mldsa
 @pytest.mark.parametrize('label', ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'])
 def test_an_ml_dsa_key_is_made_read_and_signs(google, label):  # noqa: F811
-    made = google.generate_key('ca', label)
+    made = _make(google, 'ca', label)
     public = _load(made.public_key_pem)
     assert key_algorithms.label_for_public_key(public) == label
     public.verify(google.sign(made.key_identifier, b'tbs', label), b'tbs')
@@ -138,31 +148,12 @@ def test_a_key_whose_versions_cannot_be_read_is_an_unread_key(google, kms):  # n
 
 # ---------------------------------------------------------------- a new key is not ready at once
 
-def test_a_new_key_is_waited_for(google, kms, monkeypatch):  # noqa: F811
-    waited = []
-    monkeypatch.setattr('services.hsm.gcp_provider.time.sleep', waited.append)
-    kms.pending = 5
-    made = google.generate_key('ca', 'EC-P256')
+def test_a_new_key_is_none_until_it_can_be_used(google, kms):  # noqa: F811
+    kms.pending = 3
+    asked = google.generate_key('ca', 'EC-P256')
+    assert [google.finish_key(asked) for _ in range(3)] == [None] * 3
+    made = google.finish_key(asked)
     assert made.public_key_pem and kms.state(made.key_identifier) == State.ENABLED
-    assert 1 <= len(waited) <= 5
-
-
-def test_but_not_for_ever(google, kms, monkeypatch):  # noqa: F811
-    """Less long than the call may last, whose own end would say that the module does not answer."""
-    from services.hsm.base_provider import LONG_CALL
-    clock = [100.0]
-    monkeypatch.setattr('services.hsm.gcp_provider.time.monotonic', lambda: clock[0])
-    monkeypatch.setattr('services.hsm.gcp_provider.time.sleep', lambda s: clock.__setitem__(0, clock[0] + s))
-    kms.pending = 10 ** 6
-    assert _cause(lambda: google.generate_key('ca', 'EC-P256')) == 'key_not_ready'
-    assert 10 < clock[0] - 100 < google.call_seconds * LONG_CALL
-    assert kms.asked('DestroyCryptoKeyVersion') == []
-
-
-def test_a_generation_that_failed_is_said(google, kms, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(kms, 'rotate', lambda key, state=None, _made=kms.rotate, **kw: _made(
-        key, state=State.GENERATION_FAILED, **kw))
-    assert _cause(lambda: google.generate_key('ca', 'EC-P256')) == 'key_missing'
 
 
 def test_a_name_already_taken(google, kms):  # noqa: F811
@@ -229,6 +220,33 @@ def test_a_version_to_be_destroyed_can_still_be_saved(google, kms):  # noqa: F81
         google.sign(version, b'tbs')
     assert 'scheduled for destruction' in sentence(noted(raised.value, 'kms'))
     assert 'restore' in sentence(raised.value)
+
+
+def test_what_the_library_does_not_know_is_left_out(google, kms):  # noqa: F811
+    """Google adds algorithms, states and purposes: the keys that have one cannot be used, the others can."""
+    ca = kms.key('ca', versions=3)
+    first, second, third = kms.versions[ca]
+    kms.versions[ca][second].state = 99
+    kms.versions[ca][third].algorithm = 9999
+    kms.keys[kms.key('odd')].purpose = 88
+    aes = kms.key('aes', Algorithm.GOOGLE_SYMMETRIC_ENCRYPTION, Purpose.ENCRYPT_DECRYPT)
+    kms.keys[aes].primary = types.CryptoKeyVersion(name=f'{aes}/cryptoKeyVersions/1', algorithm=9998)
+    kms.versions[kms.key('level')][f'{RING}/cryptoKeys/level/cryptoKeyVersions/1'].protection_level = 77
+    assert [k.key_identifier.rsplit('/cryptoKeys/')[1] for k in google.list_keys()] == [
+        'ca/cryptoKeyVersions/1', 'level/cryptoKeyVersions/1'] and google.list_errors == []
+    assert _cause(lambda: google.sign(second, b'tbs')) == 'key_missing'
+    assert _cause(lambda: google.sign(third, b'tbs')) == 'operation_failed' and kms.asked('AsymmetricSign') == []
+
+
+def test_a_version_google_could_not_make_was_never_there(google, kms):  # noqa: F811
+    from services.hsm.provider_guard import noted, sentence
+    version = kms.key('ca') + '/cryptoKeyVersions/1'
+    for state in (State.GENERATION_FAILED, State.IMPORT_FAILED):
+        kms.set(version, state)
+        with pytest.raises(HsmKeyNotFoundError) as raised:
+            google.sign(version, b'tbs')
+        said = sentence(noted(raised.value, 'kms'))
+        assert 'could not make or import' in said and 'no longer' not in said
 
 
 def test_a_failure_is_not_an_answer(google, kms):  # noqa: F811
@@ -442,19 +460,6 @@ def test_a_ca_on_a_key_already_there(app, auth_client, client, kms, ring):  # no
     assert {name.rsplit('/', 1)[-1] for name in kms.asked('AsymmetricSign')} == {'2'}
 
 
-def test_a_ca_whose_new_key_is_never_ready(app, auth_client, kms, ring, monkeypatch):  # noqa: F811
-    from services.hsm import gcp_provider
-    monkeypatch.setattr(gcp_provider, 'READY_POLL', 0)
-    provider_id = ring(call_timeout=1)
-    kms.pending = 10 ** 6
-    r = _new_ca(auth_client, provider_id, label='late')
-    said = r.get_json()
-    assert r.status_code == 409 and said['details']['cause'] == 'key_not_ready', r.data
-    assert 'sync the keys' in said['message']
-    kms.set(f'{RING}/cryptoKeys/late/cryptoKeyVersions/1', State.ENABLED)
-    assert _sync(auth_client, provider_id)['added'] == 1, 'it is found once ready'
-
-
 def test_a_ca_on_a_pss_key_is_told_why_not(auth_client, app, kms, ring):  # noqa: F811
     provider_id = ring()
     kms.key('pss', Algorithm.RSA_SIGN_PSS_2048_SHA256)
@@ -655,6 +660,33 @@ def test_a_sync_without_the_right_to_read_versions_removes_nothing(app, auth_cli
     kms.denied = set()
     _sync(auth_client, provider_id)
     assert _rows(app, provider_id) == before
+
+
+def test_a_sync_too_long_stops_by_itself(app, auth_client, client, kms, ring):  # noqa: F811
+    """It ends before UCM gives it up, which would stop the signatures too, and removes nothing."""
+    provider_id = ring(call_timeout=1)
+    ca = _made(auth_client, _new_ca(auth_client, provider_id, label='ca'))
+    for n in range(8):
+        kms.key(f'k{n}')
+    _sync(auth_client, provider_id)
+    before = _rows(app, provider_id)
+    kms.slow = {'ListCryptoKeyVersions': 0.6}
+    began = time.monotonic()
+    done = _sync(auth_client, provider_id)
+    assert time.monotonic() - began < 4 and done['listing_errors'] and done['removed'] == 0
+    assert _rows(app, provider_id) == before
+    _works(app, auth_client, client, ca)
+
+
+def test_a_request_without_an_answer_ends_a_sync_not_the_signatures(app, auth_client, client, kms, ring):  # noqa: F811
+    provider_id = ring(call_timeout=1)
+    ca = _made(auth_client, _new_ca(auth_client, provider_id, label='ca'))
+    kms.slow = {'ListCryptoKeyVersions': 9}
+    assert _sync(auth_client, provider_id)['listing_errors'] == 1
+    _works(app, auth_client, client, ca)
+    kms.slow = {'ListCryptoKeys': 9}
+    assert auth_client.post(f'/api/v2/hsm/providers/{provider_id}/sync').status_code == 500
+    _works(app, auth_client, client, ca)
 
 
 def test_a_disabled_version_is_not_offered(app, auth_client, kms, ring):  # noqa: F811

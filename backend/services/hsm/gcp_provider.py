@@ -12,14 +12,15 @@ import hashlib
 import logging
 import re
 import time
+from contextlib import contextmanager
 from typing import Dict, List, Optional, Any
 
 from utils import key_algorithms
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo,
     LONG_CALL, HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyAmbiguous, HsmKeyDisabled,
-    HsmKeyExistsError, HsmKeyNotFoundError, HsmKeyNotReady, HsmKeyToBeDestroyed, HsmSignsOtherwise, HsmConfigError,
-    HsmSecretKey
+    HsmKeyExistsError, HsmKeyNeverMade, HsmKeyNotFoundError, HsmKeyNotReady, HsmKeyToBeDestroyed, HsmNewKeyUnsure,
+    HsmOverQuota, HsmSignsOtherwise, HsmConfigError, HsmSecretKey
 )
 from services.hsm.key_binding import spki_of_pem
 
@@ -38,8 +39,6 @@ UNTESTED_ALGORITHMS = frozenset({'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'})
 KMS_SIGN_DATA_MAX = 64 * 1024
 ML_DSA_VERSIONS = {}  # KMS algorithm -> label, versions that sign the data itself
 VERSION = '/cryptoKeyVersions/'
-# Seconds between two readings of a version being made
-READY_POLL = 1
 # Requests made for one answer: what comes back damaged is asked again (AsymmetricSignResponse, PublicKey)
 INTEGRITY_ATTEMPTS = 3
 # RSA_SIGN_PKCS1_3072_SHA256: what a version signs with, and nothing else
@@ -49,7 +48,7 @@ _SCHEMES = {'RSA_SIGN_PKCS1': 'RSA PKCS#1 v1.5', 'RSA_SIGN_PSS': 'RSA-PSS', 'EC_
 try:
     from google.cloud import kms_v1
     from google.cloud.kms_v1 import types as kms_types
-    from google.api_core import exceptions as gcp_exceptions
+    from google.api_core import exceptions as gcp_exceptions, retry as gcp_retry
     from google.auth.exceptions import RefreshError
     from google.oauth2 import service_account
     GCP_AVAILABLE = True
@@ -148,7 +147,24 @@ def _unusable(version) -> Exception:
         return HsmKeyNotReady(said)
     if state == _STATE.DESTROY_SCHEDULED:
         return HsmKeyToBeDestroyed(said)
-    return HsmKeyNotFoundError(said)  # destroyed, or never made
+    if state in (_STATE.GENERATION_FAILED, _STATE.IMPORT_FAILED):
+        return HsmKeyNeverMade(said)
+    return HsmKeyNotFoundError(said)
+
+
+@contextmanager
+def _asking(what, key_identifier=None, permission=None):
+    """What Google answers inside the block, as an HsmError; *permission*: the right a refusal is about."""
+    try:
+        yield
+    except gcp_exceptions.NotFound:
+        raise HsmKeyNotFoundError(f"Key not found: {key_identifier}")
+    except gcp_exceptions.ResourceExhausted as e:
+        raise HsmOverQuota(f"{what}: {e}")
+    except gcp_exceptions.GoogleAPIError as e:
+        error = HsmOperationError(f"{what}: {e}")
+        error.permission = permission if isinstance(e, gcp_exceptions.PermissionDenied) else None
+        raise error
 
 
 class GcpKmsProvider(BaseHsmProvider):
@@ -166,6 +182,7 @@ class GcpKmsProvider(BaseHsmProvider):
     SIGNS_ML_DSA = bool(ML_DSA_VERSIONS)
     ML_DSA_LIBRARY = 'google-cloud-kms 3.11.0'
     HASH_NEEDS_CONNECTION = True
+    MAKES_KEYS_LATER = True
     COUNTS_REFUSALS = False
 
     def __init__(self, config: Dict[str, Any]):
@@ -227,6 +244,9 @@ class GcpKmsProvider(BaseHsmProvider):
             if isinstance(e, RefreshError) and not _grant_refused(e):
                 raise HsmConnectionError(f"GCP KMS connection failed: {e}") from e
             raise HsmCredentialsRefused('Google Cloud KMS refused the credentials') from e
+        except gcp_exceptions.ResourceExhausted as e:
+            self._connected = False
+            raise HsmOverQuota(f"GCP KMS connection failed: {e}")
         except gcp_exceptions.GoogleAPIError as e:
             self._connected = False
             raise HsmConnectionError(f"GCP KMS connection failed: {str(e)}")
@@ -283,32 +303,67 @@ class GcpKmsProvider(BaseHsmProvider):
         
         keys = []
         self.list_errors = []  # an unread key is not an absent key (sync_keys)
+        # A request begun before that end is over before the whole call is given up: past it the module would be
+        # said not to answer, and nothing would be signed for a while
+        self._list_until = time.monotonic() + self.call_seconds * (LONG_CALL - 1.5)
 
-        try:
-            for crypto_key in self._client.list_crypto_keys(parent=self._key_ring_path):
+        with _asking("Failed to list keys", self._key_ring_path):
+            for crypto_key in self._client.list_crypto_keys(parent=self._key_ring_path, **self._bounded()):
                 try:
                     keys.extend(self._key_infos(crypto_key))
                 except Exception as e:
                     logger.warning(f"Failed to read key: {e}")
                     self.list_errors.append(f"{getattr(crypto_key, 'name', '?')}: {e}")
-            
-            return keys
-            
-        except gcp_exceptions.GoogleAPIError as e:
-            raise HsmOperationError(f"Failed to list keys: {str(e)}")
+                if self._list_ended():
+                    self.list_errors.append("the keys that follow were not read in time")
+                    break
+        return keys
+
+    def _bounded(self) -> dict:
+        """One request ends within the provider's time limit; the library would ask again for a minute."""
+        return {'timeout': self.call_seconds, 'retry': gcp_retry.Retry(
+            predicate=gcp_retry.if_exception_type(gcp_exceptions.ServiceUnavailable), timeout=self.call_seconds / 2)}
+
+    def _list_ended(self) -> bool:
+        return time.monotonic() >= self._list_until
     
     def _key_infos(self, crypto_key) -> List[HsmKeyInfo]:
-        """A symmetric key, or each version of a key pair that can be used"""
+        """A symmetric key, or each version of a key pair that can be used. What this client library does not know,
+        a purpose or an algorithm Google added since, UCM cannot use: left out."""
         name = crypto_key.name.split('/')[-1]
+        if not isinstance(crypto_key.purpose, kms_types.CryptoKey.CryptoKeyPurpose):
+            logger.info("Google KMS key %s left out: unknown purpose %s", name, crypto_key.purpose)
+            return []
         if crypto_key.purpose in SECRET_PURPOSES:
-            return [self._key_info(crypto_key, crypto_key.name, name, crypto_key.primary or crypto_key.version_template)]
+            found = [(crypto_key.name, name, crypto_key.primary or crypto_key.version_template)]
+        else:
+            found = []
+            for version in self._client.list_crypto_key_versions(parent=crypto_key.name, **self._bounded()):
+                if self._list_ended():
+                    raise HsmOperationError("its versions were not read in time")
+                if version.state == _STATE.ENABLED:
+                    number = version.name.split('/')[-1]
+                    found.append((version.name, name if number == '1' else f'{name}/{number}', version))
         infos = []
-        for version in self._client.list_crypto_key_versions(parent=crypto_key.name):
-            if version.state == _STATE.ENABLED:
-                number = version.name.split('/')[-1]
-                infos.append(self._key_info(
-                    crypto_key, version.name, name if number == '1' else f'{name}/{number}', version))
+        for identifier, label, holder in found:
+            if isinstance(holder.algorithm, kms_types.CryptoKeyVersion.CryptoKeyVersionAlgorithm):
+                infos.append(self._key_info(crypto_key, identifier, label, holder))
+            else:
+                logger.info("Google KMS key %s left out: unknown algorithm %s", label, holder.algorithm)
         return infos
+
+    def version_among(self, key_identifier, spki, listed):
+        versions = [info for info in listed if info.key_identifier.startswith(key_identifier + VERSION)]
+        if spki is None and len(versions) != 1:
+            return None
+        for info in versions:
+            if self._list_ended():
+                return None
+            with _asking("Failed to get public key", info.key_identifier):
+                info.public_key_pem = self._public_key(info.key_identifier, info.algorithm, **self._bounded())
+            if spki is None or spki_of_pem(info.public_key_pem) == spki:
+                return info
+        return None
 
     @staticmethod
     def _key_info(crypto_key, identifier, label, holder) -> HsmKeyInfo:
@@ -322,7 +377,7 @@ class GcpKmsProvider(BaseHsmProvider):
             purpose={purposes.ASYMMETRIC_SIGN: 'signing', purposes.ASYMMETRIC_DECRYPT: 'encryption',
                      purposes.ENCRYPT_DECRYPT: 'encryption'}.get(crypto_key.purpose, 'all'),
             is_extractable=False,  # GCP KMS keys are never extractable
-            metadata={'protection_level': holder.protection_level.name},
+            metadata={'protection_level': getattr(holder.protection_level, 'name', None) or str(holder.protection_level)},
         )
     
     def generate_key(
@@ -332,7 +387,7 @@ class GcpKmsProvider(BaseHsmProvider):
         purpose: str = 'signing',
         extractable: bool = False
     ) -> HsmKeyInfo:
-        """Generate a new key in GCP KMS"""
+        """Ask GCP KMS for a new key, named without its version: ``finish_key`` gives it once made"""
         self.refuse_unsupported_algorithm(algorithm)
         if not self._client:
             raise HsmOperationError("Not connected")
@@ -373,45 +428,42 @@ class GcpKmsProvider(BaseHsmProvider):
                 crypto_key=crypto_key
             )
             
-            version = self._made_version(created_key.name)
-            # A key just made is kept without its public key, whatever kept it from being read
-            try:
-                public_key_pem = self._public_key(version)
-            except Exception as e:
-                logger.warning(f"Failed to get public key: {e}")
-                public_key_pem = None
-            
-            logger.info(f"Generated key '{label}' ({algorithm}) in GCP KMS")
-            
+            logger.info(f"Asked GCP KMS for key '{label}' ({algorithm})")
             return HsmKeyInfo(
-                key_identifier=version.name,
+                key_identifier=created_key.name,
                 label=label,
                 algorithm=algorithm,
                 key_type='asymmetric',
                 purpose=purpose,
-                public_key_pem=public_key_pem,
                 is_extractable=False,
                 metadata={'protection_level': protection.name}
             )
             
         except gcp_exceptions.AlreadyExists:
-            raise HsmKeyExistsError(f"Key already exists: {label}")
-        except gcp_exceptions.GoogleAPIError as e:
+            raise HsmKeyExistsError(f"Key already exists: {label}. To use it, sync the keys and choose it as an "
+                                    f"existing key; otherwise give another name")
+        except gcp_exceptions.ResourceExhausted as e:
+            raise HsmOverQuota(f"Failed to generate key: {str(e)}")
+        except gcp_exceptions.ClientError as e:  # 4xx: refused, nothing was made
             raise HsmOperationError(f"Failed to generate key: {str(e)}")
+        except gcp_exceptions.GoogleAPIError as e:
+            raise HsmNewKeyUnsure(f"Failed to generate key: {str(e)}")
     
-    def _made_version(self, crypto_key_name: str):
-        """The first version of a key just made, once it can be used. KMS makes it after it has answered; the wait
-        ends before the time the whole call may take, past which the module would be said not to answer."""
-        deadline = time.monotonic() + self.call_seconds * (LONG_CALL - 1)
-        while True:
-            versions = list(self._client.list_crypto_key_versions(parent=crypto_key_name))
-            if versions and versions[0].state == _STATE.ENABLED:
-                return versions[0]
-            if versions and versions[0].state != _STATE.PENDING_GENERATION:
-                raise _unusable(versions[0])
-            if time.monotonic() >= deadline:
-                raise HsmKeyNotReady(f"{crypto_key_name} is still being made")
-            time.sleep(READY_POLL)
+    def finish_key(self, made):
+        with _asking("Failed to read the new key", made.key_identifier, 'cloudkms.cryptoKeyVersions.list'):
+            version = next(iter(self._client.list_crypto_key_versions(
+                parent=made.key_identifier, **self._bounded())), None)
+        if version is None or version.state == _STATE.PENDING_GENERATION:
+            return None
+        if version.state != _STATE.ENABLED:
+            raise _unusable(version)
+        made.key_identifier = version.name
+        # A key just made is kept without its public key, whatever kept it from being read
+        try:
+            made.public_key_pem = self._public_key(version.name, made.algorithm)
+        except Exception as e:
+            logger.warning(f"Failed to get public key: {e}")
+        return made
 
     @classmethod
     def names_several(cls, key_identifier):
@@ -421,7 +473,7 @@ class GcpKmsProvider(BaseHsmProvider):
         """A symmetric key keeps its own name: it is used, and deleted, as a whole."""
         if not self.names_several(key_identifier):
             return key_identifier
-        try:
+        with _asking("Failed to read the versions of the key", key_identifier):
             if self._client.get_crypto_key(name=key_identifier).purpose in SECRET_PURPOSES:
                 return key_identifier
             versions = list(self._client.list_crypto_key_versions(parent=key_identifier))
@@ -429,12 +481,9 @@ class GcpKmsProvider(BaseHsmProvider):
             if spki is None and len(usable) > 1:
                 raise HsmKeyAmbiguous(f"{key_identifier} has {len(usable)} versions in use")
             for version in usable:
-                if spki is None or spki_of_pem(self._public_key(version)) == spki:
+                if spki is None or spki_of_pem(self._public_key(
+                        version.name, GCP_ALGORITHM_NAMES.get(version.algorithm))) == spki:
                     return version.name
-        except gcp_exceptions.NotFound:
-            raise HsmKeyNotFoundError(f"Key not found: {key_identifier}")
-        except gcp_exceptions.GoogleAPIError as e:
-            raise HsmOperationError(f"Failed to read the versions of the key: {str(e)}")
         # Its own is among those that cannot be used, if it is still there: the one that can come back says so
         why = [_unusable(v) for v in versions if v.state != _STATE.ENABLED]
         for kind in (HsmKeyDisabled, HsmKeyNotReady, HsmKeyToBeDestroyed):
@@ -461,23 +510,21 @@ class GcpKmsProvider(BaseHsmProvider):
                 return answer
         raise HsmOperationError('The answer of Google Cloud KMS failed its integrity check')
 
-    def _public_key(self, version) -> str:
-        """Public key PEM of an ENABLED version"""
-        label = ML_DSA_VERSIONS.get(version.algorithm)
-        request = {'name': version.name}
-        if label is None:
+    def _public_key(self, name, algorithm, **bounds) -> str:
+        """Public key PEM of the ENABLED version *name*, whose *algorithm* is UCM's label"""
+        if algorithm not in ML_DSA_VERSIONS.values():
             return self._intact(
-                lambda: self._client.get_public_key(request=request),
-                lambda a: _same_name(a.name, version.name) is not False and a.pem_crc32c == _crc32c(a.pem.encode())).pem
+                lambda: self._client.get_public_key(request={'name': name}, **bounds),
+                lambda a: _same_name(a.name, name) is not False and a.pem_crc32c == _crc32c(a.pem.encode())).pem
         # KMS serves no PEM for a post-quantum version: the raw FIPS 204 key, as SPKI here
-        request['public_key_format'] = kms_types.PublicKey.PublicKeyFormat.NIST_PQC
+        request = {'name': name, 'public_key_format': kms_types.PublicKey.PublicKeyFormat.NIST_PQC}
         answer = self._intact(
-            lambda: self._client.get_public_key(request=request),
-            lambda a: _same_name(a.name, version.name) is not False
+            lambda: self._client.get_public_key(request=request, **bounds),
+            lambda a: _same_name(a.name, name) is not False
             and a.public_key.crc32c_checksum == _crc32c(a.public_key.data))
-        registered = key_algorithms.get(label)
+        registered = key_algorithms.get(algorithm)
         if registered is None:
-            raise HsmOperationError(f'{label} keys are not available on this build')
+            raise HsmOperationError(f'{algorithm} keys are not available on this build')
         from cryptography.hazmat.primitives import serialization
         return registered.public_class.from_public_bytes(bytes(answer.public_key.data)).public_bytes(
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
@@ -497,7 +544,7 @@ class GcpKmsProvider(BaseHsmProvider):
         if not self._client:
             raise HsmOperationError("Not connected")
         
-        try:
+        with _asking("Failed to delete key", key_identifier):
             name = self.version_of(key_identifier, None)
             versions = (list(self._client.list_crypto_key_versions(parent=name)) if self.names_several(name)
                         else [self._client.get_crypto_key_version(name=name)])
@@ -507,28 +554,18 @@ class GcpKmsProvider(BaseHsmProvider):
             for version in versions:
                 if version.state in (_STATE.ENABLED, _STATE.DISABLED):
                     self._client.destroy_crypto_key_version(name=version.name)
-            
-            logger.info(f"Scheduled the destruction of key: {name}")
-            return True
-            
-        except gcp_exceptions.NotFound:
-            raise HsmKeyNotFoundError(f"Key not found: {key_identifier}")
-        except gcp_exceptions.GoogleAPIError as e:
-            raise HsmOperationError(f"Failed to delete key: {str(e)}")
-    
+        logger.info(f"Scheduled the destruction of key: {name}")
+        return True
+
     def get_public_key(self, key_identifier: str) -> str:
         """Get public key in PEM format"""
         if not self._client:
             raise HsmOperationError("Not connected")
         
-        try:
-            return self._public_key(self._version(key_identifier))
-            
-        except gcp_exceptions.NotFound:
-            raise HsmKeyNotFoundError(f"Key not found: {key_identifier}")
-        except gcp_exceptions.GoogleAPIError as e:
-            raise HsmOperationError(f"Failed to get public key: {str(e)}")
-    
+        with _asking("Failed to get public key", key_identifier):
+            version = self._version(key_identifier)
+            return self._public_key(version.name, GCP_ALGORITHM_NAMES.get(version.algorithm))
+
     @staticmethod
     def _signs_with(version):
         """(padding or curve family, digest) a KMS key version is bound to, as its algorithm names them
@@ -548,7 +585,8 @@ class GcpKmsProvider(BaseHsmProvider):
         that digest whatever was requested."""
         if not self._client:
             raise HsmOperationError("Not connected")
-        bound = self._signs_with(self._version(key_identifier))
+        with _asking("Failed to read the key", key_identifier):
+            bound = self._signs_with(self._version(key_identifier))
         return bound[1] if bound else requested
 
     def sign(
@@ -563,7 +601,7 @@ class GcpKmsProvider(BaseHsmProvider):
         if not self._client:
             raise HsmOperationError("Not connected")
         
-        try:
+        with _asking("Signing failed", key_identifier):
             version = self._version(key_identifier)
             bound = self._signs_with(version)
             if bound is None:
@@ -587,14 +625,8 @@ class GcpKmsProvider(BaseHsmProvider):
                 lambda: self._client.asymmetric_sign(request={'name': version.name, **request}),
                 lambda a: getattr(a, verified) and _same_name(a.name, version.name) is not False
                 and a.signature_crc32c == _crc32c(a.signature))
-            
-            logger.debug(f"Signed {len(data)} bytes with key {key_identifier}")
-            return response.signature
-            
-        except gcp_exceptions.NotFound:
-            raise HsmKeyNotFoundError(f"Key not found: {key_identifier}")
-        except gcp_exceptions.GoogleAPIError as e:
-            raise HsmOperationError(f"Signing failed: {str(e)}")
+        logger.debug(f"Signed {len(data)} bytes with key {key_identifier}")
+        return response.signature
 
 
 def is_available() -> bool:

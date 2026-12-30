@@ -106,6 +106,12 @@ def watched(key):
     return key if _WATCH.get() is None else _WatchedKey(key)
 
 
+def refuse_unread():
+    """NotAsRead when nothing could be read: whatever is prepared from here on would never be signed."""
+    if _WATCH.get() is _NOTHING_READ:
+        raise NotAsRead(None)
+
+
 class _WatchedKey:
     """Stands for the key it holds, its type included, and looks at what it signs."""
 
