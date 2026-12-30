@@ -5568,9 +5568,18 @@ is the CSR of the ACME client. The list does not carry it, and no answer carries
 | `detail` | Detail the CA gave |
 | `status` | HTTP status of the answer; `null` when the CA first took the request, then made the order invalid |
 | `key_type` | Key type of the CSR sent; `null` when it cannot be read |
-| `csr_refused` | `true` when the CA refused the certificate request for certain (`badCSR`, `malformed` or `badPublicKey` in a 4xx answer, with the order still `ready` or made `invalid`): UCM does not send it again by itself |
+| `csr_refused` | `true` when the CA refused the certificate request for certain (`badCSR`, `malformed` or `badPublicKey` in a 4xx answer, with the order still `ready` or made `invalid`). After `badCSR` the request is never sent again. After the two others the automatic renewal sends it again once a day at most |
+| `at` | Date of the refusal |
 
-`can_change_key` says whether [Finalize Order](#finalize-order) or [Renew Order](#renew-order) takes another key now.
+On an order of the ACME proxy, UCM relays the answer of the CA to the ACME client and records it. `csr_refused` then rests
+on that answer alone: the order is not read again at the CA. The key is the client's, so `can_change_key` and
+`can_send_again` stay `false`, and the client may finalize again: each request it sends goes to the CA.
+
+`can_change_key` says whether [Finalize Order](#finalize-order) or [Renew Order](#renew-order) takes another key now, and
+`can_send_again` whether they send the same request again when called without a body (`malformed` and `badPublicKey` only).
+
+`holds_sent_key` is `true` while the order holds a key it sent and the CA has not refused: a certificate may exist for it.
+Such an order becomes `error`, not `invalid`, when the CA answers 404 for it.
 
 ### Turn Automatic Renewal On or Off
 ```http
@@ -5690,17 +5699,21 @@ Content-Type: application/json
 Needs `write:acme`. The body is optional: without it UCM sends the CSR of the key chosen with the order. A refusal of the
 CA answers `400` with its detail, and is written on the order (`error_message`, `finalize_problem`).
 
-When the CA refuses the request (`badCSR`, `malformed` or `badPublicKey`) and still has the order ready, `can_change_key` is `true` and nothing is sent
-again until another key is chosen: `key_type`, or `csr_pem` for an order placed with an external CSR. The same order is
-then finalized, without new challenges. The new key is checked as in [Request Certificate](#request-certificate)
-(`400`; `409` for a key revoked as compromised). Outside that case a body with `key_type` or `csr_pem` answers `409`:
-the CA may have issued a certificate for the key UCM holds. An order placed with the key of a certificate
+When the CA refuses the request (`badCSR`, `malformed` or `badPublicKey`) and still has the order ready, `can_change_key`
+is `true` and the body takes another key: `key_type`, or `csr_pem` for an order placed with an external CSR. The same order
+is then finalized, without new challenges. Without a body, the same request is sent again after `malformed` or
+`badPublicKey`, and answers `400` without asking the CA after `badCSR`. The new key is checked as in [Request Certificate](#request-certificate)
+(`400`; `409` for a key revoked as compromised). Outside that case a body with `key_type` or `csr_pem` answers `409`,
+with the reason: the CA refused nothing, may have issued a certificate for the key UCM holds, or closed the order. An order placed with the key of a certificate
 (`source_certificate_id`) takes a generated key instead.
 
 ### Delete Order
 ```http
 DELETE /api/v2/acme/client/orders/{order_id}
 ```
+
+The audit entry says when the order held a key it sent to the CA (`holds_sent_key`): a certificate issued for that key can
+no longer be imported.
 
 ### Renew Order
 ```http
@@ -5713,14 +5726,16 @@ Content-Type: application/json
 ```
 
 Needs `write:acme`. The body is optional. When the CA refused the CSR of the last renewal, `can_change_key` is `true` on
-the order renewed and every renewal, scheduled ones included, answers the refusal without asking the CA, until
-`key_type` (or `csr_pem` for an order placed with an external CSR) is sent here. The renewal then finishes the order it
+the order renewed, which takes `key_type` here (or `csr_pem` for an order placed with an external CSR). Until then, after
+`badCSR`, every renewal answers the refusal without asking the CA; after `malformed` or `badPublicKey`, a call without a
+body sends the same request again, and the scheduled renewal does so once a day at most. The renewal then finishes the order it
 had opened at the CA, or opens one when that one is gone, and later renewals keep the type chosen. Outside that case the
 body is refused with `409`, which is not counted as a failure. A CSR of another key is refused with `409` when UCM holds
 the key of the certificate renewed.
 
 A failure answers `409` when the renewal is blocked before the CA (account gone, key revoked
-as compromised, DNS provider disabled, CSR refused by the CA) and `422` otherwise, with the reason; both are counted
+as compromised, DNS provider disabled, CSR refused by the CA, or three orders of this renewal the CA does not find, the
+newest less than a week old) and `422` otherwise, with the reason; both are counted
 on the order and emit `acme_order.renewal_failed`. `409` also answers while another renewal or
 finalization of the order runs, and that one is not counted.
 

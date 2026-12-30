@@ -1104,9 +1104,19 @@ and, asked again, still reports the order as `ready`: a request the CA takes mov
 certificate can exist for that key. After an outage, a rate limit or any other answer, the key is kept and the next
 attempt sends the same request.
 
-A refused request is not sent again by itself. The order, or the order being renewed, records the problem type, the detail and the key
+A CA that answers 404 for an order proves nothing either. An order that holds a key it sent stays, in the state **Error**,
+and a renewal reads it again each time it runs: if the certificate is there, it is imported with its key. Otherwise the
+renewal opens another order beside it. Once three such orders wait, another opens only a week after the newest. When
+another order has renewed the certificate, the old one is not imported over it. An order a renewal left this way is
+removed when a renewal reads it `invalid` at the CA, or 30 days after its expiry at the CA (120 days after its creation when the CA
+gave no expiry). A first order stays until you delete it: use **Check Status** to read it again. Deleting an order that
+holds a key it sent is noted in the audit log.
+
+After `badCSR`, the request is not sent again: only another key finishes the order. `malformed` and `badPublicKey` can
+have another cause than the key, so UCM keeps the key: the automatic renewal sends the same request again once a day at
+most, and **Send the same request again** does it at once. The order, or the order being renewed, records the problem type, the detail and the key
 type (`finalize_problem` in the API), appears among the failures of the overview, and waits for **Choose another key**
-under **Enrollment > Public certificates**. The scheduled renewal keeps reporting the refusal without contacting the CA.
+under **Enrollment > Public certificates**. After `badCSR`, the scheduled renewal keeps reporting the refusal without contacting the CA.
 CAs name the cause differently: ZeroSSL answers `malformed` to a key type it does not take, and only its detail speaks of
 the key. Read the detail first, as `malformed` can have another cause than the key. When a CA answers any other problem
 type, the order keeps its key, and a new request with another type is needed.
