@@ -5099,7 +5099,7 @@
     "responseIncludeChain": "Incluir a cadeia CA nas respostas de inscrição",
     "responseIncludeChainHelp": "As respostas RFC 7030 contêm apenas o certificado emitido; ative para clientes legados que constroem o pacote a partir da resposta em vez de /cacerts.",
     "certificateNames": "Nomes que um certificado pode solicitar",
-    "certificateNamesHelp": "Limita também os usos estendidos da chave. Um primeiro registro com um certificado de fabricante (IDevID) precisa de “Qualquer nome”.",
+    "certificateNamesHelp": "Limita também os usos estendidos da chave. Uma primeira inscrição com um certificado de fabricante (IDevID) precisa de “Qualquer nome”.",
     "namesOwn": "Os próprios",
     "namesAny": "Qualquer nome",
     "namesAnyWarning": "Qualquer certificado de dispositivo poderá então obter o nome de um servidor."
