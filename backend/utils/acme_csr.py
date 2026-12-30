@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import textwrap
 from typing import List, Tuple
 
 from cryptography import x509
@@ -113,6 +114,29 @@ def csr_to_b64url_der(csr: x509.CertificateSigningRequest) -> str:
     """Encode CSR as base64url DER for ACME finalize payload."""
     csr_der = csr.public_bytes(serialization.Encoding.DER)
     return base64.urlsafe_b64encode(csr_der).rstrip(b'=').decode()
+
+
+def b64url_der_to_pem(csr_b64: str) -> str:
+    """The PEM of a finalize payload's CSR, re-armoured without being parsed."""
+    der = base64.urlsafe_b64decode(csr_b64 + '=' * (-len(csr_b64) % 4))
+    body = '\n'.join(textwrap.wrap(base64.b64encode(der).decode(), 64))
+    return f'{_BEGIN}\n{body}\n{_END}\n'
+
+
+def csr_key_label(csr_pem) -> str | None:
+    """The key algorithm of a CSR as UCM names it, None when it cannot be told."""
+    from services.fips_preflight import certificate_key
+    from utils import key_algorithms
+    try:
+        name = certificate_key(load_pem_csr(csr_pem))[0]
+    except Exception:  # a key this build cannot read
+        return None
+    return key_algorithms.normalize_label(name) or name
+
+
+def csr_view(csr_pem) -> dict | None:
+    """A stored CSR as an order's detail shows it: ``{pem, key_type}``; None without one."""
+    return {'pem': csr_pem, 'key_type': csr_key_label(csr_pem)} if csr_pem else None
 
 
 def load_private_key_from_certificate(cert) -> object:

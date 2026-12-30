@@ -678,7 +678,8 @@ def test_client_orders_an_mldsa_certificate_from_ucm_itself(app, acme_loop, sign
 
 
 def test_an_upstream_refusal_is_reported_as_is(app):
-    """Against another CA, its refusal of an ML-DSA request reaches the operator unchanged."""
+    """Against another CA, its refusal of an ML-DSA request reaches the operator unchanged,
+    with its type and the key sent."""
     from models.acme_models import AcmeClientOrder
     from services.acme.acme_client_service import AcmeClientService
     detail = 'Error finalizing order :: key type ML-DSA-65 is not supported'
@@ -698,8 +699,12 @@ def test_an_upstream_refusal_is_reported_as_is(app):
         svc = object.__new__(AcmeClientService)
         svc.check_order_status = lambda o: ('ready', {})
         svc._post = lambda url, payload: _Refusal()
+        db.session.add(order)
+        db.session.commit()
         ok, msg, _ = AcmeClientService.finalize_order(svc, order)
-    assert not ok and msg == f'Finalization failed: {detail}'
+        db.session.delete(order)
+        db.session.commit()
+    assert not ok and msg == f'Finalization failed: {detail} (badPublicKey, ML-DSA-65 key)'
 
 
 class TestFinalizeUnderAComplianceProfile:

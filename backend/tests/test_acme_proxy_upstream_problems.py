@@ -187,6 +187,14 @@ class TestUpstreamProblemRelayed:
 
         assert response.status_code == 400
         assert response.get_json()['type'] == bad_csr['type']
+        # The operator reads on the order what the client sent and what the CA refused
+        with app.app_context():
+            row = AcmeClientOrder.query.filter_by(order_url=ORDER_URL).one()
+            assert row.finalize_problem == {'type': bad_csr['type'], 'detail': bad_csr['detail'], 'status': 400,
+                                            'key_type': 'EC-P256', 'csr_refused': True}
+            assert not row.can_change_key  # its key is the client's
+            sent = x509.load_pem_x509_csr(row.csr_for_api()['pem'].encode())
+            assert sent.public_bytes(serialization.Encoding.DER) == csr.public_bytes(serialization.Encoding.DER)
 
     def test_order_read_failure_keeps_status_and_type(self, app, client, route, monkeypatch):
         with app.app_context():

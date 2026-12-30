@@ -651,3 +651,41 @@ def test_a_replaced_certificate_restored_elsewhere_is_still_revoked_at_its_ca(ta
         outcome, _detail = upstream_revocation.propagate_acme_revocation(restored, 'keyCompromise')
     assert outcome == upstream_revocation.REVOKED
     assert sent.call_args.args[1] == base64.b64decode(restored.crt)
+
+
+@pytest.mark.parametrize('mode', ['merge', 'replace'])
+def test_a_refused_csr_comes_back_refused(target, mode):
+    """The restored order asks for another key, and does not send the refused one again."""
+    _user('orders-admin')
+    refusal = {'type': 'urn:ietf:params:acme:error:badCSR', 'detail': 'unsupported key size', 'status': 400,
+               'key_type': 'EC-BP256', 'csr_refused': True}
+    _order(order_url='https://ca.example.test/order/refused', status='ready', key_type='EC-BP256',
+           sent_csr='-----BEGIN CERTIFICATE REQUEST-----\nAA==\n-----END CERTIFICATE REQUEST-----\n',
+           finalize_problem=refusal)
+    blob = _snapshot()
+    for row in _orders():
+        db.session.delete(row)
+    db.session.commit()
+
+    _restore(blob, mode=mode)
+
+    restored, = _orders()
+    assert restored.finalize_problem == refusal and restored.can_change_key and restored.pending_key is None
+    assert restored.sent_csr.startswith('-----BEGIN CERTIFICATE REQUEST-----')
+
+
+def test_a_merge_keeps_the_key_chosen_here_after_the_archived_refusal(target):
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from tests.acme_fake_ca import key_pem
+    _user('orders-admin')
+    row = _order(order_url='https://ca.example.test/order/refused', status='ready', key_type='EC-BP256',
+                 finalize_problem={'csr_refused': True})
+    blob = _snapshot()
+    row.finalize_problem, row.key_type = None, 'EC-P384'
+    row.pending_key = chosen = key_pem(ec.generate_private_key(ec.SECP384R1()))
+    db.session.commit()
+
+    _restore(blob, mode='merge')
+
+    kept, = _orders()
+    assert kept.pending_key == chosen and kept.key_type == 'EC-P384' and not kept.csr_refused

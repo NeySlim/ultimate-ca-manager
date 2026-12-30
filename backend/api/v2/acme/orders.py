@@ -6,6 +6,7 @@ from models import db, AcmeAccount, AcmeOrder, AcmeAuthorization, AcmeChallenge,
 from models.acme_models import AcmeClientOrder, DnsProvider
 from models.acme_client_account import AcmeClientAccount
 from auth.unified import require_auth
+from utils.acme_csr import csr_view
 from utils.pagination import parse_request_pagination, parse_request_sort, rank_of
 from utils.cert_status import current_condition
 from utils.response import success_response, error_response
@@ -121,11 +122,11 @@ def list_acme_orders():
 @bp.route('/api/v2/acme/orders/<int:order_pk>', methods=['GET'])
 @require_auth(['read:acme'])
 def get_acme_order(order_pk):
-    """One local ACME order, whatever its age (the list is paginated)."""
+    """One local ACME order, whatever its age (the list is paginated), with its client's CSR."""
     order = db.session.get(AcmeOrder, order_pk)
     if not order:
         return error_response('Order not found', 404)
-    return success_response(data=_order_row(order))
+    return success_response(data={**_order_row(order), 'csr': csr_view(order.csr)})
 
 
 @bp.route('/api/v2/acme/orders/<int:order_pk>', methods=['DELETE'])

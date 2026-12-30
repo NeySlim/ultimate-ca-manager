@@ -2,7 +2,7 @@
 import logging
 from datetime import timedelta
 
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 
 from models import db
 from models.acme_models import AcmeClientOrder
@@ -91,12 +91,15 @@ def delete_order(order) -> list:
 
 
 def purge_stale_pending_orders() -> int:
-    """Remove the orders pending for more than 7 days whose CA order has expired, or whose
-    expiry is unknown; never one holding a key it sent, the CA may have certified it."""
+    """Remove the orders pending, or refused at finalize, for more than 7 days whose CA order has
+    expired, or whose expiry is unknown; never one holding a key it sent, the CA may have certified it."""
     from services.audit.staging import stage_audit_entry
     now = cluster_utc_now()  # the clock order leases are written on
     stale = AcmeClientOrder.query.filter(
-        AcmeClientOrder.status == 'pending', _not_proxy(), _no_live_lease(now),
+        or_(AcmeClientOrder.status == 'pending',
+            and_(AcmeClientOrder.status == 'ready', AcmeClientOrder._finalize_problem.isnot(None),
+                 AcmeClientOrder.certificate_id.is_(None))),
+        _not_proxy(), _no_live_lease(now),
         AcmeClientOrder._pending_key.is_(None), AcmeClientOrder.created_at < now - PENDING_KEPT,
         or_(AcmeClientOrder.expires_at.is_(None), AcmeClientOrder.expires_at < now),
     ).all()

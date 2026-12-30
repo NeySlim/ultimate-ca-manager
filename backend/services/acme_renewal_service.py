@@ -16,12 +16,13 @@ from models import CA, Certificate, DnsProvider, RevokedSerial, SystemConfig, db
 from models.acme_models import AcmeClientOrder
 from models.compromised_key import remember_if_compromised
 from services.acme import dns_providers
-from services.acme.acme_client_service import AcmeClientService
+from services.acme.acme_client_service import AcmeClientService, csr_refusal_message
 from services.compromised_keys import refuse_compromised_csr, refuse_compromised_renewal
 from services.acme.dns_selfcheck import dns_propagation_timeout, wait_for_challenges
 from services.acme.http01 import wait_for_http01
 from services.acme import client_certificates
 from services.acme.client_certificates import KEY_MISMATCH
+from services.acme.order_key import change_key, hand_key_to
 from services.acme.order_housekeeping import purge_stale_pending_orders
 from services.acme.upstream_revocation import SENT_REASONS
 from services.acme.order_lease import BUSY, LEASE_LOST, OrderLease, RenewalInProgress
@@ -574,13 +575,15 @@ def scheduled_acme_renewal():
         return {'status': 'failed', 'reason': str(e)}
 
 
-def renew_certificate(order, lease=None, requester=None) -> tuple:
+def renew_certificate(order, lease=None, requester=None, new_key=None) -> tuple:
     """Renew one order into the certificate row it names: ``(success, message)``.
 
     ``lease`` is the caller's lease on the order; without one the renewal takes its own,
     and raises RenewalInProgress while another renewal or finalization holds the order.
     ``requester`` is the user who renews, None for the schedule: ``renewal_choice`` judges by them
     whether the replaced certificate may be revoked.
+    ``new_key`` is the user's ``{key_type}`` or ``{csr_pem}`` after the CA refused the CSR of the last
+    renewal: the order that renewal opened is finalized with it, its challenges are not asked again.
     """
     own_lease = lease is None
     if own_lease:
@@ -588,6 +591,10 @@ def renew_certificate(order, lease=None, requester=None) -> tuple:
         if lease is None:
             raise RenewalInProgress(BUSY)
     try:
+        if new_key:
+            change_key(order, **new_key)
+            if not lease.refresh():
+                raise RenewalInProgress(LEASE_LOST)
         return _renew(order, lease, requester)
     finally:
         if own_lease:
@@ -597,6 +604,9 @@ def renew_certificate(order, lease=None, requester=None) -> tuple:
 def _renew(order, lease, requester=None) -> tuple:
     logger.info(f"Renewing certificate for {order.primary_domain} (order {order.id})")
     
+    if order.csr_refused:  # the CA would refuse the same key again
+        raise RenewalBlocked(csr_refusal_message(order))
+
     # Save the old certificate for RFC 9773 `replaces` and optional revocation.
     old_certificate_id = order.certificate_id
     old_certificate = (
@@ -690,6 +700,10 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None):
     kept = _kept_renewal_order(order, account_id)
     if kept is None:
         return None
+    hand_key_to(order, kept)
+    # The key it holds, or the one just chosen, is on record before the CA is asked
+    if not commit_or_rollback(logger, f"Key choice of order {order.id} not handed to order {kept.id}"):
+        raise RuntimeError(f"Could not set the key of the renewal order {kept.id}")
     state = acme_client.fetch_order_state(kept)
     _key, key_error = acme_client.held_finalize_key(kept)
     if state == 'ready' or (state in ('processing', 'valid') and key_error is None):
@@ -705,11 +719,21 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None):
             _drop_kept_order(kept)
             return None
         if not ok:
-            raise Exception(f"Order finalization failed: {message}")
+            raise _finalize_failure(order, kept, message)
         return cert_id
     logger.info("Renewal of order %s drops order %s (%s at the CA)", order.id, kept.id, state)
     _drop_kept_order(kept)
     return None
+
+
+def _finalize_failure(order, child, message):
+    """What a refused finalize of ``child`` raises. A CSR refused for certain blocks the renewal until
+    another key is chosen; ``child``, still ready at the CA, then takes it."""
+    if not order.csr_refused:
+        return Exception(f"Order finalization failed: {message}")
+    if child.status == 'invalid':
+        _discard_failed_renewal_order(child)
+    return RenewalBlocked(csr_refusal_message(order))
 
 
 def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease, requester=None):
@@ -918,7 +942,7 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
         if message_fin == LEASE_LOST:
             raise RenewalInProgress(LEASE_LOST)
         if not success_fin:
-            raise Exception(f"Order finalization failed: {message_fin}")
+            raise _finalize_failure(order, new_order, message_fin)
 
         if not cert_id:
             raise Exception("Certificate import failed during finalization")

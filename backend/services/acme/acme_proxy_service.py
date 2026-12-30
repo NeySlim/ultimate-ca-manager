@@ -49,6 +49,8 @@ from services.acme.dns_selfcheck import (
     wait_for_txt,
 )
 from utils.acme_debug import acme_log
+from utils.acme_csr import csr_key_label
+from utils.db_transaction import commit_or_rollback
 from utils import ssrf_protection
 
 logger = logging.getLogger(__name__)
@@ -2630,11 +2632,22 @@ class AcmeProxyService:
                 raise Exception("Upstream order carries no finalize URL")
             _finalize_url_cache.put(order_url, finalize_url)
 
+        # The client's CSR, shown on the order; committed before the CA is called
+        local_order.sent_csr, local_order.finalize_problem = csr_pem, None
+        commit_or_rollback(logger, "[ACME Proxy] CSR of the finalize request not kept")
+
         # Call finalize
         resp = self._post_with_account(finalize_url, payload)
 
         if resp.status_code != 200:
-            raise UpstreamProblem.from_response(resp)
+            refusal = UpstreamProblem.from_response(resp)
+            problem = refusal.problem or {}
+            local_order.finalize_problem = {
+                'type': problem.get('type'), 'detail': str(problem.get('detail') or refusal),
+                'status': resp.status_code, 'key_type': csr_key_label(csr_pem),
+                'csr_refused': refusal.type_name == 'badCSR'}
+            commit_or_rollback(logger, "[ACME Proxy] Refusal of the finalize request not kept")
+            raise refusal
         self.retry_after = retry_after_of(resp)
 
         order = resp.json()

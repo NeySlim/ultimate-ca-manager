@@ -427,6 +427,9 @@ class AcmeClientOrder(db.Model):
 
     # Key sent in a finalize request, kept until its certificate is imported (``pending_key``)
     _pending_key = db.Column('pending_key', db.Text)
+    # PEM of the CSR last sent in a finalize request, and the CA's refusal of that request (step 225)
+    sent_csr = db.Column(db.Text)
+    _finalize_problem = db.Column('finalize_problem', db.Text)  # JSON, through ``finalize_problem``
     # Lease of the renewal or finalization running on this order (services/acme/order_lease.py)
     renewal_claimed_at = db.Column(db.DateTime)
     # JSON list of replaced certificates whose revocation the CA has not confirmed yet
@@ -486,6 +489,37 @@ class AcmeClientOrder(db.Model):
             self._pending_key = store_pem_bytes(value.encode())
         else:
             self._pending_key = None
+
+    @property
+    def finalize_problem(self):
+        """The CA's refusal of the last finalize request, None without one:
+        ``{type, detail, status, key_type, csr_refused}``."""
+        try:
+            problem = json.loads(self._finalize_problem) if self._finalize_problem else None
+        except ValueError:
+            return None
+        return problem if isinstance(problem, dict) else None
+
+    @finalize_problem.setter
+    def finalize_problem(self, value):
+        self._finalize_problem = json.dumps(value) if value else None
+
+    @property
+    def csr_refused(self) -> bool:
+        """The CA refused the CSR for certain: the same key is not sent again, another must be chosen."""
+        return bool((self.finalize_problem or {}).get('csr_refused'))
+
+    @property
+    def can_change_key(self) -> bool:
+        """Another key may be chosen here: not on the order a renewal opened, driven by the order it
+        renews, nor on one the CA made invalid."""
+        return (self.csr_refused and not self.is_proxy_order and self.renewal_of_order_id is None
+                and self.status not in ('invalid', 'expired'))
+
+    def csr_for_api(self):
+        """``{pem, key_type}`` of the CSR sent to the CA, or provided for the order; None without one."""
+        from utils.acme_csr import csr_view
+        return csr_view(self.sent_csr or self.csr_pem)
 
     @staticmethod
     def parse_upstream_revocations(text):
@@ -670,6 +704,8 @@ class AcmeClientOrder(db.Model):
             'last_renewal_at': utc_isoformat(self.last_renewal_at),
             'last_error_at': utc_isoformat(self.last_error_at),
             'error_message': self.error_message,
+            'finalize_problem': self.finalize_problem,
+            'can_change_key': self.can_change_key,
             'is_proxy_order': bool(self.is_proxy_order),
             'acme_client_account_id': self.acme_client_account_id,
             'acme_client_account_label': ca_account_label,

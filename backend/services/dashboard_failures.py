@@ -46,7 +46,7 @@ def first_order_conditions(since):
         AcmeClientOrder.domains)
     return [
         or_(AcmeClientOrder.status.in_(('invalid', 'error')),
-            and_(AcmeClientOrder.status == 'pending', func.coalesce(AcmeClientOrder.error_message, '') != '')),
+            and_(AcmeClientOrder.status.in_(('pending', 'ready')), func.coalesce(AcmeClientOrder.error_message, '') != '')),
         AcmeClientOrder.created_at >= since, AcmeClientOrder.certificate_id.is_(None),
         AcmeClientOrder.renewal_of_order_id.is_(None), func.coalesce(AcmeClientOrder.renewal_failures, 0) == 0,
         or_(AcmeClientOrder.is_proxy_order.is_(None), AcmeClientOrder.is_proxy_order.is_(False)),
