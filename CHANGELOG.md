@@ -12,17 +12,31 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Security
 
 - HSM: deleting a key in UCM no longer destroys the key of a CA when two providers open the same token. The deletion is refused with the name of the CA, audited, and no CA can take a key while it is being deleted.
-- HSM: after a rotation, deleting another version of a CA key in UCM no longer destroys the key of that CA. Azure Key Vault, Google Cloud KMS and OpenBao delete every version of a name at once, and PKCS#11 every object of an identifier: the deletion is refused when the key of a CA is among them.
+- HSM: after a rotation, deleting another version of a CA key in UCM no longer destroys the key of that CA. Azure Key Vault and OpenBao delete every version of a name at once, and PKCS#11 every object of an identifier: the deletion is refused when the key of a CA is among them.
 - HSM: a key is no longer deleted on the public key UCM read before, when the module no longer gives it.
 - HSM: a signature made for a key row whose public key an earlier version of UCM stored in PKCS#1 form is checked against that key before it is returned, as for the others.
 - HSM: signing by API with the key of a CA is refused through every key that names it in the module, also when UCM had not read its public key. A key UCM cannot tell from the key of a CA is refused, with what to do.
 - HSM: a key a CA already holds through another provider is no longer offered, taken or attached when UCM had not read its public key, nor by two creations at the same time on PostgreSQL.
+- HSM: the checksums and the resource name in the answers of Google Cloud KMS are verified, as its API asks. A damaged signature or public key is asked again, then refused.
+
+### Added
+
+- Discovery: a run lists what it did with each host (new or changed certificate, TLS failure, no answer and so on), while it goes on and after, with a filter, a search and a CSV or JSON export (#531).
+- Discovery: a found certificate shows its problems, TLS version, cipher, the chain the server sent and its PEM, as in the SSL Checker. It can be saved or imported into UCM, alone or with others ticked in the list (#531).
+- ACME client: after the CA refuses the certificate request of an order, **Choose another key** finishes the same order, or its renewal, with another key type or CSR, without validating the domains again. **Send the same request again** keeps the key when the answer may have another cause (#534).
+- ACME: the orders of the client, of the proxy and of the built-in server show their key and the CSR sent, to copy or download in PEM or DER (#534).
+- ACME client: the certificate request form says that public CAs generally refuse Brainpool and ML-DSA keys (#534).
 
 ### Changed
+
 
 - HSM: creating an intermediate CA on an HSM key, existing or new, asks the module for a signature first, so a key that is no longer in the module is refused at once.
 - HSM: a key whose public half is missing in the module is reported as such (`409`, cause `public_key_missing`), and no longer as a missing key or a server error.
 - Tools: the SSL Checker checks 4 hosts of a list at the same time instead of one, so hosts that do not answer hold up the others far less. The results stay in the order of the list, and a server busy with name resolutions is tried again, until it has answered no host for a minute, instead of showing the host as failed (#531, reported by @Justman100, by @Hemsby).
+- Discovery: results are written while a scan runs, so a scan cut short keeps what it had read. A certificate found on the network, or that of a CA stored in UCM, reads "In inventory" as soon as it enters UCM (#531).
+- ACME client: a certificate request the CA refused with `badCSR` is not sent again: the order and its renewals wait for another key. After `malformed` or `badPublicKey`, the automatic renewal sends the same request again once a day at most (#534).
+- ACME client: the first refusal of a renewal's certificate request is sent by e-mail to the recipients of the renewal failures, once until the certificate is renewed (#534).
+- ACME client: deleting an order that holds a key sent to the CA is noted in the audit log, and the confirmation says so (#534).
 
 ### Fixed
 
@@ -31,8 +45,19 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - HSM: a key disabled in Azure Key Vault is reported as such (`409`, cause `key_disabled`), with what to do.
 - HSM: an OpenBao mount or namespace that does not exist is an error. It was read as an empty one, and a sync removed its keys from UCM.
 - Startup: on SQLite, a start of 3.14 could write a `KeyError` traceback to the log. It had no other effect: a short timer of the rate limiter was still pending when the worker was forked (#532, by @Hemsby).
-- SSL Checker: names very slow to resolve could hold up every other name resolution of UCM (ACME, webhooks, e-mail, LDAP) until they ended. It now keeps at most 6 lookups running, and answers 503 beyond.
+- Name lookups that did not answer (discovery, reverse DNS names, SSL Checker) could hold up every other one of UCM (ACME, webhooks, e-mail, LDAP) until they ended. They no longer do, the SSL Checker keeping at most 6 running and answering 503 beyond, and an IP address no longer waits behind them (#531).
+- Discovery: a name that does not answer is given up after 15 seconds and counts as unknown, and a malformed one (`a..b`) no longer makes the whole scan fail. Nor, on PostgreSQL, does a serial number of more than 50 bytes or a certificate deleted while a scan writes (#531).
+- Discovery: **All** now counts the endpoints in error, as the list under it shows them. A certificate whose record in UCM now holds another one no longer reads "In inventory" after the next scan of a server that still presents the former one (#531).
 - Tools and reports: on a phone, the hosts checked by the SSL Checker and the preview of a report show again. Their tables were hidden on screens up to 800 px wide (by @Hemsby).
+- HSM: a CA can be created and can sign with a Google Cloud KMS key: UCM looked for a primary version, which Google gives to symmetric keys only. This follows the published API and its client library; no real Google Cloud account was available to test it.
+- HSM: Google Cloud KMS keys are listed by version, so a CA keeps its version after a rotation at Google, and the message says when that version is disabled or scheduled for destruction. Deleting a key schedules the destruction of its version only, no longer of every version.
+- HSM: a new Google Cloud KMS key is waited for with nothing locked in the database, and the message says what to do when it is not usable in time. A new key left without its CA because it could not be deleted (every provider), or without its provider (Google), is recorded in the audit log.
+- HSM: a sync of Google Cloud KMS keys ends by itself when Google is slow, skips the algorithms UCM does not know and says when a quota is exceeded. It asks for the public keys of the CAs only, and reads a large key ring over several syncs, the new keys first.
+- Approvals: the account and the rights of the approver are read again when the vote is recorded, so a right withdrawn meanwhile no longer decides a request.
+- ACME client: an unclear answer to a finalization (outage, rate limit) or a 404 for a renewal's order could lose the key while the CA may have issued the certificate. The key is now given up only when the CA refuses the request and still reports the order as ready, and an order answered 404 is kept and read again, another one opened beside it (#534).
+- ACME client: an order the CA refused to finalize or to read, or left in processing, no longer holds back the renewal: another order is opened beside it after a day, or a third of the time the certificate had left (a week at most) while processing. Three may wait this way, then others open at a pace that follows the life of the certificate, five in seven days at most (#534).
+- ACME client: a renewal no longer deletes the order of a CA that takes hours or days to validate the names, and keeps its HTTP-01 file or DNS records until it is ready. Nor does it import the certificate of an older order that has expired or ends no later than the one in place (#534).
+- ACME client: a refusal met with **Finalize** is now written on the order, with the problem type and the key type sent, and listed among the failures of the overview. An order the CA accepts to finalize and then makes invalid shows the reason the CA gave (#534).
 
 ## [3.14] - 2026-12-29
 
