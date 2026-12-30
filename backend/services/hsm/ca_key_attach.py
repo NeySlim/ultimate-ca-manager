@@ -128,6 +128,7 @@ def _key_row_for(provider, info):
     # The token is the truth: a stale cached public key or label is replaced by what it reads now
     row.public_key_pem = info.public_key_pem
     row.label, row.algorithm, row.purpose = info.label, info.algorithm, info.purpose
+    row.key_type = info.key_type
     return row
 
 

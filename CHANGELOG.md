@@ -22,6 +22,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - HSM: creating an intermediate CA on an HSM key, existing or new, asks the module for a signature first, so a key that is no longer in the module is refused at once.
 - HSM: a key whose public half is missing in the module is reported as such (`409`, cause `public_key_missing`), and no longer as a missing key or a server error.
 
+### Fixed
+
+- HSM: syncing a token where a secret key has the same identifier as a key pair no longer replaces the pair by the secret key, which stopped the CA on it from signing.
+
 ## [3.14] - 2026-12-29
 
 ### Security

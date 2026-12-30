@@ -905,7 +905,8 @@ class HsmService:
                              and key_info.algorithm != known.algorithm)
         if algorithm_changed:
             known.algorithm = key_info.algorithm
-        known.key_type = key_info.key_type  # the identifier may name a key of another kind by now
+        if known.key_type != key_info.key_type:
+            known.key_type, known.purpose = key_info.key_type, key_info.purpose
         if current:
             known.public_key_pem = key_info.public_key_pem
         elif algorithm_changed:
@@ -949,7 +950,18 @@ class HsmService:
             # finds its rows, as a sync run after it would (the token is read outside the lock)
             cls._lock_provider(provider_id)
             db_keys = {k.key_identifier: k for k in HsmKey.query.filter_by(provider_id=provider_id)}
-            hsm_key_ids = {k.key_identifier for k in hsm_keys}
+            # One key per identifier: a pair before the secret key it shares its identifier with, whatever
+            # their order, and the first pair, which signs
+            listed = {}
+            for key_info in hsm_keys:
+                other = listed.setdefault(key_info.key_identifier, key_info)
+                if other.key_type == 'symmetric' and key_info.key_type != 'symmetric':
+                    listed[key_info.key_identifier] = key_info
+            # A pair of which the secret key alone is listed is missing, not turned into it
+            for identifier, key in db_keys.items():
+                if key.key_type != 'symmetric' and identifier in listed \
+                        and listed[identifier].key_type == 'symmetric':
+                    del listed[identifier]
             
             added = 0
             removed = 0
@@ -957,7 +969,7 @@ class HsmService:
             changed_ids = set()
             
             # Add new keys from HSM
-            for key_info in hsm_keys:
+            for key_info in listed.values():
                 if key_info.key_identifier not in db_keys:
                     key = HsmKey(
                         provider_id=provider_id,
@@ -987,7 +999,7 @@ class HsmService:
             changed_referenced = sorted(changed_ids & referenced)
             missing_kept = 0
             for key_id, key in db_keys.items():
-                if key_id in hsm_key_ids:
+                if key_id in listed:
                     continue
                 if listing_errors or key.id in referenced:
                     missing_kept += 1

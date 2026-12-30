@@ -218,7 +218,56 @@ def test_a_sync_corrects_the_kind_of_a_key(app, rows):  # noqa: F811
     row, _ = rows.row(identifier, pem=None, key_type='symmetric', purpose='all', algorithm='AES-256')
     with app.app_context():
         HsmService.sync_keys(db.session.get(HsmKey, row).provider_id)
-    assert (rows.get(row, 'key_type'), rows.get(row, 'algorithm')) == ('asymmetric', 'EC-P256')
+    assert [rows.get(row, f) for f in ('key_type', 'algorithm', 'purpose')] == ['asymmetric', 'EC-P256', 'signing']
+
+
+def test_so_does_an_attachment(app, rows):  # noqa: F811
+    row, _ = rows.row(rows.key(), pem=None, key_type='symmetric', purpose='all', algorithm='AES-256')
+    with app.app_context():
+        attached(row)
+    assert (rows.get(row, 'key_type'), rows.get(row, 'purpose')) == ('asymmetric', 'signing')
+    assert _still_signs(app, row)
+
+
+@pytest.mark.parametrize('secrets_first', [False, True])
+@pytest.mark.parametrize('make', ['root', 'ssh'])
+def test_a_secret_key_beside_the_pair_of_a_ca_changes_nothing(app, auth_client, rows, held, make, secrets_first):  # noqa: F811
+    """PKCS#11 lists a pair and a secret key of one CKA_ID as two keys of one identifier."""
+    first, identifier, name = held(MAKERS[make])
+    second, _ = rows.row(identifier)
+    Token.symmetric.add(identifier)
+    Token.secrets_first = secrets_first
+    for row in (first, second):
+        r = auth_client.post(f"/api/v2/hsm/providers/{rows.get(row, 'provider_id')}/sync")
+        assert r.status_code == 200, r.data
+        assert [rows.get(row, f) for f in ('key_type', 'algorithm', 'purpose', 'public_key_pem')] == [
+            'asymmetric', 'EC-P256', 'signing', pem_of(Token.keys[identifier])]
+    assert _still_signs(app, first)
+    assert name in _sign(auth_client, second).get_json()['message']
+    assert name in auth_client.delete(f'/api/v2/hsm/keys/{second}').get_json()['message']
+    assert Token.asked('delete') == [] and identifier in Token.keys
+
+
+@pytest.mark.parametrize('secrets_first', [False, True])
+def test_and_makes_one_row_with_it(app, rows, secrets_first):  # noqa: F811
+    identifier, provider_id = rows.key(), rows.provider()
+    Token.symmetric.add(identifier)
+    Token.secrets_first = secrets_first
+    with app.app_context():
+        HsmService.sync_keys(provider_id)
+        assert [k.key_type for k in HsmKey.query.filter_by(provider_id=provider_id, key_identifier=identifier)] == [
+            'asymmetric']
+
+
+def test_the_secret_key_alone_does_not_replace_the_pair_of_a_ca(app, rows, held):  # noqa: F811
+    first, identifier, _name = held()
+    pair = Token.keys.pop(identifier)
+    Token.symmetric.add(identifier)
+    with app.app_context():
+        report = HsmService.sync_keys(db.session.get(HsmKey, first).provider_id)
+    assert report['missing_kept'] == 1 and rows.get(first, 'key_type') == 'asymmetric'
+    Token.keys[identifier] = pair
+    assert _still_signs(app, first)
 
 
 # ---------------------------------------------------------------- erasing

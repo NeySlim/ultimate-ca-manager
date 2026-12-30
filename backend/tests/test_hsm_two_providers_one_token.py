@@ -57,6 +57,39 @@ def test_a_key_of_no_ca_is_erased_beside_it(app, auth_client, module):  # noqa: 
     assert issue(auth_client, ca['id']).status_code == 201
 
 
+def _key_row(app, ca_id):
+    with app.app_context():
+        key = db.session.get(HsmKey, db.session.get(CA, ca_id).hsm_key_id)
+        return key.id, key.key_identifier, key.key_type
+
+
+def _twin(app, client, module, identifier):
+    """The row of the same key on a second provider."""
+    r = client.post('/api/v2/hsm/providers', json={
+        'name': f'twin-{uuid.uuid4().hex[:8]}', 'type': 'pkcs11', 'config': module.config()})
+    twin = r.get_json()['data']['id']
+    assert client.post(f'/api/v2/hsm/providers/{twin}/sync').status_code == 200
+    with app.app_context():
+        rows = HsmKey.query.filter_by(provider_id=twin, key_identifier=identifier).all()
+        return [(row.id, row.key_type) for row in rows]
+
+
+def test_a_secret_key_of_the_same_identifier_does_not_hide_the_pair(app, auth_client, module):  # noqa: F811
+    from pkcs11 import Attribute, KeyType
+    provider_id, ca = hsm_ca(auth_client, module)
+    _key_id, identifier, _kind = _key_row(app, ca['id'])
+    with module.session() as session:
+        session.generate_key(KeyType.AES, 256, id=bytes.fromhex(identifier), label='beside', store=True,
+                             template={Attribute.SENSITIVE: True})
+    assert auth_client.post(f'/api/v2/hsm/providers/{provider_id}/sync').status_code == 200
+    assert _key_row(app, ca['id'])[2] == 'asymmetric' and issue(auth_client, ca['id']).status_code == 201
+    ((second, kind),) = _twin(app, auth_client, module, identifier)
+    assert kind == 'asymmetric'
+    r = auth_client.delete(f'/api/v2/hsm/keys/{second}')
+    assert r.status_code == 409 and ca['descr'] in r.get_json()['message'], r.data
+    assert issue(auth_client, ca['id']).status_code == 201
+
+
 def test_a_pair_that_lost_its_public_half_is_not_erased(app, auth_client, module):  # noqa: F811
     """UCM read the public key once; the module holds the private key and no longer says whose it is."""
     from pkcs11 import Attribute, ObjectClass
