@@ -64,10 +64,12 @@ describe('parseSslTargets', () => {
     expect(parsed).not.toHaveProperty('tooMany')
   })
 
-  it('bounds a list by the wait on one silent host times the number of hosts', () => {
+  it('bounds a list by the wait on one silent host, 4 hosts at a time (#531)', () => {
     expect(maxCheckSeconds(0)).toBe(0)
     expect(maxCheckSeconds(1)).toBe(SSL_CHECK_SECONDS)
-    expect(maxCheckSeconds(30)).toBe(30 * SSL_CHECK_SECONDS)
+    expect(maxCheckSeconds(4)).toBe(SSL_CHECK_SECONDS)
+    expect(maxCheckSeconds(5)).toBe(2 * SSL_CHECK_SECONDS)
+    expect(maxCheckSeconds(30)).toBe(8 * SSL_CHECK_SECONDS)
   })
 
   it('reads the port field as a single check did: a number as given, else 443', () => {

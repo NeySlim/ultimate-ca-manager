@@ -117,10 +117,10 @@ describe('SSL Checker: keep the current results', () => {
     const pending = []
     calls.check = vi.fn(({ hostname, port }) => new Promise((resolve) => { pending.push(() => resolve(answerFor(hostname, port))) }))
     run('three.example.com\nfour.example.com')
-    await waitFor(() => expect(pending).toHaveLength(1))
-    expect(status()).toHaveTextContent('Checking: 0 of 2 done, at most ~30 s left')
-    pending[0]()
     await waitFor(() => expect(pending).toHaveLength(2))
+    expect(status()).toHaveTextContent('Checking: 0 of 2 done, at most ~15 s left')
+    pending[0]()
+    await waitFor(() => expect(status()).toHaveTextContent('Checking: 1 of 2 done, at most ~15 s left'))
     pending[1]()
     await waitFor(() => expect(outcome()).toHaveTextContent('4 of 4 checked'))
   })
@@ -128,18 +128,18 @@ describe('SSL Checker: keep the current results', () => {
   it('keeps the earlier result of a listed row the stop leaves unchecked', async () => {
     await firstList()
     fireEvent.click(keep())
-    let release
-    calls.check = vi.fn(({ hostname, port }) => (hostname === 'three.example.com'
-      ? new Promise((resolve) => { release = () => resolve(answerFor(hostname, port)) })
-      : Promise.resolve(answerFor(hostname, port))))
-    run('three.example.com\ntwo.example.com\nfour.example.com')
-    fireEvent.click(await screen.findByRole('button', { name: t.batchStop }))
-    release()
-    await waitFor(() => expect(status()).toHaveTextContent('Stopped: 1 of 3 checked'))
+    const pending = []
+    calls.check = vi.fn(({ hostname, port }) => new Promise((resolve) => { pending.push(() => resolve(answerFor(hostname, port))) }))
+    run('three.example.com\nfour.example.com\nfive.example.com\nsix.example.com\ntwo.example.com\nseven.example.com')
+    await waitFor(() => expect(pending).toHaveLength(4))
+    fireEvent.click(screen.getByRole('button', { name: t.batchStop }))
+    pending.forEach((answer) => answer())
+    await waitFor(() => expect(status()).toHaveTextContent('Stopped: 4 of 6 checked'))
     expect(rows()[1]).toHaveTextContent(t.certificateOk)
     expect(rows()[1]).toHaveTextContent('Issuer round 1')
-    expect(rows()[3]).toHaveTextContent(t.stateNotChecked)
-    expect(outcome()).toHaveTextContent('3 of 4 checked')
+    expect(hosts()[6]).toBe('seven.example.com:443')
+    expect(rows()[6]).toHaveTextContent(t.stateNotChecked)
+    expect(outcome()).toHaveTextContent('6 of 7 checked')
   })
 
   it('gives a row checked again a fresh panel, the others keeping theirs', async () => {

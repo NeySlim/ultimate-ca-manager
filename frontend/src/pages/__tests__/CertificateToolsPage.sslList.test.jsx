@@ -1,6 +1,6 @@
 /**
- * The SSL Checker on a list of hosts (#480): read before any check, checked one after the other
- * through the single-host route, stoppable, summed up in one row per host that opens onto its result.
+ * The SSL Checker on a list of hosts (#480): read before any check, checked a few at a time
+ * (#531) through the single-host route, stoppable, summed up in one row per host that opens onto its result.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -50,6 +50,17 @@ const rows = () => [...table().querySelectorAll('tbody > tr[data-host]')]
 const progress = () => document.querySelector('.settings-actions [role="status"]')
 const through = (checked, total) => waitFor(() => expect(document.querySelector('#test-result-ssl-checker')).toHaveTextContent(`${checked} of ${total} checked`))
 
+const SIX = ['one', 'two', 'three', 'four', 'five', 'six'].map((name) => `${name}.example.com`)
+// Checks that answer when told to, in the order they were sent
+function held() {
+  const pending = []
+  calls.check = vi.fn(({ hostname, port }) => new Promise((resolve) => {
+    const { data } = answerFor(hostname, port)
+    pending.push({ answer: () => resolve({ data: { ...data, issuer: { commonName: `CA of ${hostname}` } } }) })
+  }))
+  return pending
+}
+
 function open(text) {
   render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
   fireEvent.change(screen.getByLabelText(t.hosts), { target: { value: text } })
@@ -65,7 +76,7 @@ beforeEach(() => {
 })
 
 describe('SSL Checker: a list of hosts', () => {
-  it('checks each host one after the other through the single-host route', async () => {
+  it('checks each host through the single-host route', async () => {
     open('one.example.com\ndown.example.com\n[2001:db8::1]:8443')
     await through(3, 3)
     expect(calls.check.mock.calls.map(([body]) => body)).toEqual([
@@ -96,34 +107,20 @@ describe('SSL Checker: a list of hosts', () => {
     expect(within(detail).getByLabelText(t.includeChain)).not.toBeChecked()
   })
 
-  it('stops before the next host, the one under way finishing', async () => {
-    let release
-    calls.check = vi.fn(({ hostname, port }) => (hostname === 'one.example.com'
-      ? new Promise((resolve) => { release = () => resolve(answerFor(hostname, port)) })
-      : Promise.resolve(answerFor(hostname, port))))
-    open('one.example.com\ntwo.example.com\nthree.example.com')
-    fireEvent.click(await screen.findByRole('button', { name: t.batchStop }))
-    release()
-    await screen.findByText(t.batchStopped.replace('{{done}}', '1').replace('{{total}}', '3'))
-    expect(calls.check).toHaveBeenCalledTimes(1)
-    expect(rows()[1]).toHaveTextContent(t.stateNotChecked)
-    expect(rows()[2]).toHaveTextContent(t.stateNotChecked)
-    expect(screen.queryByRole('button', { name: t.batchStop })).toBeNull()
-  })
-
-  it('says at once that it is stopping, one host left at most, and the stop button is spent', async () => {
-    let release
-    calls.check = vi.fn(({ hostname, port }) => (hostname === 'one.example.com'
-      ? new Promise((resolve) => { release = () => resolve(answerFor(hostname, port)) })
-      : Promise.resolve(answerFor(hostname, port))))
-    open('one.example.com\ntwo.example.com\nthree.example.com\nfour.example.com\nfive.example.com')
-    const stop = await screen.findByRole('button', { name: t.batchStop })
-    expect(progress()).toHaveTextContent('at most ~2 min left')
-    fireEvent.click(stop)
-    expect(progress()).toHaveTextContent('Stopping after the host under way: 0 of 5 done, at most ~15 s left')
+  it('stops before the next host, the ones under way finishing (#531)', async () => {
+    const pending = held()
+    open(SIX.join('\n'))
+    await waitFor(() => expect(pending).toHaveLength(4))
+    expect(progress()).toHaveTextContent('Checking: 0 of 6 done, at most ~30 s left')
+    fireEvent.click(screen.getByRole('button', { name: t.batchStop }))
+    expect(progress()).toHaveTextContent('Stopping after the hosts under way: 0 of 6 done, at most ~15 s left')
     expect(screen.getByRole('button', { name: t.batchStop })).toBeDisabled()
-    release()
-    await screen.findByText(t.batchStopped.replace('{{done}}', '1').replace('{{total}}', '5'))
+    pending.forEach((check) => check.answer())
+    await screen.findByText(t.batchStopped.replace('{{done}}', '4').replace('{{total}}', '6'))
+    expect(calls.check).toHaveBeenCalledTimes(4)
+    for (const i of [0, 1, 2, 3]) expect(rows()[i]).toHaveTextContent(t.certificateOk)
+    for (const i of [4, 5]) expect(rows()[i]).toHaveTextContent(t.stateNotChecked)
+    expect(screen.queryByRole('button', { name: t.batchStop })).toBeNull()
   })
 
   it('waits out a rate limit and checks the same host again', async () => {
@@ -136,35 +133,47 @@ describe('SSL Checker: a list of hosts', () => {
     })
     open('one.example.com\ntwo.example.com\nthree.example.com')
     await through(3, 3)
-    expect(calls.check.mock.calls.map(([body]) => body.hostname)).toEqual(['one.example.com', 'two.example.com', 'two.example.com', 'three.example.com'])
+    expect(calls.check.mock.calls.filter(([body]) => body.hostname === 'two.example.com')).toHaveLength(2)
+    expect(calls.check).toHaveBeenCalledTimes(4)
     expect(rows()[1]).toHaveTextContent(t.certificateOk)
   })
 
-  it('stops while it waits out a rate limit, the host left unchecked', async () => {
+  it.each([429, 503])('stops while it waits to try a host again (%i), the host left unchecked', async (status) => {
     calls.check = vi.fn(({ hostname, port }) => (hostname === 'two.example.com'
-      ? Promise.reject(Object.assign(new Error('Too many requests'), { status: 429, retryAfter: 30 }))
+      ? Promise.reject(Object.assign(new Error('Later'), { status, retryAfter: 30 }))
       : Promise.resolve(answerFor(hostname, port))))
     open('one.example.com\ntwo.example.com\nthree.example.com')
-    await waitFor(() => expect(calls.check).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(calls.check).toHaveBeenCalledTimes(3))
     fireEvent.click(screen.getByRole('button', { name: t.batchStop }))
-    await screen.findByText(t.batchStopped.replace('{{done}}', '1').replace('{{total}}', '3'), {}, { timeout: 2000 })
-    expect(calls.check).toHaveBeenCalledTimes(2)
+    await screen.findByText(t.batchStopped.replace('{{done}}', '2').replace('{{total}}', '3'), {}, { timeout: 2000 })
+    expect(calls.check).toHaveBeenCalledTimes(3)
     expect(rows()[1]).toHaveTextContent(t.stateNotChecked)
   })
 
   it('checks no further host once the page is left mid-list', async () => {
-    let release
-    calls.check = vi.fn(({ hostname, port }) => (hostname === 'one.example.com'
-      ? new Promise((resolve) => { release = () => resolve(answerFor(hostname, port)) })
-      : Promise.resolve(answerFor(hostname, port))))
+    const pending = held()
     const view = render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
-    fireEvent.change(screen.getByLabelText(t.hosts), { target: { value: 'one.example.com\ntwo.example.com\nthree.example.com' } })
+    fireEvent.change(screen.getByLabelText(t.hosts), { target: { value: SIX.join('\n') } })
     fireEvent.click(screen.getByText(t.checkSSL))
-    await waitFor(() => expect(calls.check).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(pending).toHaveLength(4))
     view.unmount()
-    release()
+    pending.forEach((check) => check.answer())
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(calls.check).toHaveBeenCalledTimes(1)
+    expect(calls.check).toHaveBeenCalledTimes(4)
+  })
+
+  it('keeps the results in the order of the list, whichever host answers first (#531)', async () => {
+    const pending = held()
+    open(SIX.join('\n'))
+    await waitFor(() => expect(pending).toHaveLength(4))
+    pending[3].answer()
+    await waitFor(() => expect(pending).toHaveLength(5))
+    pending[4].answer()
+    await waitFor(() => expect(pending).toHaveLength(6))
+    for (const i of [5, 2, 1, 0]) pending[i].answer()
+    await through(6, 6)
+    expect(rows().map((r) => r.dataset.host)).toEqual(SIX.map((host) => `${host}:443`))
+    rows().forEach((row, i) => expect(row).toHaveTextContent(`CA of ${SIX[i]}`))
   })
 
   it('names the lines it cannot check and checks nothing', () => {
@@ -176,7 +185,7 @@ describe('SSL Checker: a list of hosts', () => {
     expect(calls.check).not.toHaveBeenCalled()
   })
 
-  it('checks any number of hosts, one after the other in the order given (#480)', async () => {
+  it('checks any number of hosts, started in the order given (#480)', async () => {
     const hosts = Array.from({ length: 30 }, (_, i) => `h${i}.example.com`)
     open(hosts.join('\n'))
     await through(30, 30)
@@ -191,7 +200,7 @@ describe('SSL Checker: a list of hosts', () => {
     fireEvent.change(field, { target: { value: 'one.example.com' } })
     expect(document.getElementById('tool-hostname-estimate')).toHaveTextContent('1 host, at most ~15 s if it does not answer')
     fireEvent.change(field, { target: { value: Array.from({ length: 30 }, (_, i) => `h${i}.example.com`).concat(['H0.example.com']).join('\n') } })
-    expect(document.getElementById('tool-hostname-estimate')).toHaveTextContent('30 hosts, at most ~8 min if they do not answer')
+    expect(document.getElementById('tool-hostname-estimate')).toHaveTextContent('30 hosts, at most ~2 min if they do not answer')
     expect(calls.check).not.toHaveBeenCalled()
   })
 
@@ -205,18 +214,14 @@ describe('SSL Checker: a list of hosts', () => {
     expect(field.getAttribute('aria-describedby').split(' ')).toContain('hint-tool-hostname')
   })
 
-  it('says the longest time left while the list runs (#480)', async () => {
-    const pending = []
-    calls.check = vi.fn(({ hostname, port }) => new Promise((resolve) => { pending.push(() => resolve(answerFor(hostname, port))) }))
-    open('one.example.com\ntwo.example.com\nthree.example.com\nfour.example.com\nfive.example.com')
-    await waitFor(() => expect(pending).toHaveLength(1))
-    expect(progress()).toHaveTextContent('Checking: 0 of 5 done, at most ~2 min left')
-    pending[0]()
-    await waitFor(() => expect(pending).toHaveLength(2))
-    expect(progress()).toHaveTextContent('Checking: 1 of 5 done, at most ~1 min left')
-    pending[1]()
-    await waitFor(() => expect(pending).toHaveLength(3))
-    expect(progress()).toHaveTextContent('Checking: 2 of 5 done, at most ~45 s left')
+  it('says the longest time left while the list runs, the parallel checks counted (#480, #531)', async () => {
+    const pending = held()
+    open(SIX.slice(0, 5).join('\n'))
+    await waitFor(() => expect(pending).toHaveLength(4))
+    expect(progress()).toHaveTextContent('Checking: 0 of 5 done, at most ~30 s left')
+    pending[0].answer()
+    await waitFor(() => expect(pending).toHaveLength(5))
+    expect(progress()).toHaveTextContent('Checking: 1 of 5 done, at most ~15 s left')
   })
 
   it('checks a repeated host once and says the repeats were removed', async () => {

@@ -12,6 +12,7 @@ import { usePermission } from '../hooks/usePermission'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
 import { akiLines, isOctets } from '../lib/certificateDetail'
+import { runChecks } from '../lib/sslCheckRun'
 import { maxCheckSeconds, parseSslTargets, targetKey } from '../lib/sslTargets'
 import { protocolLabel, protocolOptions } from '../lib/starttls'
 import { waitShort } from '../lib/relativeTime'
@@ -118,17 +119,8 @@ export default function CertificateToolsPage() {
     }
   }
 
-  // True once `seconds` have gone by, false as soon as the list is stopped
-  const waitUnlessStopped = async (seconds) => {
-    const until = Date.now() + Math.max(seconds, 0) * 1000
-    while (!sslStop.current && Date.now() < until) {
-      await new Promise((resolve) => setTimeout(resolve, Math.min(250, until - Date.now())))
-    }
-    return !sslStop.current
-  }
-
-  // One host after the other through the route of a single check (its SSRF guard on each call);
-  // the stop button lets the check under way finish and leaves the rest unchecked. `kept`: the rows
+  // A few hosts at a time, each through the route of a single check (its SSRF guard on each call);
+  // the stop button lets the checks under way finish and leaves the rest unchecked. `kept`: the rows
   // shown, a host among them checked again in its own row; `round`: the run that checks them
   const checkList = async (targets, duplicates, round, kept = []) => {
     sslStop.current = false
@@ -144,23 +136,22 @@ export default function CertificateToolsPage() {
     const show = (running) => setSslBatch({ items: items.map((item) => ({ ...item })), running, stopped: sslStop.current, duplicates, round })
     setLoading(true)
     show(true)
-    for (const item of queue) {
-      if (sslStop.current) break
-      item.state = 'running'
-      show(true)
-      for (;;) {
-        try {
-          const response = await toolsService.checkSsl({ hostname: item.hostname, port: item.port, protocol: sslProtocol })
-          Object.assign(item, { state: response.data?.has_issues ? 'issues' : 'ok', data: response.data, error: undefined, checkedIn: round })
-        } catch (error) {
-          // The request limit: wait the time the server gives (1 s without one), then the same host again
-          if (error?.status === 429 && await waitUnlessStopped(Number.isFinite(error.retryAfter) ? error.retryAfter : 1)) continue
-          if (error?.status === 429 && sslStop.current) item.state = 'pending'
-          else Object.assign(item, { state: 'error', error: error.message || t('tools.failedToCheckSsl'), data: undefined, checkedIn: round })
+    await runChecks(queue, (item) => toolsService.checkSsl({ hostname: item.hostname, port: item.port, protocol: sslProtocol }), {
+      stopped: () => sslStop.current,
+      onStart: (item) => {
+        item.state = 'running'
+        show(true)
+      },
+      onEnd: (item, outcome) => {
+        if (!outcome) item.state = 'pending'
+        else if (outcome.error) Object.assign(item, { state: 'error', error: outcome.error.message || t('tools.failedToCheckSsl'), data: undefined, checkedIn: round })
+        else {
+          const { data } = outcome.response
+          Object.assign(item, { state: data?.has_issues ? 'issues' : 'ok', data, error: undefined, checkedIn: round })
         }
-        break
-      }
-    }
+        show(true)
+      },
+    })
     // A listed row the stop left unchecked keeps its earlier result; a new one reads not checked
     for (const item of items) {
       if (item.state === 'pending') item.state = item.previous ?? 'skipped'

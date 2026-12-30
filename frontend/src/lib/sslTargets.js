@@ -6,8 +6,11 @@
 // The longest the server waits on one host that does not answer (contracts/ssl_check_deadline.json)
 export const SSL_CHECK_SECONDS = 15
 
-/** The longest `count` hosts can take, checked one after the other, if none of them answers. */
-export const maxCheckSeconds = (count) => count * SSL_CHECK_SECONDS
+// Browsers open about six connections to a server over HTTP/1.1: two stay free for the rest of the interface
+export const SSL_PARALLEL_CHECKS = 4
+
+/** The longest `count` hosts can take, SSL_PARALLEL_CHECKS at a time, if none of them answers. */
+export const maxCheckSeconds = (count) => Math.ceil(count / SSL_PARALLEL_CHECKS) * SSL_CHECK_SECONDS
 
 // One host and port, whatever the case or a trailing dot: the list's own key, for its repeats and its rows
 export const targetKey = (hostname, port) => `${String(hostname).toLowerCase().replace(/\.$/, '')}|${port}`

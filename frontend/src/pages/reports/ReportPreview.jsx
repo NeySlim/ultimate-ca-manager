@@ -18,7 +18,7 @@ function cell(value) {
 
 function Table({ name, head, rows }) {
   return (
-    <div className="table-container">
+    <div className="table-container phone-table">
       <div className="table-scroll" role="region" tabIndex={0} aria-label={name}>
         <table className="cert-table module-table">
           {head && <thead><tr>{head.map((c) => <th key={c} scope="col">{label(c)}</th>)}</tr></thead>}
