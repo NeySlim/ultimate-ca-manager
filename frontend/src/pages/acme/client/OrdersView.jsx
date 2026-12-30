@@ -25,7 +25,7 @@ export default function OrdersView({ data, empty }) {
   const { orders, partial, providers, settings, loading, reload, setOrder } = data
   const { selected, select } = useDockSelection(orders, { ready: !loading })
   const { run, confirmed } = useServiceActions(reload)
-  useLinkedOrder({ read: acmeService.getClientOrder, failing: (o) => o.renewal_failures > 0 || isCsrRefused(o), onOrder: select })
+  useLinkedOrder({ read: acmeService.getClientOrder, failing: (o) => o.renewal_failures > 0 || o.status === 'error' || isCsrRefused(o), onOrder: select })
 
   // An order UCM validates in the background is followed until it ends
   const id = selected?.id

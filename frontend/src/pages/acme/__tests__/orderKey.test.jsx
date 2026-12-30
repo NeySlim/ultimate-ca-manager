@@ -111,12 +111,12 @@ it('checks again an order the CA did not find, whose key is kept', async () => {
 })
 
 describe('a CSR the CA refused', () => {
-  it('still waits for action when a link opens it', async () => {
-    const row = refused()
+  it.each([refused(), order({ status: 'error' })])('still waits for action when a link opens it', async (row) => {
     mocks.getClientOrder.mockResolvedValue({ data: row })
     const data = { orders: [row], partial: null, providers: [], loading: false, reload: vi.fn(), setOrder: vi.fn() }
     render(<MemoryRouter initialEntries={['/?order=5']}><WithDockSlot><OrdersView data={data} /></WithDockSlot></MemoryRouter>)
-    await screen.findByTestId('csr-refused')
+    await screen.findAllByText(row.status === 'error' ? 'common.error' : 'acme.stateCsrRefused')
+    await waitFor(() => expect(mocks.getClientOrder).toHaveBeenCalledTimes(2))
     expect(mocks.showInfo).not.toHaveBeenCalled()
   })
 

@@ -9,5 +9,6 @@ export const isCsrRefused = (order) => Boolean(order.finalize_problem?.csr_refus
 export function orderState(t, order) {
   const status = String(order.status || '').toLowerCase()
   if (status === 'ready' && isCsrRefused(order)) return { label: t('acme.stateCsrRefused'), tone: 'bad' }
+  if (status === 'error') return { label: t('common.error'), tone: 'bad' }
   return { label: stateLabel(t, order.status), tone: TONES[status] || 'muted' }
 }
