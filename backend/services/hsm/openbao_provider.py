@@ -173,6 +173,17 @@ class OpenBaoProvider(BaseHsmProvider):
             if status == 401 or _DEAD_TOKEN.search(str(errors)):
                 raise HsmCredentialsRefused(f'OpenBao refused the token (HTTP {status})')
 
+    @staticmethod
+    def _nothing_there(resp) -> bool:
+        """Whether a 404 says that the mount holds nothing under this name: the server then lists no error. It
+        names one when the path leads to no mount or namespace, and a proxy answers something else."""
+        if resp.status_code != 404:
+            return False
+        try:
+            return not resp.json().get('errors')
+        except (ValueError, AttributeError):
+            return False
+
     def _api(self, method: str, path: str, **kwargs) -> Dict[str, Any]:
         """Make an API call to OpenBao/Vault"""
         if not self._session:
@@ -181,7 +192,7 @@ class OpenBaoProvider(BaseHsmProvider):
         url = f'{self._url}/v1/{self._mount}/{path}'
         try:
             resp = self._request(method, url, **kwargs)
-            if resp.status_code == 404:
+            if self._nothing_there(resp):
                 return {}
             self._refuse_unusable(resp)
             resp.raise_for_status()

@@ -11,7 +11,7 @@ import pytest
 
 from services.hsm import module_lane
 from services.hsm.base_provider import (
-    HsmConnectionError, HsmCredentialsRefused, HsmError, HsmTimeout)
+    HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyNotFoundError, HsmOperationError, HsmTimeout)
 from services.hsm.openbao_provider import OpenBaoProvider
 
 
@@ -75,6 +75,36 @@ def test_openbao(bao, sign, said, own, raised):
     if raised is not HsmCredentialsRefused:
         assert not isinstance(refused.value, HsmCredentialsRefused)
     assert 't0ken' not in str(refused.value)
+
+
+NO_ROUTE = {'errors': ['no handler for route "transit/keys/k". route entry not found.']}
+
+
+@pytest.mark.parametrize('body, raised', [({'errors': []}, HsmKeyNotFoundError), (NO_ROUTE, HsmOperationError),
+                                          ('a proxy in between', HsmOperationError)])
+def test_an_openbao_path_that_leads_nowhere_is_no_missing_key(bao, body, raised):
+    bao.answers['transit/keys/k'] = (404, body)
+    with OpenBaoProvider({'url': bao.url, 'token': 't0ken'}) as hsm, pytest.raises(HsmError) as refused:
+        hsm.get_public_key('k')
+    assert type(refused.value) is raised
+
+
+def test_a_mount_that_is_gone_takes_no_row_with_it(bao, app, auth_client, drop_new_config_rows):
+    from models import HsmKey, db
+    bao.answers.update({'sys/mounts': (200, {'data': {'transit/': {}}}), 'transit/keys': (200, {'data': {'keys': ['k']}}),
+                        'transit/keys/k': (200, {'data': {'type': 'aes256-gcm96', 'keys': {'1': 1}}})})
+    r = auth_client.post('/api/v2/hsm/providers', json={
+        'name': f'bao-{uuid.uuid4().hex[:8]}', 'type': 'openbao', 'config': {'url': bao.url, 'token': 't0ken'}})
+    provider_id = r.get_json()['data']['id']
+    assert auth_client.post(f'/api/v2/hsm/providers/{provider_id}/sync').get_json()['data']['added'] == 1
+    bao.answers.update({'transit/keys': (404, NO_ROUTE), 'transit/keys/k': (404, NO_ROUTE)})
+    assert auth_client.post(f'/api/v2/hsm/providers/{provider_id}/sync').status_code == 500
+    with app.app_context():
+        key = HsmKey.query.filter_by(provider_id=provider_id).one()
+        key_id = key.id
+    assert auth_client.delete(f'/api/v2/hsm/keys/{key_id}').status_code == 500
+    with app.app_context():
+        assert db.session.get(HsmKey, key_id) is not None
 
 
 def test_openbao_that_hangs(bao):
