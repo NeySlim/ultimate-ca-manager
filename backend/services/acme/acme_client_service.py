@@ -1905,7 +1905,8 @@ class AcmeClientService:
                 deadline, interval = self._order_poll_limits()
                 while not order_data.get('certificate'):
                     if not self._sleep_before_next_poll(deadline, interval):
-                        return False, "Certificate not ready after polling", None
+                        return False, ('The CA is still working on the certificate request. '
+                                       'The order keeps its key: try again later.'), None
                     status, order_data = self.check_order_status(order)
                     if status == 'invalid':
                         return self._finalized_invalid(order, renews, lease, order_data)

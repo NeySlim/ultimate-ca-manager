@@ -165,7 +165,7 @@ def test_finalize_gives_up_at_the_poll_timeout(clock, order):
     processing = _response(200, {'status': 'processing'})
     svc = _finalizing_service([processing] * 100, processing)
     ok, message, _cert = svc.finalize_order(order)
-    assert not ok and message == 'Certificate not ready after polling'
+    assert not ok and 'still working' in message and 'try again later' in message
     assert sum(clock.sleeps) == 180
     svc._import_certificate.assert_not_called()
 
