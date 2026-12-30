@@ -113,6 +113,8 @@ Servicio de gestión de claves de Google Cloud:
 - **Clave Ring**: nombre del llavero de claves
 - **Clave JSON de la cuenta de servicio**: credenciales de la cuenta de servicio
 
+Cada versión habilitada de una clave figura como una clave propia. Tras una rotación en Google, una CA conserva su versión. Eliminar una clave en UCM programa la destrucción solo de su versión. Cuando una clave nueva no está lista a tiempo, sincronice las claves y luego elíjala como clave existente.
+
 ### OpenBao / Vault Transit
 Motor de secretos Transit de OpenBao o HashiCorp Vault. Las claves se gestionan de forma remota mediante la API Transit, sin necesidad de una biblioteca PKCS#11.
 

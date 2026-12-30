@@ -8,8 +8,8 @@ export default {
         title: 'Vistas',
         items: [
           { label: 'Análisis', text: 'La página se abre en los análisis, uno por perfil de escaneo: su rango, lo que encontró su última ejecución y cuándo, y el estado de esa ejecución (Completado, Fallido, En curso, Programado, Nunca ejecutado). Un nombre lo abre en el panel, con Analizar ahora, Editar… y Eliminar…' },
-          { label: 'Certificados encontrados', text: 'Todos los certificados que se toparon los escaneos, con host, emisor, expiración y estado; la búsqueda, los chips de estado y el filtro de análisis los aplica el servidor' },
-          { label: 'Historial de ejecuciones', text: 'Todas las ejecuciones, de un análisis o de un escaneo rápido, la más reciente primero, con lo que encontró, los objetivos escaneados y su duración' },
+          { label: 'Certificados encontrados', text: 'Todos los certificados que se toparon los escaneos, con host, emisor, expiración y estado; la búsqueda, los chips de estado y el filtro de análisis los aplica el servidor. Un nombre abre el certificado: sus problemas, versión de TLS y cifrado, la cadena que envió el servidor, su PEM y Descargar e importar. Los certificados marcados se guardan o se importan juntos' },
+          { label: 'Historial de ejecuciones', text: 'Todas las ejecuciones, de un análisis o de un escaneo rápido, la más reciente primero. Una ejecución se abre en sus hosts: el recuento de cada resultado y luego cada host con el motivo del fallo, también mientras el análisis está en curso. Filtre, busque y exporte como CSV o JSON. Los hosts se conservan para la última ejecución de cada análisis y para los 20 últimos análisis rápidos; los recuentos, para todas las ejecuciones' },
         ]
       },
       {
@@ -28,10 +28,10 @@ export default {
       {
         title: 'Estados de los resultados',
         items: [
-          { label: 'En el inventario', text: 'La huella SHA-256 del certificado coincide con un certificado del inventario de UCM' },
+          { label: 'En el inventario', text: 'La huella SHA-256 del certificado coincide con un certificado del inventario de UCM. Cambia en cuanto el certificado se importa o se emite' },
           { label: 'Fuera del inventario', text: 'Encontrado en la red pero no en el inventario, un candidato para pasar a la gestión. Esto solo indica su lugar en el inventario: su fecha de fin lleva su validez, en días al acercarse, o Expirado' },
           { label: 'Versión anterior', text: 'El servidor sigue sirviendo un certificado ya renovado en UCM: instale el nuevo allí' },
-          { label: 'Con error', text: 'El punto final respondió pero falló su negociación TLS o su certificado (SNI rechazado, certificado ilegible). Una conexión rechazada, un tiempo de espera agotado o un fallo de DNS o de red no dejan ninguna fila. Reintentar una fila, o Reintentar errores en la página actual' },
+          { label: 'Con error', text: 'El punto final respondió pero falló su negociación TLS o su certificado (SNI rechazado, certificado ilegible). Una conexión rechazada, un tiempo de espera agotado o un fallo de DNS o de red no dejan aquí ninguna fila: figuran entre los hosts de la ejecución. Reintentar una fila, o Reintentar errores en la página actual' },
           { label: 'Cambiado', text: 'Un punto final que presenta un certificado distinto del escaneo anterior se marca con una marca de tiempo de Último cambio' },
         ]
       },
@@ -60,10 +60,12 @@ La página se abre en los análisis, uno por perfil de escaneo: su rango, lo que
 ### Certificados encontrados
 Todos los certificados que se toparon los escaneos, con host, emisor, expiración y estado. Un nombre abre el certificado en el panel: su sujeto, emisor, validez, extensiones y huellas y, para uno con error, el error y una pista sobre su causa.
 
+El panel muestra lo que mostraría el Verificador SSL: los problemas, la versión de TLS y el cifrado, la **Cadena** que envió el servidor y el **PEM**. **Descargar e importar** guarda el certificado o lo importa en UCM, con su cadena al almacén de confianza si se pide; nunca incluye una clave privada. Marque varios certificados y elija **Descargar o importar…** para tratarlos juntos. Un certificado cuya última lectura la hizo una versión anterior muestra su cadena y su versión de TLS tras el próximo análisis.
+
 La columna Host muestra el nombre del host (su nombre SNI o, si no, su nombre DNS inverso) encima de su dirección, y la búsqueda cubre ambos nombres. **Resolver todos los nombres** (o **Resolver los nombres de este perfil**, cuando la lista está filtrada por un análisis) busca los nombres en segundo plano, ocho a la vez y dos segundos como máximo cada uno, y luego recarga la lista; **Resolver el nombre**, en el panel de un certificado, lo hace para un host. Un nombre que encuentra el sistema (archivo hosts incluido) sustituye al anterior. Cuando no encuentra ninguno, el registro PTR se pide directamente a los servidores DNS: un nombre inexistente o sin registro PTR borra el anterior, un tiempo de espera agotado o un servidor que no responde lo conserva.
 
 ### Historial de ejecuciones
-Todas las ejecuciones, de un análisis o de un escaneo rápido, la más reciente primero, con lo que encontró, los objetivos escaneados y su duración.
+Todas las ejecuciones, de un análisis o de un escaneo rápido, la más reciente primero. Una ejecución se abre en sus **Hosts**: el recuento de cada resultado (certificado nuevo, cambiado, sin cambios, fallo de TLS, sin respuesta, rechazada, nombre desconocido, inaccesible, no permitido, comprobación fallida) y luego cada host con el motivo del fallo. Un resultado acota la lista, la búsqueda encuentra un host, un nombre o un error, y el menú ⋯ exporta la lista como CSV o JSON. Los hosts aparecen mientras el análisis está en curso, y un análisis interrumpido conserva los que había leído. Se conservan para la última ejecución de cada análisis y para los 20 últimos análisis rápidos; los recuentos se conservan para todas las ejecuciones.
 
 ## Escaneo rápido
 
@@ -92,7 +94,7 @@ Ejecutar un análisis a demanda con **Analizar ahora** en su panel, o dejar que 
 - **En el inventario**: la huella SHA-256 del certificado coincide con un certificado del inventario de UCM
 - **Fuera del inventario**: encontrado en la red pero no en el inventario: un candidato para pasar a la gestión
 - **Versión anterior**: el servidor sigue sirviendo un certificado ya renovado en UCM: instale el nuevo allí
-- **Con error**: el punto final respondió pero falló su negociación TLS o su certificado (SNI rechazado, certificado ilegible). Una conexión rechazada, un tiempo de espera agotado o un fallo de DNS o de red no se registran
+- **Con error**: el punto final respondió pero falló su negociación TLS o su certificado (SNI rechazado, certificado ilegible). Una conexión rechazada, un tiempo de espera agotado o un fallo de DNS o de red no dejan aquí ninguna fila: figuran entre los hosts de la ejecución
 
 ### Detección de cambios
 Cuando un punto final presenta un certificado distinto del escaneo anterior, el cambio se registra (se conserva la huella anterior, con la marca de tiempo de **Último cambio**) y puede desencadenar una notificación.
@@ -115,6 +117,7 @@ Cuando un punto final presenta un certificado distinto del escaneo anterior, el 
 
 - **read:certificates**: ver los certificados descubiertos, los perfiles y el historial
 - **admin:system**: crear o editar perfiles y ejecutar escaneos
+- **write:certificates**: importar en UCM los certificados encontrados
 - **delete:certificates**: eliminar los resultados descubiertos
 
 > 💡 Programar un escaneo diario de las subredes de servidores y activar la notificación de certificados nuevos: detecta los certificados desplegados al margen del proceso de la PKI.
