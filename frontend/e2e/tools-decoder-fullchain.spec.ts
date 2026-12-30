@@ -44,7 +44,7 @@ test('the decoder announces a CA certificate and imports it among the CAs', asyn
   expect(JSON.stringify(cas)).toContain(`${cn} intermediate`)
 })
 
-test('the SSL checker names the lines it cannot check, then checks a list one host after the other', async ({ page, api: _api }) => {
+test('the SSL checker names the lines it cannot check, then checks the hosts of a list', async ({ page, api: _api }) => {
   await page.goto('/tools?tab=ssl-checker')
   await page.locator('#tool-hostname').fill('127.0.0.1\nhttp://plain.example.com')
   await page.locator('#test-ssl-checker').click()

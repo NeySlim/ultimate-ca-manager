@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Changed
+
+- Tools: the SSL Checker checks 4 hosts of a list at the same time instead of one, so hosts that do not answer hold up the others far less. The results stay in the order of the list, and a server busy with name resolutions is retried for up to a minute instead of showing the host as failed (#531, reported by @Justman100, by @Hemsby).
+
 ## [3.14] - 2026-12-29
 
 ### Security

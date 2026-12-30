@@ -1,5 +1,5 @@
 /**
- * The SSL Checker run on a list of hosts (#480): the progress with the longest time left (the host
+ * The SSL Checker run on a list of hosts (#480): the progress with the longest time left (the hosts
  * under way counted whole) and its stop button, then one row per
  * host (host, state, expiry, issuer, error), each opening onto the full result of its check.
  */
@@ -42,7 +42,7 @@ export function SslBatch({ batch, onStop, renderResult }) {
         {/* Once the list is through, the outcome line of the check sums it up */}
         <span role="status">
           {batch.running
-            // Stopping: only the host under way is left to wait for
+            // Stopping: only the hosts under way are left to wait for, all at once
             ? (batch.stopped
               ? t('tools.batchStopping', { done, total, left: waitShort(maxCheckSeconds(1), t) })
               : t('tools.batchProgress', { done, total, left: waitShort(maxCheckSeconds(total - done), t) }))

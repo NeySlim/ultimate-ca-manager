@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { helpContent } from '../helpContent'
 import { helpGuides } from '../helpGuides'
-import { SSL_CHECK_SECONDS } from '../../lib/sslTargets'
+import { SSL_CHECK_SECONDS, SSL_PARALLEL_CHECKS } from '../../lib/sslTargets'
 
 const strings = (node, out = []) => {
   if (typeof node === 'string') out.push(node)
@@ -28,6 +28,15 @@ const PER_HOST = {
   ru: (n) => `${n} секунд на узел`, zh: (n) => `每个主机 ${n} 秒`,
 }
 
+// How many hosts are checked at once: the page of the tools, the estimate, the paragraph on a list (#531)
+const AT_ONCE = {
+  en: (n) => [`list of hosts, ${n} at a time`, `${n} hosts at a time`, `${n} are checked at the same time`],
+  fr: (n) => [`liste d’hôtes, ${n} à la fois`, `${n} hôtes à la fois`, `${n} sont vérifiés en même temps`],
+  es: (n) => [`lista de hosts, ${n} a la vez`, `${n} hosts a la vez`, `se verifican ${n} al mismo tiempo`],
+  ru: (n) => [`списку узлов, по ${n} одновременно`, `по ${n} узла одновременно`, `проверяются по ${n} одновременно`],
+  zh: (n) => [`每次同时 ${n} 个`, `同时检查 ${n} 个主机`, `按列表顺序同时检查 ${n} 个`],
+}
+
 // A list that meets the request limit waits the time the server gives, then tries the host again
 const RATE_LIMIT = {
   en: /request limit[^.\n]*waits[^.\n]*tries the host again/, fr: /limite de requêtes[^.\n]*attend[^.\n]*réessaie l’hôte/,
@@ -41,6 +50,13 @@ describe('SSL Checker help', () => {
       ? strings([helpContent.certTools, helpGuides.certTools]).join('\n')
       : strings((await import(`../help/${lang}/certTools.js`)).default).join('\n')
     expect(text).toMatch(RATE_LIMIT[lang])
+  })
+
+  it.each(Object.keys(AT_ONCE))('in %s, says how many hosts are checked at once (#531)', async (lang) => {
+    const text = lang === 'en'
+      ? strings([helpContent.certTools, helpGuides.certTools]).join('\n')
+      : strings((await import(`../help/${lang}/certTools.js`)).default).join('\n')
+    for (const words of AT_ONCE[lang](SSL_PARALLEL_CHECKS)) expect(text).toContain(words)
   })
 
   it.each(Object.keys(LIMIT))('in %s, describes the list saved at once and its trust store confirmation (#480)', async (lang) => {
