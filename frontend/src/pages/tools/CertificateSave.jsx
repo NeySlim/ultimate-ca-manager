@@ -25,9 +25,10 @@ const VARIANT_KEYS = {
 
 /**
  * leaf: the certificate saved (pem, subject, is_ca, completes_pending_request: a CA taking a waiting request's key); chain: the others, its issuance path first
- * (on_path); offerChain: whether "include the chain" is offered; fromPkcs12: the input held a key.
+ * (on_path); offerChain: whether "include the chain" is offered; fromPkcs12: the input held a key;
+ * onImported(): called once something was stored.
  */
-export function CertificateSave({ id, leaf, chain = [], fileBase, offerChain = true, variant = 'server', fromPkcs12 = false }) {
+export function CertificateSave({ id, leaf, chain = [], fileBase, offerChain = true, variant = 'server', fromPkcs12 = false, onImported }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { hasPermission } = usePermission()
@@ -64,6 +65,7 @@ export function CertificateSave({ id, leaf, chain = [], fileBase, offerChain = t
       items.push({ name, target, ok, message })
     }
     setImported({ busy: false, items })
+    if (items.some((item) => item.ok)) onImported?.()
     if (items.every((item) => item.ok)) showSuccess(t('tools.importDone'))
     else showError(t('tools.importPartlyFailed'))
   }

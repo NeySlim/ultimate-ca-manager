@@ -8165,7 +8165,17 @@
         "expiring": "Expirent sous 30 jours",
         "expired": "Expirés"
       },
-      "inventory": "Inventaire"
+      "inventory": "Inventaire",
+      "saveTab": "Télécharger et importer",
+      "handshakeNotKept": "Ce certificat a été lu avant qu’UCM conserve ce que le serveur envoie avec lui : relancez l’analyse de l’hôte pour voir sa chaîne, sa version TLS et son chiffrement.",
+      "nextScan": "Connu après la prochaine analyse",
+      "heldAsCa": "Ouvrir l’AC",
+      "selected_one": "{{count}} certificat sélectionné",
+      "selected_other": "{{count}} certificats sélectionnés",
+      "importSelected": "Télécharger ou importer…",
+      "importTitle": "Télécharger ou importer les certificats",
+      "withoutCertificate_one": "{{count}} hôte sélectionné n’a pas de certificat lisible : il est laissé de côté.",
+      "withoutCertificate_other": "{{count}} hôtes sélectionnés n’ont pas de certificat lisible : ils sont laissés de côté."
     },
     "runs": {
       "range_one": "{{shown}} sur {{count}} exécution",
@@ -8228,7 +8238,41 @@
       "failed": "La résolution des noms a échoué"
     },
     "protocolHint": "S’applique à chaque port de l’analyse. Automatique ouvre STARTTLS sur les ports 25 et 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) et 21 (FTP), et TLS direct sur tout autre port.",
-    "errorHintStartTls": "Ce port attend peut-être STARTTLS avant TLS : choisissez son protocole dans les réglages de l’analyse."
+    "errorHintStartTls": "Ce port attend peut-être STARTTLS avant TLS : choisissez son protocole dans les réglages de l’analyse.",
+    "hosts": {
+      "tab": "Hôtes",
+      "see": "Voir les hôtes",
+      "filter": "Filtrer par résultat",
+      "search": "Chercher un hôte, un nom ou une erreur…",
+      "export": "Exporter les hôtes",
+      "exportAs": "Exporter en {{format}}",
+      "none": "Aucun hôte n’a encore répondu.",
+      "loadFailed": "Les hôtes de cette analyse n’ont pas pu être lus.",
+      "certificateGone": "Son certificat a été retiré des certificats trouvés.",
+      "notKept": "La liste des hôtes de cette analyse n’est plus conservée : UCM la garde pour la dernière exécution de chaque analyse et pour les 20 dernières analyses rapides. Les totaux restent.",
+      "notRecorded": "Cette analyse a eu lieu avant qu’UCM note le résultat de chaque hôte.",
+      "outcome": {
+        "found": "Nouveau certificat",
+        "changed": "Modifié",
+        "unchanged": "Inchangé",
+        "timeout": "Sans réponse",
+        "refused": "Refusé",
+        "dns": "Nom inconnu",
+        "network": "Injoignable",
+        "tls": "Échec TLS",
+        "blocked": "Non autorisé",
+        "error": "Vérification en échec"
+      },
+      "why": {
+        "timeout": "Rien n’a répondu dans le délai : aucun hôte à cette adresse, ou un pare-feu écarte la connexion.",
+        "refused": "L’hôte a répondu que rien n’écoute sur ce port.",
+        "dns": "Le nom n’a pas pu être résolu.",
+        "network": "Le réseau n’a pas de route vers cet hôte, ou la connexion a été coupée.",
+        "tls": "Le port est ouvert, mais aucun certificat n’a pu être lu.",
+        "blocked": "UCM n’analyse pas cette adresse : lien local, multidiffusion, réservée ou métadonnées de cloud.",
+        "error": "UCM n’a pas pu terminer la vérification ; le journal du serveur dit pourquoi."
+      }
+    }
   },
   "compliance": {
     "title": "Score de conformité",

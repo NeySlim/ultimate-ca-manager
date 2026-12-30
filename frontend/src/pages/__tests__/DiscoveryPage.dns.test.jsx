@@ -50,7 +50,7 @@ const FOUND = [
   { id: 7, target: '192.0.2.12', port: 443, status: 'unmanaged', subject: 'CN=bare' },
 ]
 const renderAt = (url = '/discovery?tab=discovered') => render(<MemoryRouter initialEntries={[url]}><DiscoveryPage /></MemoryRouter>)
-const hostCell = (name) => screen.getByRole('button', { name }).closest('tr').querySelectorAll('td')[1]
+const hostCell = (name) => screen.getByRole('button', { name }).closest('tr').querySelectorAll('td')[2] // after the box and the name
 
 beforeEach(() => {
   vi.clearAllMocks()

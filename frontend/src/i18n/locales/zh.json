@@ -8165,7 +8165,17 @@
         "expiring": "30 天内过期",
         "expired": "已过期"
       },
-      "inventory": "清单"
+      "inventory": "清单",
+      "saveTab": "Download and import",
+      "handshakeNotKept": "This certificate was read before UCM kept what the server sends with it: scan the host again to see its chain, TLS version and cipher.",
+      "nextScan": "Known after the next scan",
+      "heldAsCa": "Open the CA",
+      "selected_one": "{{count}} certificate selected",
+      "selected_other": "{{count}} certificates selected",
+      "importSelected": "Download or import…",
+      "importTitle": "Download or import the certificates",
+      "withoutCertificate_one": "{{count}} selected host has no certificate that can be read: it is left out.",
+      "withoutCertificate_other": "{{count}} selected hosts have no certificate that can be read: they are left out."
     },
     "runs": {
       "range_one": "{{shown}} / {{count}} 次运行",
@@ -8228,7 +8238,41 @@
       "failed": "名称解析失败"
     },
     "protocolHint": "适用于分析的每个端口。自动模式在端口 25 和 587 (SMTP)、143 (IMAP)、110 (POP3)、389 (LDAP) 和 21 (FTP) 上使用 STARTTLS，在其他端口上使用直接 TLS。",
-    "errorHintStartTls": "此端口可能需要先进行 STARTTLS 再进行 TLS：请在分析设置中选择其协议。"
+    "errorHintStartTls": "此端口可能需要先进行 STARTTLS 再进行 TLS：请在分析设置中选择其协议。",
+    "hosts": {
+      "tab": "Hosts",
+      "see": "See the hosts",
+      "filter": "Filter by outcome",
+      "search": "Search a host, a name or an error…",
+      "export": "Export the hosts",
+      "exportAs": "Export as {{format}}",
+      "none": "No host has answered yet.",
+      "loadFailed": "The hosts of this scan could not be read.",
+      "certificateGone": "Its certificate was removed from the found certificates.",
+      "notKept": "The list of hosts of this scan is no longer kept: UCM keeps it for the last scan of each analysis and for the last 20 quick scans. The counts stay.",
+      "notRecorded": "This scan ran before UCM recorded what became of each host.",
+      "outcome": {
+        "found": "New certificate",
+        "changed": "Changed",
+        "unchanged": "Unchanged",
+        "timeout": "No answer",
+        "refused": "Refused",
+        "dns": "Unknown name",
+        "network": "Unreachable",
+        "tls": "TLS failure",
+        "blocked": "Not allowed",
+        "error": "Check failed"
+      },
+      "why": {
+        "timeout": "Nothing answered in the time given: no host at this address, or a firewall drops the connection.",
+        "refused": "The host answered that nothing listens on this port.",
+        "dns": "The name could not be resolved.",
+        "network": "The network gave no route to this host, or the connection was cut.",
+        "tls": "The port is open, but no certificate could be read.",
+        "blocked": "UCM does not scan this address: link-local, multicast, reserved or cloud metadata.",
+        "error": "UCM could not finish the check; the server log says why."
+      }
+    }
   },
   "compliance": {
     "title": "合规评分",

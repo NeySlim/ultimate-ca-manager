@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
-  Zone, ActionMenu, Btn, Icon, IconBtn, PageHead, Toolbar, SearchField, FilterChips, StateFilters, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,
+  Zone, ActionMenu, BatchBar, Btn, Icon, TextLink, IconBtn, PageHead, Toolbar, SearchField, FilterChips, StateFilters, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,
   useClientList, useSortParam,
 } from '../components/atelier'
 import { discoveryService } from '../services'
@@ -19,6 +19,7 @@ import { useDockParam, asId } from '../components/atelier/useDockParam'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { retryProtocol } from '../lib/starttls'
 import { ScanDialog, RemoveDialog } from './discovery/DiscoveryDialogs'
+import { FoundImport } from './discovery/FoundImport'
 import {
   ScanDock, RunDock, FoundDock, FoundActions, ScanPill, RunPill, FoundEnd, FoundPill,
 } from './discovery/DiscoveryDocks'
@@ -26,7 +27,9 @@ import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cn
 import { titleKey } from '../navigation/registry'
 
 const VIEWS = ['profiles', 'discovered', 'history']
-const DISCOVERY_SECTIONS = ['overview', 'runs']
+const DISCOVERY_SECTIONS = { profiles: ['overview', 'runs'], discovered: ['overview', 'chain', 'pem', 'save'], history: ['hosts', 'overview'] }
+// How often a running scan is read again, the events of the server being no promise
+const RUN_POLL_MS = 5000
 const VIEW_ICONS = { profiles: 'radar', discovered: 'cert', history: 'clock' }
 const pageOf = (res) => {
   const data = res?.data ?? res
@@ -55,6 +58,7 @@ export default function DiscoveryPage() {
   // Scans, analyses, the DNS resolution and the purge ask for admin:system on the server
   const canScan = hasPermission('admin:system')
   const canRemove = canDelete('certificates')
+  const canImport = hasPermission('write:certificates')
   const { subscribe } = useWebSocket({ showToasts: false })
   const [searchParams, setSearchParams] = useSearchParams()
   const facts = useScanFacts()
@@ -69,12 +73,16 @@ export default function DiscoveryPage() {
   const [scanning, setScanning] = useState(false)
   const [progress, setProgress] = useState(null)
   // The object open in the view's dock and its section live in the URL (`item`, `section`)
-  const discDock = useDockParam({ sections: DISCOVERY_SECTIONS })
+  const discDock = useDockParam({ sections: DISCOVERY_SECTIONS[view], fallback: DISCOVERY_SECTIONS[view][0] })
   const opened = discDock.item == null ? null : { view, id: asId(discDock.item) }
   const setOpened = (o) => (o ? discDock.open(o.id) : discDock.close())
   const { section, setSection } = discDock
   const [dialog, setDialog] = useState(null)
   const [busy, setBusy] = useState(false)
+  // The certificates ticked among those of the page shown
+  const [ticked, setTicked] = useState(new Set())
+  // An object a link opens that the lists read do not hold: read on its own
+  const [stray, setStray] = useState(null)
 
   const [query, setQuery] = useState('')
   const [scanView, setScanView] = useState('')
@@ -126,10 +134,12 @@ export default function DiscoveryPage() {
   useEffect(() => { loadAll() }, [loadAll])
   const reload = useRef(loadAll)
   reload.current = loadAll
+  const readProfiles = useRef(loadProfiles)
+  readProfiles.current = loadProfiles
 
   useEffect(() => {
     const off = [
-      subscribe('discovery.scan_started', () => { setScanning(true); setProgress({ scanned: 0, total: 0, found: 0 }) }),
+      subscribe('discovery.scan_started', () => { setScanning(true); setProgress({ scanned: 0, total: 0, found: 0 }); readProfiles.current().catch(() => {}) }),
       subscribe('discovery.scan_progress', (d) => setProgress((p) => ({
         scanned: d.scanned ?? p?.scanned ?? 0, total: d.total ?? p?.total ?? 0, found: d.found ?? p?.found ?? 0,
       }))),
@@ -147,12 +157,29 @@ export default function DiscoveryPage() {
     return () => off.forEach((u) => u?.())
   }, [subscribe])
 
+  // A running scan is followed by its run, whoever started it and after a reload of the page
+  const runningIds = runs.filter((r) => r.status === 'running').map((r) => r.id).join(',')
+  useEffect(() => {
+    if (!runningIds) return undefined
+    const ids = runningIds.split(',').map(Number)
+    const read = async () => {
+      const now = (await Promise.all(ids.map((id) => discoveryService.getRun(id).catch(() => null)))).map((res) => res?.data).filter(Boolean)
+      setRuns((list) => list.map((r) => now.find((n) => n.id === r.id) || r))
+      if (now.some((r) => r.status !== 'running')) reload.current()
+    }
+    const timer = setInterval(read, RUN_POLL_MS)
+    return () => clearInterval(timer)
+  }, [runningIds])
+
   // The new view's URL carries no object: its dock closes
   const goView = (next) => {
     setQuery('')
     setPage(1)
+    setTicked(new Set())
     setSearchParams(next === 'profiles' ? {} : { tab: next })
   }
+  // From a scan to its hosts, from a host to its certificate
+  const goItem = (tab, id) => { setQuery(''); setPage(1); setSearchParams({ tab, item: String(id) }) }
   const act = async (fn, okMsg, failMsg) => {
     try {
       setBusy(true)
@@ -305,14 +332,24 @@ export default function DiscoveryPage() {
     },
   })
 
-  const openedItem = opened && (opened.view === 'profiles' ? profiles : opened.view === 'history' ? runs : found.items).find((x) => x.id === opened.id)
+  const listed = opened && (view === 'profiles' ? profiles : view === 'history' ? runs : found.items).find((x) => x.id === opened.id)
+  const strayKey = opened && !listed && !loading && view !== 'profiles' ? `${view}:${opened.id}` : null
+  useEffect(() => {
+    if (!strayKey) return undefined
+    let live = true
+    const [kind, id] = strayKey.split(':')
+    const read = kind === 'history' ? discoveryService.getRun(id) : discoveryService.getById(id)
+    read.then((res) => { if (live && res?.data?.id) setStray({ key: strayKey, item: res.data }) }).catch(() => {})
+    return () => { live = false }
+  }, [strayKey, found])
+  const openedItem = listed || (strayKey && stray?.key === strayKey ? stray.item : null)
   const open = () => (x) => discDock.open(x.id)
   const openedId = openedItem && opened.view === view ? opened.id : null
 
   const dock = openedItem && opened.view === view && (
     view === 'profiles' ? (
       <ScanDock profile={openedItem} run={last.get(openedItem.id)} runs={runs} state={stateOfScan(openedItem)} section={section} onSection={setSection}
-        onClose={() => setOpened(null)}
+        onClose={() => setOpened(null)} onOpenRun={(id) => goItem('history', id)}
         actions={canScan && <>
           <Btn icon="radar" id="scan-run" write disabled={scanning || undefined} onClick={() => startScan(() => discoveryService.scanProfile(openedItem.id))}>{t('discovery.scans.runNow')}</Btn>
           <Btn icon="edit" id="scan-edit" write onClick={() => setDialog({ kind: 'profile', profile: openedItem, from: 'scan-edit' })}>{t('common.edit')}…</Btn>
@@ -320,9 +357,9 @@ export default function DiscoveryPage() {
             items={[{ id: 'delete', icon: 'trash', label: `${t('common.delete')}…`, danger: true, write: true, onClick: () => setDialog({ kind: 'removeProfile', item: openedItem }) }]} />
         </>} />
     ) : view === 'history' ? (
-      <RunDock run={openedItem} onClose={() => setOpened(null)} />
+      <RunDock run={openedItem} section={section} onSection={setSection} onClose={() => setOpened(null)} onOpenFound={(id) => goItem('discovered', id)} />
     ) : (
-      <FoundDock cert={openedItem} onClose={() => setOpened(null)}
+      <FoundDock cert={openedItem} section={section} onSection={setSection} onClose={() => setOpened(null)} onImported={() => loadFound().catch(() => {})}
         actions={<FoundActions cert={openedItem} canScan={canScan} canRemove={canRemove} busy={scanning} resolving={dnsBusy}
           onRetry={retry} onResolve={(c) => resolveDns({ ids: [c.id] })}
           onRemove={(c) => setDialog({ kind: 'removeFound', item: c, from: 'found-remove' })} />} />
@@ -358,10 +395,14 @@ export default function DiscoveryPage() {
     <LoadError id="discovery" title={t('discovery.errors.loadFailed')} onRetry={() => { setLoading(true); loadAll() }} journal={hasPermission('read:audit') && '/audit'}
       cause={<LoadCause error={{ status: loadError.status, request: loadError.status && 'GET /api/v2/discovery', message: loadError.message }} />} />
   )
-  const progressNote = scanning && (
+  const runningRun = runs.find((r) => r.status === 'running')
+  const shown = progress?.total > 0 ? progress
+    : runningRun && { scanned: runningRun.targets_scanned ?? 0, total: runningRun.total_targets ?? 0, found: runningRun.certs_found ?? 0 }
+  const progressNote = (scanning || runningRun) && (
     <div className="notice" role="status">
       <Icon name="radar" />
-      <span>{progress?.total > 0 ? t('discovery.scans.progress', { scanned: progress.scanned, total: progress.total, found: progress.found }) : t('discovery.scanning')}</span>
+      <span>{shown?.total > 0 ? t('discovery.scans.progress', { scanned: shown.scanned, total: shown.total, found: shown.found }) : t('discovery.scanning')}
+        {runningRun && !(view === 'history' && openedId === runningRun.id) && <> <TextLink id="scan-hosts" onClick={() => goItem('history', runningRun.id)}>{t('discovery.hosts.see')}</TextLink></>}</span>
     </div>
   )
   const dnsNote = dnsRunning && view === 'discovered' && (
@@ -370,6 +411,14 @@ export default function DiscoveryPage() {
       <span>{dnsJob?.progress?.total ? t('discovery.dns.progress', { done: dnsJob.progress.done || 0, total: dnsJob.progress.total }) : t('discovery.dns.resolving')}</span>
     </div>
   )
+  // Only what the page shows: a filter, a sort or another page unticks the rest
+  const picked = found.items.filter((c) => ticked.has(c.id))
+  // Beside an open panel the boxes would cost the state its line: they show there only once one is ticked
+  const selection = canImport && (openedId == null || picked.length > 0) ? {
+    selected: new Set(picked.map((c) => c.id)),
+    onToggle: (id) => setTicked((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next }),
+    onTogglePage: (on) => setTicked(on ? new Set(found.items.map((c) => c.id)) : new Set()),
+  } : undefined
   const foundPages = Math.max(1, Math.ceil(found.total / perPage))
 
   return (
@@ -377,6 +426,9 @@ export default function DiscoveryPage() {
       {(dialog?.kind === 'profile' || dialog?.kind === 'quick') && (
         <ScanDialog quick={dialog.kind === 'quick'} profile={dialog.profile} busy={busy} returnTo={dialog.from}
           onSubmit={dialog.kind === 'quick' ? quickScan : saveProfile} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'importFound' && (
+        <FoundImport certs={dialog.certs} onClose={() => setDialog(null)} onDone={() => { setTicked(new Set()); loadFound().catch(() => {}) }} returnTo="found-search" />
       )}
       {dialog?.kind?.startsWith('remove') && (
         <RemoveDialog busy={busy} onConfirm={remove} onClose={() => setDialog(null)} returnTo={dialog.from}
@@ -436,6 +488,12 @@ export default function DiscoveryPage() {
               )}
             </Toolbar>
           )}
+          batch={picked.length > 0 && (
+            <BatchBar count={t('discovery.found.selected', { count: picked.length })} onClear={() => setTicked(new Set())}>
+              <Btn icon="upload" id="found-import" write onClick={() => setDialog({ kind: 'importFound', certs: picked })}>{t('discovery.found.importSelected')}</Btn>
+            </BatchBar>
+          )}
+          selection={selection}
           title={(c) => foundTitle(c, t)} status={(c) => <FoundPill cert={c} />} openedId={openedId} onOpen={open('discovered')}
           rowActions={(c) => [
             c.status === 'error' && canScan && { icon: 'refresh', label: t('discovery.retry'), write: true, onClick: retry },
