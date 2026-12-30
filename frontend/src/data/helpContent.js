@@ -1015,6 +1015,8 @@ export const helpContent = {
           { label: 'Renewal failures (v2.251)', text: 'An order shows its failed renewal count, with the last error and its date. After 5 failed scheduled renewals it is retried once a day, and each failure, manual ones included, emits the acme_order.renewal_failed event' },
           { label: 'Automatic renewal per order (v2.251)', text: 'A selected order shows an Automatic renewal switch that stops or resumes its renewal. Deleting a certificate after revoking it turns its order\'s renewal off, with a message' },
           { label: 'DNS provider per order (#495)', text: 'A selected DNS-01 order shows a DNS provider choice (the manual one included), and ticked orders in the list can be moved together with Change DNS provider, each order answered on its own. The next renewal uses the new provider; a proxy order, a renewal of another order, an HTTP-01 order and an order still in progress are refused' },
+          { label: 'Request refused by the CA (#534)', text: 'When the CA refuses the certificate request, the order shows Request refused with the answer of the CA and the key type sent. If the key is the reason, Choose another key finishes the same order, or its renewal, without validating the domains again. UCM never changes the key by itself. When the answer may have another cause than the key, Send the same request again keeps the key. Public CAs generally refuse Brainpool and ML-DSA keys' },
+          { label: 'Certificate request (#534)', text: 'The details of an order show its key and the CSR sent to the CA, to copy or download in PEM or DER' },
           { label: 'One renewal at a time (v2.251)', text: 'A renewal or finalization holds its order: a second one started meanwhile gets a 409, and the scheduler skips the order' },
           { label: 'Missing account or provider (v2.251)', text: 'An order whose CA account was deleted, whose DNS provider is disabled, or that reuses the key of a deleted certificate stops before the CA with a message saying what to do. Deleting or deactivating a CA account is refused (409) while issued orders renew through it' },
           { label: 'Compromised keys (v2.251)', text: 'A key revoked as compromised, whatever CA issued its certificate, is refused (409) at the request and before a renewal opens an order, even after that certificate was deleted. A certificate still valid on such a key is not renewed: issue another one, deploy it, then revoke it' },
@@ -2230,8 +2232,8 @@ export const helpContent = {
         icon: ListChecks,
         items: [
           { label: 'Analyses', text: 'The page opens on the analyses, one per scan profile: its range, what its last run found and when, and the state of that run (Completed, Failed, Running, Scheduled, Never run). A name opens it in the dock, with Analyse now, Edit… and Delete…' },
-          { label: 'Found certificates', text: 'Every certificate the scans met, with host, issuer, expiry and state; the search, the state chips and the analysis filter are applied by the server' },
-          { label: 'Run history', text: 'Every run, of an analysis or a quick scan, newest first, with what it found, the targets scanned and its duration' },
+          { label: 'Found certificates', text: 'Every certificate the scans met, with host, issuer, expiry and state; the search, the state chips and the analysis filter are applied by the server. A name opens the certificate: its problems, TLS version and cipher, the chain the server sent, its PEM, and Download and import. Ticked certificates are saved or imported together' },
+          { label: 'Run history', text: 'Every run, of an analysis or a quick scan, newest first. A run opens on its hosts: the count of each outcome, then each host with the reason of a failure, while the scan runs too. Filter, search, and export as CSV or JSON. The hosts are kept for the last run of each analysis and the last 20 quick scans, the counts for every run' },
         ]
       },
       {
@@ -2252,10 +2254,10 @@ export const helpContent = {
         title: 'Result Statuses',
         icon: ShieldCheck,
         items: [
-          { label: 'In inventory', text: 'The certificate\'s SHA-256 fingerprint matches a certificate in UCM\'s inventory' },
+          { label: 'In inventory', text: 'The certificate\'s SHA-256 fingerprint matches a certificate in UCM\'s inventory. It changes as soon as the certificate is imported or issued' },
           { label: 'Not in inventory', text: 'Found on the network but not in the inventory, a candidate for bringing under management. This says where it stands in the inventory only: its end date carries its validity, in days when it nears, or Expired' },
           { label: 'Previous version', text: 'The server still serves a certificate already renewed in UCM: install the new one there' },
-          { label: 'In error', text: 'The endpoint answered but its TLS handshake or certificate failed (SNI rejected, unreadable certificate). A refused connection, a timeout, a DNS or network failure leaves no row. Retry a row, or Retry all errors on the current page' },
+          { label: 'In error', text: 'The endpoint answered but its TLS handshake or certificate failed (SNI rejected, unreadable certificate). A refused connection, a timeout, a DNS or network failure leaves no row here: it is listed among the hosts of the run. Retry a row, or Retry all errors on the current page' },
           { label: 'Changed', text: 'An endpoint presenting a different certificate than the previous scan is flagged with a Last changed timestamp' },
         ]
       },

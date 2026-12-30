@@ -8,8 +8,8 @@ export default {
         title: 'Vues',
         items: [
           { label: 'Analyses', text: 'La page s’ouvre sur les analyses, une par profil de scan : sa plage, ce que sa dernière exécution a trouvé et quand, et l’état de cette exécution (Terminée, En échec, En cours, Planifiée, Jamais lancée). Un nom l’ouvre dans le panneau de détail, avec Analyser maintenant, Modifier… et Supprimer…' },
-          { label: 'Certificats trouvés', text: 'Tous les certificats rencontrés par les analyses, avec hôte, émetteur, expiration et état ; la recherche, les pastilles d’état et le filtre par analyse sont appliqués par le serveur' },
-          { label: 'Historique des analyses', text: 'Chaque exécution, d’une analyse ou d’une analyse rapide, de la plus récente à la plus ancienne, avec ce qu’elle a trouvé, les cibles analysées et sa durée' },
+          { label: 'Certificats trouvés', text: 'Tous les certificats rencontrés par les analyses, avec hôte, émetteur, expiration et état ; la recherche, les pastilles d’état et le filtre par analyse sont appliqués par le serveur. Un nom ouvre le certificat : ses problèmes, sa version TLS et son chiffrement, la chaîne envoyée par le serveur, son PEM, et Télécharger et importer. Les certificats cochés s’enregistrent ou s’importent ensemble' },
+          { label: 'Historique des analyses', text: 'Chaque exécution, d’une analyse ou d’une analyse rapide, de la plus récente à la plus ancienne. Une exécution s’ouvre sur ses hôtes : le nombre de chaque résultat, puis chaque hôte avec la raison d’un échec, y compris pendant le scan. Filtrez, cherchez et exportez en CSV ou JSON. Les hôtes sont conservés pour la dernière exécution de chaque analyse et pour les 20 dernières analyses rapides, les totaux pour toutes' },
         ]
       },
       {
@@ -28,10 +28,10 @@ export default {
       {
         title: 'Statuts des résultats',
         items: [
-          { label: 'En inventaire', text: 'L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM' },
+          { label: 'En inventaire', text: 'L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM. Il change dès que le certificat est importé ou émis' },
           { label: 'Hors inventaire', text: 'Trouvé sur le réseau mais absent de l’inventaire, candidat à une prise en gestion. Cela ne dit que sa place dans l’inventaire : sa date de fin porte sa validité, en jours à l’approche, ou Expiré' },
           { label: 'Version précédente', text: 'Le serveur sert encore un certificat déjà renouvelé dans UCM : installez-y le nouveau' },
-          { label: 'En erreur', text: 'Le terminal a répondu mais sa poignée de main TLS ou son certificat a échoué (SNI rejeté, certificat illisible). Une connexion refusée, un délai dépassé, un échec DNS ou réseau ne laisse aucune ligne. Relancez une ligne, ou Réessayer toutes les erreurs de la page courante' },
+          { label: 'En erreur', text: 'Le terminal a répondu mais sa poignée de main TLS ou son certificat a échoué (SNI rejeté, certificat illisible). Une connexion refusée, un délai dépassé, un échec DNS ou réseau ne laisse aucune ligne ici : l’hôte figure parmi les hôtes de l’exécution. Relancez une ligne, ou Réessayer toutes les erreurs de la page courante' },
           { label: 'Modifié', text: 'Un terminal présentant un certificat différent du scan précédent est signalé avec un horodatage Dernier changement' },
         ]
       },
@@ -60,10 +60,12 @@ La page s’ouvre sur les analyses, une par profil de scan : sa plage, ce que sa
 ### Certificats trouvés
 Tous les certificats rencontrés par les analyses, avec hôte, émetteur, expiration et état. Un nom ouvre le certificat dans le panneau de détail : sujet, émetteur, validité, extensions et empreintes, et, pour un certificat en erreur, l’erreur et une indication sur sa cause.
 
+Le panneau montre ce que montrerait le vérificateur SSL : les problèmes, la version TLS et le chiffrement, la **Chaîne** envoyée par le serveur et le **PEM**. **Télécharger et importer** enregistre le certificat ou l’importe dans UCM, avec sa chaîne dans le magasin de confiance si on le demande ; une clé privée n’en fait jamais partie. Cochez plusieurs certificats, puis **Télécharger ou importer…**, pour les traiter ensemble. Un certificat lu en dernier par une version antérieure montre sa chaîne et sa version TLS après l’analyse suivante.
+
 La colonne Hôte montre le nom de l’hôte (son nom SNI, sinon son nom DNS inverse) au-dessus de son adresse, et la recherche porte sur les deux noms. **Résoudre tous les noms** (ou **Résoudre les noms de ce profil**, quand la liste est filtrée sur une analyse) cherche les noms en tâche de fond, huit à la fois et deux secondes au plus chacun, puis recharge la liste ; **Résoudre le nom**, dans le panneau d’un certificat, le fait pour un hôte. Un nom trouvé par le système (fichier hosts compris) remplace l’ancien. Quand il n’en trouve pas, l’enregistrement PTR est demandé directement aux serveurs DNS : un nom inexistant ou sans enregistrement PTR efface l’ancien, un délai dépassé ou un serveur qui ne répond pas le garde.
 
 ### Historique des analyses
-Chaque exécution, d’une analyse ou d’une analyse rapide, de la plus récente à la plus ancienne, avec ce qu’elle a trouvé, les cibles analysées et sa durée.
+Chaque exécution, d’une analyse ou d’une analyse rapide, de la plus récente à la plus ancienne. Une exécution s’ouvre sur ses **Hôtes** : le nombre de chaque résultat (nouveau certificat, modifié, inchangé, échec TLS, sans réponse, refusé, nom inconnu, injoignable, non autorisé, vérification en échec), puis chaque hôte avec la raison de son échec. Un résultat restreint la liste, la recherche trouve un hôte, un nom ou une erreur, et le menu ⋯ exporte la liste en CSV ou JSON. Les hôtes apparaissent pendant le scan, et un scan interrompu garde ceux qu’il avait lus. Ils sont conservés pour la dernière exécution de chaque analyse et pour les 20 dernières analyses rapides ; les totaux sont conservés pour toutes les exécutions.
 
 ## Scan rapide
 
@@ -92,7 +94,7 @@ Lancez une analyse à la demande avec **Analyser maintenant** dans son panneau d
 - **En inventaire** : L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM
 - **Hors inventaire** : Trouvé sur le réseau mais absent de l’inventaire : candidat à une prise en gestion
 - **Version précédente** : Le serveur sert encore un certificat déjà renouvelé dans UCM : installez-y le nouveau
-- **En erreur** : Le terminal a répondu mais sa poignée de main TLS ou son certificat a échoué (SNI rejeté, certificat illisible). Une connexion refusée, un délai dépassé, un échec DNS ou réseau n’est pas enregistré
+- **En erreur** : Le terminal a répondu mais sa poignée de main TLS ou son certificat a échoué (SNI rejeté, certificat illisible). Une connexion refusée, un délai dépassé, un échec DNS ou réseau ne laisse aucune ligne ici : l’hôte figure parmi les hôtes de l’exécution
 
 ### Détection des changements
 Lorsqu’un terminal présente un certificat différent du scan précédent, le changement est enregistré (empreinte précédente conservée, horodatage **Dernier changement**) et peut déclencher une notification.
@@ -115,6 +117,7 @@ Lorsqu’un terminal présente un certificat différent du scan précédent, le 
 
 - **read:certificates** : Consulter les certificats découverts, les profils et l’historique
 - **admin:system** : Créer/modifier des profils et lancer des scans
+- **write:certificates** : Importer les certificats trouvés dans UCM
 - **delete:certificates** : Supprimer des résultats découverts
 
 > 💡 Planifiez un scan quotidien de vos sous-réseaux serveurs et activez la notification de nouveau certificat : cela repère les certificats déployés en dehors de votre processus PKI.

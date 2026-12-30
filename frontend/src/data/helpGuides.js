@@ -1351,6 +1351,7 @@ Manage your ACME client configuration:
 - **Orders list** (v2.251): every order is loaded, four pages at a time; a page still missing after its retries leaves a notice that the list is partial
 - **Compromised keys** (v2.251): a key revoked as compromised is refused (409) at the request and before any renewal opens an order
 - **Manual DNS**: the order shows the TXT record to create and waits, as long as the CA keeps the order open. Click **I have added the record** once it is there: UCM checks it, then carries the order to its certificate
+- **Request refused by the CA**: when the CA refuses the certificate request, the order shows **Request refused** with the answer of the CA and the key type sent. If the key is the reason, **Choose another key** finishes the same order, or its renewal, without validating the domains again. UCM never changes the key by itself. When the answer may have another cause than the key, **Send the same request again** keeps the key
 - **Revocation at the CA**: A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrollment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
 
 ### Custom ACME Server
@@ -3037,6 +3038,8 @@ Google Cloud Key Management Service:
 - **Key Ring**: Name of the key ring
 - **Credentials**: Service account JSON key
 
+Each enabled version of a key is listed as a key of its own. After a rotation at Google, a CA keeps its version. Deleting a key in UCM schedules the destruction of its version only. When a new key is not ready in time, sync the keys, then choose it as an existing key.
+
 ### OpenBao / Vault Transit
 OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via the Transit API, no PKCS#11 library required.
 
@@ -3111,7 +3114,7 @@ An HSM key backs one authority, X.509 or SSH. Creating a CA on an HSM key needs 
 
 \`POST /api/v2/hsm/keys/{id}/sign\` answers \`409\` for a key an X.509 or SSH CA holds, or another row of the same token key: that key signs through its CA only, where a CA in the CA/Browser Forum mode checks first. The refusal is audited.
 
-When two providers open the same token, UCM lists the same key twice, and the key of a CA cannot be deleted through either. To remove the duplicate, delete its provider: the keys stay in the module. After a rotation, the other versions of the key of a CA cannot be deleted in UCM either, because the module deletes all the versions of a name at once. A key UCM cannot tell from the key of a CA, because the module gives no public key for it, neither signs by API nor is deleted: restore its public key in the module, then sync the keys.
+When two providers open the same token, UCM lists the same key twice, and the key of a CA cannot be deleted through either. To remove the duplicate, delete its provider: the keys stay in the module. After a rotation in Azure Key Vault or OpenBao, the other versions of the key of a CA cannot be deleted in UCM either, because these services delete all the versions of a name at once. Google Cloud KMS deletes the version you name only. A key UCM cannot tell from the key of a CA, because the module gives no public key for it, neither signs by API nor is deleted: restore its public key in the module, then sync the keys.
 
 > ⚠ Keys generated on an HSM cannot be exported. If you lose access to the HSM, you lose the keys: a backup of UCM does not hold them, so back the module up with its own tools.
 
@@ -3730,10 +3733,12 @@ The page opens on the analyses, one per scan profile: its range, what its last r
 ### Found certificates
 Every certificate the scans met, with host, issuer, expiry and state. A name opens the certificate in the dock: its subject, issuer, validity, extensions and fingerprints, and, for one in error, the error and a hint on its cause.
 
+The panel shows what the SSL Checker would: the problems, the TLS version and cipher, the **Chain** the server sent and the **PEM**. **Download and import** saves the certificate or imports it into UCM, with its chain to the trust store when asked; a private key is never part of it. Tick several certificates, then **Download or import…**, to take them together. A certificate last read by an earlier version shows its chain and TLS version after the next scan.
+
 The host column shows the host's name (its SNI name, else its reverse DNS name) above its address, and the search matches both names. **Resolve all names** (or **Resolve this profile's names**, when the list is filtered on an analysis) looks the names up in the background, eight at a time and two seconds at most each, and reloads the list at the end; **Resolve name** in a certificate's panel does it for one host. A name the system finds (the hosts file included) replaces the old one. When it finds none, the DNS servers are asked for the PTR record directly: a name that does not exist or has no PTR record clears the old one, a time-out or a server that does not answer keeps it.
 
 ### Run history
-Every run, of an analysis or a quick scan, newest first, with what it found, the targets scanned and its duration.
+Every run, of an analysis or a quick scan, newest first. A run opens on its **Hosts**: the count of each outcome (new certificate, changed, unchanged, TLS failure, no answer, refused, unknown name, unreachable, not allowed, check failed), then each host with the reason of its failure. An outcome narrows the list, the search finds a host, a name or an error, and the ⋯ menu exports the list as CSV or JSON. The hosts appear while the scan runs, and a scan cut short keeps those it had read. They are kept for the last run of each analysis and the last 20 quick scans; the counts are kept for every run.
 
 ## Quick Scan
 
@@ -3762,7 +3767,7 @@ Run an analysis on demand with **Analyse now** in its dock, or let the scheduler
 - **In inventory**: The certificate's SHA-256 fingerprint matches a certificate in UCM's inventory
 - **Not in inventory**: Found on the network but not in the inventory: a candidate for bringing under management
 - **Previous version**: The server still serves a certificate already renewed in UCM: install the new one there
-- **In error**: The endpoint answered but its TLS handshake or certificate failed (SNI rejected, unreadable certificate). A refused connection, a timeout, a DNS or network failure is not recorded
+- **In error**: The endpoint answered but its TLS handshake or certificate failed (SNI rejected, unreadable certificate). A refused connection, a timeout, a DNS or network failure leaves no row here: it is listed among the hosts of the run
 
 ### Change Detection
 When an endpoint presents a different certificate than the previous scan, the change is recorded (previous fingerprint kept, **Last changed** timestamp) and can trigger a notification.
@@ -3785,6 +3790,7 @@ When an endpoint presents a different certificate than the previous scan, the ch
 
 - **read:certificates**: View discovered certificates, profiles, and history
 - **admin:system**: Create/edit profiles and run scans
+- **write:certificates**: Import found certificates into UCM
 - **delete:certificates**: Delete discovered results
 
 > 💡 Schedule a daily scan of your server subnets and enable the new-certificate notification: it catches certificates deployed outside your PKI process.
