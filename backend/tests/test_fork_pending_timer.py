@@ -1,7 +1,7 @@
 """No timer of the gunicorn master is still pending when it forks its workers.
 
 The in-memory rate limiter starts one of 10 ms as it loads. Under gevent a worker forked before
-its end ran it too, and threading's cleanup raised KeyError there: a traceback at every start.
+its end ran it too, and threading's cleanup raised KeyError there: a traceback at the start.
 """
 import os
 import subprocess
