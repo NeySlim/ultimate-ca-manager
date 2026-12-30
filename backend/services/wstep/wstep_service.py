@@ -22,6 +22,7 @@ from models import Certificate
 from services.ad_connector import renewal_identity
 from services.ca.ca_signing import AlreadySuperseded
 from services.ca_service import CAService
+from services.cert.issued_lookup import san_identity_matches
 from services.policy_service import PolicyViolation
 from utils.csr_extensions import extensions_of
 from utils.datetime_utils import utc_now
@@ -114,7 +115,7 @@ def _is_naked_csr(csr):
     string-matching ``_validate_csr``'s error message."""
     cn_attrs = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
     has_cn = bool(cn_attrs and str(cn_attrs[0].value).strip())
-    return not has_cn and _san_values(csr) is None
+    return not has_cn and not _has_san(csr)
 
 
 def _validate_csr(csr, require_pop=True, allow_naked_subject=False):
@@ -242,25 +243,12 @@ def _verify_pkcs7_pop(csr, outer_signed_data):
     return None
 
 
-def _san_values(cert_or_csr):
-    """SAN entries as a set of (type, value) pairs — mirrors EST's
-    ``_san_values``, order/criticality irrelevant to identity match."""
+def _has_san(csr):
     try:
-        ext = extensions_of(cert_or_csr).get_extension_for_class(x509.SubjectAlternativeName)
+        extensions_of(csr).get_extension_for_class(x509.SubjectAlternativeName)
     except x509.ExtensionNotFound:
-        return None
-    return {(type(name).__name__, str(getattr(name, 'value', name))) for name in ext.value}
-
-
-def _san_matches(signing_cert, csr):
-    """Mirrors EST's ``_reenroll_san_matches``: a CSR without SAN is
-    accepted (tolerant of clients that omit it), but a CSR that does
-    include SAN must match the signing certificate's SAN exactly."""
-    csr_sans = _san_values(csr)
-    if csr_sans is None:
-        return True
-    cert_sans = _san_values(signing_cert) or set()
-    return csr_sans == cert_sans
+        return False
+    return True
 
 
 def _load_csr(csr_der):
@@ -903,7 +891,7 @@ def _directory_subject(ca, template, csr, principal, sam_account_name):
         if dns_hostname:
             subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, dns_hostname)])
             # MS-WCCE: the dNSHostName is the DNS SAN; a CSR without SAN gets it from the CN
-            san = [x509.DNSName(dns_hostname)] if _san_values(csr) is not None else None
+            san = [x509.DNSName(dns_hostname)] if _has_san(csr) else None
     elif sam_account_name and (source == 'directory' or _user_ad_derivation_enabled(ca)):
         subject, san = _user_directory_subject(sam_account_name)
         if subject is lookup.UNREACHABLE:
@@ -1335,7 +1323,7 @@ def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require
 
     if signing_cert.subject != csr.subject:
         return None, 'CSR subject does not match signing certificate'
-    if not _san_matches(signing_cert, csr):
+    if not san_identity_matches(signing_cert, csr):
         return None, 'CSR SubjectAltName does not match signing certificate'
 
     matched_template, extra_ekus, issued_ekus, refusal = _renewal_template(ca, signing_cert, csr)

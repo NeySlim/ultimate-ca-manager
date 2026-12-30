@@ -1,5 +1,5 @@
 """A SCEP or WSTEP renewal holds no usage its certificate lacks (RFC 5280 §4.2.1.12): only a
-template or a profile that sets the usages decides otherwise."""
+template or a profile that sets the usages decides otherwise. It keeps the names of that certificate."""
 import json
 import uuid
 
@@ -20,6 +20,7 @@ from tests.test_scep_rfc8894_operations import (
     FAIL_INFO_OID, PKI_STATUS_OID, _decrypt_response, _response_attributes,
 )
 from tests.test_wstep_renew_tls import _renew, _template_oid, _wstep_issued, templated_ca  # noqa: F401
+from utils.upn_san import build_upn_other_name
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -215,6 +216,40 @@ def test_a_held_scep_renewal_is_bounded_when_approved(app, scep_ca):  # noqa: F8
     import base64
     row = Certificate.query.filter_by(refid=refid).one()
     assert _ekus(x509.load_pem_x509_certificate(base64.b64decode(row.crt))) == {CLIENT}
+
+
+# ---- names, by either protocol -----------------------------------------------------------------------
+
+UPN, OTHER_UPN = build_upn_other_name('device@corp.test'), build_upn_other_name('admin@corp.test')
+HOST, MISTYPED = x509.DNSName('host.example.test'), x509.OtherName(CUSTOM, UPN.value)
+
+
+@pytest.mark.parametrize('path', ['scep', 'tls', 'xml'])
+@pytest.mark.parametrize('held, asked, kept', [
+    ((MISTYPED,), (UPN,), False), ((HOST, UPN), (HOST, OTHER_UPN), False), ((HOST, UPN), (UPN, HOST), True),
+    ((HOST, UPN), (), True), ((HOST, x509.DNSName('b.example.test')), (x509.DNSName('b.example.test'), HOST), True),
+], ids=['type', 'value', 'reordered', 'silent', 'no-other-name'])
+def test_a_renewal_keeps_its_names(app, scep_ca, templated_ca, path, held, asked, kept):  # noqa: F811
+    """The type of an otherName says what its value names: a UPN signs in, another type does not."""
+    if path == 'scep':
+        ca, ca_cert = scep_ca
+        cert, key, cn = _held(ca, (CLIENT,), held)
+        said, renewed = _send(ca, ca_cert, cert, key, _csr(cn, None, asked))
+    else:
+        ca_id = templated_ca(f'WSTEP names {path} CA', {'Client': (['clientAuth'], None)})
+        with app.app_context():
+            cert, key, cn = _held(db.session.get(CA, ca_id), (CLIENT,), held)
+            Certificate.query.filter_by(serial_number=str(cert.serial_number)).update({'source': 'wstep'})
+            db.session.commit()
+        renewed, said = _renew(app, ca_id, path, cert, key, _csr(cn, None, asked, key=key))
+    assert (renewed is not None) is kept, said
+    if kept and not (path == 'scep' and not asked):  # SCEP certifies the request as it is, here without a name
+        assert set(renewed.extensions.get_extension_for_class(x509.SubjectAlternativeName).value) == set(held)
+    elif kept:
+        with pytest.raises(x509.ExtensionNotFound):
+            renewed.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+    else:
+        assert 'SubjectAlt' in str(said), said
 
 
 # ---- WSTEP ------------------------------------------------------------------------------------------

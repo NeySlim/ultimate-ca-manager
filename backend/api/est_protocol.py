@@ -251,17 +251,6 @@ def _san_values(cert_or_csr):
             for name in ext.value}
 
 
-def _reenroll_san_matches(client_cert_obj, csr):
-    """RFC 7030 §4.2.2: re-enroll must keep the same identity. Compare SANs
-    as sets (clients reorder entries and toggle criticality when regenerating
-    CSRs); a CSR without SAN is accepted and renews the certificate's own SAN."""
-    csr_sans = _san_values(csr)
-    if csr_sans is None:
-        return True
-    cert_sans = _san_values(client_cert_obj) or set()
-    return csr_sans == cert_sans
-
-
 def _copy_csr_extensions(builder, csr):
     """Copy requested extensions while replacing the ignored CSR public key."""
     for extension in csr_extensions(csr):
@@ -872,7 +861,11 @@ def simple_reenroll(label=None):
             if client_cert_obj.subject != csr.subject:
                 return _deny(client_cert_obj, 'CSR subject does not match client certificate',
                              'simplereenroll', asked)
-            if not _reenroll_san_matches(client_cert_obj, csr):
+            from services.cert.issued_lookup import (
+                COMPROMISED_KEY, OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, protocol_renewal_status,
+                san_identity_matches,
+            )
+            if not san_identity_matches(client_cert_obj, csr):
                 return _deny(client_cert_obj, 'CSR SubjectAltName does not match client certificate',
                              'simplereenroll', asked)
             # The presented certificate must be one THIS CA issued and still
@@ -880,9 +873,6 @@ def simple_reenroll(label=None):
             # client holds its key, not that the certificate may still act
             # (a revoked one, or one from another CA sharing the names,
             # used to be re-enrolled and even graced its EKUs and names)
-            from services.cert.issued_lookup import (
-                COMPROMISED_KEY, OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, protocol_renewal_status,
-            )
             renewed_row, status = protocol_renewal_status(ca, client_cert_obj)
             if status != OK:
                 return _deny(client_cert_obj, {

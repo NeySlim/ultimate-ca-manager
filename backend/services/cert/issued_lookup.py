@@ -399,19 +399,17 @@ def protocol_renewal_status(ca: CA, cert: x509.Certificate) -> Tuple[Optional[Ce
     return row, status
 
 
-def _san_identity(cert_or_csr):
+def _san(cert_or_csr):
     try:
-        ext = extensions_of(cert_or_csr).get_extension_for_oid(x509.ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
+        return extensions_of(cert_or_csr).get_extension_for_class(x509.SubjectAlternativeName).value
     except x509.ExtensionNotFound:
         return None
-    return {(type(name).__name__, str(getattr(name, 'value', name))) for name in ext.value}
 
 
 def san_identity_matches(cert: x509.Certificate, csr: x509.CertificateSigningRequest) -> bool:
-    """A renewal keeps its identity: the CSR's SAN set equals the renewed
-    certificate's (order and criticality aside); a CSR without SAN is
-    accepted, as on EST re-enrolment."""
-    requested = _san_identity(csr)
-    if requested is None:
-        return True
-    return requested == (_san_identity(cert) or set())
+    """A renewal keeps its identity (RFC 7030 §4.2.2; UCM policy for SCEP and WSTEP): the CSR's SAN set
+    equals the renewed certificate's, order and criticality aside, the type of an otherName included;
+    a CSR without SAN is accepted."""
+    from services.est_presented import san_keys
+    requested = _san(csr)
+    return requested is None or san_keys(requested) == san_keys(_san(cert) or ())

@@ -263,6 +263,29 @@ def test_a_refused_name_cannot_break_the_lines_of_the_answer(app, client, est_co
     assert '\n' not in _last_denied(app)[2]
 
 
+# --- a renewal keeps its names -------------------------------------------------------------------
+
+UPN = build_upn_other_name('device@corp.test')
+
+
+@pytest.mark.parametrize('held, asked, kept', [
+    ([UPN], [x509.OtherName(CUSTOM, UPN.value)], False),
+    ([x509.DNSName(CN), x509.OtherName(CUSTOM, UPN.value)], [x509.DNSName(CN), UPN], False),
+    ([x509.DNSName(CN), UPN], [x509.DNSName(CN), build_upn_other_name('admin@corp.test')], False),
+    ([x509.DNSName(CN), UPN], [UPN, x509.DNSName(CN)], True),
+    ([x509.DNSName(CN), UPN], [], True),
+    ([x509.DNSName(CN), x509.IPAddress(ipaddress.ip_address('192.0.2.7'))],
+     [x509.IPAddress(ipaddress.ip_address('192.0.2.7')), x509.DNSName(CN)], True),
+], ids=['type', 'to-upn', 'value', 'reordered', 'silent', 'no-other-name'])
+def test_a_reenrollment_keeps_its_names(app, client, est_config, held, asked, kept):  # noqa: F811
+    """The type of an otherName says what its value names: a UPN signs in, another type does not."""
+    device = _device(app, est_config['id'], sans=held)
+    r = _ask(client, 'simplereenroll', _csr(sans=asked), device)
+    assert r.status_code == (200 if kept else 403), r.data
+    if kept:
+        assert set(_sans(_issued(r))) == set(held)
+
+
 # --- usages ------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('operation', [*ENROL, 'simplereenroll'])
