@@ -137,6 +137,9 @@ class IssuanceMixin:
         refusal = self.order_refusal(order)
         if refusal:
             return self._refuse_order(order, 'rejectedIdentifier', refusal, approval)
+        refusal = self.withdrawn_auto_approval(order)  # since finalize began, or while held for approval
+        if refusal:
+            return self._refuse_order(order, 'unauthorized', refusal, approval)
         if approval is not None and order.device_identifier is not None and self._changed_since_request(order, approval):
             return self._refuse_order(order, 'unauthorized', device_orders.CHANGED_SINCE_REQUEST, approval)
 

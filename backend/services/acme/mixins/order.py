@@ -125,20 +125,8 @@ class OrderMixin:
         if account_id and not attested:
             try:
                 
-                # Check both order-linked and standalone (pre-auth) authorizations.
-                # Must match the wildcard flag too: after identifier normalization
-                # strips the "*." prefix, a wildcard and a base-domain authorization
-                # share the same identifier JSON. Reusing a non-wildcard authz
-                # (validatable via HTTP-01) for a wildcard order would let an
-                # apex web-control prove a wildcard, bypassing RFC 8555 §8.4.
-                valid_auth = AcmeAuthorization.query.filter(
-                    AcmeAuthorization.account_id == account_id,
-                    AcmeAuthorization.identifier == identifier_json,
-                    AcmeAuthorization.wildcard == is_wildcard,
-                    AcmeAuthorization.status == 'valid',
-                    AcmeAuthorization.expires > utc_now()
-                ).order_by(AcmeAuthorization.expires.desc()).first()
-                
+                valid_auth = self._reusable_authorization(account_id, identifier, identifier_json, is_wildcard)
+
                 if valid_auth:
                     # Reuse found. One authorization row belongs to one order,
                     # so the reuse is a new object, but the proof of control it
@@ -280,17 +268,7 @@ class OrderMixin:
         )
         identifier_json = json.dumps(authorization_identifier)
         
-        # wildcard must match: a normalized identifier is shared between a
-        # wildcard and its base domain, so reuse must not cross that boundary
-        # (RFC 8555 §8.4 — wildcard requires dns-01).
-        existing = AcmeAuthorization.query.filter(
-            AcmeAuthorization.account_id == account_id,
-            AcmeAuthorization.identifier == identifier_json,
-            AcmeAuthorization.wildcard == is_wildcard,
-            AcmeAuthorization.status == 'valid',
-            AcmeAuthorization.expires > utc_now()
-        ).first()
-
+        existing = self._reusable_authorization(account_id, identifier, identifier_json, is_wildcard)
         if existing:
             return existing
         
@@ -351,8 +329,79 @@ class OrderMixin:
         
         return auth
 
+    def _reusable_authorization(self, account_id, identifier, identifier_json, is_wildcard):
+        """The valid authorization of the account a new order or pre-authorization may rest on (RFC 8555
+        §7.1.4, §7.4.1): one a challenge proved, until it expires; else an auto-approved one, only
+        while its domain still is. The wildcard flag matches: a base domain's proof is none (§8.4)."""
+        held = AcmeAuthorization.query.filter(
+            AcmeAuthorization.account_id == account_id,
+            AcmeAuthorization.identifier == identifier_json,
+            AcmeAuthorization.wildcard == is_wildcard,
+            AcmeAuthorization.status == 'valid',
+            AcmeAuthorization.expires > utc_now(),
+        ).order_by(AcmeAuthorization.expires.desc())
+        proven = held.filter(AcmeAuthorization.proven()).first()
+        if proven is not None:
+            return proven
+        if identifier.get('type') == 'dns' and self._is_domain_auto_approved(identifier.get('value', '')):
+            return held.first()
+        return None
+
+    def _auto_approval_withdrawn(self, authorization: AcmeAuthorization) -> bool:
+        """Whether a valid authorization rests on an auto-approval its domain no longer has. A reused
+        copy shares its source's expiry, and its proof. Raises when the domains cannot be read."""
+        if authorization.status != 'valid' or authorization.identifier_type != 'dns':
+            return False
+        same_proof = AcmeAuthorization.query.filter(
+            db.or_(AcmeAuthorization.id == authorization.id,
+                   db.and_(AcmeAuthorization.account_id == authorization.account_id,
+                           AcmeAuthorization.identifier == authorization.identifier,
+                           AcmeAuthorization.wildcard == authorization.wildcard,
+                           AcmeAuthorization.expires == authorization.expires)))
+        if same_proof.filter(AcmeAuthorization.proven()).first() is not None:
+            return False
+        return not self._domain_auto_approval(authorization.identifier_value)
+
+    def withdrawn_auto_approval(self, order: AcmeOrder) -> Optional[str]:
+        """Why *order* may not issue: one of its names was auto-approved and no longer is. None otherwise."""
+        for authorization in order.authorizations:
+            if self._auto_approval_withdrawn(authorization):
+                return self._withdrawn_detail(authorization)
+        return None
+
     @staticmethod
-    def _is_domain_auto_approved(domain: str) -> bool:
+    def _withdrawn_detail(authorization) -> str:
+        return (f'{authorization.identifier_value} is no longer approved without a challenge: '
+                'open a new order and answer one of its challenges')
+
+    def _revoke_withdrawn(self, authorizations) -> bool:
+        """Revoke those whose auto-approval was withdrawn; their open order becomes invalid
+        (RFC 8555 §7.1.6)."""
+        withdrawn = [a for a in authorizations if self._auto_approval_withdrawn(a)]
+        for authorization in withdrawn:
+            authorization.status = 'revoked'
+            order = authorization.order
+            if order is not None and order.status in ('pending', 'ready'):
+                order.status = 'invalid'
+                order.error = self._problem('unauthorized', self._withdrawn_detail(authorization))
+        if withdrawn:
+            self._commit_state_change('revoke ACME authorization')
+        return bool(withdrawn)
+
+    @staticmethod
+    def _domain_auto_approval(domain: str) -> bool:
+        """Whether the most specific entry covering *domain*, in either table, is auto-approved."""
+        from models.acme_models import AcmeDomain, AcmeLocalDomain
+        from services.acme import domain_match
+
+        # Either spelling of each level: an entry registered as
+        # "*.custom" used to match nothing at all, so its identifiers
+        # kept being challenged whatever the operator had ticked (#352).
+        entries = (domain_match.find(model, domain) for model in (AcmeLocalDomain, AcmeDomain))
+        return any(entry is not None and entry.auto_approve for entry in entries)
+
+    @classmethod
+    def _is_domain_auto_approved(cls, domain: str) -> bool:
         """Check whether an identifier should skip ACME challenges (issue #69).
 
         An identifier is auto-approved when either table matches the domain
@@ -369,21 +418,10 @@ class OrderMixin:
         if not domain:
             return False
         try:
-            from models.acme_models import AcmeDomain, AcmeLocalDomain
-            from services.acme import domain_match
-
-            # Either spelling of each level: an entry registered as
-            # "*.custom" used to match nothing at all, so its identifiers
-            # kept being challenged whatever the operator had ticked (#352).
-            for model in (AcmeLocalDomain, AcmeDomain):
-                entry = domain_match.find(model, domain)
-                if entry and entry.auto_approve:
-                    return True
+            return cls._domain_auto_approval(domain)
         except Exception as exc:
             logger.error(f"auto_approve lookup failed for {domain}: {exc}")
             return False
-
-        return False
 
     def _copy_validated_challenges(
         self, auth: AcmeAuthorization, source: AcmeAuthorization
@@ -566,14 +604,14 @@ class OrderMixin:
             order.error = json.dumps(fallback)
 
     def expire_order_if_needed(self, order: AcmeOrder) -> bool:
-        """Lazily invalidate a non-final order that expired, or whose valid
-        authorization did (RFC 8555 §7.1.6: the order then becomes invalid)."""
+        """Lazily invalidate a non-final order that expired, or whose valid authorization
+        did or lost its auto-approval (RFC 8555 §7.1.6: the order then becomes invalid)."""
         if order.status not in ('pending', 'ready'):
             return False
         now = utc_now()
         lapsed = [a for a in order.authorizations if a.status == 'valid' and a.expires < now]
         if order.expires >= now and not lapsed:
-            return False
+            return self._revoke_withdrawn(order.authorizations)
 
         order.status = 'invalid'
         detail = 'Order has expired' if order.expires < now else \
@@ -618,10 +656,13 @@ class OrderMixin:
         self._commit_state_change('deactivate ACME authorization')
 
     def expire_authorization_if_needed(self, authorization: AcmeAuthorization) -> bool:
-        """Lazily invalidate an expired pending authorization; a valid one
-        becomes ``expired`` and takes its open order with it (RFC 8555 §7.1.6)."""
-        if authorization.status not in ('pending', 'valid') or authorization.expires >= utc_now():
+        """Lazily invalidate an expired pending authorization; a valid one becomes ``expired``,
+        or ``revoked`` once its auto-approval is withdrawn, and takes its open order with it
+        (RFC 8555 §7.1.6)."""
+        if authorization.status not in ('pending', 'valid'):
             return False
+        if authorization.expires >= utc_now():
+            return self._revoke_withdrawn([authorization])
 
         if authorization.status == 'valid':
             authorization.status = 'expired'

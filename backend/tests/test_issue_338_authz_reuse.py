@@ -66,6 +66,7 @@ def _challenge(authz, ctype, status='pending', validated=None, error=None):
         status=status,
         url=f'http://localhost/acme/challenge/{authz.authorization_id}-{ctype}',
         validated=validated,
+        created_at=(validated or utc_now()) - timedelta(seconds=2),
         error=json.dumps(error) if error else None,
     )
     authz.challenges.append(challenge)

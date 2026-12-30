@@ -1349,6 +1349,7 @@ class TestSiblingChallengeDeprovisioning:
             db.session.add(AcmeChallenge(
                 authorization_id=authz.authorization_id,
                 type='dns-01', status='valid',
+                created_at=utc_now() - timedelta(minutes=1), validated=utc_now(),
             ))
             db.session.add(AcmeChallenge(
                 authorization_id=authz.authorization_id,

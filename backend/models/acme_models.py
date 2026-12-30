@@ -184,6 +184,13 @@ class AcmeAuthorization(db.Model):
     order = db.relationship('AcmeOrder', back_populates='authorizations')
     challenges = db.relationship('AcmeChallenge', back_populates='authorization', lazy='dynamic', cascade='all, delete-orphan')
 
+    @classmethod
+    def proven(cls):
+        """SQL: a challenge of this authorization was offered, then validated. An auto-approved one lists
+        none, or up to 3.0 challenges dated valid no later than their own creation."""
+        return cls.challenges.any(db.and_(AcmeChallenge.status == 'valid',
+                                          AcmeChallenge.validated > AcmeChallenge.created_at))
+
     @property
     def identifier_obj(self):
         """Return identifier as a dict: {'type': 'dns', 'value': 'example.com'}."""

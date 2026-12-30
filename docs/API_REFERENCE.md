@@ -5906,6 +5906,8 @@ DELETE /api/v2/acme/local-domains/{domain_id}
 ```
 Reads need `read:acme`, `POST` and `PUT` `write:acme`, `DELETE` `delete:acme`. `POST` body: `domain` (required, `400` for an invalid name), `issuing_ca_id` (required; `404` unknown, `400` when that CA cannot sign) and optional `auto_approve` (default `false`). `PUT` changes `issuing_ca_id` and `auto_approve`.
 
+`auto_approve`, here and on `/api/v2/acme/domains`, grants an authorization without any challenge, and only while the most specific entry covering the name has it on. Once it is turned off or the entry deleted, such an authorization is `revoked` and its open order `invalid` with an `unauthorized` error, an order held for approval included (RFC 8555 §7.1.6): the client opens a new order and answers a challenge. An authorization proven by a challenge is reused until it expires, whatever the setting.
+
 ---
 
 ## SSO (LDAP/OAuth2/SAML)

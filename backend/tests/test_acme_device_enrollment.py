@@ -769,17 +769,14 @@ def test_the_account_revokes_its_device_certificate(app, client, authority, key,
 
 def test_names_ucm_set_give_nobody_else_the_right_to_revoke(app, client, authority, key, device):
     """An ordinary account authorized for the DNS name of the entry holds no authorization for the device."""
-    from datetime import timedelta
-    from utils.datetime_utils import utc_now
+    from tests.acme_proof_support import proven_authorization
     order, _answer = client.attested_order(authority, key, device[0], serial=device[0])
     client.finalize(order, device_csr(key))
     cert, row = issued(app, order)
     stranger = Client(app.test_client(), '/acme/new-account')
     with app.app_context():
         for name in ('alice.example.test', 'alice iphone'):
-            db.session.add(AcmeAuthorization(
-                account_id=stranger.account_id, status='valid', expires=utc_now() + timedelta(days=1),
-                identifier=json.dumps({'type': 'dns', 'value': name})))
+            proven_authorization(stranger.account_id, {'type': 'dns', 'value': name})
         db.session.commit()
     _problem(_revoke(stranger, cert), 403, 'unauthorized')
     with app.app_context():

@@ -14,6 +14,7 @@ from models import db
 from models.acme_models import AcmeAccount, AcmeAuthorization, AcmeChallenge, AcmeOrder
 from services.acme.acme_service import AcmeService
 from utils.datetime_utils import utc_now
+from tests.acme_proof_support import prove
 from tests.test_acme_security_paths import (
     _build_jws,
     _gen_key_and_jwk,
@@ -88,11 +89,13 @@ class TestDeactivation:
         with app.app_context():
             done = _order(acct, status='valid')
             source = _authz(acct, done, status='valid', expires=expires)
+            prove(source, validated=utc_now() - timedelta(hours=1))
             ready = _order(acct, status='ready')
             copy_ = _authz(acct, ready, status='valid', expires=expires)
             other = _order(acct, status='ready')
             independent = _authz(acct, other, status='valid',
                                  expires=expires + timedelta(days=1))
+            prove(independent)
             db.session.commit()
             ids = dict(done=done.order_id, source=source.authorization_id,
                        ready=ready.order_id, copy=copy_.authorization_id,
