@@ -38,6 +38,7 @@ from utils.acme_ip import (
 )
 import fips_mode
 from utils import key_algorithms, ssrf_protection
+from utils.datetime_utils import utc_isoformat, utc_now
 from utils.ca_profile import default_digest_for_key_type
 from utils.signing_hash import HASH_BY_NAME, signing_hash_for
 from utils.san_parse import strip_wildcard
@@ -65,7 +66,7 @@ ACCOUNT_KEY_TYPES = {
 }
 
 ACME_ERROR = 'urn:ietf:params:acme:error:'
-BAD_CSR = f'{ACME_ERROR}badCSR'
+BAD_CSR = AcmeClientOrder.BAD_CSR
 # How CAs refuse the CSR of a finalize request: ZeroSSL answers malformed to a key type it does not take
 CSR_REFUSALS = frozenset({BAD_CSR, f'{ACME_ERROR}malformed', f'{ACME_ERROR}badPublicKey'})
 
@@ -154,8 +155,14 @@ def order_gone_message(order) -> str:
 def csr_refusal_message(order) -> str:
     """What the CA refused on ``order`` and what to do about it (``order.csr_refused``)."""
     another = 'another CSR' if (order.key_source or 'generate') == 'csr' else 'another key type'
-    advice = (f'The order is invalid: request a new certificate with {another}' if order.status == 'invalid'
-              else f'UCM does not send it again by itself: choose {another}')
+    if order.status == 'invalid':
+        advice = f'The order is invalid: request a new certificate with {another}'
+    elif not order.refusal_may_pass:
+        advice = f'UCM does not send it again by itself: choose {another}'
+    elif order.certificate_id or order.renewal_of_order_id:
+        advice = f'The renewal sends it again once a day at most. If the key is the reason, choose {another}'
+    else:
+        advice = f'Send it again, or choose {another} if the key is the reason'
     return f"The CA refused the certificate request of this order: {_told_problem(order.finalize_problem or {})}. {advice}"
 
 
@@ -1766,7 +1773,8 @@ class AcmeClientService:
     def _finalize_refused(self, order, renews, resp, lease):
         """The CA answered a finalize request with an error, recorded on the order (and on the one it
         renews). The key sent is given up only when the CSR is refused for certain and the CA still
-        has the order ready: else it may have issued for it."""
+        has the order ready: else it may have issued for it. At once for badCSR; for another reason,
+        when the user chooses another key."""
         try:
             body = resp.json()
         except Exception:
@@ -1796,11 +1804,11 @@ class AcmeClientService:
         db.session.refresh(order)
         if order.status == 'issued':  # a failure that lost to an import is no longer the order's
             return False, f'Finalization failed: {_told_problem(problem)}', None
-        problem['key_type'] = csr_key_label(order.sent_csr)
+        problem.update(key_type=csr_key_label(order.sent_csr), at=utc_isoformat(utc_now()))
         for row in (order, renews):
             if row is not None:
-                row.finalize_problem = problem
-        if problem['csr_refused'] and state == 'ready':
+                row.finalize_problem, row.sent_csr = problem, order.sent_csr
+        if problem['csr_refused'] and state == 'ready' and problem['type'] == BAD_CSR:
             order.pending_key = None
         if state in ('ready', 'processing', 'valid', 'invalid'):
             order.status = state
@@ -1813,7 +1821,7 @@ class AcmeClientService:
         return False, message, None
 
     def finalize_order(self, order: AcmeClientOrder, *, renews: Optional[AcmeClientOrder] = None,
-                       lease=None, requester=None) -> Tuple[bool, str, Optional[int]]:
+                       lease=None, requester=None, asked=False) -> Tuple[bool, str, Optional[int]]:
         """Finalize ``order``, download its certificate and import it: ``(success, message, certificate_id)``.
 
         First issuance (``renews`` None): the certificate goes into a new row, which ``order``
@@ -1831,9 +1839,10 @@ class AcmeClientService:
         ``requester`` is the user who renews, None for the schedule (``_replaced_choice``).
 
         An order whose CSR the CA refused sends nothing until another key is chosen for it
-        (``order_key.change_key``): no path changes the key, or asks again, by itself.
+        (``order_key.change_key``), or the same request may be sent again (``may_send_again``;
+        ``asked``: by a user). No path changes the key by itself.
         """
-        if order.csr_refused:
+        if order.csr_refused and not order.may_send_again(asked or requester is not None):
             return False, csr_refusal_message(order), None
         try:
             status, data = self.check_order_status(order)
@@ -1956,7 +1965,6 @@ class AcmeClientService:
         row = db.session.get(Certificate, renews.certificate_id) if renews.certificate_id else None
         in_place = row is not None and bool(row.crt) and not row.revoked
         old_serial = row.serial_number if in_place else None
-        from utils.datetime_utils import utc_now
         now = utc_now()
         try:
             client_certificates.check_key(client_certificates.load_leaf(cert_pem), key_pem)

@@ -191,8 +191,11 @@ class TestUpstreamProblemRelayed:
         # The operator reads on the order what the client sent and what the CA refused
         with app.app_context():
             row = AcmeClientOrder.query.filter_by(order_url=ORDER_URL).one()
-            assert row.finalize_problem == {'type': bad_csr['type'], 'detail': bad_csr['detail'], 'status': 400,
-                                            'key_type': 'EC-P256', 'csr_refused': True}
+            told = dict(row.finalize_problem)
+            assert told.pop('at').endswith('Z')
+            assert told == {'type': bad_csr['type'], 'detail': bad_csr['detail'], 'status': 400,
+                            'key_type': 'EC-P256', 'csr_refused': True}
+            assert not row.can_send_again
             assert not row.can_change_key  # its key is the client's
             sent = x509.load_pem_x509_csr(row.csr_for_api()['pem'].encode())
             assert sent.public_bytes(serialization.Encoding.DER) == csr.public_bytes(serialization.Encoding.DER)

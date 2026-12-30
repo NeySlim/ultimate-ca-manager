@@ -432,7 +432,10 @@ def _configured_renewal_days():
 
 
 def _attempt_allowed(order, now):
-    """Every pass below the failure threshold; past it, a day after the last failure."""
+    """Every pass below the failure threshold; past it, a day after the last failure. A request refused
+    maybe not for its key waits its day: nothing is tried, so nothing fails."""
+    if order.refusal_may_pass and not order.may_send_again(asked=False):
+        return False
     if not order.renewal_retry_daily or order.last_error_at is None:
         return True
     return now - order.last_error_at >= DAILY_RETRY
@@ -609,7 +612,7 @@ def renew_certificate(order, lease=None, requester=None, new_key=None) -> tuple:
 def _renew(order, lease, requester=None) -> tuple:
     logger.info(f"Renewing certificate for {order.primary_domain} (order {order.id})")
     
-    if order.csr_refused:  # the CA would refuse the same key again
+    if order.csr_refused and not order.may_send_again(requester is not None):
         raise RenewalBlocked(csr_refusal_message(order))
 
     # Save the old certificate for RFC 9773 `replaces` and optional revocation.

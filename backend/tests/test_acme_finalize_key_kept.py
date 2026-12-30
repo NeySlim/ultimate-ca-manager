@@ -85,6 +85,9 @@ KEPT = {
 DROPPED = {
     'badCSR 400': problem(400, 'badCSR'),
     'badCSR 403': problem(403, 'badCSR'),
+}
+# Refused for certain too, but maybe not for the key: it stays until another one is chosen
+REFUSED_KEPT = {
     'malformed, as ZeroSSL answers': ZEROSSL,
     # Not the account key: it signed the read of the order that follows
     'badPublicKey': problem(400, 'badPublicKey'),
@@ -150,6 +153,16 @@ def test_a_csr_certainly_refused_gives_its_key_up(bench, case):
     ok, _message, _cert = bench.client.finalize_order(order, lease=OrderLease.take(order.id))
     assert not ok and len(sent) == 1
     assert _held_key(order.id) is None
+
+
+@pytest.mark.parametrize('case', REFUSED_KEPT)
+def test_a_request_refused_maybe_not_for_its_key_can_be_sent_again_or_changed(bench, case):
+    order = bench.child()
+    sent = _answers(bench, REFUSED_KEPT[case], 'ready')
+    ok, _message, _cert = bench.client.finalize_order(order, lease=OrderLease.take(order.id))
+    assert not ok and _pub(_held_key(order.id)) == _spki(sent[0])
+    order = db.session.get(AcmeClientOrder, order.id)
+    assert order.csr_refused and order.can_change_key and not order.holds_sent_key
 
 
 def test_a_lease_lost_while_the_ca_refuses_keeps_the_key(bench):

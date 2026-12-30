@@ -737,7 +737,8 @@ def _requested_key():
 @require_auth(['write:acme'])
 def finalize_order(order_id):
     """Finalize order and obtain certificate; after the CA refused its CSR, with another
-    ``{"key_type"}``, or ``{"csr_pem"}`` for an order placed with a CSR."""
+    ``{"key_type"}``, or ``{"csr_pem"}`` for an order placed with a CSR. Without either, the same
+    request is sent again unless the CA answered badCSR."""
     new_key, refusal = _requested_key()
     if refusal:
         return refusal
@@ -771,7 +772,7 @@ def finalize_order(order_id):
             change_key(order, **new_key)
             if not lease.refresh():
                 return error_response(BUSY, 409)
-        success, message, cert_id = client.finalize_order(order, lease=lease)
+        success, message, cert_id = client.finalize_order(order, lease=lease, asked=True)
 
         if success:
             # Clean up DNS records

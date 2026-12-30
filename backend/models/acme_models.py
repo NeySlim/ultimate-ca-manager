@@ -373,6 +373,9 @@ class AcmeClientOrder(db.Model):
 
     # From this many failed scheduled renewals on, one attempt a day
     RENEWAL_FAILURES_BEFORE_DAILY = 5
+    # The problem type that names the CSR itself (RFC 8555 §6.7)
+    BAD_CSR = 'urn:ietf:params:acme:error:badCSR'
+    SAME_REQUEST_AFTER = timedelta(days=1)
     
     id = db.Column(db.Integer, primary_key=True)
     
@@ -498,7 +501,7 @@ class AcmeClientOrder(db.Model):
     @property
     def finalize_problem(self):
         """The CA's refusal of the last finalize request, None without one:
-        ``{type, detail, status, key_type, csr_refused}``."""
+        ``{type, detail, status, key_type, csr_refused, at}``."""
         try:
             problem = json.loads(self._finalize_problem) if self._finalize_problem else None
         except ValueError:
@@ -511,15 +514,42 @@ class AcmeClientOrder(db.Model):
 
     @property
     def csr_refused(self) -> bool:
-        """The CA refused the CSR for certain: the same key is not sent again, another must be chosen."""
-        return bool((self.finalize_problem or {}).get('csr_refused'))
+        """The CA refused the CSR for certain, and no other key was sent since: a key held here that is
+        not that CSR's was sent by a node that does not read refusals, or came with an archive."""
+        if not (self.finalize_problem or {}).get('csr_refused'):
+            return False
+        from utils.acme_csr import csr_carries_key
+        return not self._pending_key or csr_carries_key(self.sent_csr, self.pending_key)
+
+    @property
+    def refusal_may_pass(self) -> bool:
+        """The refusal may have another cause than the key (malformed, badPublicKey): the same request
+        may be sent again. badCSR names the CSR: only another key is."""
+        return self.csr_refused and self.finalize_problem.get('type') != self.BAD_CSR
+
+    def may_send_again(self, asked: bool) -> bool:
+        """Whether a refused request goes to the CA again: when a user asks, else a day after the refusal."""
+        if not self.refusal_may_pass:
+            return False
+        if asked:
+            return True
+        try:
+            refused_at = datetime.fromisoformat(self.finalize_problem['at'].rstrip('Z'))
+        except (KeyError, ValueError, AttributeError):
+            return True
+        return utc_now() - refused_at >= self.SAME_REQUEST_AFTER
 
     @property
     def can_change_key(self) -> bool:
         """Another key may be chosen here: not on the order a renewal opened, driven by the order it
         renews, nor on one the CA made invalid."""
-        return (self.csr_refused and not self.is_proxy_order and self.renewal_of_order_id is None
-                and self.status not in ('invalid', 'expired'))
+        return (self.status not in ('invalid', 'expired') and not self.is_proxy_order
+                and self.renewal_of_order_id is None and self.csr_refused)
+
+    @property
+    def can_send_again(self) -> bool:
+        """The same request may be sent again here, by the user who judges the key is not the reason."""
+        return self.can_change_key and self.refusal_may_pass
 
     def csr_for_api(self):
         """``{pem, key_type}`` of the CSR sent to the CA, or provided for the order; None without one."""
@@ -685,6 +715,7 @@ class AcmeClientOrder(db.Model):
                 ca_account_label = self.acme_client_account.label
         except Exception:
             pass
+        problem = self.finalize_problem
         return {
             'id': self.id,
             'domains': self.domains_list,
@@ -709,8 +740,10 @@ class AcmeClientOrder(db.Model):
             'last_renewal_at': utc_isoformat(self.last_renewal_at),
             'last_error_at': utc_isoformat(self.last_error_at),
             'error_message': self.error_message,
-            'finalize_problem': self.finalize_problem,
+            'finalize_problem': problem and {**problem, 'csr_refused': self.csr_refused},
             'can_change_key': self.can_change_key,
+            'can_send_again': self.can_send_again,
+            'holds_sent_key': self.holds_sent_key,
             'is_proxy_order': bool(self.is_proxy_order),
             'acme_client_account_id': self.acme_client_account_id,
             'acme_client_account_label': ca_account_label,

@@ -133,14 +133,15 @@ def purge_stale_pending_orders() -> int:
     after its expiry (``_purge_kept_renewal_orders``): the CA may have certified that key."""
     from services.audit.staging import stage_audit_entry
     now = cluster_utc_now()  # the clock order leases are written on
-    stale = AcmeClientOrder.query.filter(
+    stale = [order for order in AcmeClientOrder.query.filter(
         or_(AcmeClientOrder.status == 'pending',
             and_(AcmeClientOrder.status == 'ready', AcmeClientOrder._finalize_problem.isnot(None),
                  AcmeClientOrder.certificate_id.is_(None))),
         _not_proxy(), _no_live_lease(now),
-        AcmeClientOrder._pending_key.is_(None), AcmeClientOrder.created_at < now - PENDING_KEPT,
+        or_(AcmeClientOrder._pending_key.is_(None), AcmeClientOrder._finalize_problem.isnot(None)),
+        AcmeClientOrder.created_at < now - PENDING_KEPT,
         or_(AcmeClientOrder.expires_at.is_(None), AcmeClientOrder.expires_at < now),
-    ).all()
+    ) if not order.holds_sent_key]
     for order in stale:
         order_id, name = order.id, order.primary_domain
         notes = delete_order(order)

@@ -12,8 +12,11 @@ from utils.acme_csr import load_pem_csr
 
 logger = logging.getLogger(__name__)
 
-NOT_REFUSED = ('The key of this order cannot change: the CA has not refused its CSR, and may have issued '
-               'a certificate for the key it holds')
+NOT_REFUSED = 'The key of this order cannot change: the CA has not refused its last certificate request'
+MAY_BE_CERTIFIED = ('The key of this order cannot change: the CA has not refused the request sent with the key it '
+                    'holds, and may have issued a certificate for it')
+ORDER_OVER = ('This order is over at the CA and takes no other key: request a new certificate, with another key if '
+              'the key is the reason')
 WANTS_CSR = 'This order was placed with an external CSR: send another one in csr_pem'
 WANTS_KEY_TYPE = 'UCM holds the key of this order: choose another key_type'
 
@@ -55,7 +58,8 @@ def change_key(order, key_type=None, csr_pem=None) -> None:
     """Stage another key type (or CSR) on an order whose CSR the CA refused; the caller holds the
     order's lease and commits. Checked as at the creation of the order."""
     if not order.can_change_key:
-        raise OrderKeyRefused(NOT_REFUSED, 409)
+        raise OrderKeyRefused(ORDER_OVER if order.status in ('invalid', 'expired') else
+                              MAY_BE_CERTIFIED if order.holds_sent_key else NOT_REFUSED, 409)
     if (order.key_source or 'generate') == 'csr':
         if key_type or not csr_pem:
             raise OrderKeyRefused(WANTS_CSR)
@@ -77,7 +81,7 @@ def change_key(order, key_type=None, csr_pem=None) -> None:
         if order.source_certificate_id or order.certificate_id:
             # The refused key was a certificate's: reused again, it would be refused again
             order.key_source, order.source_certificate_id = 'generate', None
-    order.finalize_problem = None
+    order.pending_key = order.finalize_problem = None  # refused for certain: nothing was issued for it
     # A new key gives the renewal a fresh start, as a new DNS provider does
     order.renewal_failures, order.error_message, order.last_error_at = 0, None, None
     stage_audit_entry(
@@ -87,9 +91,10 @@ def change_key(order, key_type=None, csr_pem=None) -> None:
 
 
 def hand_key_to(order, child) -> None:
-    """Stage the key choice of ``order`` on the order its renewal left at the CA, refused with it."""
-    if child._pending_key or not child.csr_refused:
+    """Stage the key choice of ``order`` on the order its renewal left at the CA, refused with it. No
+    choice is made while ``order`` still carries the refusal: the same request is sent again."""
+    if order.csr_refused or not child.csr_refused:
         return
     child.key_source, child.key_type = order.key_source, order.key_type
     child.csr_pem, child.source_certificate_id = order.csr_pem, None
-    child.finalize_problem = child.error_message = None
+    child.pending_key = child.finalize_problem = child.error_message = None

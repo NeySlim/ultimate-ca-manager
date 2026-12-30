@@ -2645,7 +2645,7 @@ class AcmeProxyService:
             problem = refusal.problem or {}
             local_order.finalize_problem = {
                 'type': problem.get('type'), 'detail': str(problem.get('detail') or refusal),
-                'status': resp.status_code, 'key_type': csr_key_label(csr_pem),
+                'status': resp.status_code, 'key_type': csr_key_label(csr_pem), 'at': utc_isoformat(utc_now()),
                 'csr_refused': refuses_the_csr(resp.status_code, problem.get('type'))}
             commit_or_rollback(logger, "[ACME Proxy] Refusal of the finalize request not kept")
             raise refusal

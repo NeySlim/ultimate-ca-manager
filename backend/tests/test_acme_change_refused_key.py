@@ -71,8 +71,10 @@ def _refused(client, bench, **fields):
 
 
 def _assert_told(order, key_type='EC-P256', kind='badCSR'):
-    assert order.finalize_problem == {'type': f'urn:ietf:params:acme:error:{kind}', 'detail': DETAIL, 'status': 400, 'csr_refused': True,
-                                      'key_type': key_type}
+    problem_told = dict(order.finalize_problem)
+    assert problem_told.pop('at').endswith('Z')
+    assert problem_told == {'type': f'urn:ietf:params:acme:error:{kind}', 'detail': DETAIL, 'status': 400, 'csr_refused': True,
+                            'key_type': key_type}
     assert DETAIL in order.error_message and f'{kind}, ECDSA P-256 key' in order.error_message
 
 
@@ -236,7 +238,8 @@ def test_the_key_does_not_change_outside_a_refusal_of_the_csr(client, bench, sta
         _finalize(client, order_id)
     held = _read(order_id).pending_key
     answer = _finalize(client, order_id, key_type='EC-P384')
-    assert answer.status_code == 409 and answer.get_json()['message'] == order_key.NOT_REFUSED
+    assert answer.status_code == 409 and answer.get_json()['message'] == (
+        order_key.NOT_REFUSED if state == 'never sent' else order_key.MAY_BE_CERTIFIED)
     assert _read(order_id).key_type == 'EC-P256' and _read(order_id).pending_key == held
 
 
@@ -270,7 +273,7 @@ def test_a_choice_the_other_node_already_made_is_not_made_again(client, bench):
 
     with patch.object(orders_module.OrderLease, 'take', side_effect=after_the_other_node):
         answer = _finalize(client, order_id, key_type='EC-P384')
-    assert answer.status_code == 409 and answer.get_json()['message'] == order_key.NOT_REFUSED
+    assert answer.status_code == 409 and answer.get_json()['message'] == order_key.MAY_BE_CERTIFIED
     assert _read(order_id).key_type == 'RSA-2048' and _read(order_id)._pending_key == 'held'
 
 
@@ -320,6 +323,8 @@ def test_a_refused_renewal_is_told_on_both_orders_and_not_tried_again(bench):
     _assert_told(parent)
     _assert_told(child)
     assert parent.can_change_key and not child.can_change_key and child.status == 'ready'
+    # The CSR shown is the one refused, not that of the certificate in place
+    assert parent.csr_for_api() == child.csr_for_api() and parent.csr_for_api()['key_type'] == 'EC-P256'
     bench.client.create_order.reset_mock()
     before = len(bench.ca.posts)
     for _pass in range(3):
@@ -442,6 +447,173 @@ def test_an_order_refused_and_expired_at_the_ca_is_removed_after_a_week(client, 
     db.session.commit()
     order_housekeeping.purge_stale_pending_orders()
     assert _read(refused) is None and _read(validated) is not None and _read(bench.parent_id) is not None
+
+
+# ---- a refusal whose cause may not be the key ------------------------------------------------
+
+def _says(bench, kind, times=1):
+    """The CA refuses the next requests with *kind*, *times* times, then certifies what it is sent."""
+    left = [times]
+
+    def answer(_url, csr):
+        bench.sent.append(csr.public_key())
+        if left[0] > 0:
+            left[0] -= 1
+            return problem(400, kind, DETAIL)
+
+    bench.ca.on_finalize_request = answer
+
+
+def _same(a, b):
+    spki = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    return a.public_bytes(*spki) == b.public_bytes(*spki)
+
+
+def _refused_ago(order_id, **ago):
+    from datetime import timedelta
+    from utils.datetime_utils import utc_isoformat, utc_now
+    order = _read(order_id)
+    order.finalize_problem = {**order.finalize_problem, 'at': utc_isoformat(utc_now() - timedelta(**ago))}
+    db.session.commit()
+
+
+UNSURE = pytest.mark.parametrize('kind', ['malformed', 'badPublicKey'])
+
+
+@UNSURE
+def test_the_same_request_is_sent_again_when_asked(client, bench, kind):
+    _says(bench, kind)
+    order_id = _refused(client, bench)
+    order = _read(order_id)
+    assert order.csr_refused and order.can_change_key and order.can_send_again and order.pending_key
+    answer = _finalize(client, order_id)
+    assert answer.status_code == 200, answer.get_json()
+    bench.extra_certs.append(_read(order_id).certificate_id)
+    assert len(bench.sent) == 2 and _same(*bench.sent)
+
+
+@UNSURE
+def test_another_key_replaces_the_one_refused_at_once(client, bench, kind):
+    _says(bench, kind)
+    order_id = _refused(client, bench)
+    answer = _finalize(client, order_id, key_type='EC-P384')
+    assert answer.status_code == 200, answer.get_json()
+    bench.extra_certs.append(_read(order_id).certificate_id)
+    assert isinstance(bench.sent[1].curve, ec.SECP384R1)
+
+
+def test_a_badcsr_offers_no_same_request(client, bench):
+    order = _read(_refused(client, bench))
+    assert order.can_change_key and not order.can_send_again and order.pending_key is None
+
+
+@UNSURE
+def test_the_automatic_path_sends_it_again_once_a_day_at_most(client, bench, kind):
+    _says(bench, kind)
+    order_id = _refused(client, bench)
+    for hours, sent in ((23, 1), (25, 2)):
+        _refused_ago(order_id, hours=hours)
+        ok, _message, cert_id = bench.client.finalize_order(_read(order_id), lease=OrderLease.take(order_id))
+        OrderLease(order_id, _read(order_id).renewal_claimed_at).release()
+        assert len(bench.sent) == sent and ok is (sent == 2)
+    bench.extra_certs.append(cert_id)
+
+
+@UNSURE
+def test_a_renewal_refused_in_passing_goes_on_the_next_day_with_the_same_key(bench, kind):
+    _says(bench, kind)
+    run = lambda: bench.renew(call=renew_mod.scheduled_acme_renewal)  # noqa: E731
+    with patch.object(renew_mod, '_order_is_due', side_effect=lambda o, *_a: o.id == bench.parent_id):
+        for _pass in range(3):
+            run()
+        parent = _read(bench.parent_id)
+        # Nothing was tried in between: nothing more has failed
+        assert len(bench.sent) == 1 and parent.renewal_failures == 1 and parent.can_change_key and parent.can_send_again
+        for order_id in (bench.parent_id, bench.extra_orders[-1]):
+            _refused_ago(order_id, hours=25)
+        run()
+    parent = _read(bench.parent_id)
+    assert len(bench.sent) == 2 and _same(*bench.sent)
+    assert parent.finalize_problem is None and parent.renewal_failures == 0
+    assert bench.row().serial_number != bench.old_serial
+
+
+def test_the_user_renews_with_the_same_request_without_waiting(client, bench):
+    _says(bench, 'malformed')
+    _refused_renewal(bench)
+    answer = bench.renew(call=lambda: client.post(f'{ORDERS}/{bench.parent_id}/renew'))
+    assert answer.status_code == 200, answer.get_json()
+    assert len(bench.sent) == 2 and _same(*bench.sent)
+
+
+def test_a_renewal_that_reuses_its_key_keeps_it_through_a_passing_refusal(client, bench):
+    parent = bench.parent()
+    parent.key_source = 'reuse'
+    db.session.commit()
+    _says(bench, 'malformed')
+    _refused_renewal(bench)
+    assert bench.renew(call=lambda: client.post(f'{ORDERS}/{bench.parent_id}/renew')).status_code == 200
+    assert _same(bench.sent[1], bench.key.public_key()) and _read(bench.parent_id).key_source == 'reuse'
+
+
+def test_a_renewal_refused_for_an_unsure_reason_takes_another_key(client, bench):
+    _says(bench, 'malformed')
+    child_id = _refused_renewal(bench)
+    assert _read(child_id).pending_key
+    answer = bench.renew(call=lambda: client.post(f'{ORDERS}/{bench.parent_id}/renew', json={'key_type': 'EC-P384'}))
+    assert answer.status_code == 200, answer.get_json()
+    assert isinstance(_stored_key(bench.row()).curve, ec.SECP384R1)
+
+
+def test_a_same_request_whose_answer_is_lost_holds_its_key_again(client, bench):
+    _says(bench, 'malformed')
+    order_id = _refused(client, bench)
+    bench.ca.on_finalize_request = lambda *_a: problem(503, 'serverInternal', 'down')
+    assert _finalize(client, order_id).status_code == 400
+    order = _read(order_id)
+    assert order.holds_sent_key and not order.can_change_key and not order.can_send_again
+
+
+def test_an_order_refused_for_an_unsure_reason_is_removed_after_a_week_too(client, bench):
+    from datetime import timedelta
+    from services.acme import order_housekeeping
+    from utils.datetime_utils import utc_now
+    _says(bench, 'malformed', times=9)
+    refused, held = _refused(client, bench), _refused(client, bench)
+    _read(held).finalize_problem = {'type': None, 'detail': 'outage', 'csr_refused': False}
+    for order_id in (refused, held):
+        order = db.session.get(AcmeClientOrder, order_id)
+        order.created_at, order.expires_at = utc_now() - timedelta(days=8), utc_now() - timedelta(days=1)
+    db.session.commit()
+    order_housekeeping.purge_stale_pending_orders()
+    assert _read(refused) is None and _read(held).pending_key
+
+
+# ---- the key that was sent, whoever sent it --------------------------------------------------
+
+def test_a_key_sent_since_the_refusal_is_neither_refused_nor_replaced(client, bench):
+    """A node of an earlier release, or a merged archive, put another key beside the recorded refusal."""
+    order_id = _refused(client, bench)
+    held = ec.generate_private_key(ec.SECP256R1())
+    _read(order_id).pending_key = key_pem(held)
+    db.session.commit()
+    answer = _finalize(client, order_id, key_type='EC-P384')
+    assert answer.status_code == 409 and answer.get_json()['message'] == order_key.MAY_BE_CERTIFIED
+    shown = client.get(f'{ORDERS}/{order_id}').get_json()['data']
+    assert (shown['key_type'], shown['can_change_key'], shown['holds_sent_key']) == ('EC-P256', False, True)
+    assert shown['finalize_problem']['csr_refused'] is False
+    bench.ca.on_finalize_request = lambda _url, csr: bench.sent.append(csr.public_key())
+    assert _finalize(client, order_id).status_code == 200  # goes on with the key it holds
+    bench.extra_certs.append(_read(order_id).certificate_id)
+    assert _same(bench.sent[-1], held.public_key())
+
+
+def test_an_order_over_at_the_ca_says_so_when_asked_for_another_key(client, bench):
+    order_id = _refused(client, bench)
+    _read(order_id).status = 'invalid'
+    db.session.commit()
+    answer = _finalize(client, order_id, key_type='EC-P384')
+    assert answer.status_code == 409 and answer.get_json()['message'] == order_key.ORDER_OVER
 
 
 # ---- the CSR in the detail ------------------------------------------------------------------

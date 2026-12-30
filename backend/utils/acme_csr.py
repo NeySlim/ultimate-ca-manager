@@ -134,6 +134,19 @@ def csr_key_label(csr_pem) -> str | None:
     return key_algorithms.normalize_label(name) or name
 
 
+def csr_carries_key(csr_pem, key_pem) -> bool:
+    """Whether a PEM CSR was made with a PEM private key; False when either is missing or unreadable."""
+    from cryptography.hazmat.primitives import serialization
+    spki = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    if not csr_pem or not key_pem:
+        return False
+    try:
+        key = serialization.load_pem_private_key(key_pem.encode(), None)
+        return load_pem_csr(csr_pem).public_key().public_bytes(*spki) == key.public_key().public_bytes(*spki)
+    except Exception:  # a key this build cannot read
+        return False
+
+
 def csr_view(csr_pem) -> dict | None:
     """A stored CSR as an order's detail shows it: ``{pem, key_type}``; None without one."""
     return {'pem': csr_pem, 'key_type': csr_key_label(csr_pem)} if csr_pem else None
