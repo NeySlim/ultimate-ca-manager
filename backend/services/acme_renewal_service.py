@@ -846,7 +846,10 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
     certificate's life left once the CA took its request, then left beside and read again by each
     renewal: it never stops the renewal for longer, whatever the CA answers about it. So is one the CA
     is still validating, finished once read ready. One read invalid, or neither sent a request nor being
-    validated, has none to come: removed."""
+    validated, has none to come: removed.
+
+    A renewal asked for by ``requester`` always goes: what can be finished is, else another order is
+    opened, without wait or bound."""
     orders = _kept_renewal_orders(order, account_id)
     if not orders:
         return None, []
@@ -856,6 +859,7 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
     if not commit_or_rollback(logger, f"Key choice of order {order.id} not handed to its renewal orders"):
         raise RuntimeError(f"Could not set the key of the renewal orders of order {order.id}")
     states = {kept.id: _state_at_ca(acme_client, kept) for kept in orders}
+    scheduled = requester is None
     beside, useless = [], []
     for kept in sorted(orders, key=lambda k: _resume_rank(k, states[k.id][0])):
         state, unread = states[kept.id]
@@ -863,7 +867,7 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
         if validating and state == 'pending' and waited_for:
             state = _submit_again(acme_client, kept)
         validating = validating and state not in ('ready', 'valid', 'invalid', 'gone')
-        if validating and waited_for:
+        if validating and waited_for and scheduled:
             raise RuntimeError(unread or f'The CA is still validating order {kept.id}: each renewal reads it again')
         resumable = state == 'ready' or (
             state in ('processing', 'valid') and acme_client.held_finalize_key(kept)[1] is None)
@@ -882,14 +886,14 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
                                "kept for it; a new order is opened", order.id, kept.id)
                 useless.append(kept.id)
             elif message != NOT_NEWER and (
-                    utc_now() < _waited_until(order, kept, kept.status)
+                    ((scheduled or order.csr_refused) and utc_now() < _waited_until(order, kept, kept.status))
                     or (state, kept.status) == ('ready', 'processing')  # just taken: one request a pass
                     or (order.csr_refused and not order.refusal_may_pass)):
                 raise _finalize_failure(order, kept, message)
             state, unread = kept.status, message
         # Read processing or valid here, its key is not held: no certificate to wait for
         elif (state is None or (state not in ('invalid', 'processing', 'valid') and kept.awaits_certificate)) \
-                and utc_now() < _waited_until(order, kept, state):
+                and scheduled and utc_now() < _waited_until(order, kept, state):
             raise RuntimeError(unread or (
                 RENEWAL_NOT_FOUND_KEPT if state == 'gone' else f'Order {kept.id} is {state} at the CA'))
         if state == 'invalid' or not (state is None or resumable or validating or kept.awaits_certificate):
@@ -898,7 +902,8 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
             continue
         logger.warning("Renewal of order %s leaves order %s beside (%s)", order.id, kept.id, unread or state)
         beside.append(kept)
-    _refuse_one_more_beside(order, beside)
+    if scheduled:
+        _refuse_one_more_beside(order, beside)
     return None, useless
 
 
@@ -909,8 +914,8 @@ def _refuse_one_more_beside(order, kept):
     if again is not None and again > utc_now():
         raise RenewalBlocked(csr_refusal_message(order) if order.csr_refused else (
             f'{len(kept)} orders of this renewal wait at the CA, which may have issued their certificates or still be '
-            f'validating them. Each renewal reads them again: another order opens from {again:%Y-%m-%d %H:%M} UTC, '
-            f'or once one is deleted'))
+            f'validating them. Each renewal reads them again: the automatic one opens another order from '
+            f'{again:%Y-%m-%d %H:%M} UTC. Renew the certificate yourself to open one at once'))
 
 
 def _finalize_failure(order, child, message):

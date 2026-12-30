@@ -1106,7 +1106,7 @@ attempt sends the same request.
 
 A CA that answers 404 for an order proves nothing either: once its request was sent, the order stays, in the state
 **Error**. The same holds for any order a renewal opened and could not finish, whatever the CA answers about it. The next
-renewals treat such an order this way:
+automatic renewals treat such an order this way:
 
 - they wait for it for a day at most when the CA refuses to read it, does not find it or refuses its request. When the CA
   took the request and reports the order as `processing`, they wait for a third of the time the certificate had left when
@@ -1122,6 +1122,10 @@ A CA may also take hours or days to validate the names. The order of the renewal
 DNS records, and the renewal goes on once the CA reports the order as `ready`. For a day, each renewal asks the CA to
 validate it again; then another order opens beside it, within the bounds above. The file and the records are removed once
 the order is ready, invalid or replaced, or a week after its creation if it has expired by then.
+
+These waits and bounds hold for the automatic renewal only. A renewal you ask for, with **Renew** or through the API,
+always goes: UCM reads the orders left at the CA, finishes the one that can be, else opens another at once. It stops only
+on what the CA answers, such as a rate limit or a refused key, or while another renewal of the same order runs.
 
 An order left this way is removed when a renewal reads it `invalid` at the CA, or 30 days after its expiry at the CA (120
 days after its creation when the CA gave no expiry). If no other order has renewed the certificate, UCM reads it one last

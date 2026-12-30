@@ -5737,9 +5737,9 @@ body is refused with `409`, which is not counted as a failure. A CSR of another 
 the key of the certificate renewed.
 
 A failure answers `409` when the renewal is blocked before the CA (account gone, key revoked
-as compromised, DNS provider disabled, CSR refused by the CA, or three orders of this renewal still waiting at the CA, the
-newest too recent: the message says when another may be opened) and `422` otherwise, with the reason; both are counted
-on the order and emit `acme_order.renewal_failed`. `409` also answers while another renewal or
+as compromised, DNS provider disabled, CSR refused by the CA) and `422` otherwise, with the reason; both are counted
+on the order and emit `acme_order.renewal_failed`. The waits and bounds of the automatic renewal do not apply here, with
+a session or an API key: the call finishes an order an earlier renewal left at the CA, else opens another at once. `409` also answers while another renewal or
 finalization of the order runs, and that one is not counted.
 
 Where a policy requires approval to revoke the certificate, only an administrator revokes it by renewing the

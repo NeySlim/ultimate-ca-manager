@@ -19,9 +19,11 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from models import db
 from models.acme_models import AcmeClientOrder
+from models.api_key import APIKey
 from services import acme_renewal_service as renew_mod
 from services.acme import http01 as http01_mod
 from services.acme.acme_client_service import AcmeClientService
+from services.acme.order_lease import OrderLease
 from tests.acme_fake_ca import key_pem, leaf_of, problem
 from tests.test_acme_finalize_key_kept import LOST, OUTAGE, _read_order
 from tests.test_acme_renewal_in_place import (  # noqa: F401
@@ -746,3 +748,115 @@ def test_orders_being_validated_count_in_the_pace_too(bench, slow, failures):
     _elapse(bench, timedelta(hours=2))
     _passes(bench, 1)
     assert len(slow.tokens) == renew_mod.KEPT_BESIDE + 1
+
+
+# ---- a renewal somebody asks for always goes --------------------------------------------------------------
+
+@pytest.fixture(params=['session', 'API key'])
+def click(request, app, bench, auth_client):
+    """POST .../renew against the bench's CA, by the administrator's session or a key of their own."""
+    client, headers = auth_client, {}
+    if request.param == 'API key':
+        minted = auth_client.post('/api/v2/account/apikeys', json={
+            'name': bench.name, 'permissions': ['read:acme', 'write:acme'], 'password': 'changeme123'})
+        assert minted.status_code == 201, minted.get_json()
+        client, headers = app.test_client(), {'X-API-Key': minted.get_json()['data']['key']}
+    yield lambda: bench.renew(call=lambda: client.post(
+        f'/api/v2/acme/client/orders/{bench.parent_id}/renew', json={}, headers=headers))
+    db.session.rollback()
+    APIKey.query.filter_by(name=bench.name).delete()  # ten a user at most
+    db.session.commit()
+
+
+def _renewed(bench, answer, opened):
+    assert answer.status_code == 200, answer.get_json()
+    assert bench.row().serial_number != bench.old_serial
+    assert bench.client.create_order.call_count == opened
+
+
+@pytest.mark.parametrize('state', ['gone', 403, 500, LOST, 'processing', 'pending'])
+def test_a_renewal_asked_for_does_not_wait_for_the_order_of_another(bench, click, state):
+    order, _key = _left(bench, state)
+    _renewed(bench, click(), opened=1)
+    assert _read_order(order.id).pending_key
+
+
+@pytest.mark.parametrize('failures', [0, 9])
+@pytest.mark.parametrize('state', ['gone', 403, 'processing', 'pending'])
+def test_a_renewal_asked_for_knows_no_bound(bench, click, state, failures):
+    for _ in range(renew_mod.KEPT_PER_WEEK):
+        _left(bench, state)
+    bench.parent().renewal_failures = failures
+    db.session.commit()
+    _elapse(bench, timedelta(days=1))
+    assert _passes(bench, 1, until_renewed=True) is None  # the scheduled one waits
+    bench.client.create_order.assert_not_called()
+    _renewed(bench, click(), opened=1)
+
+
+@pytest.mark.parametrize('orders', [1, 3])
+def test_a_renewal_asked_for_does_not_wait_for_a_validation(bench, slow, click, orders):
+    for _ in range(orders):
+        _passes(bench, 1)
+        _elapse(bench, timedelta(days=1))
+    assert len(slow.tokens) == orders
+    _elapse(bench, -timedelta(hours=20))  # the newest is four hours old
+    create = bench.client.create_order.side_effect
+
+    def ready(**kwargs):
+        done = create(**kwargs)
+        bench.ca.orders[done[2].order_url]['status'] = 'ready'
+        return done
+
+    bench.client.create_order.side_effect = ready
+    _renewed(bench, click(), opened=orders + 1)
+    assert slow.proofs() == []
+
+
+def test_a_renewal_asked_for_finishes_the_order_of_another_first(bench, click):
+    _left(bench, 403)
+    order, key = _left(bench, 'processing')
+    issued = bench.ca.issue(key.public_key(), [bench.name])
+    bench.ca.orders[order.order_url].update(status='valid', pem=issued)
+    _renewed(bench, click(), opened=0)
+    assert bench.row().serial_number == str(leaf_of(issued).serial_number)
+
+
+def test_a_renewal_asked_for_opens_another_when_the_old_order_is_still_refused(bench, click):
+    _left(bench, 'ready')
+    _answer(bench, *ANSWERS['unauthorized'], only_first=True)
+    _renewed(bench, click(), opened=1)
+
+
+def test_a_renewal_asked_for_sends_no_second_request_once_the_ca_took_one(bench, click):
+    _left(bench, 'ready')
+    asked = _answer(bench, TAKEN, 'processing')
+    answer = click()
+    assert answer.status_code == 422 and 'not ready after polling' in answer.get_json()['message']
+    assert len(asked) == 1
+    bench.client.create_order.assert_not_called()
+
+
+def test_what_the_ca_refuses_to_a_renewal_asked_for_is_told_as_it_is(bench, click):
+    _left(bench, 403)
+    refusal = 'Order creation failed: too many certificates already issued for this exact set of identifiers'
+    bench.client.create_order.side_effect = lambda **_kw: (False, refusal.split(': ')[1], None)
+    answer = click()
+    assert (answer.status_code, answer.get_json()['message']) == (422, refusal)
+
+
+def test_a_key_the_ca_has_just_refused_again_is_not_sent_in_another_order(bench, click):
+    _left(bench, 'ready')
+    asked = _answer(bench, *ANSWERS['malformed'])
+    assert click().status_code == 409
+    assert len(asked) == 1
+    bench.client.create_order.assert_not_called()
+
+
+def test_two_renewals_asked_for_at_once_are_still_one(bench, click):
+    _left(bench, 403)
+    lease = OrderLease.take(bench.parent_id)
+    assert click().status_code == 409
+    bench.client.create_order.assert_not_called()
+    lease.release()
+    _renewed(bench, click(), opened=1)
