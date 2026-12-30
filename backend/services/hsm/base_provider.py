@@ -353,6 +353,11 @@ class HsmNoPublicKey(HsmOperationError):
     cause = 'public_key_missing'
 
 
+class HsmSecretKey(HsmNoPublicKey):
+    """The module answers that the key is symmetric: it has no public half, and is the key of no authority"""
+    cause = 'symmetric_key'
+
+
 class HsmWrongKey(HsmOperationError):
     """What the module signed does not verify with the public key it signs for"""
     cause = 'wrong_key'

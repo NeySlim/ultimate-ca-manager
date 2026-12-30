@@ -12,7 +12,7 @@ from utils import key_algorithms
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo,
     HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmNoPublicKey,
-    HsmConfigError
+    HsmConfigError, HsmSecretKey
 )
 
 logger = logging.getLogger(__name__)
@@ -22,6 +22,7 @@ GCP_AVAILABLE = False
 ALGORITHM_TO_GCP = {}
 PURPOSE_TO_GCP = {}
 GCP_ALGORITHM_NAMES = {}
+SECRET_PURPOSES = frozenset()
 # Mapped from the KMS API, not run against the service (google-cloud-kms 3.4+ names them)
 UNTESTED_ALGORITHMS = frozenset({'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'})
 # AsymmetricSignRequest.data is capped at 64 KiB (the gcloud CLI enforces 65536 bytes):
@@ -52,6 +53,11 @@ try:
         'encryption': kms_types.CryptoKey.CryptoKeyPurpose.ASYMMETRIC_DECRYPT,
     }
     
+    # The purposes of a symmetric key; an older client library does not name them all
+    SECRET_PURPOSES = frozenset(
+        purpose for purpose in kms_types.CryptoKey.CryptoKeyPurpose
+        if purpose.name in ('ENCRYPT_DECRYPT', 'RAW_ENCRYPT_DECRYPT', 'MAC', 'AES_WRAPPING'))
+
     # Algorithm names for reverse lookup
     GCP_ALGORITHM_NAMES = {
         kms_types.CryptoKeyVersion.CryptoKeyVersionAlgorithm.RSA_SIGN_PKCS1_2048_SHA256: 'RSA-2048',
@@ -263,7 +269,7 @@ class GcpKmsProvider(BaseHsmProvider):
                 key_identifier=crypto_key.name,
                 label=key_name,
                 algorithm=algorithm,
-                key_type='asymmetric',
+                key_type='symmetric' if crypto_key.purpose in SECRET_PURPOSES else 'asymmetric',
                 purpose=purpose,
                 is_extractable=False,  # GCP KMS keys are never extractable
                 metadata={
@@ -349,6 +355,8 @@ class GcpKmsProvider(BaseHsmProvider):
     def _primary_public_key(self, crypto_key_name: str) -> Optional[str]:
         """Public key PEM of the primary version; None when the key has none"""
         crypto_key = self._client.get_crypto_key(name=crypto_key_name)
+        if getattr(crypto_key, 'purpose', None) in SECRET_PURPOSES:
+            raise HsmSecretKey('The key is symmetric')
         if not crypto_key.primary:
             return None
         version_name = f"{crypto_key_name}/cryptoKeyVersions/{crypto_key.primary.name.split('/')[-1]}"

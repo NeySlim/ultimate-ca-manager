@@ -14,7 +14,7 @@ from pathlib import Path
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, HsmError,
     HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyNotFoundError, HsmConfigError,
-    HsmNoPublicKey
+    HsmNoPublicKey, HsmSecretKey
 )
 from utils import key_algorithms
 from utils.key_algorithms import label_for_curve_name
@@ -698,9 +698,9 @@ class Pkcs11Provider(BaseHsmProvider):
                 else:
                     raise HsmOperationError(f"Unsupported key type: {key_type}")
             
-            for kind in (ObjectClass.PRIVATE_KEY, ObjectClass.SECRET_KEY):
+            for kind, answer in ((ObjectClass.PRIVATE_KEY, HsmNoPublicKey), (ObjectClass.SECRET_KEY, HsmSecretKey)):
                 for _ in self._session.get_objects({Attribute.CLASS: kind, Attribute.ID: key_id}):
-                    raise HsmNoPublicKey(f"Public key not found: {key_identifier}")
+                    raise answer(f"Public key not found: {key_identifier}")
             raise HsmKeyNotFoundError(f"Key not found: {key_identifier}")
             
         except pkcs11.PKCS11Error as e:

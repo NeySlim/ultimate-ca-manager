@@ -224,6 +224,42 @@ def test_a_symmetric_row_under_the_identifier_of_a_ca_key_is_asked_about(app, au
     assert r.status_code == 409 and Token.asked('delete') == Token.asked('sign') == [] and identifier in Token.keys
 
 
+def test_a_secret_row_the_module_says_is_the_key_of_a_ca(app, auth_client, rows, held, monkeypatch):  # noqa: F811
+    """Whatever the configurations say of the place: the module is asked, and has the last word."""
+    _first, identifier, name = held()
+    secret, _ = rows.row(identifier, pem=None, key_type='symmetric', purpose='all', algorithm='AES-256')
+    monkeypatch.setattr(Token, 'erases_too', classmethod(lambda *a: False))
+    r = auth_client.delete(f'/api/v2/hsm/keys/{secret}')
+    assert r.status_code == 409 and name in r.get_json()['message'], r.data
+    assert Token.asked('delete') == [] and identifier in Token.keys
+
+
+@pytest.mark.parametrize('synced', [True, False])
+def test_a_secret_key_an_earlier_version_took_for_a_pair(app, auth_client, rows, held, synced):  # noqa: F811
+    """Its row is corrected in place by a sync; and it can be deleted, before or after one."""
+    held()
+    Token.symmetric.add('aes')
+    row, _ = rows.row('aes', pem=None, algorithm='oct-HSM', purpose='encryption')
+    if synced:
+        with app.app_context():
+            report = HsmService.sync_keys(db.session.get(HsmKey, row).provider_id)
+        assert (report['removed'], report['missing_kept'], report['unchanged']) == (0, 0, 1)
+        assert rows.get(row, 'key_type') == 'symmetric' and rows.get(row, 'algorithm') == 'AES-256'
+    r = auth_client.delete(f'/api/v2/hsm/keys/{row}')
+    assert r.status_code == 204, r.data
+    assert Token.asked('delete') == ['aes'] and rows.get(row, 'id') is None
+
+
+@pytest.mark.parametrize('algorithm', ['EC-P256', 'AES-256'])
+def test_a_pair_of_no_ca_gone_beside_a_secret_key_becomes_it(app, rows, algorithm):  # noqa: F811
+    row, identifier = rows.row(algorithm=algorithm)
+    Token.keys.pop(identifier)
+    Token.symmetric.add(identifier)
+    with app.app_context():
+        HsmService.sync_keys(db.session.get(HsmKey, row).provider_id)
+    assert (rows.get(row, 'key_type'), rows.get(row, 'public_key_pem')) == ('symmetric', None)
+
+
 def test_a_sync_corrects_the_kind_of_a_key(app, rows):  # noqa: F811
     identifier = rows.key()
     row, _ = rows.row(identifier, pem=None, key_type='symmetric', purpose='all', algorithm='AES-256')

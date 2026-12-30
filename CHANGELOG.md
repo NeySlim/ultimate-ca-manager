@@ -26,6 +26,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - HSM: syncing a token where a secret key has the same identifier as a key pair no longer replaces the pair by the secret key, which stopped the CA on it from signing.
+- HSM: the symmetric keys of Azure Key Vault, Google Cloud KMS and OpenBao (HMAC, XChaCha20) are no longer listed as key pairs. The next sync corrects their rows in place.
 
 ## [3.14] - 2026-12-29
 

@@ -15,7 +15,7 @@ from models import CA, HsmKey, HsmProvider, db
 from models.ssh import SSHCertificateAuthority
 from services.hsm import HsmService, module_lane
 from services.hsm.base_provider import (
-    BaseHsmProvider, HsmKeyInfo, HsmKeyNotFoundError, HsmNoPublicKey, HsmOperationError)
+    BaseHsmProvider, HsmKeyInfo, HsmKeyNotFoundError, HsmNoPublicKey, HsmOperationError, HsmSecretKey)
 
 SPKI = serialization.PublicFormat.SubjectPublicKeyInfo
 DIGESTS = {'sha256': hashes.SHA256(), 'sha384': hashes.SHA384(), 'sha512': hashes.SHA512()}
@@ -76,6 +76,8 @@ class Token(BaseHsmProvider):
             self.held.append(_write_held())
         if type(self).before:
             type(self).before(what, identifier)
+        if what == 'public' and identifier in self.symmetric and identifier not in self.keys:
+            raise HsmSecretKey('a symmetric key')
         if what != 'delete' and identifier not in self.keys:
             raise HsmKeyNotFoundError('no such key')
 

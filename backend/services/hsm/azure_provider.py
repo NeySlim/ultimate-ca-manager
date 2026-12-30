@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from services.hsm.base_provider import (
     REMOTE_CALLS, BaseHsmProvider, HsmKeyInfo,
     HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmConfigError,
-    HsmNoPublicKey
+    HsmNoPublicKey, HsmSecretKey
 )
 
 from utils.key_algorithms import label_for_curve_name
@@ -81,6 +81,11 @@ def _token_refused(error) -> bool:
     """Whether the vault itself answered 401 to the token. A 403 is a missing right, or its firewall."""
     return (getattr(error, 'status_code', None) == 401
             and getattr(getattr(error, 'error', None), 'code', None) == 'Unauthorized')
+
+
+def _is_secret(key) -> bool:
+    """Whether a vault key is symmetric: oct, oct-HSM (managed HSM)."""
+    return str(getattr(key.key_type, 'value', key.key_type)).lower().startswith('oct')
 
 
 class AzureKeyVaultProvider(BaseHsmProvider):
@@ -270,7 +275,7 @@ class AzureKeyVaultProvider(BaseHsmProvider):
                 key_identifier=key.id,
                 label=key.name,
                 algorithm=algorithm,
-                key_type='asymmetric',  # Azure Key Vault mainly handles asymmetric
+                key_type='symmetric' if _is_secret(key) else 'asymmetric',
                 purpose=purpose,
                 is_extractable=not is_hsm,
                 metadata={'protection_level': 'HSM' if is_hsm else 'SOFTWARE'}
@@ -448,6 +453,8 @@ class AzureKeyVaultProvider(BaseHsmProvider):
             key_name = key_identifier.split('/keys/')[-1].split('/')[0]
             
             key = self._key_client.get_key(key_name)
+            if _is_secret(key):
+                raise HsmSecretKey(f"Key {key_name} is symmetric")
             pem = self._export_public_key(key)
             
             if not pem:

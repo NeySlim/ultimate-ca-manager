@@ -28,7 +28,7 @@ from config.settings import Config
 from models import CA, db
 from models.hsm import HsmKey, HsmProvider
 from models.ssh import SSHCertificateAuthority
-from services.hsm.base_provider import HsmKeyNotFoundError
+from services.hsm.base_provider import HsmKeyNotFoundError, HsmSecretKey
 from utils.foreign_algorithms import comparable_spki
 from utils.ha import ha_enabled
 from utils.process_lock import LockBusyError, process_lock
@@ -209,9 +209,9 @@ def _refuse_untold(authorities):
 def token_key_holders(key, reread=False):
     """Names of the authorities whose key *key* names, through its row or another. A public key UCM lacks,
     or any with *reread*, is asked of the module (its HsmError goes up). HsmKeyBound when nothing tells, or
-    with *reread* when the module does not: what UCM read before may be another key's by now. What was
-    read is kept on the row, not flushed; with *reread* only for a refusal: nothing is written, even by a
-    query, before the module has deleted."""
+    with *reread* when the module does not: what UCM read before may be another key's by now. A key the
+    module says is symmetric is nobody's. What was read is kept on the row, not flushed; with *reread* only
+    for a refusal: nothing is written, even by a query, before the module has deleted."""
     authorities = _authorities()
     held = [a.name for a in authorities if a.key_id == key.id]
     # A symmetric key is nobody's, but a module signs and erases by identifier, whatever the row says it is
@@ -222,7 +222,10 @@ def token_key_holders(key, reread=False):
     told = known
     if reread or known is None:
         from services.hsm.hsm_service import HsmService
-        pem = HsmService.read_public_key(key)
+        try:
+            pem = HsmService.read_public_key(key)
+        except HsmSecretKey:
+            return []
         told = spki_of_pem(pem)
     held = [a.name for a in authorities if a.spkis & {known, told}]
     if known is None and told is not None and (held or not reread):
@@ -274,9 +277,7 @@ def refuse_erasure(key):
         f". If its provider is a duplicate, delete HSM provider '{provider.name}' instead: "
         f"the keys stay in the module")
     try:
-        # A symmetric key has no public key to tell it by, only the place it is erased from
-        secret = key.key_type == 'symmetric' and not key.public_key_pem
-        held = [] if secret else token_key_holders(key, reread=True)
+        held = token_key_holders(key, reread=True)
     except HsmKeyNotFoundError:
         return False
     if held:

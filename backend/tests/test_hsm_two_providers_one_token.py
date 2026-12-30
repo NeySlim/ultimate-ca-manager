@@ -108,3 +108,22 @@ def test_a_pair_that_lost_its_public_half_is_not_erased(app, auth_client, module
     assert r.status_code == 409 and 'cannot tell' in r.get_json()['message'], r.data
     drop(ObjectClass.PRIVATE_KEY)
     assert auth_client.delete(f'/api/v2/hsm/keys/{key_id}').status_code == 204
+
+
+def test_a_secret_key_is_said_to_be_one(app, auth_client, module):  # noqa: F811
+    """What tells it from a pair that lost its public half, which may be the key of a CA."""
+    from pkcs11 import Attribute, KeyType
+    from services.hsm import HsmService
+    from services.hsm.base_provider import HsmSecretKey
+    provider_id, _ca = hsm_ca(auth_client, module)
+    with module.session() as session:
+        session.generate_key(KeyType.AES, 256, id=b'\xae\x55', label='secret', store=True,
+                             template={Attribute.SENSITIVE: True})
+    assert auth_client.post(f'/api/v2/hsm/providers/{provider_id}/sync').status_code == 200
+    with app.app_context():
+        key = HsmKey.query.filter_by(provider_id=provider_id, key_identifier='ae55').one()
+        assert key.key_type == 'symmetric'
+        with pytest.raises(HsmSecretKey):
+            HsmService.read_public_key(key)
+        key_id = key.id
+    assert auth_client.delete(f'/api/v2/hsm/keys/{key_id}').status_code == 204

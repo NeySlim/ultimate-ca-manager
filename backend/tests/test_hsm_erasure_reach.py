@@ -10,7 +10,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from models import HsmProvider, db
 from services.hsm import HsmService, module_lane
 from services.hsm.azure_provider import AzureKeyVaultProvider
-from services.hsm.base_provider import HsmKeyNotFoundError, HsmNoPublicKey, HsmOperationError
+from services.hsm.base_provider import (
+    HsmKeyNotFoundError, HsmNoPublicKey, HsmOperationError, HsmSecretKey)
 from services.hsm.gcp_provider import GcpKmsProvider
 from services.hsm.openbao_provider import OpenBaoProvider
 from services.hsm.pkcs11_provider import AwsCloudHsmProvider, Pkcs11Provider
@@ -131,7 +132,7 @@ def test_the_same_name_in_another_place_is_another_key(app, auth_client, service
     other, there = ELSEWHERE[kind]
     if secret:
         Token.symmetric.add(there)
-        Token.hidden.add(there)
+        Token.keys.pop(there, None)
     else:
         Token.keys.setdefault(there, ec.generate_private_key(ec.SECP256R1()))
     free, _ = services.row(there, provider_id=services.provider(kind, other), **(
@@ -269,10 +270,16 @@ def _outcome(provider, identifier):
     return type(raised.value)
 
 
+def _azure_key(kind):
+    return SimpleNamespace(key=SimpleNamespace(kty=kind, n=None, e=None, crv=None, x=None, y=None), key_type=kind,
+                           name='ca', id=azure('v1'), key_operations=['encrypt', 'decrypt'])
+
+
 def test_azure_says_which():
     core = pytest.importorskip('azure.core.exceptions')
-    secret = SimpleNamespace(key=SimpleNamespace(kty='oct', n=None, e=None, crv=None, x=None, y=None), name='ca')
-    assert _outcome(_azure(secret), azure('v1')) is HsmNoPublicKey
+    for kind in ('oct', 'oct-HSM'):
+        assert _outcome(_azure(_azure_key(kind)), azure('v1')) is HsmSecretKey
+    assert _outcome(_azure(_azure_key('EC')), azure('v1')) is HsmNoPublicKey
     assert _outcome(_azure(core.HttpResponseError('Forbidden')), azure('v1')) is HsmOperationError
     assert _outcome(_azure(core.ResourceNotFoundError('gone')), azure('v1')) is HsmKeyNotFoundError
 
@@ -281,6 +288,11 @@ def test_google_says_which():
     core = pytest.importorskip('google.api_core.exceptions')
     version = SimpleNamespace(primary=SimpleNamespace(name=kms() + '/cryptoKeyVersions/1', algorithm=None))
     assert _outcome(_kms(SimpleNamespace(primary=None)), kms()) is HsmNoPublicKey
+    purposes = pytest.importorskip('google.cloud.kms_v1').CryptoKey.CryptoKeyPurpose
+    for purpose in (purposes.ENCRYPT_DECRYPT, purposes.RAW_ENCRYPT_DECRYPT, purposes.MAC):
+        for primary in (version.primary, None):
+            key = SimpleNamespace(primary=primary, purpose=purpose)
+            assert _outcome(_kms(key, core.FailedPrecondition('not asymmetric')), kms()) is HsmSecretKey
     assert _outcome(_kms(core.PermissionDenied('no')), kms()) is HsmOperationError
     assert _outcome(_kms(version, core.PermissionDenied('no')), kms()) is HsmOperationError
     assert _outcome(_kms(core.NotFound('gone')), kms()) is HsmKeyNotFoundError
@@ -288,8 +300,37 @@ def test_google_says_which():
 
 def test_openbao_says_which(monkeypatch):
     provider = object.__new__(OpenBaoProvider)
-    for data, expected in (({'type': 'aes256-gcm96', 'keys': {'1': 1}}, HsmNoPublicKey),
+    for data, expected in (({'type': 'aes256-gcm96', 'keys': {'1': 1}}, HsmSecretKey),
+                           ({'type': 'xchacha20-poly1305', 'keys': {'1': 1}}, HsmSecretKey),
+                           ({'type': 'hmac', 'keys': {'1': 1}}, HsmSecretKey),
                            ({'type': 'ecdsa-p256', 'latest_version': 1, 'keys': {'1': {}}}, HsmNoPublicKey),
                            ({}, HsmKeyNotFoundError)):
         monkeypatch.setattr(provider, '_api', lambda *a, data=data, **k: {'data': data} if data else {}, raising=False)
         assert _outcome(provider, 'ca') is expected, data
+
+
+# ---------------------------------------------------------------- the kind of a listed key
+
+@pytest.mark.parametrize('kind, expected', [('oct', 'symmetric'), ('oct-HSM', 'symmetric'), ('EC', 'asymmetric')])
+def test_azure_lists_a_secret_key_as_one(kind, expected):
+    pytest.importorskip('azure.keyvault.keys')
+    assert _azure(None)._key_to_key_info(_azure_key(kind)).key_type == expected
+
+
+@pytest.mark.parametrize('purpose, expected', [
+    ('ENCRYPT_DECRYPT', 'symmetric'), ('RAW_ENCRYPT_DECRYPT', 'symmetric'), ('MAC', 'symmetric'),
+    ('ASYMMETRIC_SIGN', 'asymmetric'), ('ASYMMETRIC_DECRYPT', 'asymmetric')])
+def test_google_lists_a_secret_key_as_one(purpose, expected):
+    purposes = pytest.importorskip('google.cloud.kms_v1').CryptoKey.CryptoKeyPurpose
+    key = SimpleNamespace(name=kms(), primary=None, version_template=None, purpose=getattr(purposes, purpose))
+    assert _kms(None)._key_to_key_info(key).key_type == expected
+
+
+@pytest.mark.parametrize('kind, expected', [('hmac', 'symmetric'), ('xchacha20-poly1305', 'symmetric'),
+                                            ('aes256-gcm96', 'symmetric'), ('ecdsa-p256', 'asymmetric')])
+def test_openbao_lists_a_secret_key_as_one(monkeypatch, kind, expected):
+    provider = object.__new__(OpenBaoProvider)
+    monkeypatch.setattr(provider, '_api', lambda method, *a, **k: {
+        'data': {'keys': ['k']} if method == 'LIST' else {'type': kind, 'keys': {'1': {}}}}, raising=False)
+    (listed,) = provider.list_keys()
+    assert listed.key_type == expected

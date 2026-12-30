@@ -27,7 +27,7 @@ from services.hsm import key_binding, provider_guard
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, call_seconds_error, mldsa_refusal,
     HsmBusy, HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyUnsettled,
-    HsmNoPublicKey, HsmOperationError, HsmSecretUnreadable, HsmSuspended, HsmTimeout, HsmWrongKey
+    HsmNoPublicKey, HsmOperationError, HsmSecretKey, HsmSecretUnreadable, HsmSuspended, HsmTimeout, HsmWrongKey
 )
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
@@ -695,10 +695,13 @@ class HsmService:
     @classmethod
     def read_public_key(cls, key: HsmKey) -> Optional[str]:
         """The PEM the module gives for *key* now, None when it holds the key and answers that it has no
-        public half to give. Anything else is the usual HsmError; nothing is stored."""
+        public half to give. HsmSecretKey when it is symmetric; anything else is the usual HsmError; nothing is
+        stored."""
         identifier = key.key_identifier
         try:
             return cls._with_provider(key.provider, lambda hsm: hsm.get_public_key(identifier))
+        except HsmSecretKey:
+            raise
         except HsmNoPublicKey as e:
             logger.info("HSM key %s: the module gives no public key: %s", key.id, e)
             return None
@@ -903,7 +906,7 @@ class HsmService:
             known.key_type, known.purpose = key_info.key_type, key_info.purpose
         if current:
             known.public_key_pem = key_info.public_key_pem
-        elif algorithm_changed:
+        elif algorithm_changed or key_info.key_type == 'symmetric':
             known.public_key_pem = None
         # A corrected label over the same readable SPKI is not new key material.
         same_material = bool(current) and current == previous
@@ -951,10 +954,13 @@ class HsmService:
                 other = listed.setdefault(key_info.key_identifier, key_info)
                 if other.key_type == 'symmetric' and key_info.key_type != 'symmetric':
                     listed[key_info.key_identifier] = key_info
-            # A pair of which the secret key alone is listed is missing, not turned into it
-            for identifier, key in db_keys.items():
-                if key.key_type != 'symmetric' and identifier in listed \
-                        and listed[identifier].key_type == 'symmetric':
+            # A pair in use of which the secret key alone is listed is missing, not turned into it; a row
+            # nothing uses is corrected in place: an earlier version took the secret keys of a cloud for pairs
+            alone = [identifier for identifier, key in db_keys.items() if key.key_type != 'symmetric'
+                     and identifier in listed and listed[identifier].key_type == 'symmetric']
+            used = cls._referenced_hsm_key_ids() if alone else ()
+            for identifier in alone:
+                if db_keys[identifier].id in used:
                     del listed[identifier]
             
             added = 0

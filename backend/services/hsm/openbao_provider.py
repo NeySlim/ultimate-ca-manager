@@ -20,7 +20,7 @@ from utils import key_algorithms
 from services.hsm.base_provider import (
     REMOTE_CALLS, BaseHsmProvider, HsmKeyInfo,
     HsmConnectionError, HsmCredentialsRefused, HsmTimeout, HsmOperationError, HsmKeyExistsError,
-    HsmKeyNotFoundError, HsmConfigError, HsmNoPublicKey
+    HsmKeyNotFoundError, HsmConfigError, HsmNoPublicKey, HsmSecretKey
 )
 
 logger = logging.getLogger(__name__)
@@ -65,7 +65,9 @@ def fips_hides_transit(transit_type) -> bool:
     return transit_type in FIPS_UNAPPROVED_TRANSIT and fips_mode.enabled()
 # Transit keys that sign the input itself (pure ML-DSA, empty context): no hash_algorithm
 PURE_SIGNING_TRANSIT = frozenset({'mldsa-44', 'mldsa-65', 'mldsa-87'})
-_SYMMETRIC_TRANSIT = frozenset({'aes128-gcm96', 'aes256-gcm96', 'chacha20-poly1305'})
+# The CMAC types are those of Vault Enterprise
+_SYMMETRIC_TRANSIT = frozenset({'aes128-gcm96', 'aes256-gcm96', 'chacha20-poly1305', 'xchacha20-poly1305', 'hmac',
+                                'aes128-cmac', 'aes192-cmac', 'aes256-cmac'})
 
 # Hash algorithm for signing based on key type
 SIGN_HASH_ALGORITHM = {
@@ -434,7 +436,7 @@ class OpenBaoProvider(BaseHsmProvider):
 
         transit_type = data.get('type', '')
         if transit_type in _SYMMETRIC_TRANSIT:
-            raise HsmNoPublicKey(f'Key {key_identifier} is symmetric, no public key')
+            raise HsmSecretKey(f'Key {key_identifier} is symmetric, no public key')
 
         latest_ver = str(data.get('latest_version', 1))
         ver_data = data.get('keys', {}).get(latest_ver, {})

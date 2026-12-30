@@ -6054,6 +6054,7 @@ An API request that needs the module answers with the cause, in `details.cause`,
 | `busy` | `503` | other calls were using it for the whole wait, one minute or `call_timeout` when that is longer (`call_timeout` alone for work already partly written, such as an approval) |
 | `key_missing` | `409` | the key is no longer in the module |
 | `public_key_missing` | `409` | the module holds the key and gives no public key for it: restore it in the module, then sync the keys |
+| `symmetric_key` | `409` | the key is symmetric in the module and has no public key: sync the keys |
 | `wrong_key` | `409` | what the module signed does not verify with the public key of the CA: nothing is issued |
 
 After a call without an answer, UCM waits 30 seconds before the next one, then up to 5 minutes, and answers
@@ -6165,7 +6166,8 @@ same module, the answer is `409` as well: delete the key with the tools of the m
 
 Once a CA uses an HSM key, the public key is read in the module first. `409` when the module gives none, since UCM cannot tell
 the key from the key of a CA, even if UCM read one before. When the module does not answer or refuses to give it, nothing is
-deleted. When the module no longer holds the key, the row alone is deleted. `409` too when a CA is still being created
+deleted. A key the module says is symmetric has no public key and is deleted, unless it would take the key of a CA with it.
+When the module no longer holds the key, the row alone is deleted. `409` too when a CA is still being created
 on an HSM key after 60 seconds: try again. `409` at every try when the data directory does not support file locks: the message
 says so. A refusal for a CA is audited (`hsm_key_deleted`, failed).
 
