@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - Startup: on SQLite, a start of 3.14 could write a `KeyError` traceback to the log. It had no other effect: a short timer of the rate limiter was still pending when the worker was forked (#532, by @Hemsby).
+- SSL Checker: names very slow to resolve could hold up every other name resolution of UCM (ACME, webhooks, e-mail, LDAP) until they ended. It now keeps at most 6 lookups running, and answers 503 beyond.
 
 ## [3.14] - 2026-12-29
 

@@ -51,8 +51,9 @@ CHECK_DEADLINE = 15
 CONNECT_TIMEOUT = 10
 
 
-# Lookups left running past their deadline hold a slot until they end: at most this many per worker
-MAX_PENDING_LOOKUPS = 16
+# Lookups left running past their deadline hold a slot until they end: at most this many per worker,
+# below the 10 threads gevent resolves every name of the worker in, so the rest of UCM keeps some
+MAX_PENDING_LOOKUPS = 6
 _PENDING_LOOKUPS = threading.BoundedSemaphore(MAX_PENDING_LOOKUPS)
 
 
