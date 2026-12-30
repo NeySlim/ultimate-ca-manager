@@ -15,6 +15,9 @@ import { stateLabel } from '../../lib/stateLabel'
 import { dateTimeOf, dateOf } from '../admin/adminDates'
 import { copyRow, fact } from '../../components/atelier/facts'
 import { SlotDock } from '../protocols/dockSlot'
+import { keyAlgorithmLabel } from '../../lib/keyAlgorithms'
+import OrderCsr from './OrderCsr'
+import { useOrderCsr } from './useOrderCsr'
 
 const TONES = { valid: 'good', ready: 'good', pending: 'warn', processing: 'warn', invalid: 'bad' }
 const STATES = ['pending', 'ready', 'processing', 'valid', 'invalid']
@@ -44,6 +47,8 @@ export default function LocalOrdersTab({ linkedOrder = null, onCloseLinked, onTo
   const orderSel = useDockSelection(items, { ready: !loading, load: loadOrder })
   const opened = orderSel.selected
   const setOpened = orderSel.select
+  // The list has no CSR: the open order is read whole
+  const csr = useOrderCsr(opened?.id, loadOrder, opened?.status)
 
   const load = useCallback(async (p = page, s = status) => {
     setLoading(true)
@@ -119,11 +124,12 @@ export default function LocalOrdersTab({ linkedOrder = null, onCloseLinked, onTo
           <Section title={t('acme.orderInfo')}>
             <Facts items={[
               [t('acme.domains'), opened.domain], copyRow(t('acme.account'), opened.account, undefined, { long: true }),
-              fact(t('acme.challengeType'), opened.method), [t('atelier.state'), pill(opened)],
+              fact(t('acme.challengeType'), opened.method), csr?.key_type && [t('acme.orderKey'), keyAlgorithmLabel(csr.key_type, t)], [t('atelier.state'), pill(opened)],
               fact(t('common.expires'), dateOf(opened.expires, locale)), fact(t('common.created'), dateTimeOf(opened.created_at, locale)),
               opened.order_id && copyRow(t('acme.orderId'), opened.order_id, undefined, { long: true }),
             ]} />
           </Section>
+          <OrderCsr csr={csr} name={opened.domain} />
         </div>
       </DockBody>
     </Dock>

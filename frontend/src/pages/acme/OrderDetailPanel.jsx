@@ -1,33 +1,40 @@
 /**
  * The dock of an order of the ACME client: domains, order facts, the pending challenge (the TXT
  * record, or the HTTP-01 URL and file), the error, and every action the order allows (verify,
- * check, finalize, view, download, renew, automatic renewal, delete).
+ * check, finalize, view, download, renew, automatic renewal, delete); its key, the CSR sent, and
+ * another key once the CA refused that CSR.
  */
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select } from '../../components/atelier/Form'
-import { ActionMenu, Btn, Dock, DockBody, Section, Facts, Pill } from '../../components/atelier'
+import { ActionMenu, Btn, Dock, DockBody, Section, Facts, Icon, Pill } from '../../components/atelier'
 import { downloadBlob } from '../../lib/utils'
-import { stateLabel } from '../../lib/stateLabel'
 import { dateTimeOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
 import { copyRow, fact } from '../../components/atelier/facts'
 import { http01Url } from '../protocols/protocolStates'
+import { keyAlgorithmLabel } from '../../lib/keyAlgorithms'
 import { environmentLabel } from './environmentLabel'
+import { isCsrRefused, orderState } from './orderState'
+import OrderCsr from './OrderCsr'
+import { useOrderCsr } from './useOrderCsr'
+import ChangeOrderKeyDialog from './ChangeOrderKeyDialog'
 
 export const MANUAL_DNS = 'manual'
 /** Whether the operator creates the TXT record of *order*: no provider, or the one that writes nothing. */
 export const writtenByHand = (order, dnsProviders = []) => order.challenge_type === 'dns-01' && !order.is_proxy_order
   && (order.dns_provider_id == null || dnsProviders.find((p) => p.id === order.dns_provider_id)?.provider_type === 'manual')
-const ORDER_TONES = { valid: 'good', issued: 'good', ready: 'good', pending: 'warn', processing: 'warn', validating: 'warn', invalid: 'bad' }
+const KEY_ORIGINS = { generate: 'acme.keyOriginGenerate', reuse: 'acme.keyOriginReuse', csr: 'acme.keyOriginCsr' }
+const problemName = (type) => String(type || '').replace('urn:ietf:params:acme:error:', '')
 
 export default function OrderDetailPanel({ order, onClose, onDownloadCert, onViewCertificate, onRenewCertificate, onVerifyChallenge, onCheckOrderStatus,
-  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, canWrite = false, canDelete = false }) {
+  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, canWrite = false, canDelete = false }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const name = order.primary_domain || order.domains?.[0] || t('common.unknown')
   const status = String(order.status || '').toLowerCase()
   const proxy = order.is_proxy_order
-  const pill = <Pill label={stateLabel(t, order.status)} tone={ORDER_TONES[status] || 'muted'} />
+  const pill = <Pill {...orderState(t, order)} />
   // Same states as the API: a finished order, or a valid one that holds its certificate
   const settled = ['issued', 'invalid', 'expired'].includes(status) || (status === 'valid' && !!order.certificate_id)
   const canChangeProvider = canWrite && settled && !proxy && !order.opened_by_renewal && order.challenge_type === 'dns-01' && !!onChangeDnsProvider
@@ -35,6 +42,13 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
   const providerOptions = [{ value: MANUAL_DNS, label: t('acme.manualDns') }, ...dnsProviders
     .filter((p) => p.enabled !== false || p.id === order.dns_provider_id).map((p) => ({ value: String(p.id), label: p.name }))]
   const byHand = writtenByHand(order, dnsProviders)
+  const csr = useOrderCsr(order.id, readOrder, [order.status, order.order_url, order.error_message, order.key_type].join('|'))
+  const keyType = keyAlgorithmLabel(order.key_type || csr?.key_type, t)
+  const origin = t(proxy ? 'acme.keyOriginClient' : KEY_ORIGINS[order.key_source] || KEY_ORIGINS.generate)
+  // A refused CSR is not sent again: another key is chosen, or the order is over
+  const refusal = isCsrRefused(order) ? order.finalize_problem : null
+  const changeable = Boolean(order.can_change_key && canWrite && onChangeKey)
+  const [choosing, setChoosing] = useState(false)
   const issued = status === 'issued' || (status === 'valid' && (order.certificate_id || order.error_message))
 
   return (
@@ -48,9 +62,10 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
             <Btn icon="search" onClick={() => onCheckOrderStatus(order)}>{t('acme.checkStatus')}</Btn>
             <Btn icon="send" onClick={() => onVerifyChallenge(order)}>{t('acme.retryVerification')}</Btn>
           </>}
-          {!proxy && canWrite && ['ready', 'processing'].includes(status) && <Btn icon="check" onClick={() => onFinalizeOrder(order)}>{t('acme.finalize')}</Btn>}
+          {changeable && <Btn tone="primary" icon="key" id="acme-order-change-key" onClick={() => setChoosing(true)}>{t(order.key_source === 'csr' ? 'acme.provideAnotherCsr' : 'acme.chooseAnotherKey')}</Btn>}
+          {!proxy && !refusal && canWrite && ['ready', 'processing'].includes(status) && <Btn icon="check" onClick={() => onFinalizeOrder(order)}>{t('acme.finalize')}</Btn>}
           {order.certificate_id && <Btn icon="eye" onClick={() => onViewCertificate(order)}>{t('common.viewCertificate')}</Btn>}
-          {!proxy && canWrite && issued && <Btn icon="refresh" write onClick={() => onRenewCertificate(order)}>{t('acme.renewNow')}</Btn>}
+          {!proxy && !refusal && canWrite && issued && <Btn icon="refresh" write onClick={() => onRenewCertificate(order)}>{t('acme.renewNow')}</Btn>}
           <ActionMenu label={t('inspector.moreActions', { name: name })} name={name} items={[
             canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => onDeleteOrder(order) },
           ]} />
@@ -63,6 +78,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
               fact(t('acme.method'), order.challenge_type?.toUpperCase()),
               !canChangeProvider && [t('acme.provider'), order.dns_provider_name || t('acme.manualDns')],
               order.is_proxy_order && (order.account_email || order.account_short_id) && [t('acme.account'), order.account_email || `${order.account_short_id}…`],
+              keyType ? { label: t('acme.orderKey'), value: keyType, sub: origin } : [t('acme.orderKey'), origin],
               [t('atelier.state'), pill],
               fact(t('common.created'), dateTimeOf(order.created_at, locale)),
               order.expires_at && [t('common.expires'), dateTimeOf(order.expires_at, locale)],
@@ -71,7 +87,17 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
                 sub: order.last_error_at ? t('acme.renewalLastFailure', { date: dateTimeOf(order.last_error_at, locale) }) : undefined,
               },
             ]} />
-            {order.error_message && <Notice tone="bad" role="alert">{order.error_message}</Notice>}
+            {refusal && (
+              <div className="notice bad" role="alert" data-testid="csr-refused">
+                <Icon name="warning" />
+                <span>
+                  <strong>{t(refusal.key_type ? 'acme.csrRefusedKey' : 'acme.csrRefused', { key: keyAlgorithmLabel(refusal.key_type, t) })}</strong>{' '}
+                  {refusal.detail} <span className="mono">({problemName(refusal.type)})</span>
+                  {!proxy && <><br />{t(order.can_change_key ? (order.certificate_id ? 'acme.csrRefusedRenew' : 'acme.csrRefusedChange') : order.opened_by_renewal ? 'acme.csrRefusedRenewal' : 'acme.csrRefusedOver')}</>}
+                </span>
+              </div>
+            )}
+            {order.error_message && !refusal && <Notice tone="bad" role="alert">{order.error_message}</Notice>}
             {order.renewal_retry_daily && <Notice tone="warn">{t('acme.renewalRetryDaily')}</Notice>}
             {proxy && <Notice>{t('acme.proxyOrderClientDriven')}</Notice>}
             {canChangeProvider && (
@@ -112,6 +138,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
               ))}
             </Section>
           )}
+          <OrderCsr csr={csr} name={name} />
           {order.certificate_id && (
             <Section title={t('acme.certificateActions')}>
               <div className="copy-url">
@@ -121,6 +148,8 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
             </Section>
           )}
         </div>
+        {choosing && <ChangeOrderKeyDialog order={order} name={name} onClose={() => setChoosing(false)}
+          onSubmit={async (body) => { await onChangeKey(order, body); setChoosing(false) }} />}
       </DockBody>
     </Dock>
   )

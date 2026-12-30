@@ -1,0 +1,176 @@
+/**
+ * The key and the CSR of an ACME order: shown with its origin, copied and downloaded in PEM and DER; a CSR
+ * the CA refused said on the order, which is then finished (or renewed) with another key, never by itself.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+
+const mocks = vi.hoisted(() => ({
+  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(),
+}))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key, values) => (values?.key ? `${key}:${values.key}` : key), i18n: { language: 'en' } }),
+  initReactI18next: { type: '3rdParty', init: vi.fn() },
+}))
+vi.mock('../../../contexts', () => ({
+  useNotification: () => ({ showSuccess: vi.fn(), showError: mocks.showError, showInfo: mocks.showInfo, showWarning: vi.fn(), showConfirm: vi.fn() }),
+  useMobile: () => ({ isMobile: false }),
+}))
+vi.mock('../../../hooks', async () => ({
+  usePersistedState: (await vi.importActual('../../../hooks/usePersistedState')).usePersistedState,
+  useClipboard: () => ({ copy: vi.fn() }),
+  usePermission: () => ({ hasPermission: () => true, canWrite: () => true, canDelete: () => true }),
+}))
+vi.mock('../../../hooks/useClipboard', () => ({ useClipboard: () => ({ copy: mocks.copy, isCopied: () => false }) }))
+vi.mock('../../../services', () => ({
+  apiClient: { get: mocks.apiGet },
+  policiesService: { getEffective: vi.fn().mockResolvedValue({ data: {} }) },
+  certificatesService: {},
+  acmeService: { getClientOrder: mocks.getClientOrder, finalizeOrder: mocks.finalizeOrder, renewOrder: mocks.renewOrder },
+}))
+vi.mock('../../../lib/utils', async () => ({ ...(await vi.importActual('../../../lib/utils')), downloadBlob: mocks.downloadBlob }))
+vi.mock('../../../stores/timezoneStore', () => ({ getAppTimezone: () => 'UTC' }))
+
+import OrdersView from '../client/OrdersView'
+import LocalOrdersTab from '../LocalOrdersTab'
+import { WithDockSlot } from '../../protocols/__tests__/withDockSlot'
+
+const PEM = '-----BEGIN CERTIFICATE REQUEST-----\nAQID\n-----END CERTIFICATE REQUEST-----\n'
+const REFUSAL = { type: 'urn:ietf:params:acme:error:badCSR', detail: 'unsupported curve', status: 400, key_type: 'EC-BP256', csr_refused: true }
+const order = (extra = {}) => ({
+  id: 5, domains: ['www.example.com'], primary_domain: 'www.example.com', status: 'ready', environment: 'production', challenge_type: 'http-01',
+  key_type: 'EC-BP256', key_source: 'generate', can_change_key: false, finalize_problem: null, ...extra,
+})
+const refused = (extra = {}) => order({ finalize_problem: REFUSAL, can_change_key: true, error_message: 'server words', ...extra })
+
+const open = async (row, detail = { ...row, csr: { pem: PEM, key_type: row.key_type } }) => {
+  mocks.getClientOrder.mockResolvedValue({ data: detail })
+  const data = { orders: [row], partial: null, providers: [], loading: false, reload: vi.fn(), setOrder: vi.fn() }
+  render(<MemoryRouter initialEntries={['/?item=5']}><WithDockSlot><OrdersView data={data} /></WithDockSlot></MemoryRouter>)
+  await waitFor(() => expect(mocks.getClientOrder).toHaveBeenCalledWith(5))
+  return data
+}
+const fact = (term) => [...document.querySelectorAll('dl.kv > div.row')].find((r) => r.querySelector('dt').textContent === term)?.querySelector('dd').textContent
+const button = (name) => screen.queryByRole('button', { name })
+const saved = async () => {
+  const [blob, name] = mocks.downloadBlob.mock.calls.at(-1)
+  const buffer = await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsArrayBuffer(blob) })
+  return { name, bytes: [...new Uint8Array(buffer)] }
+}
+
+beforeEach(() => { Object.values(mocks).forEach((m) => m.mockReset()) })
+
+describe('the key and the CSR of an order', () => {
+  it('shows the key type, where the key comes from, and the CSR to copy and download', async () => {
+    await open(order())
+    expect((await screen.findByTestId('order-csr')).textContent).toBe(PEM)
+    expect(fact('acme.orderKey')).toBe('EC-BP256acme.keyOriginGenerate')
+    fireEvent.click(button('details.copyPem'))
+    expect(mocks.copy).toHaveBeenCalledWith(PEM, 'csr')
+    fireEvent.click(button('acme.downloadCsrPem'))
+    expect(await saved()).toEqual({ name: 'www.example.com.csr', bytes: [...new TextEncoder().encode(PEM)] })
+    fireEvent.click(button('acme.downloadCsrDer'))
+    expect(await saved()).toEqual({ name: 'www.example.com.der', bytes: [1, 2, 3] })
+  })
+
+  it.each([
+    [{ key_source: 'reuse' }, 'EC-BP256acme.keyOriginReuse'],
+    [{ key_source: 'csr', key_type: null }, 'RSA-2048acme.keyOriginCsr'],
+    [{ is_proxy_order: true, key_type: null }, 'RSA-2048acme.keyOriginClient'],
+  ])('names the origin of the key of %o', async (extra, words) => {
+    await open(order(extra), { ...order(extra), csr: { pem: PEM, key_type: 'RSA-2048' } })
+    await waitFor(() => expect(fact('acme.orderKey')).toBe(words))
+  })
+
+  it('shows nothing empty on an order from before', async () => {
+    await open(order(), { ...order(), csr: null })
+    expect(screen.queryByTestId('order-csr')).toBeNull()
+    expect(screen.queryByText('acme.orderCsr')).toBeNull()
+  })
+
+  it('reads the CSR of a local order in its detail', async () => {
+    const local = { id: 7, domain: '*.example.com', account: 'acct', status: 'Valid', method: 'DNS-01' }
+    mocks.apiGet.mockImplementation(async (url) => (url === '/acme/orders/7' ? { data: { ...local, csr: { pem: PEM, key_type: 'EC-P256' } } }
+      : { data: { items: [local], meta: { page: 1, per_page: 50, total: 1 } } }))
+    render(<MemoryRouter initialEntries={['/?item=7']}><WithDockSlot><LocalOrdersTab /></WithDockSlot></MemoryRouter>)
+    expect((await screen.findByTestId('order-csr')).textContent).toBe(PEM)
+    expect(fact('acme.orderKey')).toBe('EC-P256')
+    fireEvent.click(button('acme.downloadCsrPem'))
+    expect((await saved()).name).toBe('wildcard.example.com.csr')
+  })
+})
+
+describe('a CSR the CA refused', () => {
+  it('still waits for action when a link opens it', async () => {
+    const row = refused()
+    mocks.getClientOrder.mockResolvedValue({ data: row })
+    const data = { orders: [row], partial: null, providers: [], loading: false, reload: vi.fn(), setOrder: vi.fn() }
+    render(<MemoryRouter initialEntries={['/?order=5']}><WithDockSlot><OrdersView data={data} /></WithDockSlot></MemoryRouter>)
+    await screen.findByTestId('csr-refused')
+    expect(mocks.showInfo).not.toHaveBeenCalled()
+  })
+
+  it('says the type, the detail and the key sent, once, and offers another key instead of the same again', async () => {
+    await open(refused())
+    const words = screen.getByTestId('csr-refused').textContent
+    for (const part of ['acme.csrRefusedKey:EC-BP256', 'unsupported curve', '(badCSR)', 'acme.csrRefusedChange']) expect(words).toContain(part)
+    expect(screen.queryByText('server words')).toBeNull()
+    expect(screen.getAllByText('acme.stateCsrRefused').length).toBeGreaterThan(1)  // never « ready », in the list nor the dock
+    expect(button('acme.finalize')).toBeNull()
+    expect(button('acme.chooseAnotherKey')).not.toBeNull()
+  })
+
+  it('finalizes the same order with the type chosen, none being chosen for the operator', async () => {
+    const data = await open(refused())
+    fireEvent.click(button('acme.chooseAnotherKey'))
+    expect(button('acme.sendToCa').disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('acme.keyType'), { target: { value: 'EC-P256' } })
+    mocks.finalizeOrder.mockResolvedValue({ data: {} })
+    const done = order({ status: 'issued', key_type: 'EC-P256', certificate_id: 3 })
+    mocks.getClientOrder.mockResolvedValue({ data: done })
+    fireEvent.click(button('acme.sendToCa'))
+    await waitFor(() => expect(data.setOrder).toHaveBeenCalledWith(done))
+    expect(mocks.finalizeOrder).toHaveBeenCalledWith(5, { key_type: 'EC-P256' })
+    expect(mocks.renewOrder).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByTestId('change-order-key')).toBeNull())
+    expect(screen.queryByTestId('csr-refused')).toBeNull()  // the dock shows the order as it is now
+  })
+
+  it('renews with the type chosen when the refused CSR was a renewal’s', async () => {
+    await open(refused({ status: 'issued', certificate_id: 3 }))
+    expect(button('acme.renewNow')).toBeNull()
+    expect(screen.getByTestId('csr-refused').textContent).toContain('acme.csrRefusedRenew')
+    fireEvent.click(button('acme.chooseAnotherKey'))
+    fireEvent.change(screen.getByLabelText('acme.keyType'), { target: { value: 'RSA-2048' } })
+    mocks.renewOrder.mockResolvedValue({ data: {} })
+    fireEvent.click(button('acme.sendToCa'))
+    await waitFor(() => expect(mocks.renewOrder).toHaveBeenCalledWith(5, { key_type: 'RSA-2048' }))
+  })
+
+  it('asks another CSR of an order placed with one', async () => {
+    await open(refused({ key_source: 'csr', key_type: null }))
+    fireEvent.click(button('acme.provideAnotherCsr'))
+    fireEvent.change(screen.getByLabelText('acme.csrPem'), { target: { value: `${PEM}\n` } })
+    mocks.finalizeOrder.mockResolvedValue({ data: {} })
+    fireEvent.click(button('acme.sendToCa'))
+    await waitFor(() => expect(mocks.finalizeOrder).toHaveBeenCalledWith(5, { csr_pem: PEM.trim() }))
+  })
+
+  it('shows on the dock the refusal the button just met', async () => {
+    await open(order())
+    mocks.finalizeOrder.mockRejectedValue(new Error('refused'))
+    mocks.getClientOrder.mockResolvedValue({ data: refused() })
+    fireEvent.click(button('acme.finalize'))
+    expect(await screen.findByTestId('csr-refused')).toBeTruthy()
+  })
+
+  it.each([
+    [{ status: 'invalid', can_change_key: false }, 'acme.csrRefusedOver'],
+    [{ opened_by_renewal: true, can_change_key: false }, 'acme.csrRefusedRenewal'],
+  ])('offers no key where none can be chosen: %o', async (extra, words) => {
+    await open(refused(extra))
+    expect(screen.getByTestId('csr-refused').textContent).toContain(words)
+    expect(button('acme.chooseAnotherKey')).toBeNull()
+  })
+})
