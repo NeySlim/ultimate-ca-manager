@@ -343,3 +343,69 @@ def test_an_order_whose_key_is_held_elsewhere_is_found_whatever_its_status_here(
     bench.ca.orders[order.order_url].update(status='valid', pem=issued)
     assert _passes(bench, 1, until_renewed=True) == 0
     assert bench.row().serial_number == str(leaf_of(issued).serial_number)
+
+
+# ---- HTTP-01: the pending order a renewal takes up again ----------------------------------------------
+
+@pytest.fixture
+def http01(bench, monkeypatch):
+    parent = bench.parent()
+    parent.challenge_type = 'http-01'
+    db.session.commit()
+    monkeypatch.setattr(renew_mod, 'wait_for_http01', lambda *_a: {'ok': True})
+
+    def pending(**fields):
+        order = bench.child(status='pending', renewal_enabled=False, **fields)
+        order.challenge_type = 'http-01'
+        order.set_challenges_dict({bench.name: {'token': 't', 'key_authorization': 't.k'}})
+        db.session.commit()
+        return order
+    return pending
+
+
+@pytest.mark.parametrize('failures', [0, 4, 9])
+@pytest.mark.parametrize('state', ['pending', 'processing', 400, 403, 500, LOST, 'gone', 'invalid'])
+def test_a_pending_order_taken_up_again_delays_the_renewal_by_a_day_at_most(bench, http01, state, failures):
+    bench.parent().renewal_failures = failures
+    db.session.commit()
+    bench.ca.orders[http01().order_url]['status'] = state
+    assert _passes(bench, 12, until_renewed=True) in range(PASSES_IN_A_DAY + 1)
+
+
+@pytest.mark.parametrize('state', ['pending', 403])
+def test_a_pending_order_whose_request_was_sent_is_not_taken_up_again(bench, http01, state):
+    order = http01(renewal_of_order_id=bench.parent_id)
+    order.pending_key = key_pem(ec.generate_private_key(ec.SECP256R1()))
+    db.session.commit()
+    bench.ca.orders[order.order_url]['status'] = state
+    _elapse(bench, timedelta(days=3))
+    assert _passes(bench, 1, until_renewed=True) == 0
+    assert _read_order(order.id).pending_key
+
+
+@pytest.mark.parametrize('state', ['pending', 'processing', 403, LOST, 'gone', 'invalid'])
+def test_a_pending_order_already_old_does_not_delay_the_renewal_at_all(bench, http01, state):
+    bench.ca.orders[http01().order_url]['status'] = state
+    _elapse(bench, timedelta(days=3))
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
+def test_an_order_taken_up_again_whose_request_was_sent_is_waited_for(bench, http01):
+    bench.ca.orders[http01().order_url]['status'] = 'ready'
+    _elapse(bench, timedelta(days=3))
+    _answer(bench, *ANSWERS['taken, processing for ever'])
+    _passes(bench, 1)
+    bench.client.create_order.assert_not_called()
+
+
+def test_a_pending_order_never_submitted_is_taken_up_again_whatever_its_age(bench, http01, monkeypatch):
+    """Its file is not reachable: the CA was not asked, and one order is enough."""
+    order = http01()
+    monkeypatch.setattr(renew_mod, 'wait_for_http01', lambda *_a: {'ok': False, 'reasons': {bench.name: 'timeout'}})
+    _passes(bench, 3 * PASSES_IN_A_DAY)
+    bench.client.create_order.assert_not_called()
+    monkeypatch.setattr(renew_mod, 'wait_for_http01', lambda *_a: {'ok': True})
+    bench.ca.orders[order.order_url]['status'] = 'ready'
+    _elapse(bench, timedelta(days=1, minutes=5))
+    assert _passes(bench, 1, until_renewed=True) == 0
+    bench.client.create_order.assert_not_called()

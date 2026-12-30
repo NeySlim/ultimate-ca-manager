@@ -155,7 +155,8 @@ def _pending_http01_order(order, account_id):
     """Unexpired pending HTTP-01 order for the same names, CA account and environment.
 
     A blocked HTTP-01 renewal leaves its order pending; the next attempt reuses it
-    instead of opening one more order per scheduler tick.
+    instead of opening one more order per scheduler tick. Not one the CA was asked for in vain for
+    KEPT_WAIT, nor one whose request was sent (``_resume_kept_order``).
     """
     now = utc_now()
     wanted = sorted(order.domains_list)
@@ -170,6 +171,8 @@ def _pending_http01_order(order, account_id):
     ).order_by(AcmeClientOrder.created_at.desc()).all()
     for candidate in candidates:
         if candidate.is_proxy_order or (candidate.expires_at and candidate.expires_at <= now):
+            continue
+        if candidate.awaits_certificate or (candidate.last_error_at and candidate.created_at <= now - KEPT_WAIT):
             continue
         challenges = candidate.challenges_dict
         # An order whose authorizations were never fetched cannot be answered: open a new one.
@@ -1054,10 +1057,17 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
         return cert_id
     except (RenewalBlocked, RenewalInProgress):
         raise  # a blocked HTTP-01 order stays pending; a taken-over one is its new holder's
-    except Exception:
+    except Exception as exc:
         if not reused_order:
             _discard_failed_renewal_order(new_order)
-        raise
+            raise
+        db.session.rollback()
+        new_order.last_error_at = utc_now()  # submitted in vain: not taken up again past KEPT_WAIT
+        marked = commit_or_rollback(logger, f"Failure of the pending order {new_order.id} not saved")
+        if not marked or new_order.awaits_certificate or utc_now() - new_order.created_at < KEPT_WAIT:
+            raise
+        logger.warning("Renewal of order %s opens another order than %s: %s", order.id, new_order.id, exc)
+        return _renew_with_new_order(acme_client, order, account_id, old_certificate, lease, requester)
     finally:
         if dns_txt_created:
             _cleanup_dns_txt_records()
