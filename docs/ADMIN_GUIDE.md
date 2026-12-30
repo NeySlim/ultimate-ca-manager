@@ -487,7 +487,7 @@ The web worker stays near 0.25 GB and the gunicorn master near 0.22 GB. Size the
 
 **An archive is kept on the server it protects** (in HA, in the PostgreSQL database), and is lost with it: download the ones you keep to another place.
 
-Secrets travel decrypted inside the encrypted archive and are encrypted again with the target's keys. Histories (audit log, discovery scans and results, SCEP and Microsoft CA request logs) are not in the archives UCM writes, and a restore leaves them as they are. Live state is not carried either: lockout counters, sessions, CRL and OCSP caches, delivery queues.
+Secrets travel decrypted inside the encrypted archive and are encrypted again with the target's keys. Histories (audit log, discovery scans, their hosts and results, SCEP and Microsoft CA request logs) are not in the archives UCM writes, and a restore leaves them as they are. Live state is not carried either: lockout counters, sessions, CRL and OCSP caches, delivery queues.
 
 ---
 
@@ -1437,6 +1437,11 @@ Configure certificate discovery under **Certificates** > **Discovery**:
 3. **Found certificates**: View discovered certificates, filter by state, analysis or search
 4. **Quick scan…**: One-off scans without creating an analysis
 5. **SNI support**: Enable SNI for virtual host scanning
+6. **Run history**: The outcome of each host of a run, with its error, as a list to filter and export
+
+Results are written while a scan runs, so a scan cut short (a restart, a node lost) keeps the hosts and certificates it had read. The list of hosts is kept for the last ended run of each analysis, the last 20 ended quick scans and the running ones; the count of each outcome is kept with every run.
+
+Name lookups made in number (scans, reverse DNS names, the SSL Checker) run on threads of their own in each worker process, at most 100 at once for the scans, so names that do not answer never hold up those of ACME, webhooks, e-mail or LDAP. A scanned name that does not resolve within 15 seconds counts as an unknown name, for that host alone.
 
 ### Windows Autoenrollment (XCEP/WSTEP): Kerberos/SPNEGO
 
