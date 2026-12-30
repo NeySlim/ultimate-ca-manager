@@ -292,8 +292,12 @@ def test_a_certificate_stored_while_a_scan_writes_is_held(app, seen, tag, monkey
                 numbers.append(record.id)
             return held
         monkeypatch.setattr(DiscoveryService, 'inventory', then_stored)
-        scan(monkeypatch, tag, {target: cert(target, 443, digest(pem))})
+        monkeypatch.setattr(ledger, 'FLUSH_SECONDS', 60)
+        # A host never seen serves it too, in the same batch, after the one already told
+        other = f'{tag}-other'
+        scan(monkeypatch, tag, {h: cert(h, 443, digest(pem)) for h in (target, other)}, workers=1)
         assert state(row_id) == ('managed', numbers[0])
+        assert state(DiscoveredCertificate.query.filter_by(target=other).one().id) == ('managed', numbers[0])
 
 
 def test_a_certificate_held_twice_stays_held_when_one_record_is_replaced(app, seen, tag, monkeypatch):  # noqa: F811

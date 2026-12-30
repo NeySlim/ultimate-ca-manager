@@ -199,7 +199,9 @@ class RunLedger:
         for result in batch:
             if 'fingerprint_sha256' in result:
                 fingerprint, row = result['fingerprint_sha256'], known.get(_key(result))
-                wanted[fingerprint] = {self._held.certificate(fingerprint), row and row.ucm_certificate_id}
+                # Several hosts of the batch may serve it: each may know its number
+                wanted.setdefault(fingerprint, {self._held.certificate(fingerprint)}).add(
+                    row and row.ucm_certificate_id)
         numbers = set().union(*wanted.values()) - {None}
         current = {number: _fingerprint(crt) for number, crt in db.session.query(
             Certificate.id, Certificate.crt).filter(Certificate.id.in_(numbers), Certificate.crt.isnot(None))
