@@ -55,15 +55,16 @@ def key_made_first(decide):
 
 def with_key_advice(message, error=None) -> str:
     """*message*, said of a request that stays pending, and what to do when a key was made for it."""
+    from services.hsm.provider_guard import without_retry
     key = _NEW_KEY.get()
     advice = key.advice if key is not None and not isinstance(error, NewKeyLeft) else ''
-    return f"{message.rstrip('.')}. {advice}" if advice and advice not in message else message
+    return f'{without_retry(message)} {advice}' if advice and advice not in message else message
 
 
 def _create_approved(issuer, options, username) -> CA:
     from services.ca.ca_creation import NAME_TAKEN
     from services.hsm.base_provider import HsmKeyExistsError, HsmKeyNeverMade, HsmKeyUnsettled, HsmNewKeyLeft
-    from services.hsm.provider_guard import sentence
+    from services.hsm.provider_guard import sentence, without_retry
     key = _NEW_KEY.get()
     if key is None:
         return _create(issuer, options, username, keep_transaction=True)
@@ -78,7 +79,7 @@ def _create_approved(issuer, options, username) -> CA:
         raise NewKeyLeft(f'{sentence(e)} For that, reject this request and have it made again under another key name'
                          ) from e
     except (HsmNewKeyLeft, HsmKeyUnsettled) as e:
-        raise NewKeyLeft(f'{sentence(e)} {NAME_TAKEN.format(name=name)}') from e
+        raise NewKeyLeft(f'{without_retry(sentence(e))} {NAME_TAKEN.format(name=name)}') from e
 
 
 def _cross_sign(issuer, subject, options, username='system'):
