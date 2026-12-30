@@ -760,6 +760,21 @@ def test_a_new_key_at_the_end_of_a_large_ring_is_found_at_once(app, auth_client,
     assert 'zz/cryptoKeyVersions/1' in _rows(app, provider_id)
 
 
+@pytest.mark.parametrize('state', [State.PENDING_GENERATION, State.PENDING_IMPORT])
+def test_a_key_seen_while_it_is_made_is_found_by_the_next_sync(app, auth_client, kms, large_ring, state):  # noqa: F811
+    provider_id, _names = large_ring
+    kms.slow = {}
+    _sync(auth_client, provider_id)
+    version = kms.key('zz') + '/cryptoKeyVersions/1'
+    kms.set(version, state)
+    kms.slow = {'ListCryptoKeyVersions': 0.35}
+    for _ in range(2):
+        assert _sync(auth_client, provider_id)['listing_errors'] and 'zz/cryptoKeyVersions/1' not in _rows(app, provider_id)
+    kms.set(version, State.ENABLED)
+    _sync(auth_client, provider_id)
+    assert 'zz/cryptoKeyVersions/1' in _rows(app, provider_id)
+
+
 def test_a_large_ring_leaves_time_to_name_the_key_of_a_ca(app, auth_client, kms, large_ring):  # noqa: F811
     provider_id, names = large_ring
     kms.slow = {}
