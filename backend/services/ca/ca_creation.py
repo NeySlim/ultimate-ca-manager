@@ -444,6 +444,7 @@ class CACreationMixin:
             if not parent_ca.crt:
                 raise ValueError("Parent CA is awaiting its certificate")
 
+            parent_id = parent_ca.id
             # Load parent CA certificate
             parent_cert_pem = base64.b64decode(parent_ca.crt)
             parent_cert = x509.load_pem_x509_certificate(
@@ -496,6 +497,9 @@ class CACreationMixin:
         )
         with _discarding_new_hsm_key(hsm_provider_id, hsm_key), _keeping(hsm_key, keep_transaction):
             use_hsm = hsm_key is not None
+            # The wait has committed: the parent is read again, whole, or was deleted meanwhile
+            if caref and use_hsm and not keep_transaction and db.session.get(CA, parent_id, populate_existing=True) is None:
+                raise ParentGone(f'The parent CA {caref} was deleted meanwhile')
             if use_hsm:  # an existing key: a root would sign its own certificate with it
                 from services.compromised_keys import refuse_compromised_key
                 refuse_compromised_key(private_key.public_key())

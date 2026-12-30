@@ -675,6 +675,58 @@ def test_a_creation_read_for_its_approver_takes_no_key(app, rows, monkeypatch): 
     assert _on(app, key_id) == []
 
 
+@pytest.mark.parametrize('when', ['waiting', 'signing'])
+def test_a_parent_deleted_while_its_ca_is_made(app, auth_client, rows, monkeypatch, when):  # noqa: F811
+    from services.ca_service import CAService
+    key_id, _ = rows.row()
+    with app.app_context():
+        parent = CAService.create_internal_ca(descr='gone', dn={'CN': 'gone'}, key_type='prime256v1')
+        parent_id = parent.id
+
+    def delete_parent():
+        assert _on_its_own(app, lambda: CAService.delete_ca(parent_id)) is not None
+    if when == 'waiting':
+        real = key_binding._turn
+
+        def turn(*args):
+            delete_parent()
+            return real(*args)
+        monkeypatch.setattr(key_binding, '_turn', turn)
+    else:
+        def once(what, _identifier):
+            if what == 'sign':
+                Token.before = None
+                delete_parent()
+        Token.before = once
+    r = auth_client.post('/api/v2/cas', json={
+        'type': 'intermediate', 'parentCAId': parent_id, 'commonName': 'orphan', 'validityYears': 1, 'hsm_key_id': key_id})
+    assert r.status_code == 409 and r.get_json()['message'] == 'The parent CA was deleted meanwhile', r.data
+    with app.app_context():
+        assert db.session.get(CA, parent_id) is None
+    assert _on(app, key_id) == []
+
+
+def test_an_approval_that_commits_nothing_reads_its_parent_once(app, rows, monkeypatch):  # noqa: F811
+    """The parent its approval holds is not read over: gone, it is refused where its certificates are counted."""
+    from services.ca_service import CAService
+    from utils.ca_serial_counter import IssuerGone
+    key_id, _ = rows.row()
+    real = key_binding._turn
+    with app.app_context():
+        parent = CAService.create_internal_ca(descr='gone', dn={'CN': 'gone'}, key_type='prime256v1')
+        parent_id, refid = parent.id, parent.refid
+
+        def turn(*args):
+            _on_its_own(app, lambda: CAService.delete_ca(parent_id))
+            return real(*args)
+        monkeypatch.setattr(key_binding, '_turn', turn)
+        with pytest.raises(IssuerGone):
+            CAService.create_internal_ca(descr='orphan', dn={'CN': 'orphan'}, hsm_key_id=key_id, caref=refid,
+                                         keep_transaction=True)
+        db.session.rollback()
+    assert _on(app, key_id) == []
+
+
 def test_an_erasure_waits_with_nothing_held(app, rows, monkeypatch):  # noqa: F811
     free, _ = rows.row()
     real, held_meanwhile = key_binding.erasing, []
