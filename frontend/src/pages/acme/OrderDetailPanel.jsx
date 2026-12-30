@@ -45,7 +45,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
   const csr = useOrderCsr(order.id, readOrder, [order.status, order.order_url, order.error_message, order.key_type].join('|'))
   const keyType = keyTypeName(order.key_type || csr?.key_type)
   const origin = t(proxy ? 'acme.keyOriginClient' : KEY_ORIGINS[order.key_source] || KEY_ORIGINS.generate)
-  // A refused CSR is not sent again: another key is chosen, or the order is over
+  // After a refused CSR another key is chosen, or the same request sent again when the key may not be the reason
   const refusal = isCsrRefused(order) ? order.finalize_problem : null
   const changeable = Boolean(order.can_change_key && canWrite && onChangeKey)
   const [choosing, setChoosing] = useState(false)
@@ -61,6 +61,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
           {!proxy && canWrite && ['validating', 'error'].includes(status) && <Btn icon="search" onClick={() => onCheckOrderStatus(order)}>{t('acme.checkStatus')}</Btn>}
           {!proxy && canWrite && status === 'validating' && <Btn icon="send" onClick={() => onVerifyChallenge(order)}>{t('acme.retryVerification')}</Btn>}
           {changeable && <Btn tone="primary" icon="key" id="acme-order-change-key" onClick={() => setChoosing(true)}>{t(order.key_source === 'csr' ? 'acme.provideAnotherCsr' : 'acme.chooseAnotherKey')}</Btn>}
+          {changeable && order.can_send_again && <Btn icon="send" id="acme-order-send-again" onClick={() => (order.certificate_id ? onRenewCertificate : onFinalizeOrder)(order)}>{t('acme.sendSameRequest')}</Btn>}
           {!proxy && !refusal && canWrite && ['ready', 'processing'].includes(status) && <Btn icon="check" onClick={() => onFinalizeOrder(order)}>{t('acme.finalize')}</Btn>}
           {order.certificate_id && <Btn icon="eye" onClick={() => onViewCertificate(order)}>{t('common.viewCertificate')}</Btn>}
           {!proxy && !refusal && canWrite && issued && <Btn icon="refresh" write onClick={() => onRenewCertificate(order)}>{t('acme.renewNow')}</Btn>}
@@ -92,6 +93,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
                   <strong>{t(refusal.key_type ? 'acme.csrRefusedKey' : 'acme.csrRefused', { key: keyTypeName(refusal.key_type) })}</strong>{' '}
                   {refusal.detail} <span className="mono">({problemName(refusal.type)})</span>
                   {!proxy && <><br />{t(order.can_change_key ? (order.certificate_id ? 'acme.csrRefusedRenew' : 'acme.csrRefusedChange') : order.opened_by_renewal ? 'acme.csrRefusedRenewal' : 'acme.csrRefusedOver')}</>}
+                  {order.can_send_again && order.certificate_id && order.renewal_enabled !== false && <>{' '}{t('acme.csrRefusedDaily')}</>}
                 </span>
               </div>
             )}
@@ -147,7 +149,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
           )}
         </div>
         {choosing && <ChangeOrderKeyDialog order={order} name={name} defaultKeyType={defaultKeyType} onClose={() => setChoosing(false)}
-          onSubmit={async (body) => { await onChangeKey(order, body); setChoosing(false) }} />}
+          onSubmit={async (body) => { if (await onChangeKey(order, body)) setChoosing(false) }} />}
       </DockBody>
     </Dock>
   )

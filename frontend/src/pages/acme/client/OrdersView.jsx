@@ -75,7 +75,8 @@ export default function OrdersView({ data, empty }) {
     else showWarning(t('acme.orderStillProcessing'))
   }
   const remove = async (order) => {
-    if (!await confirmed(t('acme.deleteOrderConfirmDesc', { domain: order.primary_domain || order.domains?.[0] }), t('acme.deleteOrderConfirm'))) return
+    const words = [t('acme.deleteOrderConfirmDesc', { domain: order.primary_domain || order.domains?.[0] }), order.holds_sent_key && t('acme.deleteOrderHoldsKey')]
+    if (!await confirmed(words.filter(Boolean).join(' '), t('acme.deleteOrderConfirm'))) return
     if (await run(() => acmeService.deleteOrder(order.id), 'acme.orderDeleted', 'common.deleteFailed') && selected?.id === order.id) select(null)
   }
   const download = async (order, format = 'pem', includeKey = false) => {

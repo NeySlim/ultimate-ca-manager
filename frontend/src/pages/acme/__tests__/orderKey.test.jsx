@@ -7,14 +7,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const mocks = vi.hoisted(() => ({
-  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(),
+  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showConfirm: vi.fn(),
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, values) => (values?.key ? `${key}:${values.key}` : key), i18n: { language: 'en' } }),
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 vi.mock('../../../contexts', () => ({
-  useNotification: () => ({ showSuccess: vi.fn(), showError: mocks.showError, showInfo: mocks.showInfo, showWarning: vi.fn(), showConfirm: vi.fn() }),
+  useNotification: () => ({ showSuccess: vi.fn(), showError: mocks.showError, showInfo: mocks.showInfo, showWarning: vi.fn(), showConfirm: mocks.showConfirm }),
   useMobile: () => ({ isMobile: false }),
 }))
 vi.mock('../../../hooks', async () => ({
@@ -174,6 +174,58 @@ describe('a CSR the CA refused', () => {
     await waitFor(() => expect(mocks.renewOrder).toHaveBeenCalledWith(5, { key_type: 'RSA-2048' }))
   })
 
+  const unsure = (extra = {}) => refused({ can_send_again: true, finalize_problem: { ...REFUSAL, type: 'urn:ietf:params:acme:error:malformed' }, ...extra })
+
+  it.each([
+    [unsure(), 'finalizeOrder', false],
+    [unsure({ status: 'issued', certificate_id: 3, renewal_enabled: true }), 'renewOrder', true],
+    [unsure({ status: 'issued', certificate_id: 3, renewal_enabled: false }), 'renewOrder', false],
+  ])('sends the same request again when the key may not be the reason', async (row, call, daily) => {
+    await open(row)
+    expect(screen.getByTestId('csr-refused').textContent.includes('acme.csrRefusedDaily')).toBe(daily)
+    expect(button('acme.chooseAnotherKey').className).toContain('primary')
+    expect(button('acme.sendSameRequest').className).not.toContain('primary')
+    mocks[call].mockResolvedValue({ data: {} })
+    fireEvent.click(button('acme.sendSameRequest'))
+    await waitFor(() => expect(mocks[call]).toHaveBeenCalledWith(5, undefined))
+  })
+
+  it('does not offer the same request when the CA named the CSR', async () => {
+    await open(refused())
+    expect(button('acme.sendSameRequest')).toBeNull()
+  })
+
+  it.each([['reuse', true], ['generate', false]])('says that the key of the certificate is replaced (%s)', async (key_source, told) => {
+    await open(refused({ key_source }))
+    fireEvent.click(button('acme.chooseAnotherKey'))
+    expect(Boolean(screen.queryByText('acme.changeKeyReuse'))).toBe(told)
+  })
+
+  it('keeps the dialog, the choice and the CSR pasted until the CA takes them', async () => {
+    const row = refused({ key_source: 'csr', key_type: null })
+    await open(row, row)
+    fireEvent.click(button('acme.provideAnotherCsr'))
+    fireEvent.change(screen.getByLabelText('acme.csrPem'), { target: { value: PEM } })
+    mocks.finalizeOrder.mockRejectedValueOnce(new Error('names do not match'))
+    fireEvent.click(button('acme.sendToCa'))
+    await waitFor(() => expect(mocks.showError).toHaveBeenCalledWith('names do not match'))
+    await waitFor(() => expect(button('acme.sendToCa').disabled).toBe(false))
+    expect(screen.getByLabelText('acme.csrPem').value).toBe(PEM)
+    mocks.finalizeOrder.mockResolvedValue({ data: {} })
+    fireEvent.click(button('acme.sendToCa'))
+    await waitFor(() => expect(screen.queryByTestId('change-order-key')).toBeNull())
+  })
+
+  it('keeps the type sent as the choice, although the CA refused it too', async () => {
+    await open(refused())
+    fireEvent.click(button('acme.chooseAnotherKey'))
+    mocks.finalizeOrder.mockRejectedValue(new Error('refused again'))
+    mocks.getClientOrder.mockResolvedValue({ data: refused({ key_type: 'EC-P384', finalize_problem: { ...REFUSAL, key_type: 'EC-P384' } }) })
+    fireEvent.click(button('acme.sendToCa'))
+    await waitFor(() => expect(fact('acme.orderKey')).toContain('ECDSA P-384'))
+    expect(screen.getByLabelText('acme.keyType').value).toBe('EC-P384')
+  })
+
   it('asks another CSR of an order placed with one', async () => {
     await open(refused({ key_source: 'csr', key_type: null }))
     fireEvent.click(button('acme.provideAnotherCsr'))
@@ -199,4 +251,13 @@ describe('a CSR the CA refused', () => {
     expect(screen.getByTestId('csr-refused').textContent).toContain(words)
     expect(button('acme.chooseAnotherKey')).toBeNull()
   })
+})
+
+it.each([[true, true], [false, false]])('says before a deletion that a key sent to the CA goes too (%s)', async (holds_sent_key, told) => {
+  await open(order({ holds_sent_key }))
+  mocks.showConfirm.mockResolvedValue(false)
+  fireEvent.click(screen.getByRole('button', { name: /moreActions/ }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'common.delete' }))
+  await waitFor(() => expect(mocks.showConfirm).toHaveBeenCalled())
+  expect(mocks.showConfirm.mock.calls[0][0].includes('acme.deleteOrderHoldsKey')).toBe(told)
 })

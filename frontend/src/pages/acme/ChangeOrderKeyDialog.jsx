@@ -1,6 +1,7 @@
 /**
  * Another key for an order whose CSR the CA refused: a key type, or another CSR when the order was
- * placed with one. The same order is then finalized, its validations are not asked again.
+ * placed with one. The same order is then finalized, its validations are not asked again. `onSubmit`
+ * closes the dialog once the CA took the request: after a refusal the choice and the CSR pasted stay.
  */
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -32,6 +33,7 @@ export default function ChangeOrderKeyDialog({ order, name, defaultKeyType, onSu
     <AtelierDialog title={t(external ? 'acme.provideAnotherCsr' : 'acme.chooseAnotherKey')} size="narrow" onClose={onClose} testId="change-order-key">
       <div className="form-fields">
         <p className="field full">{t('acme.changeKeyDesc', { name })}</p>
+        {order.key_source === 'reuse' && <p className="field full">{t('acme.changeKeyReuse')}</p>}
         {external ? (
           <Textarea id="change-order-csr" label={t('acme.csrPem')} full mono rows={8} spellCheck={false} value={csr} onChange={(e) => setCsr(e.target.value)}
             placeholder="-----BEGIN CERTIFICATE REQUEST-----" />
@@ -42,7 +44,7 @@ export default function ChangeOrderKeyDialog({ order, name, defaultKeyType, onSu
       </div>
       <div className="modal-actions">
         <button type="button" className="btn" data-action="close-modal" disabled={busy || undefined} onClick={onClose}>{t('common.cancel')}</button>
-        <Btn tone="primary" icon="send" disabled={!ready || busy || undefined} aria-busy={busy || undefined} onClick={() => run(() => onSubmit(body))}>{t('acme.sendToCa')}</Btn>
+        <Btn tone="primary" icon="send" disabled={!ready || busy || undefined} aria-busy={busy || undefined} onClick={() => { setChosen(keyType); run(() => onSubmit(body)) }}>{t('acme.sendToCa')}</Btn>
       </div>
     </AtelierDialog>
   )
