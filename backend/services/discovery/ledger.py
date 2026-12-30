@@ -34,7 +34,8 @@ KEPT_AD_HOC_RUNS = 20
 PRUNE_ROWS = 5000
 
 CERTIFICATE_OUTCOMES = ('found', 'changed', 'unchanged')
-FAILURE_OUTCOMES = ('timeout', 'refused', 'network', 'dns', 'tls', 'blocked', 'error')
+FAILURE_OUTCOMES = ('tls', 'error', 'dns', 'network', 'blocked', 'timeout', 'refused')
+# In the order a list sorts them: the silent addresses of a range come last
 OUTCOMES = CERTIFICATE_OUTCOMES + FAILURE_OUTCOMES
 # Failures to reach a TLS service at all: no record among the certificates found
 UNREACHED = ('refused', 'network', 'timeout', 'dns')

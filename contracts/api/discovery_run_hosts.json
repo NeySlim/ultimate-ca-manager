@@ -1,0 +1,110 @@
+{
+  "_comment": "What a scan made of eight hosts. Checked by backend/tests/test_discovery_host_results.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/discovery/runs/<id>/hosts?sort_by=target",
+  "response": {
+    "items": [
+      {
+        "certificate": {
+          "dns_hostname": null,
+          "id": 15,
+          "issuer": "CN=Test CA",
+          "not_after": "2031-01-01T00:00:00Z",
+          "status": "unmanaged",
+          "subject": "CN=web-c0"
+        },
+        "checked_at": "2026-12-30T19:10:46.921807Z",
+        "error": null,
+        "id": 17,
+        "outcome": "found",
+        "port": 443,
+        "sni_hostname": null,
+        "target": "web-c0"
+      },
+      {
+        "certificate": {
+          "dns_hostname": null,
+          "id": 14,
+          "issuer": "CN=Test CA",
+          "not_after": "2031-01-01T00:00:00Z",
+          "status": "unmanaged",
+          "subject": "CN=web-c1"
+        },
+        "checked_at": "2026-12-30T19:10:46.921807Z",
+        "error": null,
+        "id": 15,
+        "outcome": "found",
+        "port": 443,
+        "sni_hostname": null,
+        "target": "web-c1"
+      },
+      {
+        "certificate": {
+          "dns_hostname": null,
+          "id": 16,
+          "issuer": "CN=Test CA",
+          "not_after": "2031-01-01T00:00:00Z",
+          "status": "unmanaged",
+          "subject": "CN=web-c2"
+        },
+        "checked_at": "2026-12-30T19:10:46.921807Z",
+        "error": null,
+        "id": 18,
+        "outcome": "found",
+        "port": 443,
+        "sni_hostname": null,
+        "target": "web-c2"
+      },
+      {
+        "certificate": null,
+        "checked_at": "2026-12-30T19:10:46.921807Z",
+        "error": "Connection timed out",
+        "id": 16,
+        "outcome": "timeout",
+        "port": 443,
+        "sni_hostname": null,
+        "target": "web-t0"
+      },
+      {
+        "certificate": null,
+        "checked_at": "2026-12-30T19:10:46.921807Z",
+        "error": "Connection timed out",
+        "id": 14,
+        "outcome": "timeout",
+        "port": 443,
+        "sni_hostname": null,
+        "target": "web-t1"
+      },
+      {
+        "certificate": null,
+        "checked_at": "2026-12-30T19:10:46.921807Z",
+        "error": "Connection timed out",
+        "id": 19,
+        "outcome": "timeout",
+        "port": 443,
+        "sni_hostname": null,
+        "target": "web-t2"
+      },
+      {
+        "certificate": null,
+        "checked_at": "2026-12-30T19:10:46.921807Z",
+        "error": "Connection timed out",
+        "id": 21,
+        "outcome": "timeout",
+        "port": 443,
+        "sni_hostname": null,
+        "target": "web-t3"
+      },
+      {
+        "certificate": null,
+        "checked_at": "2026-12-30T19:10:46.921807Z",
+        "error": "[SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1029)",
+        "id": 20,
+        "outcome": "tls",
+        "port": 443,
+        "sni_hostname": null,
+        "target": "web-x"
+      }
+    ],
+    "total": 8
+  }
+}

@@ -11,6 +11,7 @@ import pytest
 
 from models import DiscoveredCertificate, DiscoveryHostResult, ScanProfile, ScanRun, db
 from services.discovery import DiscoveryService, ledger
+from tests.api_contract import assert_contract
 
 NOT_AFTER = '2031-01-01T00:00:00+00:00'
 
@@ -265,6 +266,8 @@ def test_the_list_is_paged_and_filtered(auth_client, listed, tag):
         assert r.status_code == 200, r.data
         return r.get_json()['data']
     assert get()['total'] == 8
+    assert_contract('discovery_run_hosts', get('?sort_by=target'))
+    assert_contract('discovery_run', auth_client.get(f'/api/v2/discovery/runs/{listed}').get_json()['data'])
     pages = [get(f'?page={n}&per_page=3')['items'] for n in (1, 2, 3)]
     assert [len(p) for p in pages] == [3, 3, 2]
     assert len({row['id'] for page in pages for row in page}) == 8
@@ -275,6 +278,7 @@ def test_the_list_is_paged_and_filtered(auth_client, listed, tag):
     assert get('?search=100%25')['total'] == 0
     order = [i['target'] for i in get('?sort_by=target&sort_order=desc&per_page=50')['items']]
     assert order == sorted(order, reverse=True)
+    assert [i['outcome'] for i in get('?sort_by=outcome')['items']] == ['found'] * 3 + ['tls'] + ['timeout'] * 4
     item = get('?search=-c1')['items'][0]
     assert item['outcome'] == 'found' and item['certificate']['subject'] == f'CN={tag}-c1'
     assert item['certificate']['not_after'].startswith('2031-01-01')

@@ -7,6 +7,7 @@ import pytest
 
 from models import CA, Certificate, DiscoveredCertificate, ScanRun, db
 from services.discovery import DiscoveryService
+from tests.api_contract import assert_contract
 from tests.test_ssl_checker_chain import _check, _issue, _pem, pki, serve  # noqa: F401 - fixtures
 
 IMPORT = '/api/v2/certificates/import'
@@ -69,6 +70,7 @@ def test_the_detail_is_the_ssl_checkers_answer(auth_client, found, pki):  # noqa
     same = set(checked) - {'cipher', 'issues', 'has_issues', 'hostname_match'}
     assert {k: shown[k] for k in same} == {k: checked[k] for k in same}
     assert shown['hostname_match'] is None and shown['issues'] == []
+    assert_contract('discovery_found', _detail(auth_client, row_id))
 
 
 def test_a_name_scanned_is_compared_with_the_certificate(app, auth_client, found, pki):  # noqa: F811
@@ -189,6 +191,17 @@ def test_the_index_reads_only_the_certificates_added(app, monkeypatch):
         service.inventory()
         service.inventory()
         assert read == [2]
+        # Renewed in place: that one alone, and its former certificate is no longer held
+        from utils.datetime_utils import utc_now
+        former = fingerprint._fingerprint(rows[0].crt)
+        read.clear()
+        renewed = _pem(_issue('renewed.test')[0])
+        rows[0].crt, rows[0].renewed_at = base64.b64encode(renewed.encode()).decode(), utc_now()
+        db.session.commit()
+        held = service.inventory()
+        assert len(read) == 1 and read[0] <= 1
+        assert held.get(former) == (None, False)
+        assert held.get(fingerprint._fingerprint(rows[0].crt)) == (rows[0].id, True)
         for row in rows:
             db.session.delete(row)
         db.session.commit()

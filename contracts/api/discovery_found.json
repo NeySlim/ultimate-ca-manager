@@ -1,0 +1,174 @@
+{
+  "_comment": "A certificate found by a scan, with the chain its server sent. Checked by backend/tests/test_discovery_certificate_detail.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/discovery/<id>",
+  "response": {
+    "curve": "secp256r1",
+    "days_until_expiry": 90,
+    "dns_hostname": null,
+    "extensions": {
+      "basic_constraints": {
+        "ca": false,
+        "critical": true,
+        "path_length": null
+      },
+      "subject_alt_names": {
+        "critical": false,
+        "entries": [
+          {
+            "type": "DNS",
+            "value": "tls.test"
+          }
+        ]
+      }
+    },
+    "fingerprint_sha1": "8a70bae43b13a22ae5528547174d5ba313bf5db3",
+    "fingerprint_sha256": "A09816F74A124DE3045416588389BA95DB4893473F2BE755F4ABBA84F63824B5",
+    "first_seen": "2026-12-30T19:11:07.525763Z",
+    "id": 1,
+    "inspection": {
+      "chain": [
+        {
+          "completes_pending_request": false,
+          "days_until_expiry": 90,
+          "fingerprints": {
+            "sha1": "8A:70:BA:E4:3B:13:A2:2A:E5:52:85:47:17:4D:5B:A3:13:BF:5D:B3",
+            "sha256": "A0:98:16:F7:4A:12:4D:E3:04:54:16:58:83:89:BA:95:DB:48:93:47:3F:2B:E7:55:F4:AB:BA:84:F6:38:24:B5"
+          },
+          "is_ca": false,
+          "issuer": {
+            "commonName": "Chain Test Intermediate"
+          },
+          "not_valid_after": "2027-03-30T19:11:07Z",
+          "not_valid_before": "2026-12-29T19:11:07Z",
+          "on_path": true,
+          "pem": "-----BEGIN CERTIFICATE-----\nMIIBXTCCAQKgAwIBAgIUfpsd/eq3Y5hU1Iq0uiU9MyfwdYQwCgYIKoZIzj0EAwIw\nIjEgMB4GA1UEAwwXQ2hhaW4gVGVzdCBJbnRlcm1lZGlhdGUwHhcNMjYxMjI5MTkx\nMTA3WhcNMjcwMzMwMTkxMTA3WjATMREwDwYDVQQDDAh0bHMudGVzdDBZMBMGByqG\nSM49AgEGCCqGSM49AwEHA0IABBHlLsgFsVEWHuD1T0rD5E9XzIqM2keuopdkgpUV\nyEDk287U0IewcCNWHu4PG3MtGOL8ltcFgSrCZWtFuHJNFYqjJTAjMAwGA1UdEwEB\n/wQCMAAwEwYDVR0RBAwwCoIIdGxzLnRlc3QwCgYIKoZIzj0EAwIDSQAwRgIhAN8w\nsy2s2Aq5nBi6LE+W0+8UKwqQ0sqIwd3Y4O3h+vwSAiEA2hvFmfp3LXmI0/GeBLgT\nyxtOIl1m7NIyiR3PwC5iaPo=\n-----END CERTIFICATE-----\n",
+          "presented_index": 0,
+          "self_signed": false,
+          "serial_number": "7E9B1DFDEAB7639854D48AB4BA253D3327F07584",
+          "status": "valid",
+          "subject": {
+            "commonName": "tls.test"
+          }
+        },
+        {
+          "days_until_expiry": 90,
+          "fingerprints": {
+            "sha1": "08:4F:57:F6:4B:F9:F3:83:9B:4C:28:09:F7:16:3A:B7:F4:FB:DD:45",
+            "sha256": "E5:AB:E0:F5:7E:25:50:5A:E7:27:10:20:93:94:FD:02:F4:C0:BA:58:05:3C:07:1A:1D:A6:9A:95:DA:B6:C9:15"
+          },
+          "is_ca": true,
+          "issuer": {
+            "commonName": "Chain Test Root"
+          },
+          "not_valid_after": "2027-03-30T19:11:07Z",
+          "not_valid_before": "2026-12-29T19:11:07Z",
+          "on_path": true,
+          "pem": "-----BEGIN CERTIFICATE-----\nMIIBUDCB96ADAgECAhRIMBoEqLkwo3ZeY7Z6k4Wp1n6QazAKBggqhkjOPQQDAjAa\nMRgwFgYDVQQDDA9DaGFpbiBUZXN0IFJvb3QwHhcNMjYxMjI5MTkxMTA3WhcNMjcw\nMzMwMTkxMTA3WjAiMSAwHgYDVQQDDBdDaGFpbiBUZXN0IEludGVybWVkaWF0ZTBZ\nMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLf6GltDWZMXxbXJSSLHeFe9L23oeaDA\niWnduwGpiiiZHlC1WuRYhPAJKYvSpy1Gx7S/ticBGMfiEmAORGYhlAGjEzARMA8G\nA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIhAMDvvVd7wynFJ7Ggv9y8\ncwsx8uQQThXs84dawOcfZ/MLAiA8UDeL2dMZcdxJI8ypHYbnEa0ERTto+nG+y2Yu\nBGh0UQ==\n-----END CERTIFICATE-----\n",
+          "presented_index": 1,
+          "self_signed": false,
+          "serial_number": "48301A04A8B930A3765E63B67A9385A9D67E906B",
+          "status": "valid",
+          "subject": {
+            "commonName": "Chain Test Intermediate"
+          }
+        },
+        {
+          "days_until_expiry": 90,
+          "fingerprints": {
+            "sha1": "E0:92:F4:51:4F:00:67:D1:B1:D1:40:D8:2D:79:50:9F:00:F2:52:E5",
+            "sha256": "56:15:EC:A1:BA:6E:76:9D:F0:E3:90:25:9F:E8:7E:A0:7E:A3:C0:63:3E:52:02:06:22:3A:7E:64:FD:C1:6C:30"
+          },
+          "is_ca": true,
+          "issuer": {
+            "commonName": "Chain Test Root"
+          },
+          "not_valid_after": "2027-03-30T19:11:07Z",
+          "not_valid_before": "2026-12-29T19:11:07Z",
+          "on_path": true,
+          "pem": "-----BEGIN CERTIFICATE-----\nMIIBSTCB76ADAgECAhQE4MnE9Jt9sxmtMfGCUY8NVDCWKTAKBggqhkjOPQQDAjAa\nMRgwFgYDVQQDDA9DaGFpbiBUZXN0IFJvb3QwHhcNMjYxMjI5MTkxMTA3WhcNMjcw\nMzMwMTkxMTA3WjAaMRgwFgYDVQQDDA9DaGFpbiBUZXN0IFJvb3QwWTATBgcqhkjO\nPQIBBggqhkjOPQMBBwNCAASul/DAdGOY35O66wy7aYTfZ8D0frht5B60XLTTIYaa\nxXA2LgUVpNISrztzmDi9crhZVoLiEKn9d+5Z5fJlBYgXoxMwETAPBgNVHRMBAf8E\nBTADAQH/MAoGCCqGSM49BAMCA0kAMEYCIQCmr+JTMOpHw0i6WZB+QGlKpnP2GwLJ\nTxewSwaU2WsFpgIhAIQXPzzYacUgsA6qjpflqczDP3UHMDHAy9Y9wTMGH8Vy\n-----END CERTIFICATE-----\n",
+          "presented_index": 2,
+          "self_signed": true,
+          "serial_number": "4E0C9C4F49B7DB319AD31F182518F0D54309629",
+          "status": "valid",
+          "subject": {
+            "commonName": "Chain Test Root"
+          }
+        }
+      ],
+      "cipher": {
+        "name": "TLS_AES_256_GCM_SHA384"
+      },
+      "days_until_expiry": 90,
+      "extensions": {
+        "basic_constraints": {
+          "ca": false,
+          "path_length": null
+        },
+        "subject_alt_names": [
+          "DNS:tls.test"
+        ]
+      },
+      "fingerprints": {
+        "sha1": "8A:70:BA:E4:3B:13:A2:2A:E5:52:85:47:17:4D:5B:A3:13:BF:5D:B3",
+        "sha256": "A0:98:16:F7:4A:12:4D:E3:04:54:16:58:83:89:BA:95:DB:48:93:47:3F:2B:E7:55:F4:AB:BA:84:F6:38:24:B5"
+      },
+      "handshake_kept": true,
+      "has_issues": false,
+      "hostname": "127.0.0.1",
+      "hostname_match": null,
+      "is_ca": false,
+      "issuer": {
+        "commonName": "Chain Test Intermediate"
+      },
+      "issues": [],
+      "not_valid_after": "2027-03-30T19:11:07Z",
+      "not_valid_before": "2026-12-29T19:11:07Z",
+      "pem": "-----BEGIN CERTIFICATE-----\nMIIBXTCCAQKgAwIBAgIUfpsd/eq3Y5hU1Iq0uiU9MyfwdYQwCgYIKoZIzj0EAwIw\nIjEgMB4GA1UEAwwXQ2hhaW4gVGVzdCBJbnRlcm1lZGlhdGUwHhcNMjYxMjI5MTkx\nMTA3WhcNMjcwMzMwMTkxMTA3WjATMREwDwYDVQQDDAh0bHMudGVzdDBZMBMGByqG\nSM49AgEGCCqGSM49AwEHA0IABBHlLsgFsVEWHuD1T0rD5E9XzIqM2keuopdkgpUV\nyEDk287U0IewcCNWHu4PG3MtGOL8ltcFgSrCZWtFuHJNFYqjJTAjMAwGA1UdEwEB\n/wQCMAAwEwYDVR0RBAwwCoIIdGxzLnRlc3QwCgYIKoZIzj0EAwIDSQAwRgIhAN8w\nsy2s2Aq5nBi6LE+W0+8UKwqQ0sqIwd3Y4O3h+vwSAiEA2hvFmfp3LXmI0/GeBLgT\nyxtOIl1m7NIyiR3PwC5iaPo=\n-----END CERTIFICATE-----\n",
+      "port": 55695,
+      "protocol": "tls",
+      "public_key": {
+        "curve": "secp256r1",
+        "post_quantum": false,
+        "security_level": null,
+        "size": 256,
+        "type": "ECDSA"
+      },
+      "self_signed": false,
+      "serial_number": "7E9B1DFDEAB7639854D48AB4BA253D3327F07584",
+      "signature_algorithm": "ecdsa-with-SHA256",
+      "status": "valid",
+      "subject": {
+        "commonName": "tls.test"
+      },
+      "tls_version": "TLSv1.3",
+      "version": "v3"
+    },
+    "is_expired": false,
+    "issuer": "CN=Chain Test Intermediate",
+    "key_algorithm": "EC",
+    "key_size": 256,
+    "last_changed_at": null,
+    "last_seen": "2026-12-30T19:11:07.525763Z",
+    "not_after": "2027-03-30T19:11:07Z",
+    "not_before": "2026-12-29T19:11:07Z",
+    "port": 55695,
+    "previous_fingerprint": null,
+    "previous_version_of": null,
+    "protocol": "tls",
+    "san_dns_names": [
+      "tls.test"
+    ],
+    "san_emails": [],
+    "san_ip_addresses": [],
+    "san_uris": [],
+    "scan_error": null,
+    "scan_profile_id": null,
+    "serial_number": "7E9B1DFDEAB7639854D48AB4BA253D3327F07584",
+    "signature_algorithm": "ecdsa-with-SHA256",
+    "sni_hostname": null,
+    "status": "unmanaged",
+    "subject": "CN=tls.test",
+    "target": "127.0.0.1",
+    "ucm_certificate_id": null
+  }
+}

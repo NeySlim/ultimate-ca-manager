@@ -86,12 +86,15 @@ class FingerprintMixin:
 
         rows = Certificate.query.filter(Certificate.crt.isnot(None)).with_entities(Certificate.id, Certificate.crt)
         if fresh and _cache_state[2]:
-            # Certificates added and nothing else: only those are read
-            added = rows.filter(Certificate.id > _cache_state[2]).all()
-            others = db.session.query(func.count(Certificate.id)).filter(Certificate.id > _cache_state[2]).scalar()
-            if (_cache_state[0] + len(added), _cache_state[1] + others, _cache_state[3]) == (
-                    state[0], state[1], state[3]):
-                _fingerprint_cache = {**_fingerprint_cache, **_prints(added)}
+            # Certificates added or renewed and nothing else: only those are read
+            crts, ids, last, renewed_at = _cache_state
+            added = Certificate.id > last
+            renewed = Certificate.renewed_at >= renewed_at if renewed_at else Certificate.renewed_at.isnot(None)
+            more = db.session.query(func.count(Certificate.crt), func.count(Certificate.id)).filter(added).one()
+            if (crts + more[0], ids + more[1]) == state[:2]:
+                read = rows.filter(db.or_(added, renewed)).all()
+                gone = {cert_id for cert_id, _crt in read}
+                _fingerprint_cache = {**{f: i for f, i in _fingerprint_cache.items() if i not in gone}, **_prints(read)}
                 _cache_state = state
                 return _fingerprint_cache
 
