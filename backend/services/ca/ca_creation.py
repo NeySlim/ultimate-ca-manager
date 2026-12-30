@@ -109,7 +109,9 @@ def _discard_generated_hsm_key(key_id, named):
     from services.hsm import HsmService
     try:
         db.session.rollback()
-        if db.session.get(HsmKey, key_id) is None:  # generated in the CA's own transaction, now undone
+        row = db.session.get(HsmKey, key_id)
+        # Made in the CA's own transaction, now undone; or the row is another key's by now
+        if row is None or row.key_identifier != named.key_identifier:
             HsmService.drop_unrecorded_key(db.session.get(HsmProvider, named.provider_id), named)
             return
         # Its CA's commit may have gone through unseen, or another request may have bound it
@@ -120,18 +122,12 @@ def _discard_generated_hsm_key(key_id, named):
     except Exception as e:
         logger.warning("HSM key %s generated for a failed CA could not be deleted",
                        key_id, exc_info=True)
-        _tell_of_a_key_left(key_id, named, e)
+        HsmService.tell_of_a_key_left(named, e, key_id)
 
 
-def _tell_of_a_key_left(key_id, named, error):
-    try:
-        db.session.rollback()
-        AuditService.log_action(
-            action='hsm_key_deleted', resource_type='hsm_key', resource_id=key_id, resource_name=named.label,
-            details=f'The HSM key {named.label} ({named.key_identifier}), made for a CA that was not created, could '
-                    f'not be deleted: {error}', success=False)
-    except Exception:
-        logger.exception("HSM key %s left by a failed CA: not told in the audit log", key_id)
+# A service keeps the name of a key it deleted, and UCM takes no key by its name alone
+NAME_TAKEN = ("The name '{name}' is taken in the HSM and this request cannot use it: sync the keys, then reject this request "
+              "and have it made again with that key, or under another key name if the sync does not list it.")
 
 
 class NewKeyNeeded(BaseException):
@@ -150,6 +146,7 @@ class NewKey:
     def __init__(self, asked):
         from services.hsm import HsmService
         self.asked, self.error, self._named, self._taken = asked, None, None, False
+        self.of_the_request = True  # False once the request asks for another key
         provider_id, label, algorithm = asked
         try:
             key = HsmService.generate_key(provider_id=provider_id, label=label, algorithm=algorithm, purpose='signing')
@@ -161,14 +158,26 @@ class NewKey:
 
     def take(self, *asked) -> HsmKey:
         if asked != self.asked:
+            self.of_the_request = False
             raise ValueError('The request changed while its key was being made: read it again')
         if self.error is not None:
             raise self.error
         key = db.session.get(HsmKey, self._named.id)
-        if key is None:
+        if key is None or key.key_identifier != self._named.key_identifier:
             raise ValueError('The key made for this request was deleted meanwhile')
         self._taken = True  # from here on the creation deletes it if it fails
         return key
+
+    @property
+    def advice(self) -> str:
+        """What to do with a request left pending once its key was made: its name is taken, whatever became of it."""
+        from services.hsm.base_provider import HsmKeyUnsettled, HsmNewKeyLeft, HsmProviderGone
+        from services.hsm.provider_guard import sentence
+        if isinstance(self.error, HsmProviderGone):
+            return sentence(self.error)
+        if not self.of_the_request or not (self._named or isinstance(self.error, (HsmNewKeyLeft, HsmKeyUnsettled))):
+            return ''
+        return NAME_TAKEN.format(name=self.asked[1])
 
     def drop(self):
         if self._named is not None and not self._taken:

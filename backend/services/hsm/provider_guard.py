@@ -501,6 +501,8 @@ _SENTENCES = {
                   "choose it as an existing key instead of making a new one.",
     'new_key_unsure': "HSM '{name}' failed and may have made the key: sync the keys, then if it is there choose it as an "
                       "existing key instead of making a new one.",
+    'provider_deleted': "HSM provider '{name}' was deleted while the key '{label}' was being made: the key stays in the "
+                        "module, delete it with the module's own tools.",
     'key_never_made': "HSM '{name}' could not make or import the key, which can never be used: make another one, under "
                       "another name.",
     'key_to_be_destroyed': "The key is scheduled for destruction in HSM '{name}': if a CA uses it, restore it there "
@@ -533,7 +535,8 @@ def sentence(error) -> str:
     if not known:
         return 'The HSM refused the operation.'
     return known.format(name=getattr(error, 'provider_name', None) or '', holder=getattr(error, 'holder', 'this CA'),
-                        signs=getattr(error, 'signs', ''), why=getattr(error, 'why', ''))
+                        signs=getattr(error, 'signs', ''), why=getattr(error, 'why', ''),
+                        label=getattr(error, 'label', ''))
 
 
 def told(error, otherwise: str) -> str:

@@ -441,7 +441,7 @@ class GcpKmsProvider(BaseHsmProvider):
             
         except gcp_exceptions.AlreadyExists:
             raise HsmKeyExistsError(f"Key already exists: {label}. To use it, sync the keys and choose it as an "
-                                    f"existing key; otherwise give another name")
+                                    f"existing key; if the sync does not list it, give another name")
         except gcp_exceptions.ResourceExhausted as e:
             raise HsmOverQuota(f"Failed to generate key: {str(e)}")
         except gcp_exceptions.ClientError as e:  # 4xx: refused, nothing was made

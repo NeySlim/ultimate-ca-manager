@@ -2,7 +2,7 @@
 and a cross-certificate wait for the same approval as a certificate, and what is signed is what was read."""
 import base64
 import hashlib
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from cryptography import x509
@@ -241,6 +241,32 @@ def test_a_failed_approved_creation_leaves_no_key_and_a_pending_request(
         assert HsmKey.query.filter_by(provider_id=hsm_provider).count() == 0
         row = db.session.get(ApprovalRequest, approval_id)
         assert (row.status, row.get_approvals()) == ('pending', [])
+
+
+@pytest.mark.parametrize('audit', ['works', 'fails'])
+def test_a_new_key_the_module_would_not_delete_is_told_once(app, auth_client, operator, held, hsm_provider, audit):  # noqa: F811
+    from services.audit_service import AuditService
+    from services.hsm.base_provider import HsmOperationError
+    from services.trust_store import TrustStoreService
+    fake, label = _signing(), f'kept-{_tag()}'
+    fake.delete_key = MagicMock(side_effect=HsmOperationError('not allowed'))
+    log = AuditService.log_action
+
+    def refuse(*args, **kwargs):
+        if kwargs.get('action') == 'hsm_key_deleted':
+            raise RuntimeError('no audit')
+        return log(*args, **kwargs)
+    with patch('services.hsm.HsmService._get_provider_instance', return_value=fake):
+        approval_id = _held(_sub(operator, held, **_hsm(hsm_provider, label)))
+        with patch.object(TrustStoreService, 'create_ca_certificate', side_effect=_fails_when_signing()), \
+                patch.object(AuditService, 'log_action', side_effect=refuse if audit == 'fails' else log):
+            done = _approve(auth_client, approval_id)
+    assert done['certificate_issued'] is False and fake.delete_key.call_count == 1, done
+    with app.app_context():
+        entries = AuditLog.query.filter_by(action='hsm_key_deleted', resource_name=label).all()
+        assert [e.success for e in entries] == ([False] if audit == 'works' else [])
+        assert all('not allowed' in e.details for e in entries)
+        assert db.session.get(ApprovalRequest, approval_id).status == 'pending'
 
 
 def test_an_approved_creation_whose_files_are_not_written_is_carried_out(app, auth_client, operator, held):

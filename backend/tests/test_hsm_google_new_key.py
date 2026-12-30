@@ -132,7 +132,7 @@ def test_a_key_that_could_not_be_deleted_is_told(app, auth_client, second, kms, 
     with app.app_context():
         entry = AuditLog.query.filter_by(action='hsm_key_deleted', resource_name='sub').order_by(
             AuditLog.id.desc()).first()
-        assert entry.success is False and 'made for a CA' in entry.details
+        assert entry.success is False and 'was not kept and could not be deleted' in entry.details
 
 
 def test_a_last_vote_during_the_wait_of_another(app, auth_client, second, kms, asked):  # noqa: F811
@@ -284,3 +284,127 @@ def test_others_sign_while_a_key_is_waited_for(app, auth_client, client, kms, ri
     monkeypatch.setattr(hsm_service, 'time', SimpleNamespace(monotonic=time.monotonic, sleep=pause))
     assert _new_ca(auth_client, provider_id, label='slow').status_code == 201
     assert places and all(running == [0] * len(running) for running in places)
+
+
+# ---------------------------------------------------------------- a key made for nothing
+
+def _failures(app, label):
+    with app.app_context():
+        return [e.details for e in AuditLog.query.filter_by(action='hsm_key_deleted', resource_name=label, success=False).order_by(
+            AuditLog.id)]
+
+
+def _disable_the_requester(app, approval_id, active=False):
+    with app.app_context():
+        db.session.get(ApprovalRequest, approval_id).requester.active = active
+        db.session.commit()
+
+
+@pytest.mark.parametrize('how', ['no right to sign', 'quota', 'requester disabled'])
+def test_a_key_made_then_deleted_leaves_its_name_taken_and_it_is_said_at_once(
+        app, auth_client, operator, held, kms, asked, how):  # noqa: F811
+    provider_id, approval_id = asked
+    if how == 'no right to sign':
+        kms.denied = {'AsymmetricSign'}
+    elif how == 'quota':
+        kms.fails = {'AsymmetricSign': 'RESOURCE_EXHAUSTED'}
+    else:
+        kms.during = {'ListCryptoKeyVersions': lambda: _disable_the_requester(app, approval_id)}
+    r = _vote(auth_client, approval_id)
+    body = r.get_json()
+    first = body['message'] if r.status_code == 409 else body['data']['issue_error']
+    assert r.status_code == (409 if how == 'requester disabled' else 200), r.data
+    assert kms.state(VERSION) == State.DESTROY_SCHEDULED and _state(app, approval_id) == ('pending', 0)
+    kms.denied, kms.fails = set(), {}
+    _disable_the_requester(app, approval_id, active=True)
+    _sync(auth_client, provider_id)
+    assert _rows(app, provider_id) == {}, 'nothing to choose'
+    again = _approve(auth_client, approval_id)['issue_error']
+    for said in (first, again):
+        assert "'sub'" in said and 'sync the keys' in said and 'another key name' in said, said
+    done = _approve(auth_client, _held(_sub(operator, held, **_hsm(provider_id, 'sub2'))))
+    assert done['certificate_issued'] is True, done
+
+
+def test_a_failure_that_made_no_key_says_nothing_of_one(auth_client, kms, asked):  # noqa: F811
+    kms.fails = {'CreateCryptoKey': 'PERMISSION_DENIED'}
+    assert 'key name' not in _approve(auth_client, asked[1])['issue_error']
+
+
+def test_a_key_google_could_not_make_asks_for_another_name(auth_client, kms, asked, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(kms, 'rotate', lambda key, state=None, _made=kms.rotate, **kw: _made(
+        key, state=State.GENERATION_FAILED, **kw))
+    said = _approve(auth_client, asked[1])['issue_error']
+    assert 'could not make' in said and 'reject this request' in said and 'another key name' in said
+
+
+def test_a_name_taken_says_what_to_do_when_no_sync_lists_it(auth_client, kms, ring):  # noqa: F811
+    provider_id = ring()
+    kms.set(kms.key('gone') + '/cryptoKeyVersions/1', State.DESTROYED)
+    said = _new_ca(auth_client, provider_id, label='gone').get_json()['message']
+    assert 'sync the keys' in said and 'does not list it' in said and 'another name' in said
+
+
+@pytest.mark.parametrize('method, ready', [
+    ('CreateCryptoKey', False), ('ListCryptoKeyVersions', False), ('ListCryptoKeyVersions', True)],
+                         ids=['asked for', 'waited for', 'ready'])
+@pytest.mark.parametrize('how', ['ca', 'key', 'approval'])
+def test_a_provider_deleted_while_its_key_is_made(app, auth_client, kms, asked, method, ready, how):  # noqa: F811
+    from services.hsm import HsmService
+    provider_id, approval_id = asked
+
+    def delete():
+        with app.app_context():
+            HsmService.delete_provider(provider_id)
+        if ready:
+            kms.set(VERSION, State.ENABLED)
+    kms.during, told = {method: delete}, _failures(app, 'sub')
+    if how == 'approval':
+        said = _approve(auth_client, approval_id)['issue_error']
+    else:
+        r = (_new_ca(auth_client, provider_id, label='sub') if how == 'ca' else
+             auth_client.post(f'/api/v2/hsm/providers/{provider_id}/keys', json={
+                 'label': 'sub', 'algorithm': 'EC-P256', 'purpose': 'signing'}))
+        assert r.status_code == 409, r.data
+        said = r.get_json()['message']
+    assert kms.failures == [] and said.count('was deleted') == 1 and "'sub'" in said, said
+    assert kms.asked('DestroyCryptoKeyVersion') == []
+    (entry,) = _failures(app, 'sub')[len(told):]
+    assert f'{RING}/cryptoKeys/sub' in entry
+    with app.app_context():
+        assert HsmKey.query.filter_by(provider_id=provider_id).count() == 0
+
+
+def test_a_provider_made_since_under_the_same_number_takes_no_key(app, kms, ring):  # noqa: F811
+    """SQLite gives the number of the last row deleted to the next one."""
+    from models.hsm import HsmProvider
+    from services.hsm import HsmService
+    from services.hsm.base_provider import HsmProviderGone
+    provider_id = ring()
+
+    def replace():
+        with app.app_context():
+            HsmService.delete_provider(provider_id)
+            other = HsmProvider(id=provider_id, name='other', type='google-kms')
+            other.set_config({'project_id': 'other', 'location': 'global', 'key_ring': 'other'})
+            db.session.add(other)
+            db.session.commit()
+    kms.during = {'ListCryptoKeyVersions': replace}
+    with app.app_context(), pytest.raises(HsmProviderGone):
+        HsmService.generate_key(provider_id, 'sub', 'EC-P256')
+    assert kms.failures == [] and _rows(app, provider_id) == {}
+
+
+def test_a_row_taken_by_another_key_is_neither_used_nor_deleted(app, kms, ring):  # noqa: F811
+    from services.ca.ca_creation import NewKey
+    provider_id, others = ring(), kms.key('others') + '/cryptoKeyVersions/1'
+    with app.app_context():
+        made = NewKey((provider_id, 'sub', 'EC-P256'))
+        row = db.session.get(HsmKey, made._named.id)
+        row.key_identifier, row.label = others, 'others'
+        db.session.commit()
+        with pytest.raises(ValueError, match='deleted meanwhile'):
+            made.take(provider_id, 'sub', 'EC-P256')
+        made.drop()
+    assert kms.state(others) == State.ENABLED and list(_rows(app, provider_id)) == ['others/cryptoKeyVersions/1']
+    assert kms.state(VERSION) == State.DESTROY_SCHEDULED

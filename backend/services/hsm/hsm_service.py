@@ -29,7 +29,7 @@ from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, call_seconds_error, mldsa_refusal,
     HsmBusy, HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyNeverMade, HsmKeyUnsettled,
     HsmNewKeyLeft, HsmNewKeyNotReady, HsmNoPublicKey, HsmOperationError, HsmSecretKey, HsmSecretUnreadable, HsmSuspended,
-    HsmTimeout, HsmWrongKey, LONG_CALL
+    HsmProviderGone, HsmTimeout, HsmWrongKey, LONG_CALL
 )
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
@@ -532,7 +532,7 @@ class HsmService:
         if purpose not in HsmKey.VALID_PURPOSES:
             raise ValueError(f"Invalid purpose: {purpose}")
         
-        later = cls.makes_keys_later(provider)
+        later, name, born = cls.makes_keys_later(provider), provider.name, provider.created_at
         try:
             # A request queued behind another must not hold a database connection while it waits
             if not keep_transaction:
@@ -551,14 +551,17 @@ class HsmService:
                 if not later:
                     key = cls._record_new_key(provider, key_info, keep_transaction)
             if later:
-                key = cls._record_new_key(provider, cls._finished(provider, key_info), keep_transaction)
+                def still_there(lock=False):
+                    return cls._still_there(provider_id, name, born, key_info, lock)
+                key_info = cls._finished(still_there, key_info)
+                key = cls._record_new_key(still_there(lock=True), key_info, keep_transaction)
 
-            logger.info(f"Generated HSM key: {label} ({algorithm}) in {provider.name}")
+            logger.info(f"Generated HSM key: {label} ({algorithm}) in {name}")
             return key
 
         except HsmTimeout as e:
             if e.unread:
-                raise provider_guard.noted(HsmKeyUnsettled(str(e)), provider.name) from e
+                raise provider_guard.noted(HsmKeyUnsettled(str(e)), name) from e
             raise
         except (HsmError, LockBusyError):
             raise
@@ -572,9 +575,36 @@ class HsmService:
         return bool(getattr(cls._provider_registry.get(provider.type), 'MAKES_KEYS_LATER', False))
 
     @classmethod
-    def _finished(cls, provider, key_info) -> HsmKeyInfo:
+    def _still_there(cls, provider_id, name, born, key_info, lock=False) -> HsmProvider:
+        """The provider as it is now, when it is still the one that was asked for *key_info*, else HsmProviderGone.
+        *lock*: it stays until the commit."""
+        db.session.rollback()
+        db.session.expire_all()  # a connection given back meanwhile expired nothing
+        provider = cls._lock_provider(provider_id) if lock else db.session.get(HsmProvider, provider_id)
+        if provider is not None and provider.created_at == born:
+            return provider
+        gone = HsmProviderGone(f'HSM provider {name} was deleted while it made {key_info.key_identifier}', key_info.label)
+        cls.tell_of_a_key_left(key_info, gone)
+        raise provider_guard.noted(gone, name)
+
+    @staticmethod
+    def tell_of_a_key_left(key, error, key_id=None) -> None:
+        """In the audit log: *key*, new and not kept, is still in its module. Never raises."""
+        try:
+            from services.audit_service import AuditService
+            db.session.rollback()
+            AuditService.log_action(
+                action='hsm_key_deleted', resource_type='hsm_key', resource_id=key_id, resource_name=key.label,
+                details=f'The new HSM key {key.label} ({key.key_identifier}) was not kept and could not be deleted: '
+                        f'{error}', success=False)
+        except Exception:
+            logger.exception("HSM key %s left in its module: not told in the audit log", key.key_identifier)
+
+    @classmethod
+    def _finished(cls, still_there, key_info) -> HsmKeyInfo:
         """*key_info* once its service has made the key. Between two looks no database connection, no lock and no
         place among the calls to the provider is kept. HsmNewKeyLeft when it cannot be told: the key is there."""
+        provider = still_there()
         name, deadline = provider.name, time.monotonic() + provider.call_seconds * (LONG_CALL - 1)
         while True:
             try:
@@ -587,9 +617,11 @@ class HsmService:
                 error = HsmNewKeyLeft(f'{key_info.key_identifier} was made and not read: {e}',
                                       f': the account lacks the permission {right}' if right else '')
                 if not isinstance(e, HsmBusy):
+                    still_there()
                     raise provider_guard.noted(error, name) from e
             if made is not None:
                 return made
+            provider = still_there()
             if time.monotonic() >= deadline:
                 raise provider_guard.noted(error, name)
             release_connection()
@@ -637,9 +669,10 @@ class HsmService:
                                    key_info.key_identifier)
                     return
                 cls._with_provider(provider, lambda hsm: hsm.delete_key(key_info.key_identifier))
-        except Exception:
+        except Exception as e:
             logger.warning("HSM key %s was not recorded and could not be deleted",
                            key_info.key_identifier, exc_info=True)
+            cls.tell_of_a_key_left(key_info, e if provider is not None else 'its provider was deleted')
 
     @classmethod
     def delete_key(cls, key_id: int) -> bool:

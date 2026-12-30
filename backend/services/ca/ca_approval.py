@@ -53,21 +53,32 @@ def key_made_first(decide):
         key.drop()
 
 
+def with_key_advice(message, error=None) -> str:
+    """*message*, said of a request that stays pending, and what to do when a key was made for it."""
+    key = _NEW_KEY.get()
+    advice = key.advice if key is not None and not isinstance(error, NewKeyLeft) else ''
+    return f"{message.rstrip('.')}. {advice}" if advice and advice not in message else message
+
+
 def _create_approved(issuer, options, username) -> CA:
-    from services.hsm.base_provider import HsmKeyExistsError, HsmKeyUnsettled, HsmNewKeyLeft
+    from services.ca.ca_creation import NAME_TAKEN
+    from services.hsm.base_provider import HsmKeyExistsError, HsmKeyNeverMade, HsmKeyUnsettled, HsmNewKeyLeft
     from services.hsm.provider_guard import sentence
     key = _NEW_KEY.get()
     if key is None:
         return _create(issuer, options, username, keep_transaction=True)
+    name = options.get('hsm_key_label')
     try:
         return _create(issuer, options, username, keep_transaction=True, new_key=key)
     except HsmKeyExistsError as e:
-        raise NewKeyLeft(f"The HSM already holds a key named '{options.get('hsm_key_label')}'. If another approval of this "
-                         f"request is under way, wait for it. Otherwise UCM takes no key by its name alone: sync the keys, "
-                         f"then reject this request and have it made again with that key") from e
+        raise NewKeyLeft(f"The HSM already holds a key named '{name}', and UCM takes no key by its name alone. If another "
+                         f"approval of this request is under way, wait for it. Otherwise: {NAME_TAKEN.format(name=name)}"
+                         ) from e
+    except HsmKeyNeverMade as e:
+        raise NewKeyLeft(f'{sentence(e)} For that, reject this request and have it made again under another key name'
+                         ) from e
     except (HsmNewKeyLeft, HsmKeyUnsettled) as e:
-        raise NewKeyLeft(f'{sentence(e)} This request cannot use it: reject this request and have it made again with '
-                         f'that key') from e
+        raise NewKeyLeft(f'{sentence(e)} {NAME_TAKEN.format(name=name)}') from e
 
 
 def _cross_sign(issuer, subject, options, username='system'):

@@ -244,6 +244,20 @@ def test_a_key_whose_row_cannot_be_stored_leaves_the_hsm(app, hsm_provider):
     assert fake.deleted == ['unrecorded']
 
 
+def test_a_key_without_a_row_the_hsm_would_not_delete_is_audited(app, hsm_provider):
+    from models import AuditLog
+    from services.hsm import HsmService
+    fake, label = _Fake(), f'left-{uuid.uuid4().hex[:8]}'
+    fake.delete_key = MagicMock(side_effect=HsmOperationError('not allowed'))
+    with app.app_context():
+        with patch('services.hsm.HsmService._get_provider_instance', return_value=fake), \
+                patch.object(db.session, 'commit', side_effect=_row_refused(db.session.commit)), \
+                pytest.raises(HsmOperationError, match='database gone'):
+            HsmService.generate_key(hsm_provider, label, 'EC-P256')
+        (entry,) = AuditLog.query.filter_by(action='hsm_key_deleted', resource_name=label)
+        assert entry.success is False and 'not allowed' in entry.details
+
+
 def test_a_key_another_row_names_is_not_deleted(app, hsm_provider):
     # OpenBao: the identifier is the name, and the row belongs to another request
     from services.hsm import HsmService

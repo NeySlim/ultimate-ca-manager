@@ -424,6 +424,15 @@ class HsmNewKeyNotReady(HsmNewKeyLeft):
     told_as = 'new_key_not_ready'
 
 
+class HsmProviderGone(HsmOperationError):
+    """The provider was deleted while it made a key: nothing of UCM leads to that key any more"""
+    cause = 'provider_deleted'
+
+    def __init__(self, message, label=''):
+        super().__init__(message)
+        self.label = label
+
+
 class HsmKeyAmbiguous(HsmOperationError):
     """The name stands for several keys, and nothing tells which one is meant"""
     cause = 'key_ambiguous'

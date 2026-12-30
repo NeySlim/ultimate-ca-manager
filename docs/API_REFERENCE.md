@@ -6058,6 +6058,7 @@ An API request that needs the module answers with the cause, in `details.cause`,
 | `key_disabled` | `409` | Azure Key Vault or Google Cloud KMS keeps the key disabled: enable it, or delete it with the tools of the service, then sync the keys |
 | `key_not_ready` | `409` | Google Cloud KMS is still making or importing the key: sync the keys in a moment, then try again. For a key just asked for, choose it as an existing key once synced: its name is taken |
 | `key_unread` | `409` | Google Cloud KMS made the new key, or may have, and UCM could not read it: the message names the missing permission when there is one. Sync the keys, then choose it as an existing key |
+| `provider_deleted` | `409` | the provider was deleted while a new Google Cloud KMS key was being made: the key stays in the service, delete it there |
 | `key_ambiguous` | `409` | UCM knows a Google Cloud KMS key without its version and it has several, none known as the one meant: sync the keys, then use the version you want |
 | `signs_otherwise` | `409` | the Google Cloud KMS version signs only with the digest and the padding its algorithm names, and the operation asks for others: the message names them. No signature was asked |
 | `wrong_key` | `409` | what the module signed does not verify with the public key of the CA: nothing is issued |
@@ -6158,9 +6159,9 @@ service: sync the keys, then create the CA with its `hsm_key_id`. A second attem
 
 When a CA held for approval asks for a new Google Cloud KMS key, the vote that decides makes the key while the
 request is not locked, then locks it and reads it again. If it was rejected, expired, changed or carried out meanwhile, the key is deleted; a
-deletion that fails is audited (`hsm_key_deleted`, failed). When the key cannot be used in time, `issue_error` says so and the
-request stays pending: no later vote takes a key by its name alone. Sync the keys, reject the request and make it again with
-that key.
+deletion that fails is audited (`hsm_key_deleted`, failed). When the CA cannot be made on the key, `issue_error` says so and the
+request stays pending: no later vote takes a key by its name alone, and Google keeps the name of a deleted key. Sync the keys,
+reject the request and make it again with that key, or under another key name if the sync does not list it.
 
 In HA mode, a key on a SoftHSM provider answers `409` with code `ha_mode`.
 
