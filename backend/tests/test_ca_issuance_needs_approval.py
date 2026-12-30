@@ -206,6 +206,25 @@ def test_a_name_pattern_holds_the_ca_it_covers(world):
     world.refused(world.create(commonName=f'{world.tag}.held.test'))
 
 
+@pytest.mark.parametrize('stored', ['issuance', '{"a": 1}', ''])
+def test_a_policy_whose_operations_do_not_read_is_named_once_in_the_journal(app, caplog, stored):
+    from models.policy import OPERATIONS, CertificatePolicy
+    with app.app_context():
+        policy = CertificatePolicy(name=f'Torn {uuid.uuid4().hex[:8]}', operations=stored)
+        db.session.add(policy)
+        db.session.commit()
+        try:
+            for _ in range(3):
+                assert policy.get_operations() == list(OPERATIONS)
+            said = [r.getMessage() for r in caplog.records if policy.name in r.getMessage()]
+            assert len(said) == 1 and 'issuance, renewal, revocation' in said[0], said
+            policy.operations = '["renewal"]'
+            assert policy.get_operations() == ['renewal']
+        finally:
+            db.session.delete(policy)
+            db.session.commit()
+
+
 @pytest.mark.parametrize('fields', [{'rules': '[1]'}, {'operations': 'issuance'}, {'operations': '{"a": 1}'}])
 def test_a_policy_that_does_not_read_lets_nothing_through(world, fields):
     subject_id, _key = world.subject()

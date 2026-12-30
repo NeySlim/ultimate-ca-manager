@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 # Operations a policy can govern
 OPERATIONS = ('issuance', 'renewal', 'revocation')
 
+# Names of the policies the journal of this process already named as unreadable
+_told_unreadable = set()
+
 
 def legacy_operations(policy_type):
     """The operations a policy of the old single type governed (the backfill
@@ -111,8 +114,14 @@ class CertificatePolicy(db.Model):
             ops = json.loads(self.operations)
         except (TypeError, ValueError):
             ops = None
-        # A column that does not read governs everything rather than nothing
-        return [op for op in OPERATIONS if not isinstance(ops, list) or op in ops]
+        if not isinstance(ops, list):
+            # A column that does not read governs everything rather than nothing
+            if self.name not in _told_unreadable:
+                _told_unreadable.add(self.name)
+                logger.warning('Policy %s (id %s): its operations cannot be read, it governs %s until it is saved again',
+                               _scalar(self.name), self.id, ', '.join(OPERATIONS))
+            return list(OPERATIONS)
+        return [op for op in OPERATIONS if op in ops]
 
     def set_operations(self, operations):
         ops = [op for op in OPERATIONS if op in operations]
