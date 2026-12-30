@@ -77,6 +77,10 @@ class Service(BaseHsmProvider):
     def delete_key(self, key_identifier):
         return True
 
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        return key_identifier == other_identifier
+
 
 @pytest.fixture(autouse=True)
 def _service(monkeypatch):

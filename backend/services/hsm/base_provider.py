@@ -191,6 +191,20 @@ class BaseHsmProvider(ABC):
         """
         pass
     
+    @classmethod
+    @abstractmethod
+    def erases_too(cls, key_identifier: str, config: Dict[str, Any],
+                   other_identifier: str, other_config: Dict[str, Any]) -> Optional[bool]:
+        """
+        Whether ``delete_key(key_identifier)`` destroys the key *other_identifier* names too, which a
+        second provider of this type may hold: a service that deletes a name takes all its versions.
+        None when the configurations do not tell. Of a CA's key, both stop the deletion.
+
+        Args:
+            config, other_config: ``HsmProvider.target()`` of each, secrets left out
+        """
+        pass
+
     @abstractmethod
     def get_public_key(self, key_identifier: str) -> str:
         """
@@ -203,7 +217,9 @@ class BaseHsmProvider(ABC):
             Public key in PEM format
             
         Raises:
-            HsmOperationError: If key not found or not asymmetric
+            HsmNoPublicKey: The module holds the key and gives no public half of it
+            HsmKeyNotFoundError: It holds nothing under this identifier, no private key either
+            HsmError: Anything else, which says nothing of the key
         """
         pass
     
@@ -330,6 +346,11 @@ class HsmKeyExistsError(HsmOperationError):
 class HsmKeyNotFoundError(HsmError):
     """HSM key not found"""
     cause = 'key_missing'
+
+
+class HsmNoPublicKey(HsmOperationError):
+    """The module holds the key and has no public half of it to give"""
+    cause = 'public_key_missing'
 
 
 class HsmWrongKey(HsmOperationError):

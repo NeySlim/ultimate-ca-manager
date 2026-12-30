@@ -8,10 +8,12 @@ Supports Azure Key Vault Premium (HSM-backed keys) and Standard tiers.
 import logging
 import re
 from typing import Dict, List, Optional, Any
+from urllib.parse import urlsplit
 
 from services.hsm.base_provider import (
     REMOTE_CALLS, BaseHsmProvider, HsmKeyInfo,
-    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmConfigError
+    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmConfigError,
+    HsmNoPublicKey
 )
 
 from utils.key_algorithms import label_for_curve_name
@@ -397,6 +399,17 @@ class AzureKeyVaultProvider(BaseHsmProvider):
             logger.warning(f"Failed to export public key: {e}")
             return None
     
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        """Every version of the name goes. A vault has one address, names ignore the case."""
+        def named(identifier, target):
+            hosts = {urlsplit(str(url)).hostname for url in (identifier, target.get('vault_url') or '')}
+            return identifier.lower().split('/keys/')[-1].split('/')[0], hosts - {None}
+        (name, vaults), (other, others) = named(key_identifier, config), named(other_identifier, other_config)
+        if name != other:
+            return False
+        return bool(vaults & others) if vaults and others else None
+
     def delete_key(self, key_identifier: str) -> bool:
         """Delete a key from Azure Key Vault"""
         if not self._key_client:
@@ -438,7 +451,7 @@ class AzureKeyVaultProvider(BaseHsmProvider):
             pem = self._export_public_key(key)
             
             if not pem:
-                raise HsmOperationError("Failed to export public key")
+                raise HsmNoPublicKey("No public key of a type UCM reads")
             
             return pem
             

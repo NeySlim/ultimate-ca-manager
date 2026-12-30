@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Any
 from utils import key_algorithms
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo,
-    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError,
+    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmNoPublicKey,
     HsmConfigError
 )
 
@@ -346,34 +346,49 @@ class GcpKmsProvider(BaseHsmProvider):
         except gcp_exceptions.GoogleAPIError as e:
             raise HsmOperationError(f"Failed to generate key: {str(e)}")
     
-    def _get_primary_public_key(self, crypto_key_name: str) -> Optional[str]:
-        """Get public key PEM for the primary version"""
-        try:
-            # Get primary version
-            crypto_key = self._client.get_crypto_key(name=crypto_key_name)
-            if not crypto_key.primary:
-                return None
-            
-            version_name = f"{crypto_key_name}/cryptoKeyVersions/{crypto_key.primary.name.split('/')[-1]}"
+    def _primary_public_key(self, crypto_key_name: str) -> Optional[str]:
+        """Public key PEM of the primary version; None when the key has none"""
+        crypto_key = self._client.get_crypto_key(name=crypto_key_name)
+        if not crypto_key.primary:
+            return None
+        version_name = f"{crypto_key_name}/cryptoKeyVersions/{crypto_key.primary.name.split('/')[-1]}"
 
-            label = ML_DSA_VERSIONS.get(getattr(crypto_key.primary, 'algorithm', None))
-            if label is None:
-                return self._client.get_public_key(name=version_name).pem
-            # KMS serves no PEM for a post-quantum version: the raw FIPS 204 key, as SPKI here
-            public_key = self._client.get_public_key(request={
-                'name': version_name,
-                'public_key_format': kms_types.PublicKey.PublicKeyFormat.NIST_PQC})
-            registered = key_algorithms.get(label)
-            if registered is None:
-                raise HsmOperationError(f'{label} keys are not available on this build')
-            from cryptography.hazmat.primitives import serialization
-            return registered.public_class.from_public_bytes(bytes(public_key.public_key.data)).public_bytes(
-                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
-            
+        label = ML_DSA_VERSIONS.get(getattr(crypto_key.primary, 'algorithm', None))
+        if label is None:
+            return self._client.get_public_key(name=version_name).pem
+        # KMS serves no PEM for a post-quantum version: the raw FIPS 204 key, as SPKI here
+        public_key = self._client.get_public_key(request={
+            'name': version_name,
+            'public_key_format': kms_types.PublicKey.PublicKeyFormat.NIST_PQC})
+        registered = key_algorithms.get(label)
+        if registered is None:
+            raise HsmOperationError(f'{label} keys are not available on this build')
+        from cryptography.hazmat.primitives import serialization
+        return registered.public_class.from_public_bytes(bytes(public_key.public_key.data)).public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+
+    def _get_primary_public_key(self, crypto_key_name: str) -> Optional[str]:
+        """The same, or None whatever kept it from being read: a key just made is kept without it"""
+        try:
+            return self._primary_public_key(crypto_key_name)
         except Exception as e:
             logger.warning(f"Failed to get public key: {e}")
             return None
     
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        """Every version of the key goes. Its name says where it is; a project has a name and a number."""
+        def named(identifier):
+            _, _, path = identifier.split('/cryptoKeyVersions/')[0].partition('projects/')
+            project, _, rest = path.partition('/')
+            return project, rest or identifier
+        (project, name), (other_project, other) = named(key_identifier), named(other_identifier)
+        if name != other:
+            return False
+        if project != other_project:
+            return None if project.isdigit() != other_project.isdigit() else False
+        return True
+
     def delete_key(self, key_identifier: str) -> bool:
         """Delete a key from GCP KMS (destroys all versions)"""
         if not self._client:
@@ -401,9 +416,9 @@ class GcpKmsProvider(BaseHsmProvider):
             raise HsmOperationError("Not connected")
         
         try:
-            pem = self._get_primary_public_key(key_identifier)
+            pem = self._primary_public_key(key_identifier)
             if not pem:
-                raise HsmOperationError("Failed to get public key or no primary version")
+                raise HsmNoPublicKey("The key has no primary version")
             return pem
             
         except gcp_exceptions.NotFound:

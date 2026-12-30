@@ -128,7 +128,7 @@ def _discarding_new_hsm_key(hsm_provider_id, hsm_key):
     up front, since a failed flush leaves the row unreadable. Only for a key made here."""
     key_id = hsm_key.id if hsm_provider_id and hsm_key is not None else None
     named = SimpleNamespace(provider_id=hsm_provider_id, key_identifier=hsm_key.key_identifier,
-                            label=hsm_key.label) if key_id is not None else None
+                            label=hsm_key.label, public_key_pem=hsm_key.public_key_pem) if key_id is not None else None
     try:
         yield
     except BaseException:  # NotAsRead included: refused at its signature

@@ -131,6 +131,12 @@ class HsmProvider(db.Model if db else object):
         return {k: str(v) for k, v in {**TARGET_DEFAULTS.get(self.type, {}), **self.editable_config()}.items()
                 if v not in (None, '') and v is not False and k not in ('previous_user_pin', 'call_timeout')}
 
+    def target(self) -> dict:
+        """Where the keys are, as the configuration says it: its secrets left out, unread."""
+        return {**TARGET_DEFAULTS.get(self.type, {}), **{
+            k: v for k, v in (_json_or_none(self.config) or {}).items()
+            if v not in (None, '') and not _is_sensitive_key(k)}}
+
     def forget_failure(self):
         """Another configuration: nothing is known of it yet."""
         self.status = 'unknown'

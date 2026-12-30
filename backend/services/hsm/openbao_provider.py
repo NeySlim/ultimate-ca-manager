@@ -20,7 +20,7 @@ from utils import key_algorithms
 from services.hsm.base_provider import (
     REMOTE_CALLS, BaseHsmProvider, HsmKeyInfo,
     HsmConnectionError, HsmCredentialsRefused, HsmTimeout, HsmOperationError, HsmKeyExistsError,
-    HsmKeyNotFoundError, HsmConfigError
+    HsmKeyNotFoundError, HsmConfigError, HsmNoPublicKey
 )
 
 logger = logging.getLogger(__name__)
@@ -398,6 +398,18 @@ class OpenBaoProvider(BaseHsmProvider):
             metadata={'transit_type': transit_type}
         )
 
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        """Every version of the name goes. One server may answer at two addresses, with the same paths."""
+        def path(identifier, target):
+            namespace = str(target.get('namespace') or '').strip('/')
+            mount = str(target.get('mount_path') or 'transit').strip('/')
+            return '/'.join(part for part in ('' if namespace == 'root' else namespace, mount, identifier) if part)
+        if path(key_identifier, config) != path(other_identifier, other_config):
+            return False
+        url, other = (str(target.get('url') or '').rstrip('/').lower() for target in (config, other_config))
+        return True if url and url == other else None
+
     def delete_key(self, key_identifier: str) -> bool:
         # Transit requires deletion_allowed=true before deleting
         try:
@@ -422,14 +434,14 @@ class OpenBaoProvider(BaseHsmProvider):
 
         transit_type = data.get('type', '')
         if transit_type in _SYMMETRIC_TRANSIT:
-            raise HsmOperationError(f'Key {key_identifier} is symmetric, no public key')
+            raise HsmNoPublicKey(f'Key {key_identifier} is symmetric, no public key')
 
         latest_ver = str(data.get('latest_version', 1))
         ver_data = data.get('keys', {}).get(latest_ver, {})
         pem = ver_data.get('public_key')
 
         if not pem:
-            raise HsmOperationError(f'No public key available for {key_identifier}')
+            raise HsmNoPublicKey(f'No public key available for {key_identifier}')
 
         return _public_pem(transit_type, pem)
 

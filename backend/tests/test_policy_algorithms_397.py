@@ -487,7 +487,8 @@ class TestReviewFollowups:
         import utils.signing_hash
         key = ec.generate_private_key(ec.SECP384R1())
         monkeypatch.setattr(CACreationMixin, '_resolve_signing_key', staticmethod(
-            lambda *a, **k: (key, None, SimpleNamespace(id=4242, key_identifier='on-device', label='algo-hsm'))))
+            lambda *a, **k: (key, None, SimpleNamespace(id=4242, key_identifier='on-device', label='algo-hsm',
+                                                         public_key_pem=None))))
         monkeypatch.setattr(utils.signing_hash, 'signing_hash_for', lambda k, requested: h.SHA384())
         dropped = []
         # No row was stored for it: the key leaves the device by its own identifier

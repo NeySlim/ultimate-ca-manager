@@ -6053,6 +6053,7 @@ An API request that needs the module answers with the cause, in `details.cause`,
 | `unreachable` | `503` | the library, the token or the service cannot be reached |
 | `busy` | `503` | other calls were using it for the whole wait, one minute or `call_timeout` when that is longer (`call_timeout` alone for work already partly written, such as an approval) |
 | `key_missing` | `409` | the key is no longer in the module |
+| `public_key_missing` | `409` | the module holds the key and gives no public key for it: restore it in the module, then sync the keys |
 | `wrong_key` | `409` | what the module signed does not verify with the public key of the CA: nothing is issued |
 
 After a call without an answer, UCM waits 30 seconds before the next one, then up to 5 minutes, and answers
@@ -6157,8 +6158,14 @@ Destroys the key in the module. `409`, naming the X.509 or SSH CA, while the key
 row of the same token key (a second provider on one token). To remove such a duplicate from UCM, delete its provider: the keys
 stay in the module.
 
+`409` too when the module would delete the key of a CA with this one, on the same provider or on another one: Azure Key Vault,
+Google Cloud KMS and OpenBao delete every version of a name at once, PKCS#11 every object of an identifier. After a rotation,
+the new version stays as long as a CA uses the old one. When the configurations do not tell whether two providers open the
+same module, the answer is `409` as well: delete the key with the tools of the module, then sync the keys.
+
 Once a CA uses an HSM key, the public key is read in the module first. `409` when the module gives none, since UCM cannot tell
-the key from the key of a CA. When the module does not answer, nothing is deleted. `409` too when a CA is still being created
+the key from the key of a CA, even if UCM read one before. When the module does not answer or refuses to give it, nothing is
+deleted. When the module no longer holds the key, the row alone is deleted. `409` too when a CA is still being created
 on an HSM key after 60 seconds: try again. A refusal for a CA is audited (`hsm_key_deleted`, failed).
 
 ### Get Public Key

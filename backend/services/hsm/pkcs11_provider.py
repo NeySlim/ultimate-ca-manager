@@ -13,7 +13,8 @@ from pathlib import Path
 
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, HsmError,
-    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyNotFoundError, HsmConfigError
+    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyNotFoundError, HsmConfigError,
+    HsmNoPublicKey
 )
 from utils import key_algorithms
 from utils.key_algorithms import label_for_curve_name
@@ -615,6 +616,26 @@ class Pkcs11Provider(BaseHsmProvider):
         lines = [b64[i:i+64] for i in range(0, len(b64), 64)]
         return f"-----BEGIN {label}-----\n" + '\n'.join(lines) + f"\n-----END {label}-----\n"
     
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        """Every object of that CKA_ID goes. A token is opened by its slot when one is set, else by its
+        label; two libraries may lead to the same one."""
+        if key_identifier.lower() != other_identifier.lower():
+            return False
+        def token(target):
+            target = normalize_pkcs11_config(target)
+            slot = target.get('slot_index')
+            return (os.path.realpath(str(target.get('module_path') or '')),
+                    None if slot is None else str(slot), str(target.get('token_label') or '').strip())
+        (library, slot, label), (other_library, other_slot, other_label) = token(config), token(other_config)
+        if slot is None and other_slot is None:
+            if label != other_label:
+                return False
+            return True if library == other_library else None
+        if library != other_library or slot is None or other_slot is None:
+            return None
+        return slot == other_slot
+
     def delete_key(self, key_identifier: str) -> bool:
         """Delete a key from the HSM"""
         if not self._session:
@@ -656,7 +677,10 @@ class Pkcs11Provider(BaseHsmProvider):
             raise HsmOperationError("Not connected")
         
         try:
-            key_id = bytes.fromhex(key_identifier)
+            try:
+                key_id = bytes.fromhex(key_identifier)
+            except ValueError:  # listed by its label
+                raise HsmNoPublicKey(f"Key without a CKA_ID: {key_identifier}") from None
             
             # Find public key
             for pub_key in self._session.get_objects({
@@ -674,7 +698,10 @@ class Pkcs11Provider(BaseHsmProvider):
                 else:
                     raise HsmOperationError(f"Unsupported key type: {key_type}")
             
-            raise HsmKeyNotFoundError(f"Public key not found: {key_identifier}")
+            for kind in (ObjectClass.PRIVATE_KEY, ObjectClass.SECRET_KEY):
+                for _ in self._session.get_objects({Attribute.CLASS: kind, Attribute.ID: key_id}):
+                    raise HsmNoPublicKey(f"Public key not found: {key_identifier}")
+            raise HsmKeyNotFoundError(f"Key not found: {key_identifier}")
             
         except pkcs11.PKCS11Error as e:
             raise _token_error(e, 'Failed to get public key') from e

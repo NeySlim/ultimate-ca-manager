@@ -10,7 +10,7 @@ from models import CA, HsmKey, HsmProvider, db
 from models.ssh import SSHCertificateAuthority
 from services.hsm import HsmService, module_lane
 from services.hsm.base_provider import (
-    BaseHsmProvider, HsmKeyInfo, HsmKeyNotFoundError, HsmOperationError)
+    BaseHsmProvider, HsmKeyInfo, HsmKeyNotFoundError, HsmNoPublicKey, HsmOperationError)
 
 SPKI = serialization.PublicFormat.SubjectPublicKeyInfo
 DIGESTS = {'sha256': hashes.SHA256(), 'sha384': hashes.SHA384(), 'sha512': hashes.SHA512()}
@@ -25,11 +25,13 @@ class Token(BaseHsmProvider):
     NATIVE_CALLS = False
     PARALLEL_CALLS = 16
     COUNTS_REFUSALS = False
+    SIGNS_PSS = True
 
     @classmethod
     def reset(cls):
         cls.keys, cls.symmetric, cls.hidden, cls.calls = {}, set(), set(), []
-        cls.down = cls.before = None
+        cls.down = cls.before = cls.unreadable = None
+        cls.secrets_first = cls.pss_only = False
 
     @classmethod
     def asked(cls, what):
@@ -55,9 +57,14 @@ class Token(BaseHsmProvider):
 
     def list_keys(self):
         self.list_errors = []
-        return ([HsmKeyInfo(k, k, _label(key), 'asymmetric', 'signing', None if k in self.hidden else pem_of(key))
+        pairs = [HsmKeyInfo(k, k, _label(key), 'asymmetric', 'signing', None if k in self.hidden else pem_of(key))
                  for k, key in self.keys.items()]
-                + [HsmKeyInfo(k, k, 'AES-256', 'symmetric', 'all') for k in self.symmetric])
+        secrets = [HsmKeyInfo(k, k, 'AES-256', 'symmetric', 'encryption') for k in self.symmetric]
+        return secrets + pairs if self.secrets_first else pairs + secrets
+
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        return key_identifier == other_identifier
 
     def generate_key(self, label, algorithm, purpose='signing', extractable=False):
         self.keys[label] = ec.generate_private_key(ec.SECP256R1())
@@ -65,8 +72,10 @@ class Token(BaseHsmProvider):
 
     def get_public_key(self, key_identifier):
         self._ask('public', key_identifier)
+        if self.unreadable:
+            raise self.unreadable
         if key_identifier in self.hidden:
-            raise HsmOperationError('no public half')
+            raise HsmNoPublicKey('no public half')
         return pem_of(self.keys[key_identifier])
 
     def delete_key(self, key_identifier):
@@ -78,8 +87,12 @@ class Token(BaseHsmProvider):
     def sign(self, key_identifier, data, algorithm=None, hash_algorithm=None, padding=None):
         self._ask('sign', key_identifier)
         key, digest = self.keys[key_identifier], DIGESTS[hash_algorithm or 'sha256']
-        return key.sign(data, pad.PKCS1v15(), digest) if isinstance(key, rsa.RSAPrivateKey) \
-            else key.sign(data, ec.ECDSA(digest))
+        if not isinstance(key, rsa.RSAPrivateKey):
+            return key.sign(data, ec.ECDSA(digest))
+        if padding != 'pss' and self.pss_only:
+            raise HsmOperationError('mechanism not allowed for this key')
+        return key.sign(data, pad.PSS(pad.MGF1(digest), digest.digest_size) if padding == 'pss' else pad.PKCS1v15(),
+                        digest)
 
 
 def _label(key):
@@ -113,10 +126,10 @@ class Rows:
             db.session.commit()
             return key.id, identifier
 
-    def provider(self, provider_type='openbao'):
+    def provider(self, provider_type='openbao', config=None):
         with self.app.app_context():
             provider = HsmProvider(name=f'token-{uuid.uuid4().hex[:8]}', type=provider_type)
-            provider.set_config({'url': 'https://bao.example.test', 'token': 't'})
+            provider.set_config(config or {'url': 'https://bao.example.test', 'token': 't'})
             db.session.add(provider)
             db.session.commit()
             self.providers.append(provider.id)

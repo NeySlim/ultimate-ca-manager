@@ -259,7 +259,7 @@ def test_a_root_is_not_made_on_a_compromised_hsm_key(app, burnt):
     from services.ca_service import CAService
     key = burnt[0]
     with app.app_context():
-        with patch.object(CACreationMixin, '_resolve_signing_key', staticmethod(lambda *a, **k: (key, None, SimpleNamespace(id=1, key_identifier='k', label='k')))), \
+        with patch.object(CACreationMixin, '_resolve_signing_key', staticmethod(lambda *a, **k: (key, None, SimpleNamespace(id=1, key_identifier='k', label='k', public_key_pem=None)))), \
                 pytest.raises(CompromisedKey):
             CAService.create_internal_ca(descr='On a burnt key', dn={'CN': 'On a burnt key'}, key_type='EC-P256',
                                          validity_days=10, hsm_provider_id=1, hsm_key_id=1)

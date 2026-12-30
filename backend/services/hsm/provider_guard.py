@@ -488,6 +488,7 @@ _SENTENCES = {
     'unreachable': "HSM '{name}' cannot be reached.",
     'busy': "HSM '{name}' is busy with another call. Try again shortly.",
     'key_missing': "The key is no longer in HSM '{name}'.",
+    'public_key_missing': "HSM '{name}' gives no public key for this key: restore it in the module, then sync the keys.",
     'wrong_key': 'The key in the module is not the key of {holder}: nothing was signed.',
 }
 PROBLEM = 'urn:ucm:problem:hsm'

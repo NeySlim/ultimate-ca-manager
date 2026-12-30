@@ -3111,7 +3111,7 @@ An HSM key backs one authority, X.509 or SSH. Creating a CA on an HSM key needs 
 
 \`POST /api/v2/hsm/keys/{id}/sign\` answers \`409\` for a key an X.509 or SSH CA holds, or another row of the same token key: that key signs through its CA only, where a CA in the CA/Browser Forum mode checks first. The refusal is audited.
 
-When two providers open the same token, UCM lists the same key twice, and the key of a CA cannot be deleted through either. To remove the duplicate, delete its provider: the keys stay in the module. A key UCM cannot tell from the key of a CA, because the module gives no public key for it, neither signs by API nor is deleted: restore its public key in the module, then sync the keys.
+When two providers open the same token, UCM lists the same key twice, and the key of a CA cannot be deleted through either. To remove the duplicate, delete its provider: the keys stay in the module. After a rotation, the other versions of the key of a CA cannot be deleted in UCM either, because the module deletes all the versions of a name at once. A key UCM cannot tell from the key of a CA, because the module gives no public key for it, neither signs by API nor is deleted: restore its public key in the module, then sync the keys.
 
 > ⚠ Keys generated on an HSM cannot be exported. If you lose access to the HSM, you lose the keys: a backup of UCM does not hold them, so back the module up with its own tools.
 

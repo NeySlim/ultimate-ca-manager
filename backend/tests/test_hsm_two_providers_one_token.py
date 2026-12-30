@@ -55,3 +55,23 @@ def test_a_key_of_no_ca_is_erased_beside_it(app, auth_client, module):  # noqa: 
         assert len(left) == 1
         left.clear()
     assert issue(auth_client, ca['id']).status_code == 201
+
+
+def test_a_pair_that_lost_its_public_half_is_not_erased(app, auth_client, module):  # noqa: F811
+    """UCM read the public key once; the module holds the private key and no longer says whose it is."""
+    from pkcs11 import Attribute, ObjectClass
+    provider_id, _ca = hsm_ca(auth_client, module)
+    r = auth_client.post(f'/api/v2/hsm/providers/{provider_id}/keys', json={'label': 'free', 'algorithm': 'EC-P256'})
+    key_id = r.get_json()['data']['id']
+    with app.app_context():
+        identifier = bytes.fromhex(db.session.get(HsmKey, key_id).key_identifier)
+
+    def drop(kind):
+        with module.session() as session:
+            for found in list(session.get_objects({Attribute.CLASS: kind, Attribute.ID: identifier})):
+                found.destroy()
+    drop(ObjectClass.PUBLIC_KEY)
+    r = auth_client.delete(f'/api/v2/hsm/keys/{key_id}')
+    assert r.status_code == 409 and 'cannot tell' in r.get_json()['message'], r.data
+    drop(ObjectClass.PRIVATE_KEY)
+    assert auth_client.delete(f'/api/v2/hsm/keys/{key_id}').status_code == 204

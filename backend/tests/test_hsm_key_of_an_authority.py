@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import serialization
 from models import CA, AuditLog, HsmKey, db
 from models.ssh import SSHCertificateAuthority
 from services.hsm import HsmService, key_binding, provider_guard
-from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused, HsmError
+from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused, HsmError, HsmOperationError
 from services.hsm.key_binding import HsmKeyBound
 from tests.test_last_admin_concurrency import bound  # noqa: F401 - fixture
 from tests.hsm_shared_token import (  # noqa: F401 - fixture
@@ -280,7 +280,32 @@ def test_a_known_key_gone_from_the_module_leaves_its_row(app, auth_client, rows,
     free, identifier = rows.row()
     del Token.keys[identifier]
     assert auth_client.delete(f'/api/v2/hsm/keys/{free}').status_code == 204
-    assert rows.get(free, 'id') is None
+    assert rows.get(free, 'id') is None and Token.asked('delete') == [], 'nothing left to delete'
+
+
+def test_what_was_read_before_does_not_erase(app, auth_client, rows, held):  # noqa: F811
+    """The module holds the key and gives no public half: the one UCM read once may be another key's by now."""
+    held()
+    free, identifier = rows.row()
+    Token.hidden.add(identifier)
+    r = auth_client.delete(f'/api/v2/hsm/keys/{free}')
+    assert r.status_code == 409 and 'cannot tell' in r.get_json()['message'], r.data
+    assert Token.asked('delete') == [] and identifier in Token.keys and rows.get(free, 'id')
+    Token.hidden.clear()
+    assert auth_client.delete(f'/api/v2/hsm/keys/{free}').status_code == 204
+
+
+@pytest.mark.parametrize('pem', [True, None], ids=['read', 'unread'])
+def test_a_missing_right_is_not_the_answer_that_there_is_no_public_key(app, auth_client, rows, held, pem):  # noqa: F811
+    held()
+    second, identifier = rows.row(pem=pem)
+    Token.unreadable = HsmOperationError('403 permission denied')
+    r = auth_client.delete(f'/api/v2/hsm/keys/{second}')
+    assert r.status_code == 500 and 'deletion error' in r.get_json()['message'], r.data
+    if pem is None:
+        r = _sign(auth_client, second)
+        assert r.status_code == 500 and 'cannot tell' not in r.get_json()['message'], r.data
+    assert Token.asked('delete') == Token.asked('sign') == [] and rows.get(second, 'id')
 
 
 # ---------------------------------------------------------------- keys to choose from
@@ -346,7 +371,8 @@ def test_unless_another_authority_took_it_meanwhile(app, rows, held, recorded): 
     else:
         key_id = 10 ** 8
     with app.app_context(), pytest.raises(RuntimeError):
-        with _discarding_new_hsm_key(provider_id, SimpleNamespace(id=key_id, key_identifier=identifier, label='new')):
+        with _discarding_new_hsm_key(provider_id, SimpleNamespace(id=key_id, key_identifier=identifier, label='new',
+                                                                          public_key_pem=None)):
             raise RuntimeError('failed')
     assert identifier in Token.keys and _still_signs(app, first)
 

@@ -25,8 +25,9 @@ from sqlalchemy import text, update
 
 from config.settings import Config
 from models import CA, db
-from models.hsm import HsmKey
+from models.hsm import HsmKey, HsmProvider
 from models.ssh import SSHCertificateAuthority
+from services.hsm.base_provider import HsmKeyNotFoundError
 from utils.foreign_algorithms import comparable_spki
 from utils.ha import ha_enabled
 from utils.process_lock import LockBusyError, process_lock
@@ -50,6 +51,7 @@ class HsmKeysBusy(HsmKeyBound, LockBusyError):
 class _Authority(NamedTuple):
     name: str
     key_id: int
+    provider_id: Optional[int]
     identifier: Optional[str]  # of its key row
     spkis: FrozenSet[bytes]  # what its public key is known by, its row's last reading included
 
@@ -166,18 +168,18 @@ def holders(key_id=None, provider_id=None):
 
 def _authorities():
     """Every authority on an HSM key, revoked, expired and offline ones included: X.509 first."""
-    x509_rows = (db.session.query(CA.descr, CA.hsm_key_id, CA.crt, CA.csr, HsmKey.key_identifier, HsmKey.public_key_pem)
+    row = HsmKey.provider_id, HsmKey.key_identifier, HsmKey.public_key_pem
+    x509_rows = (db.session.query(CA.descr, CA.crt, CA.csr, CA.hsm_key_id, *row)
                  .outerjoin(HsmKey, CA.hsm_key_id == HsmKey.id).filter(CA.hsm_key_id.isnot(None)).order_by(CA.id))
     model = SSHCertificateAuthority
-    ssh_rows = (db.session.query(model.ca_type, model.descr, model.hsm_key_id, model.public_key, HsmKey.key_identifier,
-                                 HsmKey.public_key_pem)
+    ssh_rows = (db.session.query(model.ca_type, model.descr, model.public_key, model.hsm_key_id, *row)
                 .outerjoin(HsmKey, model.hsm_key_id == HsmKey.id).filter(model.hsm_key_id.isnot(None))
                 .order_by(model.id))
-    return ([_Authority(_x509(descr), key_id, identifier, frozenset({_spki_of_ca(crt, csr), spki_of_pem(pem)} - {None}))
-             for descr, key_id, crt, csr, identifier, pem in x509_rows]
-            + [_Authority(_ssh(ca_type, descr), key_id, identifier,
-                          frozenset({_spki_of_ssh(public_key), spki_of_pem(pem)} - {None}))
-               for ca_type, descr, key_id, public_key, identifier, pem in ssh_rows])
+
+    def authority(name, own, key_id, provider_id, identifier, pem):
+        return _Authority(name, key_id, provider_id, identifier, frozenset({own, spki_of_pem(pem)} - {None}))
+    return ([authority(_x509(descr), _spki_of_ca(crt, csr), *key) for descr, crt, csr, *key in x509_rows]
+            + [authority(_ssh(ca_type, descr), _spki_of_ssh(public), *key) for ca_type, descr, public, *key in ssh_rows])
 
 
 def _refuse_untold(authorities):
@@ -191,29 +193,47 @@ def _refuse_untold(authorities):
 def token_key_holders(key, reread=False):
     """Names of the authorities whose key *key* names, through its row or another. A public key UCM lacks,
     or any with *reread*, is asked of the module (its HsmError goes up) and kept on the row, not flushed:
-    no write waits for what the module is asked next. HsmKeyBound when nothing tells."""
+    no write waits for what the module is asked next. HsmKeyBound when nothing tells, or with *reread*
+    when the module does not: what UCM read before may be another key's by now."""
     authorities = _authorities()
     held = [a.name for a in authorities if a.key_id == key.id]
     # A symmetric key is nobody's, but a module signs and erases by identifier, whatever the row says it is
     if held or not authorities or (key.key_type == 'symmetric' and not key.public_key_pem
                                    and all(a.identifier != key.key_identifier for a in authorities)):
         return held
-    spkis = {spki_of_pem(key.public_key_pem)} - {None}
-    if reread or not spkis:
+    known = spki_of_pem(key.public_key_pem)
+    told = known
+    if reread or known is None:
         from services.hsm.hsm_service import HsmService
         pem = HsmService.read_public_key(key)
-        read = spki_of_pem(pem)
-        if read is not None:
-            if not spkis:
-                key.public_key_pem = pem
-            spkis.add(read)
-    if not spkis:
-        raise HsmKeyBound(f"UCM cannot tell HSM key '{key.label}' from the key of a CA: the module gives no public key "
-                          f"for it. Restore its public key in the module, then sync the keys of the provider")
-    held = [a.name for a in authorities if a.spkis & spkis]
+        told = spki_of_pem(pem)
+        if known is None and told is not None:
+            key.public_key_pem = pem
+    held = [a.name for a in authorities if a.spkis & {known, told}]
     if not held:
+        if told is None:
+            raise HsmKeyBound(f"UCM cannot tell HSM key '{key.label}' from the key of a CA: the module gives no public "
+                              f"key for it. Restore its public key in the module, then sync the keys of the provider")
         _refuse_untold(authorities)
     return held
+
+
+def erased_with(provider, key_identifier):
+    """(names, names): the authorities whose key goes when *provider* deletes *key_identifier*, and those
+    whose key may, on a module UCM cannot tell from this one. The provider types say what goes."""
+    from services.hsm.hsm_service import HsmService
+    registry = HsmService._provider_registry
+    kind, target, sure, maybe = registry.get(provider.type), provider.target(), [], []
+    for authority in _authorities():
+        other = db.session.get(HsmProvider, authority.provider_id) if authority.provider_id else None
+        other_kind = registry.get(other.type) if other is not None else None
+        # Two types name their keys in ways that do not compare, unless one is the other
+        if kind is None or other_kind is None or not (issubclass(kind, other_kind) or issubclass(other_kind, kind)):
+            continue
+        goes = kind.erases_too(key_identifier, target, authority.identifier, other.target())
+        if goes is not False:
+            (sure if goes else maybe).append(authority.name)
+    return sure, maybe
 
 
 def refuse_signing(key):
@@ -226,18 +246,33 @@ def refuse_signing(key):
 
 
 def refuse_erasure(key):
-    """HsmKeyBound unless *key* is of no authority, by the module's own reading. Inside ``erasing``."""
+    """HsmKeyBound unless the module can delete *key* without the key of any authority, by the module's own
+    reading. False when it answers that it holds nothing there: the row alone is left. Inside ``erasing``."""
     own = holders(key_id=key.id)
     if own:
         raise HsmKeyBound(f"Cannot delete key: it backs the {summary(own)}")
-    held = token_key_holders(key, reread=True)
+    provider = key.provider
+    # Deleting a provider asks its module nothing; refused while one of its rows backs an authority
+    way_out = '' if holders(provider_id=provider.id) else (
+        f". If its provider is a duplicate, delete HSM provider '{provider.name}' instead: "
+        f"the keys stay in the module")
+    try:
+        # A symmetric key has no public key to tell it by, only the place it is erased from
+        secret = key.key_type == 'symmetric' and not key.public_key_pem
+        held = [] if secret else token_key_holders(key, reread=True)
+    except HsmKeyNotFoundError:
+        return False
     if held:
-        provider = key.provider
-        # Deleting a provider asks its module nothing; refused while one of its rows backs an authority
-        way_out = '' if holders(provider_id=provider.id) else (
-            f". If its provider is a duplicate, delete HSM provider '{provider.name}' instead: "
-            f"the keys stay in the module")
         raise HsmKeyBound(f"Cannot delete key: in the module, it is the key of the {summary(held)}{way_out}")
+    taken, maybe = erased_with(provider, key.key_identifier)
+    if taken:
+        raise HsmKeyBound(f"Cannot delete key: the module deletes all it holds under this name at once, the key of the "
+                          f"{summary(taken)} included. Keep it while that CA is in use{way_out}")
+    if maybe:
+        raise HsmKeyBound(f"Cannot delete key: UCM cannot tell whether HSM provider '{provider.name}' opens the module "
+                          f"where the key of the {summary(maybe)} has the same name, and would be destroyed too. If it is "
+                          f"another module, delete the key with the module's own tools, then sync the keys{way_out}")
+    return True
 
 
 def bound_key_ids():
