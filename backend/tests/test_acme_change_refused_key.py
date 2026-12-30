@@ -676,3 +676,12 @@ def test_an_unreadable_csr_is_shown_without_its_key(bench):
     from utils.acme_csr import csr_view
     assert csr_view('-----BEGIN CERTIFICATE REQUEST-----\nAAAA\n-----END CERTIFICATE REQUEST-----\n')['key_type'] is None
     assert csr_view(None) is None
+
+
+def test_a_key_chosen_and_never_sent_leaves_nothing_to_wait_for(client, bench):
+    """The request refused before is no longer the order's: gone at the CA, the order has no certificate to come."""
+    order_id = _refused(client, bench)
+    bench.ca.orders[_read(order_id).order_url]['status'] = 'gone'
+    assert _finalize(client, order_id, key_type='EC-P384').status_code == 400
+    order = _read(order_id)
+    assert (order.status, order.csr_for_api()) == ('invalid', None) and len(bench.sent) == 1

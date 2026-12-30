@@ -13,7 +13,8 @@ from models import Certificate, db
 from models.acme_models import AcmeClientOrder
 from services import acme_renewal_service as renew_mod
 from services.acme import order_housekeeping as housekeeping
-from services.acme.acme_client_service import ORDER_NOT_FOUND_KEPT, RENEWAL_NOT_FOUND_KEPT
+from services.acme.acme_client_service import (
+    ORDER_NOT_FOUND_KEPT, RENEWAL_NOT_FOUND_KEPT, SUPERSEDED, SUPERSEDED_NO_KEY)
 from services.acme.order_lease import OrderLease
 from tests.acme_fake_ca import key_pem, leaf_of, problem
 from tests.test_acme_client_order_lifecycle import _aged
@@ -328,7 +329,7 @@ def test_the_orders_opened_beside_are_bounded(bench):
     children = [_left_behind(bench, 'B') for _ in range(renew_mod.KEPT_BESIDE)]
     assert len(set(children)) == renew_mod.KEPT_BESIDE
     bench.client.create_order.reset_mock()
-    with pytest.raises(renew_mod.RenewalBlocked, match='does not find'):
+    with pytest.raises(renew_mod.RenewalBlocked, match='may have issued'):
         bench.renew()
     bench.client.create_order.assert_not_called()
     for child_id in children:
@@ -345,7 +346,8 @@ def test_a_kept_order_goes_a_month_after_the_ca_stops_taking_it(bench, expired_f
     order.created_at = utc_now() - timedelta(days=60)
     order.expires_at = utc_now() - timedelta(days=expired_for)
     db.session.commit()
-    housekeeping.purge_stale_pending_orders()
+    with patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=bench.client):
+        housekeeping.purge_stale_pending_orders()
     assert (_read_order(child_id) is not None) is kept
 
 
@@ -355,7 +357,8 @@ def test_a_kept_order_of_unknown_expiry_goes_after_the_longest_one_known(bench, 
     order = _read_order(child_id)
     order.created_at, order.expires_at = utc_now() - timedelta(days=days), None
     db.session.commit()
-    housekeeping.purge_stale_pending_orders()
+    with patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=bench.client):
+        housekeeping.purge_stale_pending_orders()
     assert (_read_order(child_id) is not None) is kept
 
 
@@ -382,3 +385,90 @@ def test_a_404_on_an_order_that_holds_a_key_does_not_make_it_invalid(auth_client
     assert answer.status_code == (400 if path == 'finalize' else 200)
     order = _read_order(order_id)
     assert order.status == 'error' and order.error_message == ORDER_NOT_FOUND_KEPT and order.pending_key
+
+
+# ---- at the bound, the CA is read once more before the key goes ------------------------------------
+
+def _purge_at(bench, child_id, expired_for, state='gone', superseded=False):
+    order = _read_order(child_id)
+    order.created_at, order.expires_at = utc_now() - timedelta(days=100), utc_now() - timedelta(days=expired_for)
+    if superseded:
+        bench.parent().last_renewal_at = utc_now() - timedelta(days=50)
+    db.session.commit()
+    _reads(bench, child_id, state)
+    before = len(bench.ca.posts)
+    with patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=bench.client), \
+            patch('services.acme.acme_client_service.AcmeClientService.cleanup_dns_challenge'):
+        housekeeping.purge_stale_pending_orders()
+    return _read_order(child_id) is not None, len(bench.ca.posts) - before
+
+
+@pytest.mark.parametrize('state, kept', [
+    ('valid', True), ('processing', True), (503, True), (LOST, True),
+    ('gone', False), ('invalid', False), ('ready', False), ('pending', False)])
+def test_an_order_is_read_once_more_before_its_key_goes(bench, state, kept):
+    child_id = _left_behind(bench, 'B')
+    assert _purge_at(bench, child_id, 31, state) == (kept, 1)
+
+
+@pytest.mark.parametrize('state', ['valid', 'processing', LOST])
+def test_the_key_goes_at_the_last_bound_whatever_the_ca_says(bench, state):
+    child_id = _left_behind(bench, 'B')
+    assert _purge_at(bench, child_id, 59, state)[0]
+    assert _purge_at(bench, child_id, 61, state) == (False, 0)
+
+
+def test_an_order_another_one_replaced_goes_without_being_read(bench):
+    child_id = _left_behind(bench, 'B')
+    assert _purge_at(bench, child_id, 31, 'valid', superseded=True) == (False, 0)
+
+
+def test_a_certificate_found_at_the_last_reading_is_imported_by_the_pass(bench):
+    child_id = _left_behind(bench, 'B')
+    issued = bench.ca.orders[_read_order(child_id).order_url]['pem']
+    assert _purge_at(bench, child_id, 31, 'valid')[0]
+    with patch.object(renew_mod, '_order_is_due', side_effect=lambda o, *_a: o.id == bench.parent_id):
+        bench.renew(call=renew_mod.scheduled_acme_renewal)
+    assert bench.row().serial_number == str(leaf_of(issued).serial_number)
+
+
+def test_a_ca_that_is_down_is_read_once_for_all_its_orders(bench):
+    children = [_left_behind(bench, 'B') for _ in range(2)]
+    order = _read_order(children[0])
+    order.created_at, order.expires_at = utc_now() - timedelta(days=100), utc_now() - timedelta(days=31)
+    db.session.commit()
+    _reads(bench, children[0], LOST)
+    assert _purge_at(bench, children[1], 31, LOST) == (True, 1)
+
+
+# ---- what an order says once another one has renewed the certificate -------------------------------
+
+def test_an_order_replaced_by_another_no_longer_says_it_will_be_read_again(auth_client, bench):
+    child_id = _left_behind(bench, 'B')
+    _answer_again(bench)
+    bench.renew()
+    child = _read_order(child_id)
+    assert child.error_message == SUPERSEDED and child.pending_key
+    child.error_message = None
+    db.session.commit()
+    with patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=bench.client):
+        answer = auth_client.get(f'/api/v2/acme/client/orders/{child_id}/status')
+    assert answer.get_json()['data']['order']['error_message'] == SUPERSEDED
+    assert _read_order(child_id).status == 'error'
+
+
+def test_an_order_not_replaced_yet_says_it_is_read_again(auth_client, bench):
+    child_id = _left_behind(bench, 'B')
+    with patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=bench.client):
+        auth_client.get(f'/api/v2/acme/client/orders/{child_id}/status')
+    assert _read_order(child_id).error_message == RENEWAL_NOT_FOUND_KEPT
+
+
+def test_an_order_refused_then_replaced_says_so_without_a_key_to_keep(bench):
+    parent = bench.parent()
+    child = bench.child(renewal_enabled=False, renewal_of_order_id=bench.parent_id, error_message='sent again once a day')
+    child.finalize_problem = {'type': 'urn:ietf:params:acme:error:malformed', 'csr_refused': True}
+    db.session.commit()
+    other = bench.child(renewal_enabled=False, renewal_of_order_id=bench.parent_id)
+    assert bench.client.finalize_order(other, renews=parent)[0]
+    assert _read_order(child.id).error_message == SUPERSEDED_NO_KEY

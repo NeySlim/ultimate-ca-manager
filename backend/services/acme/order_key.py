@@ -81,7 +81,8 @@ def change_key(order, key_type=None, csr_pem=None) -> None:
         if order.source_certificate_id or order.certificate_id:
             # The refused key was a certificate's: reused again, it would be refused again
             order.key_source, order.source_certificate_id = 'generate', None
-    order.pending_key = order.finalize_problem = None  # refused for certain: nothing was issued for it
+    # Refused for certain: nothing was issued for it
+    order.pending_key = order.finalize_problem = order.sent_csr = None
     # A new key gives the renewal a fresh start, as a new DNS provider does
     order.renewal_failures, order.error_message, order.last_error_at = 0, None, None
     stage_audit_entry(
@@ -97,4 +98,4 @@ def hand_key_to(order, child) -> None:
         return
     child.key_source, child.key_type = order.key_source, order.key_type
     child.csr_pem, child.source_certificate_id = order.csr_pem, None
-    child.pending_key = child.finalize_problem = child.error_message = None
+    child.pending_key = child.finalize_problem = child.sent_csr = child.error_message = None

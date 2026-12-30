@@ -1,0 +1,345 @@
+"""INVARIANT. While the CA is healthy, an old order, whatever its state and whatever the CA answers about it,
+never delays a renewal by more than a day; and the orders opened or finalized for one certificate stay
+bounded, whatever the answers: three, then one a week.
+
+The matrix crosses the state of the order at the CA, the answer to its request and the passes, with a key
+UCM generated, one it reuses and an external CSR. Orders the CA reads invalid are not counted: they have no
+certificate to come, and the ordinary pace of failed renewals applies to them."""
+import uuid
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
+from models import db
+from models.acme_models import AcmeClientOrder
+from services import acme_renewal_service as renew_mod
+from services.acme.acme_client_service import AcmeClientService
+from tests.acme_fake_ca import key_pem, leaf_of, problem
+from tests.test_acme_finalize_key_kept import LOST, OUTAGE, _read_order
+from tests.test_acme_renewal_in_place import (  # noqa: F401
+    Bench, _csr_for, _restore_config, _set_config, revoke_on_renewal)
+from utils.datetime_utils import utc_isoformat, utc_now
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+PASS = timedelta(seconds=renew_mod.RENEWAL_PASS_SECONDS)
+PASSES_IN_A_DAY = timedelta(days=1) // PASS
+TAKEN = SimpleNamespace(status_code=200, headers={}, text='', json=lambda: {'status': 'processing'})
+
+# (answer to the finalize request, what the CA says of the order from then on)
+ANSWERS = {
+    'unauthorized': (problem(403, 'unauthorized'), 'ready'),
+    'rejectedIdentifier': (problem(400, 'rejectedIdentifier'), 'ready'),
+    'orderNotReady': (problem(403, 'orderNotReady'), 'ready'),
+    'userActionRequired': (problem(403, 'userActionRequired'), 'ready'),
+    'caa': (problem(403, 'caa'), 'ready'),
+    'rateLimited': (problem(429, 'rateLimited'), 'ready'),
+    'serverInternal': (problem(500, 'serverInternal'), 'ready'),
+    'outage page': (OUTAGE, 'ready'),
+    'no answer': (LOST, 'ready'),
+    'malformed': (problem(400, 'malformed'), 'ready'),
+    'badPublicKey': (problem(400, 'badPublicKey'), 'ready'),
+    'refused, then pending': (problem(403, 'unauthorized'), 'pending'),
+    'refused, then unreadable': (problem(400, 'malformed'), 403),
+    'taken, processing for ever': (TAKEN, 'processing'),
+    'taken, then 404': (TAKEN, 'gone'),
+    'taken, then 403': (TAKEN, 403),
+    'taken, then 500': (TAKEN, 500),
+    'taken, then no answer': (TAKEN, LOST),
+    'no answer, then 404': (LOST, 'gone'),
+}
+# What the CA says of an order whose request was sent by a renewal that was killed
+STATES = {'processing': 'processing', 'pending': 'pending', '404': 'gone', '400': 400, '403': 403, '500': 500,
+          'no answer': LOST, 'invalid': 'invalid'}
+
+
+@pytest.fixture
+def bench(app):
+    with app.app_context():
+        email = _set_config('acme.client.email', 'old@example.com')
+        b = Bench(f'old-{uuid.uuid4().hex[:8]}.example.com')
+        b.client._order_poll_limits = lambda: ([True], 1)  # each request is followed by one read, without a wait
+        b.client._sleep_before_next_poll = lambda once, _interval: bool(once) and once.pop()
+        yield b
+        b.cleanup()
+        _restore_config('acme.client.email', email)
+
+
+@pytest.fixture(params=['generate', 'reuse', 'csr'])
+def source(request, bench):
+    parent = bench.parent()
+    parent.key_source = request.param
+    if request.param == 'csr':
+        parent.csr_pem = _csr_for(bench.key, bench.name).public_bytes(serialization.Encoding.PEM).decode()
+    db.session.commit()
+    return request.param
+
+
+def _answer(bench, answer, state, only_first=False):
+    """The CA answers so to every order, or to the first one asked only. The URLs it was sent a request for."""
+    asked = []
+
+    def answered(url, csr):
+        asked.append(url)
+        if only_first and url != asked[0]:
+            return None  # healthy: certified
+        held = bench.ca.orders[url]
+        held['status'] = state
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    bench.ca.on_finalize_request = answered
+    return asked
+
+
+def _elapse(bench, span):
+    """``span`` goes by: every date of the bench's orders is that much older."""
+    db.session.rollback()
+    for order in AcmeClientOrder.query.filter(AcmeClientOrder.id.in_([bench.parent_id, *bench.extra_orders])):
+        for column in ('created_at', 'last_error_at', 'expires_at', 'last_renewal_at'):
+            if getattr(order, column):
+                setattr(order, column, getattr(order, column) - span)
+        told = order.finalize_problem
+        if told and told.get('at'):
+            at = datetime.fromisoformat(told['at'].rstrip('Z'))
+            order.finalize_problem = {**told, 'at': utc_isoformat(at - span)}
+    db.session.commit()
+
+
+def _passes(bench, count, until_renewed=False):
+    """``count`` scheduled passes, one every PASS; the number run when the certificate changed, or None."""
+    with patch.object(renew_mod, '_order_is_due', side_effect=lambda o, *_a: o.id == bench.parent_id):
+        for number in range(count):
+            if number:
+                _elapse(bench, PASS)
+            bench.renew(call=renew_mod.scheduled_acme_renewal)
+            if until_renewed and bench.row().serial_number != bench.old_serial:
+                return number
+    return None
+
+
+def _left(bench, state='ready', **fields):
+    """An order a killed renewal left, its request sent; the CA says ``state`` of it."""
+    parent = bench.parent()
+    key = ec.generate_private_key(ec.SECP256R1()) if parent.key_source == 'generate' else bench.key
+    order = bench.child(renewal_enabled=False, renewal_of_order_id=bench.parent_id, key_source=parent.key_source,
+                        csr_pem=parent.csr_pem, **fields)
+    if parent.key_source == 'reuse':
+        order.source_certificate_id = bench.cert_id
+    if parent.key_source == 'generate':
+        order.pending_key = key_pem(key)
+    order.sent_csr = _csr_for(key, bench.name).public_bytes(serialization.Encoding.PEM).decode()
+    db.session.commit()
+    bench.ca.orders[order.order_url]['status'] = state
+    return order, key
+
+
+# ---- a healthy CA: renewed within a day --------------------------------------------------------
+
+@pytest.mark.parametrize('failures', [0, 3, 4, 9])
+@pytest.mark.parametrize('case', ANSWERS)
+def test_a_request_never_answered_well_delays_the_renewal_by_a_day_at_most(bench, source, case, failures):
+    bench.parent().renewal_failures = failures
+    db.session.commit()
+    _answer(bench, *ANSWERS[case], only_first=True)
+    assert _passes(bench, 12, until_renewed=True) in range(1, PASSES_IN_A_DAY + 1)
+
+
+@pytest.mark.parametrize('failures', [0, 3, 4, 9])
+@pytest.mark.parametrize('state', STATES)
+def test_an_order_left_in_any_state_delays_the_renewal_by_a_day_at_most(bench, source, state, failures):
+    bench.parent().renewal_failures = failures
+    db.session.commit()
+    _left(bench, STATES[state])
+    assert _passes(bench, 12, until_renewed=True) in range(PASSES_IN_A_DAY + 1)
+
+
+@pytest.mark.parametrize('state', STATES)
+def test_an_order_already_old_does_not_delay_the_renewal_at_all(bench, source, state):
+    _left(bench, STATES[state])
+    _elapse(bench, timedelta(days=3))
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
+def test_an_order_is_waited_for_before_another_is_opened(bench):
+    """A CA may take hours to issue: no second certificate is asked for in the meantime."""
+    order, key = _left(bench, 'processing')
+    _passes(bench, 3)
+    bench.client.create_order.assert_not_called()
+    issued = bench.ca.issue(key.public_key(), [bench.name])
+    bench.ca.orders[order.order_url].update(status='valid', pem=issued)
+    assert _passes(bench, 1, until_renewed=True) == 0
+    assert bench.row().serial_number == str(leaf_of(issued).serial_number)
+
+
+@pytest.mark.parametrize('state', ['processing', 403])
+def test_no_request_is_sent_for_another_order_while_a_recent_one_is_waited_for(bench, state):
+    old, _key = _left(bench, 'ready')
+    _elapse(bench, timedelta(days=3))
+    _left(bench, state)
+    asked = _answer(bench, None, 'valid')
+    _passes(bench, 1)
+    assert not asked and _read_order(old.id) is not None
+
+
+# ---- the orders stay bounded -----------------------------------------------------------------------
+
+@pytest.mark.parametrize('case', ANSWERS)
+def test_a_ca_that_never_issues_is_not_asked_for_one_order_per_pass(bench, source, case):
+    asked = _answer(bench, *ANSWERS[case])
+    _passes(bench, 6 * PASSES_IN_A_DAY)
+    assert bench.client.create_order.call_count == renew_mod.KEPT_BESIDE
+    _passes(bench, 8 * PASSES_IN_A_DAY)
+    # A request refused with the order still ready issued nothing: its order goes after a week
+    may_be_certified = case not in ('malformed', 'badPublicKey')
+    assert bench.client.create_order.call_count <= renew_mod.KEPT_BESIDE + (1 if may_be_certified else 3)
+    assert len(set(asked)) == bench.client.create_order.call_count
+
+
+def test_a_certificate_for_another_key_each_time_is_bounded_too(bench):
+    def swapped(url, csr):
+        stray = ec.generate_private_key(ec.SECP256R1()).public_key()
+        bench.ca.orders[url].update(status='valid', pem=bench.ca.issue(stray, [bench.name]))
+        return TAKEN
+
+    bench.ca.on_finalize_request = swapped
+    _passes(bench, 6 * PASSES_IN_A_DAY)
+    assert bench.client.create_order.call_count == renew_mod.KEPT_BESIDE
+
+
+@pytest.mark.parametrize('down', ['directory', 'newOrder 503', 'newOrder lost'])
+def test_a_ca_that_is_down_is_not_asked_for_another_order(bench, down):
+    _left(bench, 503)
+    _elapse(bench, timedelta(days=3))
+    tried = []
+
+    def directory():
+        if down == 'directory':
+            raise LOST
+        return {'newOrder': f'{bench.ca.base}/new-order'}
+
+    post = bench.ca.post
+
+    def answer(url, payload, use_jwk=False):
+        if not url.endswith('/new-order'):
+            return post(url, payload, use_jwk)
+        tried.append(url)
+        if down == 'newOrder lost':
+            raise LOST
+        return OUTAGE
+
+    bench.client._post, bench.client._fetch_directory = answer, directory
+    bench.client.ensure_account = lambda _email: (True, 'ok')
+    bench.client.create_order = lambda **kwargs: AcmeClientService.create_order(bench.client, **kwargs)
+    count = AcmeClientOrder.query.count()
+    _passes(bench, 3)
+    assert AcmeClientOrder.query.count() == count and bool(tried) is (down != 'directory')
+    assert 'Order creation failed' in _read_order(bench.parent_id).error_message
+
+
+def test_an_order_kept_after_the_ca_refused_its_request_is_finished_with_its_key(bench):
+    """Put aside, not given up: once the CA takes its request, its certificate is the one imported."""
+    _answer(bench, *ANSWERS['unauthorized'])
+    _passes(bench, PASSES_IN_A_DAY + 1)
+    first, second = bench.extra_orders
+    bench.ca.on_finalize_request = None
+    _elapse(bench, timedelta(days=2))
+    assert _passes(bench, 1, until_renewed=True) == 0
+    assert bench.client.create_order.call_count == 2
+    assert (_read_order(first) is None) is not (_read_order(second) is None)
+
+
+# ---- only a certificate that lasts longer replaces the one in place ------------------------------
+
+@pytest.mark.parametrize('days', [-1, 20, 30])
+def test_a_certificate_that_ends_no_later_than_the_one_in_place_is_not_imported(bench, revoke_on_renewal, days):  # noqa: F811
+    order, key = _left(bench)
+    old = bench.ca.issue(key.public_key(), [bench.name], days=days)
+    bench.ca.orders[order.order_url].update(status='valid', pem=old)
+    if days == 30:  # to the second
+        bench.row().valid_to = leaf_of(old).not_valid_after_utc.replace(tzinfo=None)
+        db.session.commit()
+    bench.client.create_order.side_effect = lambda **_kw: (False, 'down', None)
+    _passes(bench, 1)
+    bench.client.create_order.assert_called_once()
+    assert bench.row().serial_number == bench.old_serial and not bench.row().revoked
+    bench.client.revoke_certificate.assert_not_called()
+    assert _read_order(order.id).pending_key  # left as it is
+    bench.client.create_order.side_effect = bench._create_order
+    assert _passes(bench, 1, until_renewed=True) == 0
+    assert bench.row().serial_number != str(leaf_of(old).serial_number)
+
+
+def test_a_new_certificate_shorter_than_the_one_in_place_is_imported(bench):
+    """A CA that shortens its certificates, or asks for a replacement before a revocation (RFC 9773)."""
+    issue = bench.ca.issue
+    bench.ca.issue = lambda key, names, days=6: issue(key, names, days=days)
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
+def test_a_certificate_already_over_is_never_imported(bench):
+    issue = bench.ca.issue
+    bench.ca.issue = lambda key, names, days=-1: issue(key, names, days=days)
+    _passes(bench, 1)
+    assert bench.row().serial_number == bench.old_serial
+    assert _read_order(bench.extra_orders[-1]).pending_key
+
+
+def test_over_a_revoked_certificate_any_one_still_valid_is_imported(bench):
+    order, key = _left(bench)
+    bench.ca.orders[order.order_url].update(status='valid', pem=bench.ca.issue(key.public_key(), [bench.name], days=20))
+    row = bench.row()
+    row.revoked = True
+    db.session.commit()
+    _passes(bench, 1)
+    assert bench.parent().certificate_id != bench.cert_id and _read_order(order.id) is None
+    bench.client.create_order.assert_not_called()
+
+
+def test_the_dates_of_the_bench_move_together(bench):
+    """The clock of these tests: a pass sees an order as old as the time gone by."""
+    order, _key = _left(bench)
+    _elapse(bench, timedelta(hours=5))
+    assert timedelta(hours=5) <= utc_now() - _read_order(order.id).created_at < timedelta(hours=6)
+
+
+# ---- the clock of the wait -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize('failures', [1, 9])
+@pytest.mark.parametrize('age, waited', [(timedelta(hours=17), True), (timedelta(hours=23, minutes=50), False)])
+def test_the_pass_a_day_later_no_longer_waits_for_an_order_opened_during_the_first(bench, age, waited, failures):
+    """The order is a few minutes younger than the pass that opened it, and older than its failure."""
+    _left(bench, 403)
+    parent = bench.parent()
+    parent.renewal_failures, parent.last_error_at = failures, utc_now()
+    db.session.commit()
+    _elapse(bench, age)
+    assert (_passes(bench, 1, until_renewed=True) is None) is waited
+
+
+def test_an_order_left_beside_does_not_quicken_a_renewal_slowed_to_once_a_day(bench):
+    _left(bench, 403)
+    _elapse(bench, timedelta(days=3))
+    bench.parent().renewal_failures = 9
+    db.session.commit()
+    bench.client.create_order.side_effect = lambda **_kw: (False, 'down', None)
+    _passes(bench, 2 * PASSES_IN_A_DAY)
+    assert bench.client.create_order.call_count == 2
+
+
+def test_an_order_whose_key_is_held_elsewhere_is_found_whatever_its_status_here(bench):
+    parent = bench.parent()
+    parent.key_source = 'reuse'
+    db.session.commit()
+    order, key = _left(bench)
+    order.status = 'pending'
+    db.session.commit()
+    issued = bench.ca.issue(key.public_key(), [bench.name])
+    bench.ca.orders[order.order_url].update(status='valid', pem=issued)
+    assert _passes(bench, 1, until_renewed=True) == 0
+    assert bench.row().serial_number == str(leaf_of(issued).serial_number)

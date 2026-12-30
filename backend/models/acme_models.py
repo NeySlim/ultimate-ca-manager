@@ -499,6 +499,16 @@ class AcmeClientOrder(db.Model):
         return bool(self._pending_key) and not self.csr_refused
 
     @property
+    def awaits_certificate(self) -> bool:
+        """A request was sent and not refused: the CA may have issued, even for a key held elsewhere (the
+        certificate it is reused from, an external CSR)."""
+        return (self.status != 'issued' and bool(self._pending_key or self.sent_csr)) and not self.csr_refused
+
+    def renewed_since(self, parent) -> bool:
+        """Whether ``parent``, the order this one was opened to renew, was renewed by another one since."""
+        return parent is not None and parent.last_renewal_at is not None and self.created_at < parent.last_renewal_at
+
+    @property
     def finalize_problem(self):
         """The CA's refusal of the last finalize request, None without one:
         ``{type, detail, status, key_type, csr_refused, at}``."""

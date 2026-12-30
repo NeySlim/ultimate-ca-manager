@@ -60,7 +60,7 @@ class Bench:
         self.name = name
         self.ca = FakeCA(base=f'https://ca-{uuid.uuid4().hex[:8]}.example')
         self.key = ec.generate_private_key(ec.SECP256R1())
-        pem = self.ca.issue(self.key.public_key(), [name])
+        pem = self.ca.issue(self.key.public_key(), [name], days=30)  # due: what renews it lasts longer
         leaf_pem, chain_pem = pem.split('-----END CERTIFICATE-----\n', 1)
         row = CertificateService.import_certificate(
             descr=name, cert_pem=leaf_pem + '-----END CERTIFICATE-----\n', key_pem=key_pem(self.key),

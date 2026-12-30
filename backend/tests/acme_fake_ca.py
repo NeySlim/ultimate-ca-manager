@@ -59,7 +59,7 @@ class FakeCA:
         leaf = (x509.CertificateBuilder()
                 .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, names[0])]))
                 .issuer_name(self.cert.subject).public_key(public_key).serial_number(self.serial)
-                .not_valid_before(now - timedelta(minutes=1)).not_valid_after(now + timedelta(days=days))
+                .not_valid_before(now + timedelta(days=min(days, 0), minutes=-1)).not_valid_after(now + timedelta(days=days))
                 .add_extension(x509.SubjectAlternativeName([x509.DNSName(n) for n in names]), critical=False)
                 .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(self.key.public_key()),
                                critical=False)
