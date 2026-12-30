@@ -1,5 +1,5 @@
-"""The SSL Checker's wait on one silent host is the bound the page multiplies by the number of
-hosts (#480): `contracts/ssl_check_deadline.json` holds it, this holds the server to it and
+"""The SSL Checker's wait on one silent host is the bound the page's longest time for a list
+rests on (#480): `contracts/ssl_check_deadline.json` holds it, this holds the server to it and
 `frontend/src/lib/__tests__/sslCheckDeadline.test.js` holds the page to the same number."""
 import json
 import os

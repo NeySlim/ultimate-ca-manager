@@ -4237,7 +4237,7 @@
     "batchResults": "Host verificati",
     "batchProgress": "Verifica in corso: {{done}} di {{total}} completati, al massimo ~{{left}} rimanenti",
     "batchStopped": "Interrotto: {{done}} di {{total}} verificati",
-    "batchStopping": "Interruzione dopo l’host in corso: {{done}} di {{total}} completati, al massimo ~{{left}} rimanenti",
+    "batchStopping": "Interruzione dopo gli host in corso: {{done}} di {{total}} completati, al massimo ~{{left}} rimanenti",
     "batchStop": "Interrompi",
     "batchOutcome": "{{checked}} di {{total}} verificati · {{failed}} falliti · {{issues}} con problemi",
     "batchSave": "Salva i certificati dell'elenco",

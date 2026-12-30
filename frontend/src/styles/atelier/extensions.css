@@ -598,6 +598,8 @@
 .atl .theme-preview-half i+i{width:40%;opacity:.6}
 /* The SSL Checker's list: a row opened onto its result, which wraps and does not light up on hover (#480) */
 .atl .module-table .ssl-batch-detail>td{white-space:normal;height:auto;padding:14px 14px 18px}.atl tbody tr.ssl-batch-detail:hover{background:none}.atl .ssl-batch-result{display:grid;gap:22px;min-width:0}
+/* A table with no list of its own for a phone stays, scrolled sideways, where the others give way to theirs */
+@media (max-width:800px){.atl .phone-table .table-scroll{display:block;max-height:none}}
 /* The « ? » of a long hint beside its label, and its bubble (HelpTip): the text stays readable to assistive technology while closed */
 .atl .field-head{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}.atl .field-head>label{min-width:0}.atl .field-head>label .optional{color:var(--muted);font-weight:400}
 .atl legend .help-tip,.atl .format-option .help-tip{margin-left:6px;vertical-align:middle}

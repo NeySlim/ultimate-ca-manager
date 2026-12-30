@@ -5149,7 +5149,7 @@ Content-Type: application/json
   "protocol": "auto"
 }
 ```
-Permission `admin:system`, as the discovery scans. The name is resolved once and the connection goes to the addresses checked: cloud metadata, loopback, unspecified, link-local and multicast addresses answer `403`, a port outside 1 to 65535 `400`. A host named in `SSRF_ALLOWED_DOMAINS` may be loopback or link-local, never cloud metadata.
+Permission `admin:system`, as the discovery scans. The name is resolved once and the connection goes to the addresses checked: cloud metadata, loopback, unspecified, link-local and multicast addresses answer `403`, a port outside 1 to 65535 `400`. A host named in `SSRF_ALLOWED_DOMAINS` may be loopback or link-local, never cloud metadata. `503` means the host was not checked, too many earlier name resolutions still running on the server: send it again a moment later, as the interface does for a list.
 
 `protocol` says what is spoken before the TLS handshake: `auto` (the default) uses STARTTLS on ports 25 and 587 (SMTP, RFC 3207), 143 (IMAP, RFC 3501), 110 (POP3, RFC 2595), 389 (LDAP, RFC 4511) and 21 (FTP, RFC 4217) and direct TLS on any other port; `tls`, `smtp`, `imap`, `pop3`, `ldap` or `ftp` forces one, whatever the port. Another value answers `400`. The STARTTLS exchange sends no credentials and no command past STARTTLS, and shares the 15 seconds the check has per host with the name resolution, the connection and the handshake. A server that does not offer STARTTLS, or refuses it, answers `400` with a message naming the protocol, such as `the server does not offer STARTTLS on SMTP` or `the server refused STARTTLS on SMTP (454)`.
 
