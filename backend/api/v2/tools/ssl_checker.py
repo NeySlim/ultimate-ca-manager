@@ -67,6 +67,8 @@ def _vetted_addresses_by(hostname, port, deadline):
     """_vetted_addresses within what is left of the deadline; socket.timeout past it. The lookup
     runs in a worker (a greenlet under gevent) left to finish on its own if it overruns, holding
     one of MAX_PENDING_LOOKUPS slots until then; LookupsBusy when none is free."""
+    if _is_ip(hostname):
+        return _vetted_addresses(hostname, port)  # nothing to resolve, so no place to wait for
     slots = _PENDING_LOOKUPS
     if not slots.acquire(blocking=False):
         raise LookupsBusy()

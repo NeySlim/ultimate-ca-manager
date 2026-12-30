@@ -6,7 +6,10 @@ filled it held up those of ACME, webhooks, SMTP and LDAP until they ended.
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
+
+import pytest
 
 BACKEND = Path(__file__).resolve().parent.parent
 
@@ -58,3 +61,24 @@ def test_slow_names_of_the_checker_hold_up_no_other_lookup(tmp_path):
                          capture_output=True, text=True, timeout=90)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip().splitlines()[-1] == 'answered at once True checking True', run.stdout + run.stderr
+
+
+@pytest.mark.parametrize('address', ['192.0.2.7', '2001:db8::7'])
+def test_an_address_needs_no_lookup_place(auth_client, monkeypatch, address):
+    """Slow names hold every place: an address, which resolves nothing, is still checked, and still judged."""
+    from api.v2.tools import ssl_checker
+
+    def refuse(target, timeout=None):
+        assert target[0] == address
+        raise ConnectionRefusedError()
+    monkeypatch.setattr(ssl_checker, '_PENDING_LOOKUPS', threading.BoundedSemaphore(1))
+    ssl_checker._PENDING_LOOKUPS.acquire()
+    monkeypatch.setattr(ssl_checker.socket, 'create_connection', refuse)
+
+    def check(hostname):
+        r = auth_client.post('/api/v2/tools/check-ssl', json={'hostname': hostname})
+        return r.status_code, r.get_json()['message']
+    status, message = check(address)
+    assert status == 400 and message.startswith('Connection refused'), message
+    assert check('169.254.169.254')[0] == 403
+    assert check('name.example.test')[0] == 503
