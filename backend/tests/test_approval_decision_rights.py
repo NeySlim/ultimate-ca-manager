@@ -174,3 +174,40 @@ def test_the_queue_tells_the_approvals_the_caller_may_settle(app, setting):
         assert listed[setting['req']] is able, name
         assert data['decidable'] == _decidable(client), name
         assert data['counts']['approval_pending'] >= data['decidable']
+
+
+@pytest.mark.parametrize('verb', ['approve', 'reject'])
+def test_the_rights_are_those_held_once_the_request_is_locked(app, setting, monkeypatch, verb):
+    """The vote waited for its turn on the request, and the role lost the right meanwhile."""
+    from api.v2 import policies
+    from models import User
+    from models.rbac import CustomRole
+    from sqlalchemy import update
+    with app.app_context():
+        role = CustomRole(name=f'decides-{setting["req"]}', permissions=['read:approvals', 'write:approvals'])
+        db.session.add(role)
+        db.session.flush()
+        role_id, user = role.id, db.session.get(User, setting['bob']['id'])
+        user.role, user.custom_role_id = 'viewer', role_id
+        db.session.commit()
+    client, lock, read = _login(app, setting['bob']), policies.lock_pending, []
+
+    def waited(model, request_id):
+        read.append(db.session.get(CustomRole, role_id))  # as the votes already given make it read
+        assert 'write:approvals' in read[0].permissions
+        db.session.execute(update(CustomRole).where(CustomRole.id == role_id).values(
+            permissions=['read:approvals']).execution_options(synchronize_session=False))
+        return lock(model, request_id)
+    try:
+        monkeypatch.setattr(policies, 'lock_pending', waited)
+        r = client.post(f'/api/v2/approvals/{setting["req"]}/{verb}', json={'comment': 'c'})
+        assert r.status_code == 403 and 'no longer has the right' in r.get_json()['message'], r.data
+        with app.app_context():
+            row = db.session.get(ApprovalRequest, setting['req'])
+            assert (row.status, row.get_approvals()) == ('pending', [])
+    finally:
+        with app.app_context():
+            db.session.get(User, setting['bob']['id']).custom_role_id = None
+            db.session.flush()
+            CustomRole.query.filter_by(id=role_id).delete()
+            db.session.commit()

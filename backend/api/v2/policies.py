@@ -1985,9 +1985,15 @@ def _vote_refused(approval, message, status):
 
 def _voter_refusal(user, approval):
     """``(message, status)`` when the current user may not vote on *approval*, read under its lock."""
-    if user is not None and getattr(user, 'id', None) is not None and not db.session.query(
-            User.id).filter(User.id == user.id, User.active.is_(True)).first():
-        return 'Your account is disabled', 403
+    if user is not None and getattr(user, 'id', None) is not None:
+        from services.approval_votes import may_decide
+        user_id = user.id
+        db.session.expire_all()  # its rights were read before the lock was waited for, or a key made
+        user = User.query.filter(User.id == user_id, User.active.is_(True)).first()
+        if user is None:
+            return 'Your account is disabled', 403
+        if not may_decide(user, approval):
+            return 'Your account no longer has the right to decide this request', 403
     allowed, reason = _user_can_act_on_approval(user, approval)
     return None if allowed else (reason or 'Not authorized to act on this request', 403)
 

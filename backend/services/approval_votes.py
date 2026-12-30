@@ -32,6 +32,17 @@ def voter(vote):
     return None if user is None or (given and user.created_at and user.created_at > given) else user
 
 
+def may_decide(user, approval) -> bool:
+    """Whether the rights of *user*, as they are now, let it decide *approval*."""
+    from auth.ca_scope import ALL, covers
+    from auth.permissions import get_access
+    from auth.unified import has_permission
+    access = get_access(user)
+    held = (ALL if has_permission('write:approvals', access.global_perms)
+            else access.scoped.get('write:approvals', frozenset()))
+    return covers(held, approval.ca_id)
+
+
 def void_reason(approval, vote):
     """Why the approval *vote* of the pending *approval* no longer counts, else None."""
     if vote.get('void'):
@@ -45,13 +56,7 @@ def void_reason(approval, vote):
     if not user.active or (user.approvals_void_before is not None
                            and (given is None or given <= user.approvals_void_before)):
         return ACCOUNT_DISABLED
-    from auth.ca_scope import ALL, covers
-    from auth.permissions import get_access
-    from auth.unified import has_permission
-    access = get_access(user)
-    held = (ALL if has_permission('write:approvals', access.global_perms)
-            else access.scoped.get('write:approvals', frozenset()))
-    if not covers(held, approval.ca_id):
+    if not may_decide(user, approval):
         return NO_PERMISSION
     from api.v2.policies import _user_can_act_on_approval
     return None if _user_can_act_on_approval(user, approval)[0] else NOT_IN_GROUP

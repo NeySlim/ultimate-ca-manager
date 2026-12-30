@@ -408,3 +408,34 @@ def test_a_row_taken_by_another_key_is_neither_used_nor_deleted(app, kms, ring):
         made.drop()
     assert kms.state(others) == State.ENABLED and list(_rows(app, provider_id)) == ['others/cryptoKeyVersions/1']
     assert kms.state(VERSION) == State.DESTROY_SCHEDULED
+
+
+# ---------------------------------------------------------------- the approver, once the key is made
+
+def _loses_the_right(app, user_id):
+    from models import User
+    with app.app_context():
+        db.session.get(User, user_id).role = 'viewer'
+        db.session.commit()
+
+
+def _is_disabled(app, user_id):
+    from models import User
+    with app.app_context():
+        db.session.get(User, user_id).active = False
+        db.session.commit()
+
+
+@pytest.mark.parametrize('change, said', [(_loses_the_right, 'no longer has the right'), (_is_disabled, 'disabled')],
+                         ids=['right', 'account'])
+def test_an_approver_who_may_no_longer_decide_once_the_key_is_made(
+        app, auth_client, create_user, kms, asked, change, said):  # noqa: F811
+    provider_id, approval_id = asked
+    user, client = create_user(role='admin'), app.test_client()
+    assert client.post('/api/v2/auth/login', json={
+        'username': user['username'], 'password': 'TestPass123!'}).status_code == 200
+    kms.during = {'ListCryptoKeyVersions': lambda: change(app, user['id'])}
+    r = _vote(client, approval_id)
+    assert kms.failures == [] and r.status_code == 403 and said in r.get_json()['message'], r.data
+    assert _state(app, approval_id) == ('pending', 0) and _cas_on(app, provider_id) == []
+    assert kms.state(VERSION) == State.DESTROY_SCHEDULED

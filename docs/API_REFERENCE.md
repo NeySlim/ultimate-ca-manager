@@ -6624,6 +6624,9 @@ Content-Type: application/json
 
 `terms_digest` is the `request_summary.terms.digest` the approver read, optional; send it empty when the terms could not be told (`terms_error`), and nothing is signed if they can be told since. UCM issues these terms or nothing: when the request would now issue others, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed` and the differing fields in `details.changes`; read the request again, then send its new digest. Without `terms_digest`, the terms compared are those at the time of the request. Each approval in `approvals` carries the digest it was given on (`terms`); once the terms change, it is marked `outdated`, no longer counts, and its author may approve again. `POST /api/v2/scep/{request_id}/approve` takes `terms_digest` too.
 
+The account and its rights are read again when the vote is recorded: `403` when it was disabled or lost `write:approvals` since
+the request began. The same holds for a rejection.
+
 A vote that completes the approvals issues the request. When the issuance is refused, the answer
 is `200` with `certificate_issued` `false` and the reason in `issue_error`, the vote not kept and the
 request still pending; a refusal of the CA/Browser Forum mode, or of a compromised key (type `urn:ucm:problem:compromised-key`), also carries `issue_refusal`, the problem the
