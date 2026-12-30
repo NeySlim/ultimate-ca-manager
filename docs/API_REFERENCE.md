@@ -6051,14 +6051,15 @@ An API request that needs the module answers with the cause, in `details.cause`,
 | `suspended` | `503` | it refused them before, and was not asked again |
 | `timeout` | `503` | it did not answer within `call_timeout`, or a call that had no answer still holds it. When a key was being made, the message says that the module may still make it: sync the keys before you ask again |
 | `unreachable` | `503` | the library, the token or the service cannot be reached |
-| `busy` | `503` | other calls were using it for the whole wait, one minute or `call_timeout` when that is longer (`call_timeout` alone for work already partly written, such as an approval) |
-| `key_missing` | `409` | the key is no longer in the module. For a Google Cloud KMS version scheduled for destruction, the message says that it can still be restored there |
+| `busy` | `503` | other calls were using it for the whole wait, one minute or `call_timeout` when that is longer (`call_timeout` alone for work already partly written, such as an approval), or the quota of Google Cloud KMS is exceeded |
+| `key_missing` | `409` | the key is no longer in the module. For Google Cloud KMS, the message tells apart a version scheduled for destruction, which can still be restored there, and one the service could not make or import, which never existed |
 | `public_key_missing` | `409` | the module holds the key and gives no public key for it: restore it in the module, then sync the keys |
 | `symmetric_key` | `409` | the key is symmetric in the module and has no public key: sync the keys |
 | `key_disabled` | `409` | Azure Key Vault or Google Cloud KMS keeps the key disabled: enable it, or delete it with the tools of the service, then sync the keys |
-| `key_not_ready` | `409` | Google Cloud KMS is still making or importing the key: sync the keys in a moment, then try again |
+| `key_not_ready` | `409` | Google Cloud KMS is still making or importing the key: sync the keys in a moment, then try again. For a key just asked for, choose it as an existing key once synced: its name is taken |
+| `key_unread` | `409` | Google Cloud KMS made the new key, or may have, and UCM could not read it: the message names the missing permission when there is one. Sync the keys, then choose it as an existing key |
 | `key_ambiguous` | `409` | UCM knows a Google Cloud KMS key without its version and it has several, none known as the one meant: sync the keys, then use the version you want |
-| `signs_otherwise` | `409` | the Google Cloud KMS version signs only with the digest and the padding its algorithm names, and the operation asks for others: the message names them. Nothing was asked of the service |
+| `signs_otherwise` | `409` | the Google Cloud KMS version signs only with the digest and the padding its algorithm names, and the operation asks for others: the message names them. No signature was asked |
 | `wrong_key` | `409` | what the module signed does not verify with the public key of the CA: nothing is issued |
 
 After a call without an answer, UCM waits 30 seconds before the next one, then up to 5 minutes, and answers
@@ -6152,7 +6153,14 @@ Google Cloud KMS signs at most 64 KiB of data with it, so a larger CRL fails wit
 that says so.
 
 Google Cloud KMS makes a key after it has answered: UCM waits for it, for up to three times `call_timeout` (45 seconds by
-default), then answers `409` with the cause `key_not_ready`. The key stays in the service: sync the keys to find it.
+default), then answers `409` with the cause `key_not_ready`, or `key_unread` when it cannot read it. The key stays in the
+service: sync the keys, then create the CA with its `hsm_key_id`. A second attempt under the same name is refused.
+
+When a CA held for approval asks for a new Google Cloud KMS key, the vote that decides makes the key while the
+request is not locked, then locks it and reads it again. If it was rejected, expired, changed or carried out meanwhile, the key is deleted; a
+deletion that fails is audited (`hsm_key_deleted`, failed). When the key cannot be used in time, `issue_error` says so and the
+request stays pending: no later vote takes a key by its name alone. Sync the keys, reject the request and make it again with
+that key.
 
 In HA mode, a key on a SoftHSM provider answers `409` with code `ha_mode`.
 

@@ -658,8 +658,49 @@ def test_a_sync_without_the_right_to_read_versions_removes_nothing(app, auth_cli
     assert (done['listing_errors'], done['removed'], done['missing_kept']) == (1, 0, 1)
     assert _rows(app, provider_id) == {'free': before['free/cryptoKeyVersions/1']}
     kms.denied = set()
-    _sync(auth_client, provider_id)
-    assert _rows(app, provider_id) == before
+    done = _sync(auth_client, provider_id)
+    assert (done['added'], done['removed']) == (1, 1) and set(_rows(app, provider_id)) == set(before)
+
+
+@pytest.fixture
+def full_ring(app, kms, ring):  # noqa: F811
+    """(its provider's id, the ids of its 30 rows named without a version, 5 of them the keys of a CA each)"""
+    provider_id = ring()
+    with app.app_context():
+        for n in range(30):
+            symmetric = n >= 25
+            name = kms.key(f'k{n}', *((Algorithm.GOOGLE_SYMMETRIC_ENCRYPTION, Purpose.ENCRYPT_DECRYPT) if symmetric else ()))
+            db.session.add(HsmKey(provider_id=provider_id, key_identifier=name, label=f'k{n}', purpose='signing',
+                                  algorithm='UNKNOWN', key_type='symmetric' if symmetric else 'asymmetric'))
+        db.session.flush()
+        ids = [k.id for k in HsmKey.query.filter_by(provider_id=provider_id).order_by(HsmKey.id)]
+        for key_id in ids[:5]:
+            row = db.session.get(HsmKey, key_id)
+            row.public_key_pem = kms.material[f'{row.key_identifier}/cryptoKeyVersions/1'].public_key().public_bytes(
+                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+            db.session.add(CA(refid=str(uuid.uuid4()), descr=f'KMS {key_id}', crt='', hsm_key_id=key_id))
+        db.session.commit()
+    kms.calls.clear()
+    return provider_id, ids
+
+
+def test_a_sync_asks_little(app, auth_client, kms, full_ring):  # noqa: F811
+    """One listing of versions for each key pair, one public key for each row an authority uses, and that once."""
+    provider_id, ids = full_ring
+
+    def asked():
+        found = {method: len(kms.asked(method)) for method in {m for m, _ in kms.calls}}
+        kms.calls.clear()
+        return found
+    done = _sync(auth_client, provider_id)
+    pages = {'GetKeyRing': 1, 'ListCryptoKeys': 15}  # two keys in each page of this service
+    assert asked() == {**pages, 'ListCryptoKeyVersions': 25, 'GetPublicKey': 5}
+    assert (done['added'], done['removed'], done['unchanged'], done['listing_errors']) == (20, 20, 10, 0)
+    rows = _rows(app, provider_id)
+    assert [rows[f'k{n}/cryptoKeyVersions/1'] for n in range(5)] == ids[:5]
+    assert [rows[f'k{n}'] for n in range(25, 30)] == ids[25:]
+    done = _sync(auth_client, provider_id)
+    assert asked() == {**pages, 'ListCryptoKeyVersions': 25} and done['unchanged'] == 30
 
 
 def test_a_sync_too_long_stops_by_itself(app, auth_client, client, kms, ring):  # noqa: F811
@@ -686,6 +727,21 @@ def test_a_request_without_an_answer_ends_a_sync_not_the_signatures(app, auth_cl
     _works(app, auth_client, client, ca)
     kms.slow = {'ListCryptoKeys': 9}
     assert auth_client.post(f'/api/v2/hsm/providers/{provider_id}/sync').status_code == 500
+    _works(app, auth_client, client, ca)
+
+
+def test_a_quota_exceeded_is_not_a_wrong_digest(app, auth_client, client, kms, ring):  # noqa: F811
+    """RSA-4096 signs with SHA-512 at Google: without its answer, SHA-256 would be asked and refused."""
+    ca = _made(auth_client, _new_ca(auth_client, ring(), 'RSA-4096', label='ca'))
+    HsmService.forget_signing_hash(_row(app, ca)[0])
+    kms.fails = {'GetCryptoKeyVersion': ['RESOURCE_EXHAUSTED']}  # the quota is back when the signature is asked
+    r = issue(auth_client, ca['id'])
+    said = r.get_json()
+    assert r.status_code == 503 and said['details']['cause'] == 'busy' and 'quota' in said['message'], r.data
+    assert 'another key' not in said['message']
+    kms.fails = {'GetCryptoKeyVersion': 'RESOURCE_EXHAUSTED'}
+    assert auth_client.post(f"/api/v2/crl/{ca['id']}/regenerate").status_code == 503
+    kms.fails = {}
     _works(app, auth_client, client, ca)
 
 

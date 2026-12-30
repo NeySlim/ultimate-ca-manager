@@ -740,12 +740,21 @@ Raise the time limit for a module that is slow by nature, such as a smart card o
 In Google Cloud KMS the key of a CA is one version of a key. UCM lists each enabled version as a key of its own, and a CA signs with its version only.
 
 - **Rotation.** A new version made at Google changes nothing for the CA, which keeps the version its certificate names. Sync the keys to use the new version for another CA.
-- **Version disabled or scheduled for destruction.** The CA stops signing and the message says why; no other version signs in its place. Enable the version again, or restore it before Google destroys it.
+- **Version disabled or scheduled for destruction.** The CA stops signing and the message says why; no other version signs in its place. Enable the version again, or restore it before Google destroys it. Google may still accept a version just disabled for about one minute, in exceptional cases for several hours ([Cloud KMS resource consistency](https://docs.cloud.google.com/kms/docs/consistency)): to stop it at once, remove the right of the service account to use it.
+- **New key.** Google makes a key after it has answered, and UCM waits for it. When it is not ready in time or cannot be read, the message says so and the key stays at Google under its name: sync the keys, then create the CA with **that existing key**. A request for approval that asked for the new key cannot take it: reject it and make it again with the synced key.
 - **Deletion.** Deleting a key in UCM schedules the destruction of its version only.
 - **Algorithm.** A version signs with one digest and one padding. A key made by UCM uses RSA PKCS#1 v1.5 (SHA-256, and SHA-512 for RSA-4096), ECDSA (P-256 with SHA-256, P-384 with SHA-384) or ML-DSA. UCM lists an RSA-PSS version but does not sign with it.
 - **Integrity.** UCM checks the CRC32C checksums and the resource name of each signature and public key, asks again up to three times, then refuses the answer.
 
-The service account needs these permissions on the key ring: `cloudkms.keyRings.get`, `cloudkms.cryptoKeys.get`, `cloudkms.cryptoKeys.list`, `cloudkms.cryptoKeyVersions.get`, `cloudkms.cryptoKeyVersions.list`, `cloudkms.cryptoKeyVersions.viewPublicKey` and `cloudkms.cryptoKeyVersions.useToSign`; `cloudkms.cryptoKeys.create` to generate keys and `cloudkms.cryptoKeyVersions.destroy` to delete them.
+The service account needs these permissions on the key ring:
+
+| Permission | Used to |
+|------------|---------|
+| `cloudkms.keyRings.get` | connect |
+| `cloudkms.cryptoKeys.list`, `cloudkms.cryptoKeyVersions.list` | sync the keys, and see that a new key is ready |
+| `cloudkms.cryptoKeys.get`, `cloudkms.cryptoKeyVersions.get`, `cloudkms.cryptoKeyVersions.viewPublicKey`, `cloudkms.cryptoKeyVersions.useToSign` | sign |
+| `cloudkms.cryptoKeys.create` | generate a key |
+| `cloudkms.cryptoKeyVersions.destroy` | delete a key |
 
 This follows the published API and its client library; it has not been run against a real Google Cloud account.
 

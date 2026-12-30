@@ -774,17 +774,20 @@ class HsmService:
         # No SPKI, no cache: the row has no version to bind to; wrappers load the SPKI first, so one round trip.
         if fingerprint and cache_key in cls._signing_hash_cache:
             return cls._signing_hash_cache[cache_key]
+        told_by_service = False
         try:
             hsm = cls._get_provider_instance(key.provider)
             arguments = key_algorithm or key.algorithm, requested
             if getattr(hsm, 'HASH_NEEDS_CONNECTION', False):
-                identifier = cls._identified(key)
+                identifier, told_by_service = cls._identified(key), True
                 name = provider_guard.run(key.provider, hsm, lambda opened: opened.hash_for_key(
                     identifier(opened), *arguments))
             else:
                 name = hsm.hash_for_key(key.key_identifier, *arguments)
             name = name or requested
         except Exception as e:
+            if told_by_service and isinstance(e, HsmError):
+                raise  # a guess may be another digest than the one the key is bound to
             # An unreachable or unavailable provider cannot bind anything:
             # the request stands, and signing itself will say what is wrong
             logger.debug(f"Signing digest for HSM key {key_id} left as requested: {e}")
@@ -949,18 +952,17 @@ class HsmService:
     
     @staticmethod
     def _list_keys(hsm, unsettled):
-        """(the keys of the module, {identifier: the listed one it means}) for the *unsettled* identifiers, those
-        that cannot be told now left out."""
+        """(the keys of the module, {identifier: the listed one it means}) for the *unsettled* identifiers, given with
+        the public key each means; those that cannot be told now are left out."""
         listed, versions = hsm.list_keys(), {}
-        by_identifier = {info.key_identifier: info for info in listed}
-        for identifier, identified in unsettled.items():
+        for identifier, spki in unsettled.items():
             try:
-                info = by_identifier.get(identified(hsm))
-                if info is not None and info.key_identifier != identifier:
-                    info.public_key_pem = hsm.get_public_key(info.key_identifier)
-                    versions[identifier] = info
+                info = hsm.version_among(identifier, spki, listed)
             except HsmError as e:
                 logger.info("HSM key %s: its version cannot be told: %s", identifier, e)
+                continue
+            if info is not None:
+                versions[identifier] = info
         return listed, versions
 
     @classmethod
@@ -1010,8 +1012,11 @@ class HsmService:
         
         try:
             hsm = cls._get_provider_instance(provider)
-            unsettled = {k.key_identifier: cls._identified(k) for k in HsmKey.query.filter_by(provider_id=provider_id)
-                         if cls._names_several(provider, k.key_identifier)}
+            # Rows without a version; of one nothing uses, the listing says enough
+            several = [k for k in HsmKey.query.filter_by(provider_id=provider_id)
+                       if cls._names_several(provider, k.key_identifier)]
+            used = cls._referenced_hsm_key_ids() if several else ()
+            unsettled = {k.key_identifier: key_binding.expected_spki(k) for k in several if k.id in used}
             hsm_keys, versions = provider_guard.run(
                 provider, hsm, lambda opened: cls._list_keys(opened, unsettled), long=True)
             listing_errors = len(getattr(hsm, 'list_errors', None) or [])
