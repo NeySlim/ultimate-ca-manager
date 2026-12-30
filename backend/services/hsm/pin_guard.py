@@ -19,7 +19,7 @@ from functools import partial
 from pathlib import Path
 
 from sqlalchemy import delete, event, insert, inspect, select, text, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from config.settings import Config
 from models import SystemConfig, db
@@ -40,6 +40,7 @@ SUSPENDED = ('The module refused the PIN or credentials. UCM does not try again 
 
 _PROVIDERS, _SETTINGS = HsmProvider.__table__, SystemConfig.__table__
 _PENDING = 'ucm_hsm_refusals'
+_LIFTED = 'ucm_hsm_lifted_refusals'
 _WAITED = 'ucm_hsm_waited_in_vain'
 # (provider id, thread of the system) of the turns taken in this process
 _turns = Counter()
@@ -71,9 +72,14 @@ def _on_disk(provider_id):
         return None
 
 
-def _noted(provider_id):
+def _noted(provider_id, session):
+    """The refusal its row may not say yet, unless the transaction of *session* lifted it."""
+    lifted = [since for _, number, since in session.info.get(_LIFTED, ()) if number == provider_id]
     # The memory of the process for a data directory that took no file
-    return _on_disk(provider_id) or _unsaved.get(provider_id, (None,))[0]
+    for noted in (_on_disk(provider_id), _unsaved.get(provider_id, (None,))[0]):
+        if noted and noted not in lifted:
+            return noted
+    return None
 
 
 def _holds_write_lock() -> bool:
@@ -96,22 +102,25 @@ def _wait_for_turn(provider_id) -> dict:
 def refused_since(provider_id):
     """When the module refused the PIN of this provider, or None."""
     # The file first: it goes once the row is in
-    noted = _noted(provider_id)
+    noted = _noted(provider_id, db.session())
     if noted:
         return noted
     with db.session.no_autoflush:
         return db.session.execute(select(_SETTINGS.c.value).where(_row(provider_id))).scalar()
 
 
-def lift(provider_id, connection=None) -> bool:
-    """Forget the refusal, with the transaction of the caller; whether there was one."""
-    noted = _noted(provider_id)
-    _unsaved.pop(provider_id, None)
-    _marker(provider_id).unlink(missing_ok=True)
-    connection = connection or db.session
+def lift(provider_id, session=None, connection=None) -> bool:
+    """Forget the refusal once the transaction of the caller is committed; whether there was one."""
+    session = session or db.session()
+    connection = connection or session
     # A refusal being written holds this row: it ends first, and is deleted too
     connection.execute(select(_PROVIDERS.c.id).where(_PROVIDERS.c.id == provider_id).with_for_update())
-    return bool(connection.execute(delete(_SETTINGS).where(_row(provider_id))).rowcount or noted)
+    lifted = bool(connection.execute(delete(_SETTINGS).where(_row(provider_id))).rowcount)
+    while noted := _noted(provider_id, session):  # by its file, then by this process
+        session.info.setdefault(_LIFTED, []).append(
+            (session.get_nested_transaction() or session.get_transaction(), provider_id, noted))
+        lifted = True
+    return lifted
 
 
 @contextmanager
@@ -188,7 +197,12 @@ def _write_row(engine, provider_id, since):
     except Exception as e:  # the file, or the memory, stands in: the next caller writes it
         logger.error("HSM provider %s: its suspension could not be written: %s", provider_id, e)
         return
-    if _unsaved.get(provider_id) is refusal:
+    _forget(provider_id, since)
+
+
+def _forget(provider_id, since):
+    """Drop what stood in for the row of the refusal met at *since*, not of a later one."""
+    if _unsaved.get(provider_id, (None,))[0] == since:
         del _unsaved[provider_id]
     if _on_disk(provider_id) == since:
         _marker(provider_id).unlink(missing_ok=True)
@@ -235,8 +249,26 @@ def _store(connection, provider_id, kind, config, since):
 @event.listens_for(Session, 'after_transaction_end')
 def _write_pending(session, transaction):
     if transaction.parent is None:
+        session.info.pop(_LIFTED, None)
         for write in session.info.pop(_PENDING, ()):
             write()
+
+
+@event.listens_for(Session, 'after_commit')
+def _forget_lifted(session):
+    if not session.in_nested_transaction():  # a savepoint released may still be undone
+        for _, provider_id, since in session.info.pop(_LIFTED, ()):
+            _forget(provider_id, since)
+
+
+@event.listens_for(Session, 'after_soft_rollback')
+def _keep_what_was_undone(session, undone):
+    def within(transaction):
+        while transaction is not None and transaction is not undone:
+            transaction = transaction.parent
+        return transaction is not None
+    if session.info.get(_LIFTED):
+        session.info[_LIFTED] = [lifted for lifted in session.info[_LIFTED] if not within(lifted[0])]
 
 
 @event.listens_for(HsmProvider, 'before_update')
@@ -246,7 +278,8 @@ def _login_changed(_mapper, connection, provider):
         return
     before = connection.execute(select(_PROVIDERS.c.type, _PROVIDERS.c.config)
                                 .where(_PROVIDERS.c.id == provider.id)).one_or_none()
-    if before and not same_login(*before, provider.type, provider.config) and lift(provider.id, connection):
+    if before and not same_login(*before, provider.type, provider.config) and lift(
+            provider.id, object_session(provider), connection):
         provider.status, provider.error_message = 'unknown', None
 
 
@@ -254,4 +287,4 @@ def _login_changed(_mapper, connection, provider):
 @event.listens_for(HsmProvider, 'after_delete')
 def _another_provider(_mapper, connection, provider):
     # SQLite gives the number of a deleted row again
-    lift(provider.id, connection)
+    lift(provider.id, object_session(provider), connection)

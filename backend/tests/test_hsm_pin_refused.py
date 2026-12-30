@@ -111,7 +111,7 @@ def _forget(app, pid):
         db.session.rollback()
         HsmKey.query.filter_by(provider_id=pid).delete()
         HsmProvider.query.filter_by(id=pid).delete()
-        SystemConfig.query.filter_by(key=f'hsm_pin_refused_{pid}').delete()
+        SystemConfig.query.filter(SystemConfig.key.in_([f'hsm_pin_refused_{pid}', f'busy_{pid}'])).delete()
         db.session.commit()
     _marker(pid).unlink(missing_ok=True)
 
@@ -727,6 +727,130 @@ def test_a_pin_saved_while_the_refused_caller_ends_is_not_suspended(app, module,
         assert _row(provider) is None and not _marker(provider).exists()
         HsmService.sync_keys(provider)
     assert module.pins == ['1234', '5678', '5678']
+
+
+# -- a refusal ends with the commit that lifts it, not before
+
+@pytest.fixture(params=['row', 'file', 'memory'])
+def refused(request, app, module, provider, own_connections, monkeypatch):
+    """A refusal known by its row, or only by its file or this process: the database did not take it."""
+    from services.hsm import pin_guard
+    store, broken = pin_guard._store, []
+
+    def not_yet(*args):
+        if request.param != 'row' and not broken:
+            raise RuntimeError('database is locked')
+        return store(*args)
+    if request.param == 'memory':
+        request.getfixturevalue('no_file')
+    monkeypatch.setattr(pin_guard, '_store', not_yet)
+    _refuse(app, module, provider)
+    yield request.param
+    broken.append(True)
+    pin_guard._unsaved.pop(provider, None)
+
+
+@contextlib.contextmanager
+def _commit_fails_once():
+    """The database refuses the next COMMIT it is sent."""
+    from sqlalchemy import event
+    engine, left = db.engine, [True]
+
+    def fail(_connection):
+        if left:
+            left.clear()
+            raise RuntimeError('database is locked')
+    event.listen(engine, 'commit', fail)
+    try:
+        with pytest.raises(Exception):  # noqa: B017 - the session says it, or that it cannot go on
+            yield
+    finally:
+        event.remove(engine, 'commit', fail)
+        db.session.rollback()
+    assert not left
+
+
+def _still_refused(app, module, pid):
+    module.pins.clear()
+    with app.app_context():
+        with pytest.raises(HsmSuspended):
+            HsmService.sync_keys(pid)
+    assert module.pins == []
+
+
+def test_a_test_whose_commit_fails_keeps_the_refusal(app, module, provider, refused):
+    module.pin = '1234'
+    with app.app_context(), _commit_fails_once():
+        HsmService.test_provider(provider, retry=True)
+    _still_refused(app, module, provider)
+    with app.app_context():
+        assert HsmService.test_provider(provider, retry=True)['success'] is True
+        HsmService.sync_keys(provider)
+        assert _row(provider) is None and not _marker(provider).exists()
+
+
+def test_a_new_pin_whose_commit_fails_keeps_the_refusal(app, module, provider, refused):
+    with app.app_context(), _commit_fails_once():
+        HsmService.update_provider(provider, config=module.config(pin='5678'))
+    _still_refused(app, module, provider)
+
+
+@pytest.mark.parametrize('undone', ['savepoint', 'outer savepoint', 'whole', 'closed'])
+def test_a_lift_undone_by_a_savepoint_keeps_the_refusal(app, module, provider, refused, undone):
+    from services.hsm import pin_guard
+    with app.app_context():
+        db.session.add(SystemConfig(key=f'busy_{provider}', value='x'))
+        db.session.flush()  # SQLite: a savepoint inside a transaction, not one of its own
+        outer = db.session.begin_nested()
+        inner = db.session.begin_nested()
+        assert pin_guard.lift(provider)
+        assert pin_guard.refused_since(provider) is None  # for this transaction
+        assert _elsewhere(app, lambda: pin_guard.refused_since(provider))
+        if undone == 'savepoint':
+            inner.rollback()
+            outer.commit()
+            db.session.commit()
+        elif undone == 'outer savepoint':
+            inner.commit()
+            outer.rollback()
+            db.session.commit()
+        else:
+            inner.commit()
+            outer.commit()
+            db.session.rollback() if undone == 'whole' else db.session.close()
+        db.session.add(SystemConfig(key=f'busy_{provider}_2', value='x'))
+        db.session.commit()  # the next transaction of the session
+        SystemConfig.query.filter_by(key=f'busy_{provider}_2').delete()
+        db.session.commit()
+    _still_refused(app, module, provider)
+
+
+def test_a_refusal_met_before_the_commit_of_an_earlier_test_holds(app, module, provider, refused):
+    from services.hsm import pin_guard
+
+    def another_test():
+        hsm = HsmService._get_provider_instance(db.session.get(HsmProvider, provider))
+        with pytest.raises(HsmCredentialsRefused), hsm.login_turn(retry_of=pin_guard.refused_since(provider)):
+            hsm.test_connection()
+        return True
+    with app.app_context():
+        assert pin_guard.lift(provider)
+        assert _elsewhere(app, another_test)
+        db.session.commit()
+    _still_refused(app, module, provider)
+
+
+def test_a_lift_ends_the_refusals_two_processes_met(app, module, provider, own_connections, monkeypatch):
+    """The file of another one, later than what this process still remembers."""
+    from services.hsm import pin_guard
+    monkeypatch.setattr(pin_guard, '_store', lambda *_: 1 / 0)
+    _refuse(app, module, provider)
+    _marker(provider).write_text('2999-01-01T00:00:00+00:00')
+    with app.app_context():
+        assert pin_guard.lift(provider)
+        assert pin_guard.refused_since(provider) is None
+        db.session.commit()
+        assert pin_guard.refused_since(provider) is None and not _marker(provider).exists()
 
 
 # -- what ends it
