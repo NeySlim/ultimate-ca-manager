@@ -364,7 +364,7 @@ In the same section, once a mail server is ready to send, enable automatic certi
 
 Each threshold is announced once. An address the mail server refuses is told again at the next pass, without a second message to the others.
 
-The same recipients are told, once, when auto-renewal fails for a certificate (unless **Automatic renewal** names its own addresses), when a queued deployment fails its last attempt, and when the renewal of a public certificate has failed five times. These failures also stay in **To handle**, on the Overview, with their cause, until they are settled. So do alerts that reach nobody: no recipient, no mail server, or a refused address.
+The same recipients are told, once, when auto-renewal fails for a certificate (unless **Automatic renewal** names its own addresses), when a queued deployment fails its last attempt, when a public CA refuses the certificate request of a renewal, and when the renewal of a public certificate has failed five times. These failures also stay in **To handle**, on the Overview, with their cause, until they are settled. So do alerts that reach nobody: no recipient, no mail server, or a refused address.
 
 The previous version of a renewed certificate is alerted too while nothing proves it is out of use: see [Renewed Certificates](#renewed-certificates).
 
@@ -1119,6 +1119,63 @@ Two pages hold ACME: **Enrollment > ACME server** (accounts, orders, domains, EA
 ```bash
 curl -k -b cookies.txt https://localhost:8443/api/v2/acme/accounts
 ```
+
+### Key refused by an ACME CA
+
+When UCM is the ACME client, it generates the key at the end of the order and keeps it until the certificate is
+imported. It gives that key up only when the CA refuses the certificate request (`badCSR`, `malformed` or `badPublicKey`)
+and, asked again, still reports the order as `ready`: a request the CA takes moves the order on (RFC 8555 §7.1.6), so no
+certificate can exist for that key. After an outage, a rate limit or any other answer, the key is kept and the next
+attempt sends the same request.
+
+A CA that answers 404 for an order proves nothing either: once its request was sent, the order stays, in the state
+**Error**. The same holds for any order a renewal opened and could not finish, whatever the CA answers about it. The next
+automatic renewals treat such an order this way:
+
+- they wait for it for a day at most when the CA refuses to read it, does not find it or refuses its request. When the CA
+  took the request and reports the order as `processing`, they wait for a third of the time the certificate had left when
+  the order was opened: a day at least, a week at most, so the wait ends before the certificate;
+- then they leave it beside and open another order. They still read the old one each time they run;
+- a certificate the old order finally brings is imported only if no other order has renewed the certificate since, and if
+  it ends later than the one in place. Otherwise the certificate in place is neither replaced nor revoked;
+- once three orders wait, another opens only after a third of the time the certificate had left when the newest was
+  opened: 34 hours at least, a week at most, and no more than five orders in seven days. These are the limits of Let's
+  Encrypt for one set of names. A CA that answers neither its directory nor a new order gets none.
+
+A CA may also take hours or days to validate the names. The order of the renewal then stays, with its HTTP-01 file or its
+DNS records, and the renewal goes on once the CA reports the order as `ready`. For a day, each renewal asks the CA to
+validate it again; then another order opens beside it, within the bounds above. The file and the records are removed once
+the order is ready, invalid or replaced, or a week after its creation if it has expired by then.
+
+DuckDNS, Hurricane Electric and FreeDNS hold one TXT value per name: another order would overwrite the value the CA is
+looking for. With them, the automatic renewal leaves the value in place as long as for an order in `processing` (a third
+of the time left, a day at least, a week at most) before it opens another order.
+
+These waits and bounds hold for the automatic renewal only. A renewal you ask for, with **Renew** or through the API,
+always goes: UCM reads the orders left at the CA, finishes the one that can be, else opens another at once. It stops only
+on what the CA answers, such as a rate limit or a refused key, or while another renewal of the same order runs.
+
+An order left this way is removed when a renewal reads it `invalid` at the CA, or 30 days after its expiry at the CA (120
+days after its creation when the CA gave no expiry). If no other order has renewed the certificate, UCM reads it one last
+time first: when the CA has the certificate, still works on it or does not answer, the order stays 30 days more. A first
+order stays until you delete it: use **Check Status** to read it again. Deleting an order that holds a key it sent is noted
+in the audit log.
+
+After `badCSR`, the request is not sent again: only another key finishes the order. `malformed` and `badPublicKey` can
+have another cause than the key, so UCM keeps the key: the automatic renewal sends the same request again once a day at
+most, and **Send the same request again** does it at once. The order, or the order being renewed, records the problem type, the detail and the key
+type (`finalize_problem` in the API), appears among the failures of the overview, and waits for **Choose another key**
+under **Enrollment > Public certificates**. After `badCSR`, the scheduled renewal keeps reporting the refusal without contacting the CA.
+The first refusal a scheduled renewal meets is sent by e-mail to the recipients of the renewal failures, once until the
+certificate is renewed. The `acme_order.renewal_failed` event is emitted at each failure.
+CAs name the cause differently: ZeroSSL answers `malformed` to a key type it does not take, and only its detail speaks of
+the key. Read the detail first, as `malformed` can have another cause than the key. When a CA answers any other problem
+type, the order keeps its key, and a new request with another type is needed.
+
+The CSR sent is kept with the order and travels in backups. Orders finalized before 3.15 have none to show.
+
+In HA, update every node before you choose another key: a node of an earlier release does not read the recorded refusal
+and may send the refused type again.
 
 ### ACME renewals without approval
 

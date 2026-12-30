@@ -149,6 +149,9 @@ export const isFipsApproved = (label, fipsKeys = null) => {
 export const isUsable = (row, { fips = false, mldsa = true, fipsKeys = null } = {}) =>
   !!row && (!fips || isFipsApproved(row.label, fipsKeys)) && (mldsa || row.family !== 'ML-DSA')
 
+/** Name of a key type as the lists of choice write it; the label itself outside the registry, null without one. */
+export const keyTypeName = (label) => (label ? findAlgorithm(label)?.display || label : null)
+
 export const isBrainpool = (label) => findAlgorithm(label)?.group === GROUP_BRAINPOOL
 
 /** Whether *label* on HSM type *provider* is mapped but not yet tested against the service. */

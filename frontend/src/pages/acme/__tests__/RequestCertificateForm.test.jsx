@@ -97,7 +97,15 @@ describe('RequestCertificateForm Brainpool', () => {
     expect(values.filter(v => v.startsWith('EC-BP'))).toEqual(['EC-BP256', 'EC-BP384'])
     expect(screen.queryByRole('note')).toBeNull()
     fireEvent.change(screen.getByLabelText('acme.keyType'), { target: { value: 'EC-BP384' } })
-    expect(screen.getByRole('note').textContent).toContain('common.keyGroups.brainpoolWarning')
+    expect(screen.getAllByRole('note').map((n) => n.textContent)).toEqual(['acme.publicCaKeyWarning', 'common.keyGroups.brainpoolWarning'])
+  })
+
+  it('says of an ML-DSA key too that public CAs generally refuse it, and of no usual key', () => {
+    renderForm()
+    const pick = (value) => fireEvent.change(screen.getByLabelText('acme.keyType'), { target: { value } })
+    pick('ML-DSA-65')
+    expect(screen.getByRole('note').textContent).toBe('acme.publicCaKeyWarning')
+    for (const usual of ['RSA-4096', 'EC-P384']) { pick(usual); expect(screen.queryByRole('note')).toBeNull() }
   })
 
   it('accepts a configured Brainpool default', () => {

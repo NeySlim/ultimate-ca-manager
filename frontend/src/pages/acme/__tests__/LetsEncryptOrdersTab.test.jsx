@@ -63,6 +63,19 @@ describe('LetsEncryptOrdersTab', () => {
     }
   })
 
+  it('filters, counts and sorts the orders in error', () => {
+    renderTab({ clientOrders: [...orders, { id: 3, primary_domain: 'c.example.com', status: 'error', environment: 'production' },
+      { id: 4, primary_domain: 'd.example.com', status: 'invalid', environment: 'production' }] })
+    const chip = document.querySelector('[data-status="error"]')
+    expect(chip).toHaveTextContent('common.error')
+    expect(chip).toHaveTextContent('1')
+    const names = () => [...document.querySelectorAll('tbody tr')].map((r) => /[a-d]\.example/.exec(r.textContent)[0][0]).join('')
+    fireEvent.click(screen.getByRole('button', { name: 'atelier.state' }))
+    expect(names()).toBe('badc')
+    fireEvent.click(chip)
+    expect(names()).toBe('c')
+  })
+
   // #507: an order of a CA other than Let's Encrypt reads Custom CA, not Staging
   it('names each environment in its column', () => {
     renderTab({ clientOrders: [...orders, { id: 3, primary_domain: 'c.example.com', status: 'valid', environment: 'custom' },

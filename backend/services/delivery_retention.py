@@ -19,7 +19,7 @@ what an operator opens when asked why something never arrived, and is kept
 longer. A row still in flight (pending, or waiting for a retry) is never
 touched, whatever its age: it is work, not history. Nor is a finished row that
 still answers a question: the last delivery of a deployment, and the record
-that an expiry threshold was told.
+that an expiry threshold, or the refusal of a certificate request by a public CA, was told.
 """
 from __future__ import annotations
 
@@ -91,8 +91,21 @@ def _open_threshold():
                 or_(running('certificate', Certificate), running('ca', CA)))
 
 
+def _told_refusal():
+    """The record that a public CA's refusal of an order's request was told, until the order is renewed."""
+    from sqlalchemy import String, and_, cast, func, select
+    from models.acme_models import AcmeClientOrder
+    from models.email_notification import NotificationLog
+    return and_(NotificationLog.status == 'sent', NotificationLog.resource_type == 'acme_order',
+                select(AcmeClientOrder.id).where(
+                    cast(AcmeClientOrder.id, String) == NotificationLog.resource_id,
+                    func.coalesce(AcmeClientOrder.last_renewal_at, AcmeClientOrder.created_at)
+                    <= NotificationLog.sent_at).exists())
+
+
 def _traces() -> List[_Trace]:
     """The three tables, imported here so importing this module is cheap."""
+    from sqlalchemy import or_
     from models.deploy import DeployDelivery
     from models.email_notification import NotificationLog
     from models.webhook_delivery import WebhookDelivery
@@ -107,7 +120,7 @@ def _traces() -> List[_Trace]:
         # This one stamps `sent_at` and calls a success `sent`; `retry` is a
         # row still being attempted and is left alone with `pending`.
         _Trace('notification_log', NotificationLog, 'sent_at',
-               frozenset({'sent'}), frozenset({'failed'}), _open_threshold()),
+               frozenset({'sent'}), frozenset({'failed'}), or_(_open_threshold(), _told_refusal())),
     ]
 
 

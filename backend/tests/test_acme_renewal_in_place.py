@@ -56,11 +56,13 @@ def _restore_config(key, previous):
 class Bench:
     """An issued order, its certificate imported from the fake CA, and what a renewal needs."""
 
+    dns = None  # the DNS provider of its renewals, a mock when None
+
     def __init__(self, name):
         self.name = name
         self.ca = FakeCA(base=f'https://ca-{uuid.uuid4().hex[:8]}.example')
         self.key = ec.generate_private_key(ec.SECP256R1())
-        pem = self.ca.issue(self.key.public_key(), [name])
+        pem = self.ca.issue(self.key.public_key(), [name], days=30)  # due: what renews it lasts longer
         leaf_pem, chain_pem = pem.split('-----END CERTIFICATE-----\n', 1)
         row = CertificateService.import_certificate(
             descr=name, cert_pem=leaf_pem + '-----END CERTIFICATE-----\n', key_pem=key_pem(self.key),
@@ -103,9 +105,10 @@ class Bench:
 
     def renew(self, parent_id=None, wait=None, call=None, **kwargs):
         """A renewal against the fake CA; *call* makes it another way than the service, by its route."""
-        dns = MagicMock()
-        dns.create_txt_record.return_value = (True, 'ok')
-        dns.delete_txt_record.return_value = (True, 'ok')
+        dns = self.dns or MagicMock()
+        if self.dns is None:
+            dns.create_txt_record.return_value = (True, 'ok')
+            dns.delete_txt_record.return_value = (True, 'ok')
         waited = wait or (lambda *_a, **_k: {'ok': True, 'missing': [], 'waited': 0})
         with patch('services.acme.dns_providers.create_provider', return_value=dns), \
                 patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=self.client), \
@@ -643,7 +646,7 @@ def test_the_lease_the_kept_order_and_the_renewal_in_place_on_postgresql(app):
 
         kept = _cut_renewal(bench)
         assert renew_mod.renewal_parent(kept).id == bench.parent_id
-        assert renew_mod._kept_renewal_order(bench.parent(), None).id == kept.id
+        assert [o.id for o in renew_mod._kept_renewal_orders(bench.parent(), None)] == [kept.id]
         ok, _message = bench.renew()
         assert ok and db.session.get(AcmeClientOrder, kept.id) is None
         row = bench.row()
@@ -803,13 +806,14 @@ def test_a_pending_key_under_another_master_key_is_no_key(app, auth_client, benc
     assert answer.status_code == 200
 
 
-def test_a_kept_order_whose_key_cannot_be_read_is_replaced(bench, encryption_enabled):
+def test_an_order_whose_key_cannot_be_read_here_is_left_beside_a_new_one(bench, encryption_enabled):
     kept = bench.child(status='valid', renewal_enabled=False, renewal_of_order_id=bench.parent_id)
     kept._pending_key = _foreign_pending_key()
     db.session.commit()
     bench.ca.orders[kept.order_url].update(pem=bench.ca.issue(bench.key.public_key(), [bench.name]))
     ok, _message = bench.renew()
-    assert ok and db.session.get(AcmeClientOrder, kept.id) is None
+    # Its master key may come back
+    assert ok and db.session.get(AcmeClientOrder, kept.id)._pending_key
     bench.client.create_order.assert_called_once()
 
 
@@ -830,7 +834,8 @@ def test_deleting_an_order_leaves_no_dangling_renewal_link(app, auth_client, ben
     assert check_declared_foreign_keys(db.engine)['orphans'] == 0
 
 
-def test_a_kept_order_under_another_account_is_dropped_not_resumed(bench, caplog):
+@pytest.mark.parametrize('holds_key', [True, False])
+def test_a_kept_order_under_another_account_is_not_resumed(bench, caplog, holds_key):
     from models import AcmeClientAccount
     account = AcmeClientAccount(directory_url=f'https://{uuid.uuid4().hex[:8]}.example/directory',
                                 label='other', email='ops@example.com', account_key='k')
@@ -839,12 +844,13 @@ def test_a_kept_order_under_another_account_is_dropped_not_resumed(bench, caplog
     try:
         kept = bench.child(status='valid', renewal_enabled=False, renewal_of_order_id=bench.parent_id,
                            acme_client_account_id=account.id)
-        kept.pending_key = key_pem(bench.key)
+        kept.pending_key = key_pem(bench.key) if holds_key else None
         db.session.commit()
         bench.ca.orders[kept.order_url].update(pem=bench.ca.issue(bench.key.public_key(), [bench.name]))
-        with caplog.at_level('WARNING', logger=renew_mod.logger.name):
+        with caplog.at_level('INFO', logger=renew_mod.logger.name):
             ok, _message = bench.renew()
-        assert ok and db.session.get(AcmeClientOrder, kept.id) is None
+        # Its certificate may exist at the other account: the key is not thrown away
+        assert ok and (db.session.get(AcmeClientOrder, kept.id) is not None) is holds_key
         bench.client.create_order.assert_called_once()
         assert 'another CA account' in caplog.text
     finally:

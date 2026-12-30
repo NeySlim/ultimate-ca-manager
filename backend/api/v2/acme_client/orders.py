@@ -25,20 +25,20 @@ from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from models import db, DnsProvider, AcmeClientOrder, SystemConfig
 from services.acme.acme_client_service import (
-    ORDER_GONE,
+    ORDER_NOT_FOUND_KEPT,
+    order_gone_message,
     AcmeClientService,
     AUTHZ_INVALID_USER_MSG,
     cert_key_type_refusal,
-    csr_identifiers_match_order,
-    fips_csr_refusal,
     fips_private_key_refusal,
 )
 from services.audit_service import AuditService
 from services.audit.staging import stage_audit_entry
 from services.deletion_blockers import parse_bulk_ids
 from services.compromised_keys import (
-    CompromisedKey, PROBLEM_TYPE as COMPROMISED_PROBLEM, named, refuse_compromised_csr, told)
+    CompromisedKey, PROBLEM_TYPE as COMPROMISED_PROBLEM, named, told)
 from services.acme.http01 import wait_for_http01
+from services.acme.order_key import OrderKeyRefused, change_key, checked_external_csr
 from services.acme.order_lease import BUSY, OrderLease
 from services.acme.dns_selfcheck import (
     dns_propagation_delay,
@@ -120,12 +120,19 @@ def list_orders():
 @bp.route('/api/v2/acme/client/orders/<int:order_id>', methods=['GET'])
 @require_auth(['read:acme'])
 def get_order(order_id):
-    """Get a specific ACME client order"""
+    """Get a specific ACME client order, with the CSR sent to its CA (the list has none)"""
     order = db.session.get(AcmeClientOrder, order_id)
     if not order:
         return error_response('Order not found', 404)
 
-    return success_response(data=order.to_dict())
+    return success_response(data={**order.to_dict(), 'csr': order.csr_for_api()})
+
+
+def _key_refused(exc):
+    """The answer to a key or CSR an order cannot take."""
+    if isinstance(exc.__cause__, CompromisedKey):
+        return error_response(str(exc), exc.status, details=named(exc.__cause__), problem_type=COMPROMISED_PROBLEM)
+    return error_response(str(exc), exc.status)
 
 
 def _usable_dns_provider(dns_provider_id):
@@ -403,24 +410,10 @@ def request_certificate():
     if key_source == 'csr':
         if not csr_pem:
             return error_response('csr_pem is required when key_source is csr', 400)
-        from utils.acme_csr import load_pem_csr
         try:
-            csr = load_pem_csr(csr_pem)
-        except ValueError as exc:
-            return error_response(str(exc), 400)
-        # Before the signature: a FIPS provider cannot verify the keys it refuses
-        refusal = fips_csr_refusal(csr)
-        if refusal:
-            return error_response(refusal, 400)
-        if not csr.is_signature_valid:
-            return error_response('CSR signature is invalid', 400)
-        match_ok, match_msg = csr_identifiers_match_order(csr, domains)
-        if not match_ok:
-            return error_response(match_msg, 400)
-        try:
-            refuse_compromised_csr(csr)
-        except CompromisedKey as exc:
-            return error_response(told(exc), 409, details=named(exc), problem_type=COMPROMISED_PROBLEM)
+            csr_pem = checked_external_csr(csr_pem, domains)
+        except OrderKeyRefused as exc:
+            return _key_refused(exc)
     elif csr_pem:
         return error_response('csr_pem is only valid when key_source is csr', 400)
 
@@ -480,7 +473,7 @@ def request_certificate():
         order.key_source = key_source
         order.key_type = key_type if generates_key else None
         if key_source == 'csr':
-            order.csr_pem = csr_pem.strip() + '\n'
+            order.csr_pem = csr_pem
         if key_source == 'reuse' and data.get('source_certificate_id'):
             order.source_certificate_id = int(data['source_certificate_id'])
         ok, _err = safe_commit(logger, "Failed to persist order key options")
@@ -658,7 +651,7 @@ def verify_challenges(order_id):
             try:
                 le_status, _ = client.check_order_status(order)
                 if le_status == 'gone':
-                    new_status = 'invalid'  # the check recorded why
+                    new_status = order.status  # the check recorded it, with the reason
                 else:
                     new_status = le_status if le_status in ['ready', 'valid'] else 'validating'
             except Exception:
@@ -716,7 +709,7 @@ def check_order_status(order_id):
             return error_response(AcmeClientService.missing_account_message(order), 409)
         status, data = client.check_order_status(order)
         if status == 'gone':
-            status = order.status  # invalid with the reason, or issued as it was
+            status = order.status  # as the check recorded it, or issued as it was
         if status == 'valid' and data and _resumable_here(client, order):
             status = _resume_finalization(client, order) or status
 
@@ -731,10 +724,24 @@ def check_order_status(order_id):
         return error_response('Status check failed', 500)
 
 
+def _requested_key():
+    """``(new_key, refusal)``: the ``{key_type}`` or ``{csr_pem}`` of the body, None without either."""
+    data = request.get_json(silent=True)
+    asked = {name: data[name] for name in ('key_type', 'csr_pem') if name in data} if isinstance(data, dict) else {}
+    if len(asked) > 1:
+        return None, error_response('Send key_type or csr_pem, not both', 400)
+    return asked or None, None
+
+
 @bp.route('/api/v2/acme/client/orders/<int:order_id>/finalize', methods=['POST'])
 @require_auth(['write:acme'])
 def finalize_order(order_id):
-    """Finalize order and obtain certificate"""
+    """Finalize order and obtain certificate; after the CA refused its CSR, with another
+    ``{"key_type"}``, or ``{"csr_pem"}`` for an order placed with a CSR. Without either, the same
+    request is sent again unless the CA answered badCSR."""
+    new_key, refusal = _requested_key()
+    if refusal:
+        return refusal
     order = db.session.get(AcmeClientOrder, order_id)
     if not order:
         return error_response('Order not found', 404)
@@ -761,7 +768,11 @@ def finalize_order(order_id):
         client = AcmeClientService.for_existing_order(order)
         if client is None:
             return error_response(AcmeClientService.missing_account_message(order), 409)
-        success, message, cert_id = client.finalize_order(order, lease=lease)
+        if new_key:
+            change_key(order, **new_key)
+            if not lease.refresh():
+                return error_response(BUSY, 409)
+        success, message, cert_id = client.finalize_order(order, lease=lease, asked=True)
 
         if success:
             # Clean up DNS records
@@ -786,6 +797,9 @@ def finalize_order(order_id):
         else:
             return error_response(message, 400)
 
+    except OrderKeyRefused as e:
+        db.session.rollback()
+        return _key_refused(e)
     except Exception as e:
         logger.error(f'ACME order finalization failed: {e}')
         return error_response('Finalization failed', 500)
@@ -823,7 +837,11 @@ def cancel_order(order_id):
 @bp.route('/api/v2/acme/client/orders/<int:order_id>/renew', methods=['POST'])
 @require_auth(['write:acme'])
 def renew_order(order_id):
-    """Manually trigger renewal for an order"""
+    """Manually trigger renewal for an order; after the CA refused its CSR, with another
+    ``{"key_type"}``, or ``{"csr_pem"}`` for an order placed with a CSR."""
+    new_key, refusal = _requested_key()
+    if refusal:
+        return refusal
     order = db.session.get(AcmeClientOrder, order_id)
     if not order:
         return error_response('Order not found', 404)
@@ -839,7 +857,7 @@ def renew_order(order_id):
         RenewalBlocked, RenewalInProgress, record_renewal_failure, renew_certificate)
 
     try:
-        success, message = renew_certificate(order, requester=g.current_user)
+        success, message = renew_certificate(order, requester=g.current_user, new_key=new_key)
 
         if success:
             AuditService.log_action(
@@ -859,6 +877,9 @@ def renew_order(order_id):
 
     except RenewalInProgress as e:
         return error_response(str(e), 409)
+    except OrderKeyRefused as e:  # the choice, not the renewal: nothing is counted
+        db.session.rollback()
+        return _key_refused(e)
     except (RenewalBlocked, CompromisedKey) as e:
         return error_response(record_renewal_failure(order, e, manual=True), 409)
     except Exception as e:
@@ -1031,8 +1052,8 @@ def _auto_poll_and_finalize(client, order, submitted=False) -> dict:
             result['polling_status'] = le_status
             logger.info(f'ACME order {order.id} status after {elapsed}s: {le_status}')
 
-            if le_status == 'gone':  # recorded as invalid by the status check
-                result['error'] = ORDER_GONE
+            if le_status == 'gone':  # recorded by the status check
+                result['error'] = order_gone_message(order)
                 drop_txt = True
                 break
 
@@ -1058,8 +1079,10 @@ def _auto_poll_and_finalize(client, order, submitted=False) -> dict:
                 else:
                     result['error'] = fin_msg
                     logger.warning(f'Auto-finalize failed: {fin_msg}')
-                    # What the CA last said stays: only a valid order can be renewed
-                    _set_status(order.status if order.status in ('valid', 'invalid') else 'pending', fin_msg)
+                    # What the CA last said stays: only a valid order can be renewed, and one whose CSR
+                    # was refused is still ready for another key
+                    _set_status(order.status if order.status in ('valid', 'invalid') or order.csr_refused
+                                or fin_msg == ORDER_NOT_FOUND_KEPT else 'pending', fin_msg)
                     drop_txt = True  # the authorizations were valid already
                 break
 

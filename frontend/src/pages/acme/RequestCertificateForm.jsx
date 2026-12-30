@@ -10,6 +10,7 @@ import { BrainpoolNotice } from '../../components/BrainpoolNotice'
 import { useInFlight } from '../../hooks/useInFlight'
 import { sectionHint } from '../../components/atelier/sectionHint'
 import { environmentLabel } from './environmentLabel'
+import PublicCaKeyNotice from './PublicCaKeyNotice'
 
 const KEY_TYPES = ACME_CLIENT_LABELS
 
@@ -219,7 +220,7 @@ export default function RequestCertificateForm({
           <Select id="acme-request-key" label={t('acme.keyType')} value={formData.key_type || ''}
             onChange={(val) => setFormData(prev => ({ ...prev, key_type: val }))}
             options={groupedOptions(keyOptions, t)} helperText={t('acme.keyTypeHelper')}
-            after={<BrainpoolNotice atelier label={formData.key_type} />} />
+            after={<><PublicCaKeyNotice label={formData.key_type} /><BrainpoolNotice atelier label={formData.key_type} /></>} />
         )}
         <fieldset className="field full" {...preflightHead.props}>
           {preflightHead.legend}{preflightHead.intro}

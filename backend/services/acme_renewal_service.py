@@ -9,19 +9,21 @@ import random
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import CA, Certificate, DnsProvider, RevokedSerial, SystemConfig, db
 from models.acme_models import AcmeClientOrder
 from models.compromised_key import remember_if_compromised
 from services.acme import dns_providers
-from services.acme.acme_client_service import AcmeClientService
+from services.acme.acme_client_service import (
+    NOT_NEWER, RENEWAL_NOT_FOUND_KEPT, AcmeClientService, csr_refusal_message)
 from services.compromised_keys import refuse_compromised_csr, refuse_compromised_renewal
 from services.acme.dns_selfcheck import dns_propagation_timeout, wait_for_challenges
 from services.acme.http01 import wait_for_http01
 from services.acme import client_certificates
 from services.acme.client_certificates import KEY_MISMATCH
+from services.acme.order_key import change_key, hand_key_to
 from services.acme.order_housekeeping import purge_stale_pending_orders
 from services.acme.upstream_revocation import SENT_REASONS
 from services.acme.order_lease import BUSY, LEASE_LOST, OrderLease, RenewalInProgress
@@ -35,7 +37,7 @@ from utils.acme_debug import acme_log
 from utils.datetime_utils import utc_now
 from utils.san_parse import strip_wildcard
 from services.acme.dns_txt_lock import txt_record_lock
-from services.acme.single_txt_value import keep_for_another_order, txt_lock_name
+from services.acme.single_txt_value import IN_PROGRESS, holds_one_value, keep_for_another_order, txt_lock_name
 from utils.db_transaction import commit_or_rollback
 
 logger = logging.getLogger(__name__)
@@ -61,6 +63,15 @@ class RenewalBlocked(Exception):
 _ARI_CACHE = {}
 # Interval of the scheduled renewal pass (acme_auto_renewal task)
 RENEWAL_PASS_SECONDS = 21600
+# Orders left beside, whose certificate may still come: past this many, another opens at a slower pace
+KEPT_BESIDE = 3
+# Let's Encrypt gives back one certificate for the same names every 34 hours, five in seven days:
+# https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers
+KEPT_BESIDE_PACE = timedelta(hours=34)
+KEPT_PER_WEEK = 5
+A_WEEK = timedelta(days=7)
+# How long a renewal waits for the order an earlier one opened: over at the pass a day later, not before
+KEPT_WAIT = timedelta(days=1) - timedelta(seconds=RENEWAL_PASS_SECONDS) / 2
 # RFC 9773 §4.2: the renewal instant drawn per certificate, kept while its window is unchanged
 _ARI_PICKS = {}
 _ARI_MIN_RETRY = timedelta(minutes=1)
@@ -148,7 +159,8 @@ def _pending_http01_order(order, account_id):
     """Unexpired pending HTTP-01 order for the same names, CA account and environment.
 
     A blocked HTTP-01 renewal leaves its order pending; the next attempt reuses it
-    instead of opening one more order per scheduler tick.
+    instead of opening one more order per scheduler tick. Not one already submitted to the CA, which
+    ``_resume_kept_order`` reads again.
     """
     now = utc_now()
     wanted = sorted(order.domains_list)
@@ -163,6 +175,8 @@ def _pending_http01_order(order, account_id):
     ).order_by(AcmeClientOrder.created_at.desc()).all()
     for candidate in candidates:
         if candidate.is_proxy_order or (candidate.expires_at and candidate.expires_at <= now):
+            continue
+        if candidate.awaits_certificate or candidate.last_error_at is not None:
             continue
         challenges = candidate.challenges_dict
         # An order whose authorizations were never fetched cannot be answered: open a new one.
@@ -426,10 +440,88 @@ def _configured_renewal_days():
 
 
 def _attempt_allowed(order, now):
-    """Every pass below the failure threshold; past it, a day after the last failure."""
+    """Every pass below the failure threshold; past it, a day after the last failure. A request refused
+    maybe not for its key waits its day: nothing is tried, so nothing fails. Neither holds back the pass
+    that no longer waits for an order."""
+    if _a_wait_ended(order, now):
+        return True
+    if order.refusal_may_pass and not order.may_send_again(asked=False):
+        return False
     if not order.renewal_retry_daily or order.last_error_at is None:
         return True
     return now - order.last_error_at >= DAILY_RETRY
+
+
+def _a_wait_ended(order, now=None) -> bool:
+    """Whether, since the last failure, an order a renewal of ``order`` opened is no longer waited for, or
+    another one may be opened."""
+    if order.last_error_at is None:
+        return False
+    opened = [child for child in AcmeClientOrder.query.filter(
+        AcmeClientOrder.renewal_of_order_id == order.id, AcmeClientOrder.status != 'issued').all()
+        if not child.renewed_since(order)]
+    ends = [child.created_at + KEPT_WAIT for child in opened]
+    ends += [_waited_until(order, child, child.status) for child in opened]
+    another = _another_opens_at(order, [
+        child for child in opened if child.awaits_certificate or _being_validated(child)])
+    if another is not None:
+        ends.append(another)
+    return any(order.last_error_at < end <= (now or utc_now()) for end in ends)
+
+
+def _being_validated(kept) -> bool:
+    """Its challenges were submitted by a renewal, which marked it, and no request was sent since: its
+    proof stays in place until the CA has decided."""
+    return kept.last_error_at is not None and not kept.awaits_certificate
+
+
+def _withdraw_proof(kept):
+    """The TXT records of an order no longer being validated; an HTTP-01 file goes with its status."""
+    if _being_validated(kept):
+        AcmeClientService.cleanup_dns_challenge(kept)
+        kept.last_error_at = None
+
+
+def _submit_again(acme_client, kept):
+    """Ask the CA to retry a validation (RFC 8555 §8.2) and read the order for a while: its status."""
+    for domain in kept.challenges_dict:
+        acme_client.verify_challenge(kept, domain)
+    return acme_client.wait_for_order(kept)[0]
+
+
+def _third_of_life(order, since, at_least):
+    """A third of the time the certificate had left at ``since``, ``at_least`` that long, a week at most:
+    a wait so bounded ends before the certificate."""
+    left = order.expires_at - since if order.expires_at else timedelta(0)
+    return max(at_least, min(A_WEEK, left / 3))
+
+
+def _next_overwrites(order, kept) -> bool:
+    """Whether another order would take the place of the TXT value the CA validates ``kept`` by: their
+    provider holds one value a name (DuckDNS)."""
+    if kept.challenge_type != 'dns-01' or kept.dns_provider_id != order.dns_provider_id or not _being_validated(kept):
+        return False
+    provider = db.session.get(DnsProvider, kept.dns_provider_id) if kept.dns_provider_id else None
+    return provider is not None and holds_one_value(dns_providers.get_provider_class(provider.provider_type))
+
+
+def _waited_until(order, kept, state):
+    """Until when a renewal of ``order`` waits for ``kept``: longer once the CA took its request, or while
+    another order would undo its validation."""
+    return kept.created_at + (
+        _third_of_life(order, kept.created_at, KEPT_WAIT)
+        if state == 'processing' or _next_overwrites(order, kept) else KEPT_WAIT)
+
+
+def _another_opens_at(order, kept):
+    """When one more order may be opened beside ``kept``; None while they are fewer than KEPT_BESIDE."""
+    if len(kept) < KEPT_BESIDE:
+        return None
+    opened = sorted((child.created_at for child in kept), reverse=True)
+    again = opened[0] + _third_of_life(order, opened[0], KEPT_BESIDE_PACE)
+    if len(opened) >= KEPT_PER_WEEK:
+        again = max(again, opened[KEPT_PER_WEEK - 1] + A_WEEK)
+    return again
 
 
 def record_renewal_failure(order, error, manual=False):
@@ -468,8 +560,18 @@ def _pass_outcome(failed, daily):
     return {'status': 'warning', 'reason': '; '.join(parts)}
 
 
-def _tell_slowed_renewals(rows):
-    """One e-mail for the orders that just reached MAX_RENEWAL_FAILURES; never raises."""
+def _refusal_told(order) -> bool:
+    """Whether the refusal of this order's request was already sent by e-mail since its last renewal."""
+    from models.email_notification import NotificationLog
+    from services.notification._constants import ACME_RENEWAL_FAILED as kind
+    return NotificationLog.query.filter(
+        NotificationLog.type == kind, NotificationLog.status == 'sent',
+        NotificationLog.resource_type == 'acme_order', NotificationLog.resource_id == str(order.id),
+        NotificationLog.sent_at >= (order.last_renewal_at or order.created_at)).first() is not None
+
+
+def _tell_failed_renewals(rows, advice, order_ids=()):
+    """One e-mail for the renewals of *rows*, logged under each of *order_ids*; never raises."""
     from services.email_service import EmailService
     from services.notification.listing import listing_message
     from services.notification.recipients import alert_recipients
@@ -478,18 +580,23 @@ def _tell_slowed_renewals(rows):
         recipients = alert_recipients(kind)
         if not recipients:
             return
-        html, text = listing_message(
-            'Public Certificate Renewal Failed', rows, f'Each failed {MAX_RENEWAL_FAILURES} times. UCM now tries once '
-            'a day: fix the cause, then retry from the Overview.')
+        html, text = listing_message('Public Certificate Renewal Failed', rows, advice)
         subject = (f'UCM Alert: renewal failed - {rows[0][0]}' if len(rows) == 1
                    else f'UCM Alert: {len(rows)} public certificate renewals failed')
         sent, message = EmailService.send_email(
-            recipients=recipients, subject=subject, body_html=html, body_text=text, notification_type=kind)
+            recipients=recipients, subject=subject, body_html=html, body_text=text, notification_type=kind,
+            resources=[('acme_order', str(order_id), None) for order_id in order_ids] or None)
         if not sent:
             logger.error("Failed ACME renewals not told by e-mail: %s", message)
     except Exception:
         db.session.rollback()
         logger.exception("Failed ACME renewals not told by e-mail")
+
+
+SLOWED_ADVICE = (f'Each failed {MAX_RENEWAL_FAILURES} times. UCM now tries once a day: fix the cause, then retry from '
+                 'the Overview.')
+REFUSED_ADVICE = ('The CA refused the certificate request, and the certificate in place stays. If the key is the reason, '
+                  'choose another key on the order. This message is sent once.')
 
 
 def scheduled_acme_renewal():
@@ -540,7 +647,7 @@ def scheduled_acme_renewal():
         
         logger.info(f"Found {len(orders_to_renew)} certificate(s) to renew")
         
-        failed, slowed = 0, []
+        failed, slowed, refused = 0, [], {}
         for order in orders_to_renew:
             order_id = order.id
             lease = OrderLease.take(order_id)
@@ -557,15 +664,20 @@ def scheduled_acme_renewal():
                 failed += 1
                 was_daily = order_id in daily_ids
                 message = record_renewal_failure(order, e)
+                row = (order.primary_domain, [message], f'/acme?tab=letsencryptorders&order={order_id}')
+                if order.csr_refused and not _refusal_told(order):
+                    refused[order_id] = row
                 if order.renewal_retry_daily:
                     daily_ids.add(order_id)
-                    if not was_daily:
-                        slowed.append((order.primary_domain, [message], f'/acme?tab=letsencryptorders&order={order_id}'))
+                    if not was_daily and not order.csr_refused:  # a refusal has its own message
+                        slowed.append(row)
             finally:
                 lease.release()
         
         if slowed:
-            _tell_slowed_renewals(slowed)
+            _tell_failed_renewals(slowed, SLOWED_ADVICE)
+        if refused:
+            _tell_failed_renewals(list(refused.values()), REFUSED_ADVICE, refused)
         logger.info("ACME auto-renewal check completed")
         return _pass_outcome(failed, len(daily_ids))
         
@@ -574,13 +686,15 @@ def scheduled_acme_renewal():
         return {'status': 'failed', 'reason': str(e)}
 
 
-def renew_certificate(order, lease=None, requester=None) -> tuple:
+def renew_certificate(order, lease=None, requester=None, new_key=None) -> tuple:
     """Renew one order into the certificate row it names: ``(success, message)``.
 
     ``lease`` is the caller's lease on the order; without one the renewal takes its own,
     and raises RenewalInProgress while another renewal or finalization holds the order.
     ``requester`` is the user who renews, None for the schedule: ``renewal_choice`` judges by them
     whether the replaced certificate may be revoked.
+    ``new_key`` is the user's ``{key_type}`` or ``{csr_pem}`` after the CA refused the CSR of the last
+    renewal: the order that renewal opened is finalized with it, its challenges are not asked again.
     """
     own_lease = lease is None
     if own_lease:
@@ -588,6 +702,10 @@ def renew_certificate(order, lease=None, requester=None) -> tuple:
         if lease is None:
             raise RenewalInProgress(BUSY)
     try:
+        if new_key:
+            change_key(order, **new_key)
+            if not lease.refresh():
+                raise RenewalInProgress(LEASE_LOST)
         return _renew(order, lease, requester)
     finally:
         if own_lease:
@@ -597,6 +715,10 @@ def renew_certificate(order, lease=None, requester=None) -> tuple:
 def _renew(order, lease, requester=None) -> tuple:
     logger.info(f"Renewing certificate for {order.primary_domain} (order {order.id})")
     
+    if order.csr_refused and not order.may_send_again(requester is not None) and not (
+            order.refusal_may_pass and _a_wait_ended(order)):
+        raise RenewalBlocked(csr_refusal_message(order))
+
     # Save the old certificate for RFC 9773 `replaces` and optional revocation.
     old_certificate_id = order.certificate_id
     old_certificate = (
@@ -624,9 +746,18 @@ def _renew(order, lease, requester=None) -> tuple:
     # The resolved account, not the old order's column: legacy rows have none.
     account_id = getattr(acme_client.account, 'id', None)
 
-    cert_id = _resume_kept_order(acme_client, order, account_id, lease, requester)
+    cert_id, useless = _resume_kept_order(acme_client, order, account_id, lease, requester)
     if cert_id is None:
         cert_id = _renew_with_new_order(acme_client, order, account_id, old_certificate, lease, requester)
+    for left in AcmeClientOrder.query.filter(
+            AcmeClientOrder.renewal_of_order_id == order.id, AcmeClientOrder.status.in_(IN_PROGRESS)).all():
+        if _being_validated(left):  # nothing to finish any more
+            _withdraw_proof(left)
+            db.session.delete(left)
+            commit_or_rollback(logger, f"Order {left.id}, replaced before its validation, not removed")
+    for kept_id in useless:
+        db.session.delete(db.session.get(AcmeClientOrder, kept_id))
+        commit_or_rollback(logger, f"Order {kept_id}, certified for another key, not removed")
 
     logger.info(
         f"Successfully renewed certificate for {order.primary_domain} (certificate ID: {cert_id})"
@@ -656,18 +787,33 @@ def _refuse_compromised_order_csr(order):
 _RESUMABLE = ('validating', 'ready', 'processing', 'valid', 'error')
 
 
-def _kept_renewal_order(order, account_id):
-    """The newest resumable order whose ``renewal_of_order_id`` names ``order``, or None.
-    Those opened under another account than ``account_id`` cannot be finished: removed."""
+def _kept_renewal_orders(order, account_id):
+    """The orders earlier renewals of ``order`` left at the CA, which this one may finish, newest first.
+
+    Not those opened under another account than ``account_id``, nor before the last renewal: the
+    certificate they may still bring is older than the one in place. These are removed, unless they
+    hold a key they sent: then they stay until the purge (order_housekeeping)."""
     linked = AcmeClientOrder.query.filter(
         AcmeClientOrder.renewal_of_order_id == order.id,
-        AcmeClientOrder.status.in_(_RESUMABLE),
+        AcmeClientOrder.status != 'issued',
+        or_(AcmeClientOrder.status.in_(_RESUMABLE), AcmeClientOrder._pending_key.isnot(None),
+            AcmeClientOrder.sent_csr.isnot(None),
+            and_(AcmeClientOrder.status == 'pending', AcmeClientOrder.last_error_at.isnot(None))),
     ).order_by(AcmeClientOrder.id.desc()).all()
-    usable = next((c for c in linked if c.acme_client_account_id == account_id), None)
-    for other in [c for c in linked if c.acme_client_account_id != account_id]:
-        logger.warning("Renewal of order %s drops order %s: it was opened under another CA account",
-                       order.id, other.id)
-        _drop_kept_order(other)
+    usable = []
+    for child in linked:
+        if child.acme_client_account_id != account_id:
+            why = 'it was opened under another CA account'
+        elif child.renewed_since(order):
+            why = 'another order renewed the certificate since'
+        else:
+            usable.append(child)
+            continue
+        if child.holds_sent_key:
+            logger.info("Renewal of order %s leaves order %s with its key: %s", order.id, child.id, why)
+            continue
+        logger.warning("Renewal of order %s drops order %s: %s", order.id, child.id, why)
+        _drop_kept_order(child)
     return usable
 
 
@@ -679,37 +825,120 @@ def renewal_parent(order):
 
 
 def _drop_kept_order(kept):
+    _withdraw_proof(kept)
     db.session.delete(kept)
     if not commit_or_rollback(logger, f"Could not remove the stale renewal order {kept.id}"):
         raise RuntimeError(f"Could not remove the stale renewal order {kept.id}")
 
 
-def _resume_kept_order(acme_client, order, account_id, lease, requester=None):
-    """Finish the order an interrupted renewal left at the CA: the certificate id, or None
-    when there is none to finish (one the CA no longer completes is removed)."""
-    kept = _kept_renewal_order(order, account_id)
-    if kept is None:
-        return None
-    state = acme_client.fetch_order_state(kept)
-    _key, key_error = acme_client.held_finalize_key(kept)
-    if state == 'ready' or (state in ('processing', 'valid') and key_error is None):
-        logger.info("Renewal of order %s resumes order %s (%s at the CA)", order.id, kept.id, state)
-        ok, message, cert_id = acme_client.finalize_order(kept, renews=order, lease=lease, requester=requester)
-        if message == LEASE_LOST:
-            raise RenewalInProgress(LEASE_LOST)
-        if not ok and message == KEY_MISMATCH:
-            # Retrying cannot change what the CA issued: a new order replaces this one
-            logger.warning("Renewal of order %s drops order %s: the certificate the CA issued "
-                           "for it does not match the key kept for it; a new order is opened",
-                           order.id, kept.id)
+def _state_at_ca(acme_client, kept):
+    """``(status, None)``, or ``(None, why)`` when the CA did not say it."""
+    try:
+        return acme_client.fetch_order_state(kept), None
+    except Exception as exc:
+        db.session.rollback()
+        return None, f'Order {kept.id} not read at the CA: {exc}'
+
+
+# A certificate already issued first; an order still waited for stops the renewal before a request is sent
+_RESUME_FIRST = {'valid': 0, 'processing': 1, None: 2, 'ready': 4}
+
+
+def _resume_rank(kept, state):
+    # Not validated yet, it has no certificate to come: it holds back no order that may be finished
+    return 5 if _being_validated(kept) and state != 'ready' else _RESUME_FIRST.get(state, 3)
+
+
+def _resume_kept_order(acme_client, order, account_id, lease, requester=None) -> tuple:
+    """Finish an order an earlier renewal left at the CA: ``(certificate id, useless)``, the id None when
+    another order is to be opened. ``useless`` are the ids of the orders certified for another key.
+
+    An order that may still bring a certificate is waited for during KEPT_WAIT, or a third of the
+    certificate's life left once the CA took its request, then left beside and read again by each
+    renewal: it never stops the renewal for longer, whatever the CA answers about it. So is one the CA
+    is still validating, finished once read ready. One read invalid, or neither sent a request nor being
+    validated, has none to come: removed.
+
+    A renewal asked for by ``requester`` always goes: what can be finished is, else another order is
+    opened, without wait or bound."""
+    orders = _kept_renewal_orders(order, account_id)
+    if not orders:
+        return None, []
+    for kept in orders:
+        hand_key_to(order, kept)
+    # The key held, or the one just chosen, is on record before the CA is asked
+    if not commit_or_rollback(logger, f"Key choice of order {order.id} not handed to its renewal orders"):
+        raise RuntimeError(f"Could not set the key of the renewal orders of order {order.id}")
+    states = {kept.id: _state_at_ca(acme_client, kept) for kept in orders}
+    scheduled = requester is None
+    beside, useless = [], []
+    for kept in sorted(orders, key=lambda k: _resume_rank(k, states[k.id][0])):
+        state, unread = states[kept.id]
+        validating, waited_for = _being_validated(kept), utc_now() < _waited_until(order, kept, None)
+        if validating and state == 'pending' and waited_for:
+            state = _submit_again(acme_client, kept)
+        validating = validating and state not in ('ready', 'valid', 'invalid', 'gone')
+        if validating and waited_for and scheduled:
+            raise RuntimeError(unread or f'The CA is still validating order {kept.id}: each renewal reads it again')
+        resumable = state == 'ready' or (
+            state in ('processing', 'valid') and acme_client.held_finalize_key(kept)[1] is None)
+        if resumable:
+            logger.info("Renewal of order %s resumes order %s (%s at the CA)", order.id, kept.id, state)
+            _withdraw_proof(kept)
+            commit_or_rollback(logger, f"End of the validation of order {kept.id} not saved")
+            ok, message, cert_id = acme_client.finalize_order(
+                kept, renews=order, lease=lease, requester=requester, resumed=True)
+            if ok:
+                return cert_id, useless
+            if message == LEASE_LOST:
+                raise RenewalInProgress(LEASE_LOST)
+            if message == KEY_MISMATCH:
+                logger.warning("Renewal of order %s: the certificate the CA issued for order %s does not match the key "
+                               "kept for it; a new order is opened", order.id, kept.id)
+                useless.append(kept.id)
+            elif message != NOT_NEWER and (
+                    ((scheduled or order.csr_refused) and utc_now() < _waited_until(order, kept, kept.status))
+                    or (state, kept.status) == ('ready', 'processing')  # just taken: one request a pass
+                    or (order.csr_refused and not order.refusal_may_pass)):
+                raise _finalize_failure(order, kept, message)
+            state, unread = kept.status, message
+        # Read processing or valid here, its key is not held: no certificate to wait for
+        elif (state is None or (state not in ('invalid', 'processing', 'valid') and kept.awaits_certificate)) \
+                and scheduled and utc_now() < _waited_until(order, kept, state):
+            raise RuntimeError(unread or (
+                RENEWAL_NOT_FOUND_KEPT if state == 'gone' else f'Order {kept.id} is {state} at the CA'))
+        if state == 'invalid' or not (state is None or resumable or validating or kept.awaits_certificate):
+            logger.info("Renewal of order %s drops order %s (%s at the CA)", order.id, kept.id, state)
             _drop_kept_order(kept)
-            return None
-        if not ok:
-            raise Exception(f"Order finalization failed: {message}")
-        return cert_id
-    logger.info("Renewal of order %s drops order %s (%s at the CA)", order.id, kept.id, state)
-    _drop_kept_order(kept)
-    return None
+            continue
+        logger.warning("Renewal of order %s leaves order %s beside (%s)", order.id, kept.id, unread or state)
+        beside.append(kept)
+    if scheduled:
+        _refuse_one_more_beside(order, beside)
+    return None, useless
+
+
+def _refuse_one_more_beside(order, kept):
+    """RenewalBlocked while KEPT_BESIDE orders or more are left beside, the newest too recent: a CA that
+    issues without saying so, or loses its orders, is not asked for one more at each pass."""
+    again = _another_opens_at(order, kept)
+    if again is not None and again > utc_now():
+        raise RenewalBlocked(csr_refusal_message(order) if order.csr_refused else (
+            f'{len(kept)} orders of this renewal wait at the CA, which may have issued their certificates or still be '
+            f'validating them. Each renewal reads them again: the automatic one opens another order from '
+            f'{again:%Y-%m-%d %H:%M} UTC. Renew the certificate yourself to open one at once'))
+
+
+def _finalize_failure(order, child, message):
+    """What a refused finalize of ``child`` raises. A CSR refused for certain blocks the renewal until
+    another key is chosen; ``child``, still ready at the CA, then takes it."""
+    if not order.csr_refused:
+        if message == RENEWAL_NOT_FOUND_KEPT:
+            return Exception(message)
+        return Exception(f"Order finalization failed: {message}")
+    if child.status == 'invalid':
+        _discard_failed_renewal_order(child)
+    return RenewalBlocked(csr_refusal_message(order))
 
 
 def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease, requester=None):
@@ -798,6 +1027,7 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
     
     challenges = new_order.challenges_dict
     dns_txt_created = False
+    validating = False  # left at the CA, which has not decided yet: its proof stays
 
     def _cleanup_dns_txt_records():
         for domain, challenge_info in challenges.items():
@@ -894,9 +1124,11 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
             raise RenewalInProgress(LEASE_LOST)
 
         # Submit challenges for validation
+        submitted = True
         for domain in challenges.keys():
             success_ch, msg = acme_client.verify_challenge(new_order, domain)
             if not success_ch:
+                submitted = False
                 logger.warning(f"Challenge submission warning for {domain}: {msg}")
 
         # Wait for validation
@@ -909,6 +1141,7 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
                 f"Order became invalid: {_order_invalid_detail(acme_client, new_order, order_data)}"
             )
         if status != 'ready':
+            validating = submitted
             raise Exception(f"Order not ready after polling (status: {status})")
 
         # Writes the certificate into the renewed row and folds new_order into ``order``
@@ -918,7 +1151,7 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
         if message_fin == LEASE_LOST:
             raise RenewalInProgress(LEASE_LOST)
         if not success_fin:
-            raise Exception(f"Order finalization failed: {message_fin}")
+            raise _finalize_failure(order, new_order, message_fin)
 
         if not cert_id:
             raise Exception("Certificate import failed during finalization")
@@ -926,12 +1159,19 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
         return cert_id
     except (RenewalBlocked, RenewalInProgress):
         raise  # a blocked HTTP-01 order stays pending; a taken-over one is its new holder's
-    except Exception:
-        if not reused_order:
+    except Exception as exc:
+        if not (reused_order or validating):
             _discard_failed_renewal_order(new_order)
-        raise
+            raise
+        db.session.rollback()
+        new_order.last_error_at = utc_now()  # submitted: the next renewals read it (_being_validated)
+        marked = commit_or_rollback(logger, f"Failure of the pending order {new_order.id} not saved")
+        if not marked or new_order.awaits_certificate or utc_now() - new_order.created_at < KEPT_WAIT:
+            raise
+        logger.warning("Renewal of order %s opens another order than %s: %s", order.id, new_order.id, exc)
+        return _renew_with_new_order(acme_client, order, account_id, old_certificate, lease, requester)
     finally:
-        if dns_txt_created:
+        if dns_txt_created and not validating:
             _cleanup_dns_txt_records()
 
 
@@ -955,10 +1195,12 @@ _NOTHING_ISSUED = ('pending', 'validating', 'ready', 'invalid')
 def _discard_failed_renewal_order(new_order) -> None:
     """A renewal that failed before its finalize was sent leaves no order behind.
 
-    Any other status is kept: the CA may still issue, and the order holds the way back to it.
+    Any other status is kept: the CA may still issue, and the order holds the way back to it. So is
+    an order whose request was sent, unless read invalid at the CA: it will not issue (RFC 8555 §7.4).
     """
     try:
-        if new_order.status not in _NOTHING_ISSUED:
+        sent = new_order._pending_key or new_order.awaits_certificate
+        if new_order.status not in _NOTHING_ISSUED or (sent and new_order.status != 'invalid'):
             return
         order_id = new_order.id  # read after the delete, it would flush it and fail
         db.session.delete(new_order)

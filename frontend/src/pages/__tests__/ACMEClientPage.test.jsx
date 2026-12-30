@@ -39,7 +39,7 @@ beforeEach(() => {
     getHistory: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
     getClientSettings: ok({ acme_proxy_public_base_url: 'https://ucm.example.com/acme/proxy', environment: 'staging', email: 'ops@example.com', renewal_enabled: true }),
     getDnsProviders: ok([PROVIDER]), getDnsProviderTypes: ok([]), getDomains: ok([]), getEabRequired: ok({ eab_required: false }), getCaAccounts: ok([ACCOUNT]),
-    getClientOrders: vi.fn().mockResolvedValue({ data: [ORDER], meta: { total: 1 } }), testDnsProvider: vi.fn().mockResolvedValue({ data: {} }),
+    getClientOrder: vi.fn().mockResolvedValue({ data: null }), getClientOrders: vi.fn().mockResolvedValue({ data: [ORDER], meta: { total: 1 } }), testDnsProvider: vi.fn().mockResolvedValue({ data: {} }),
     deleteCaAccount: vi.fn().mockResolvedValue({}),
   })
 })

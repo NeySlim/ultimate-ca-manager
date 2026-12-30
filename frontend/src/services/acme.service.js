@@ -253,8 +253,9 @@ export const acmeService = {
     return apiClient.get(`/acme/client/orders/${orderId}/status`)
   },
 
-  async finalizeOrder(orderId) {
-    return apiClient.post(`/acme/client/orders/${orderId}/finalize`)
+  /** `newKey`: { key_type } or { csr_pem }, once the CA refused the CSR of the order. */
+  async finalizeOrder(orderId, newKey) {
+    return apiClient.post(`/acme/client/orders/${orderId}/finalize`, newKey)
   },
 
   async cancelOrder(orderId) {
@@ -275,8 +276,8 @@ export const acmeService = {
       apiClient.post('/acme/client/orders/bulk/dns-provider', { ids: batch, dns_provider_id: dnsProviderId }))
   },
 
-  async renewOrder(orderId) {
-    return apiClient.post(`/acme/client/orders/${orderId}/renew`)
+  async renewOrder(orderId, newKey) {
+    return apiClient.post(`/acme/client/orders/${orderId}/renew`, newKey)
   },
 
   // =========================================================================

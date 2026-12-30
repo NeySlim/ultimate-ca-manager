@@ -10,9 +10,11 @@ import { acmeService, certificatesService } from '../../../services'
 import LetsEncryptOrdersTab from '../LetsEncryptOrdersTab'
 import { useServiceActions } from '../../protocols/useServiceActions'
 import { useLinkedOrder } from '../useLinkedOrder'
+import { isCsrRefused } from '../orderState'
 
 // UCM reads the challenge itself first: a check that fails upstream burns the order
 const GATES = [['dns_not_ready', 'acme.dnsNotReady'], ['http_not_ready', 'acme.http01NotReady']]
+const readOrder = (id) => acmeService.getClientOrder(id).then((answer) => answer?.data)
 const POLLED = ['processing', 'validating']
 
 export default function OrdersView({ data, empty }) {
@@ -20,10 +22,10 @@ export default function OrdersView({ data, empty }) {
   const { showSuccess, showError, showWarning, showConfirm } = useNotification()
   const { canWrite, canDelete } = usePermission()
   const navigate = useNavigate()
-  const { orders, partial, providers, loading, reload, setOrder } = data
+  const { orders, partial, providers, settings, loading, reload, setOrder } = data
   const { selected, select } = useDockSelection(orders, { ready: !loading })
   const { run, confirmed } = useServiceActions(reload)
-  useLinkedOrder({ read: acmeService.getClientOrder, failing: (o) => o.renewal_failures > 0, onOrder: select })
+  useLinkedOrder({ read: acmeService.getClientOrder, failing: (o) => o.renewal_failures > 0 || o.status === 'error' || isCsrRefused(o), onOrder: select })
 
   // An order UCM validates in the background is followed until it ends
   const id = selected?.id
@@ -65,15 +67,18 @@ export default function OrdersView({ data, empty }) {
   }
   const check = async (order) => {
     const answer = await run(() => acmeService.checkOrderStatus(order.id), null, 'acme.statusCheckFailed')
-    const now = answer?.data?.status
     if (!answer) return
+    const now = answer.data?.status
+    const { status: here, error_message: why } = answer.data?.order || {}
     if (now === 'ready') showSuccess(t('acme.orderReady'))
     else if (now === 'valid' || now === 'issued') showSuccess(t('acme.orderFinalized'))
-    else if (now === 'invalid') showError(t('acme.orderInvalid'))
+    else if (now === 'invalid' || here === 'invalid') showError(why || t('acme.orderInvalid'))
+    else if (here === 'error' && why) showWarning(why)
     else showWarning(t('acme.orderStillProcessing'))
   }
   const remove = async (order) => {
-    if (!await confirmed(t('acme.deleteOrderConfirmDesc', { domain: order.primary_domain || order.domains?.[0] }), t('acme.deleteOrderConfirm'))) return
+    const words = [t('acme.deleteOrderConfirmDesc', { domain: order.primary_domain || order.domains?.[0] }), order.holds_sent_key && t('acme.deleteOrderHoldsKey')]
+    if (!await confirmed(words.filter(Boolean).join(' '), t('acme.deleteOrderConfirm'))) return
     if (await run(() => acmeService.deleteOrder(order.id), 'acme.orderDeleted', 'common.deleteFailed') && selected?.id === order.id) select(null)
   }
   const download = async (order, format = 'pem', includeKey = false) => {
@@ -86,15 +91,25 @@ export default function OrdersView({ data, empty }) {
       showError(error.message || t('acme.downloadFailed'))
     }
   }
+  // A refusal is written on the order: read again, whatever the answer
+  const settle = async (order, call, done, failed) => {
+    const answer = await run(call, done, failed, { anyway: true })
+    const now = await readOrder(order.id).catch(() => null)
+    if (now) { select(now); setOrder(now) }
+    return answer
+  }
+  const finalize = (o, newKey) => settle(o, () => acmeService.finalizeOrder(o.id, newKey), 'acme.orderFinalized', 'acme.orderFinalizationFailed')
+  const renew = (o, newKey) => settle(o, () => acmeService.renewOrder(o.id, newKey), 'acme.renewalStarted', 'acme.renewalFailed')
+  // The refused CSR was the order's own, or its renewal's once it holds a certificate
+  const changeKey = (o, newKey) => (o.certificate_id || o.status === 'issued' ? renew : finalize)(o, newKey)
   const update = (order, patch, done) => run(() => acmeService.updateOrder(order.id, patch), done, 'messages.errors.updateFailed.generic')
 
   return (
     <LetsEncryptOrdersTab clientOrders={orders} partial={partial} loading={loading} empty={empty} selectedClientOrder={selected} onSelectOrder={select} onRefresh={reload}
-      onCheckOrderStatus={check} onVerifyChallenge={verify} onFinalizeOrder={(o) => run(() => acmeService.finalizeOrder(o.id), 'acme.orderFinalized', 'acme.orderFinalizationFailed')}
+      onCheckOrderStatus={check} onVerifyChallenge={verify} onFinalizeOrder={(o) => finalize(o)} readOrder={readOrder} onChangeKey={changeKey} defaultKeyType={settings?.key_type}
       onViewCertificate={(o) => (o.certificate_id ? navigate(`/certificates?item=${o.certificate_id}`) : showError(t('acme.noCertificateYet')))}
       onDownloadCertificate={download} onDeleteOrder={remove}
-      // A renewal refused leaves its failure on the order: read again
-      onRenewCertificate={(o) => run(() => acmeService.renewOrder(o.id), 'acme.renewalStarted', 'acme.renewalFailed', { anyway: true })}
+      onRenewCertificate={(o) => renew(o)}
       onToggleRenewal={(o, on) => update(o, { renewal_enabled: on }, 'acme.orderRenewalUpdated')}
       dnsProviders={providers} onChangeDnsProvider={(o, providerId) => update(o, { dns_provider_id: providerId }, 'acme.orderDnsProviderUpdated')}
       canDelete={canDelete('acme')} canWrite={canWrite('acme')} />

@@ -15,16 +15,16 @@ import ChangeDnsProviderDialog from './ChangeDnsProviderDialog'
 import { useBulkAction } from '../../hooks/useBulkAction'
 import { acmeService } from '../../services'
 import { environmentLabel } from './environmentLabel'
+import { orderState } from './orderState'
 
-const ORDER_STATUSES = ['pending', 'processing', 'validating', 'ready', 'valid', 'issued', 'invalid']
-const TONES = { valid: 'good', issued: 'good', ready: 'good', pending: 'warn', processing: 'warn', validating: 'warn', invalid: 'bad' }
+const ORDER_STATUSES = ['pending', 'processing', 'validating', 'ready', 'valid', 'issued', 'invalid', 'error']
 // The newest order first, kept in the address
 const NEWEST = { key: 'created', asc: false }
 const SORT_KEYS = ['name', 'account', 'env', 'method', 'created', 'failures', 'state']
 
 export default function LetsEncryptOrdersTab({
   clientOrders = [], partial = null, selectedClientOrder, onSelectOrder, onRefresh, onCheckOrderStatus, onVerifyChallenge, onFinalizeOrder,
-  onViewCertificate, onDownloadCertificate, onRenewCertificate, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, canDelete = false, canWrite = false, loading = false, empty,
+  onViewCertificate, onDownloadCertificate, onRenewCertificate, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, defaultKeyType, canDelete = false, canWrite = false, loading = false, empty,
 }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
@@ -35,7 +35,7 @@ export default function LetsEncryptOrdersTab({
   const visibleOrders = status ? clientOrders.filter((o) => statusOf(o) === status) : clientOrders
   const present = ORDER_STATUSES.filter((s) => clientOrders.some((o) => statusOf(o) === s))
   const name = (o) => o.primary_domain || o.domains?.[0] || t('common.unknown')
-  const pill = (o) => <Pill label={stateLabel(t, o.status)} tone={TONES[statusOf(o)] || 'muted'} />
+  const pill = (o) => <Pill {...orderState(t, o)} />
   const env = (o) => environmentLabel(t, o.environment)
   const account = (o) => o.acme_client_account_label || o.account_email || (o.account_short_id ? `${o.account_short_id}…` : '—')
   // The page reads every order of the client (up to its cap): sorted and paged here
@@ -73,7 +73,7 @@ export default function LetsEncryptOrdersTab({
         selection={canWrite ? { selected: picked, onToggle: toggle, onTogglePage: (on) => setPicked(on ? new Set(shownIds) : new Set()) } : undefined}
         toolbar={<Toolbar>
           <FilterChips label={t('acme.filterByState')} active={status} onChange={setStatus}
-            views={[{ id: '', label: t('common.all'), count: clientOrders.length }, ...present.map((s) => ({ id: s, label: stateLabel(t, s), count: clientOrders.filter((o) => statusOf(o) === s).length }))]} />
+            views={[{ id: '', label: t('common.all'), count: clientOrders.length }, ...present.map((s) => ({ id: s, label: s === 'error' ? t('common.error') : stateLabel(t, s), count: clientOrders.filter((o) => statusOf(o) === s).length }))]} />
           <span className="spacer" /><IconBtn icon="refresh" label={t('common.refresh')} onClick={onRefresh} />
         </Toolbar>}
         title={name} status={pill} openedId={selectedClientOrder?.id} onOpen={onSelectOrder}
@@ -96,7 +96,8 @@ export default function LetsEncryptOrdersTab({
           <OrderDetailPanel order={selectedClientOrder} onClose={() => onSelectOrder(null)} onDownloadCert={onDownloadCertificate}
             onViewCertificate={onViewCertificate} onRenewCertificate={onRenewCertificate} onVerifyChallenge={onVerifyChallenge}
             onCheckOrderStatus={onCheckOrderStatus} onFinalizeOrder={onFinalizeOrder} onDeleteOrder={onDeleteOrder}
-            onToggleRenewal={onToggleRenewal} dnsProviders={dnsProviders} onChangeDnsProvider={onChangeDnsProvider} canWrite={canWrite} canDelete={canDelete} />
+            onToggleRenewal={onToggleRenewal} dnsProviders={dnsProviders} onChangeDnsProvider={onChangeDnsProvider}
+            readOrder={readOrder} onChangeKey={onChangeKey} defaultKeyType={defaultKeyType} canWrite={canWrite} canDelete={canDelete} />
         )}
       </SlotDock>
       {choosing && <ChangeDnsProviderDialog items={pickedOrders.map((o) => ({ id: o.id, name: name(o) }))} providers={dnsProviders}

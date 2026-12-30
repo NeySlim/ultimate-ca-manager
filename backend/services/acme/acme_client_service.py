@@ -30,7 +30,7 @@ from services.acme.dns_selfcheck import acme_allow_loopback_upstream
 from services.acme.jwk_thumbprint import jwk_thumbprint
 from services.acme import outbound
 from utils.safe_requests import create_session
-from utils.acme_csr import extract_domains_from_csr
+from utils.acme_csr import b64url_der_to_pem, csr_key_label, extract_domains_from_csr
 from utils.acme_ip import (
     extract_ip_from_csr_san,
     normalize_ip_for_identifier,
@@ -38,6 +38,7 @@ from utils.acme_ip import (
 )
 import fips_mode
 from utils import key_algorithms, ssrf_protection
+from utils.datetime_utils import utc_isoformat, utc_now
 from utils.ca_profile import default_digest_for_key_type
 from utils.signing_hash import HASH_BY_NAME, signing_hash_for
 from utils.san_parse import strip_wildcard
@@ -64,7 +65,23 @@ ACCOUNT_KEY_TYPES = {
     'ES384': {'alg': 'ES384', 'generate': lambda: key_algorithms.generate('EC-P384')},
 }
 
+ACME_ERROR = 'urn:ietf:params:acme:error:'
+BAD_CSR = AcmeClientOrder.BAD_CSR
+# How CAs refuse the CSR of a finalize request: ZeroSSL answers malformed to a key type it does not take
+CSR_REFUSALS = frozenset({BAD_CSR, f'{ACME_ERROR}malformed', f'{ACME_ERROR}badPublicKey'})
+
 ORDER_GONE = 'The CA no longer has this order: it expired or was removed there, request a new certificate'
+ORDER_NOT_FOUND_KEPT = ('The CA does not find this order. It is kept, as the CA may have issued the certificate: '
+                        'check the order again later, or request a new certificate')
+RENEWAL_NOT_FOUND_KEPT = ('The CA does not find the order of this renewal. It is kept, as the CA may have issued the '
+                          'certificate: each renewal reads the order again, and the automatic one opens another a day after this '
+                          'one. Renew the certificate yourself to open one at once')
+
+SUPERSEDED = ('Another order has renewed the certificate since. This one is kept for the key it sent, until 30 days '
+              'after its expiry at the CA')
+SUPERSEDED_NO_KEY = 'Another order has renewed the certificate since: this one can be deleted'
+NOT_NEWER = ('The certificate the CA issued for this order ends no later than the one in place, or has ended: it is '
+             'not imported')
 
 ACCOUNT_GONE = ('The ACME CA account this order was issued under no longer exists, and another '
                 'account could be at another CA. Request a new certificate for these names '
@@ -134,6 +151,53 @@ def fips_csr_refusal(csr):
         return (f'The CSR key (algorithm {oid}) cannot be read; FIPS mode accepts RSA 2048+ '
                 'and ECDSA P-256, P-384 or P-521 keys')
     return f'{name} keys not available in FIPS mode'
+
+
+def order_gone_message(order) -> str:
+    if not order.awaits_certificate:
+        return ORDER_GONE
+    if order.renewal_of_order_id and order.renewed_since(db.session.get(AcmeClientOrder, order.renewal_of_order_id)):
+        return superseded_message(order)
+    return ORDER_NOT_FOUND_KEPT if order.renewal_of_order_id is None else RENEWAL_NOT_FOUND_KEPT
+
+
+def superseded_message(order) -> str:
+    return SUPERSEDED if order.holds_sent_key else SUPERSEDED_NO_KEY
+
+
+def csr_refusal_message(order) -> str:
+    """What the CA refused on ``order`` and what to do about it (``order.csr_refused``)."""
+    another = 'another CSR' if (order.key_source or 'generate') == 'csr' else 'another key type'
+    if order.status == 'invalid':
+        advice = f'The order is invalid: request a new certificate with {another}'
+    elif not order.refusal_may_pass:
+        advice = f'UCM does not send it again by itself: choose {another}'
+    elif order.certificate_id or order.renewal_of_order_id:
+        advice = f'The renewal sends it again once a day at most. If the key is the reason, choose {another}'
+    else:
+        advice = f'Send it again, or choose {another} if the key is the reason'
+    return f"The CA refused the certificate request of this order: {_told_problem(order.finalize_problem or {})}. {advice}"
+
+
+def refuses_the_csr(status, kind) -> bool:
+    """Whether a finalize answer refuses the request itself: an outage or a rate limit does not, nor a
+    problem about the order or the account. Certain once the order, read again, is still ready: a request
+    the CA takes moves it on (RFC 8555 §7.1.6), and the read is signed with the same account key."""
+    return 400 <= status < 500 and status != 429 and kind in CSR_REFUSALS
+
+
+def _key_name(label):
+    """A key type as the lists of the interface name it (keyAlgorithms.js)."""
+    row = key_algorithms.get(label) if label else None
+    return row.display.replace('EC Brainpool', 'Brainpool').replace('EC P-', 'ECDSA P-') if row else label
+
+
+def _told_problem(problem) -> str:
+    """``detail (type, key type)`` of a recorded finalize problem."""
+    kind = (problem.get('type') or '').removeprefix(ACME_ERROR)
+    key = _key_name(problem.get('key_type'))
+    more = ', '.join(part for part in (kind, key and f'{key} key') if part)
+    return str(problem.get('detail') or 'no detail from the CA') + (f' ({more})' if more else '')
 
 
 def csr_identifiers_match_order(
@@ -1614,11 +1678,13 @@ class AcmeClientService:
     
     @staticmethod
     def _record_order_gone(order) -> None:
-        """An order the CA answers 404 or 410 for cannot complete: invalid here too, with the
-        reason. An issued order keeps its status."""
+        """The CA answers 404 or 410 for an order: invalid here too, with the reason, unless its request
+        was sent. A 404 may pass, and proves nothing of the certificate: only an order read
+        invalid at the CA has none to come (RFC 8555 §7.4). An issued order keeps its status."""
         AcmeClientOrder.query.filter(
             AcmeClientOrder.id == order.id, AcmeClientOrder.status != 'issued',
-        ).update({'status': 'invalid', 'error_message': ORDER_GONE}, synchronize_session=False)
+        ).update({'status': 'error' if order.awaits_certificate else 'invalid',
+                  'error_message': order_gone_message(order)}, synchronize_session=False)
         db.session.commit()
 
     # =========================================================================
@@ -1717,8 +1783,58 @@ class AcmeClientService:
         db.session.commit()
         return True
 
+    def _finalize_refused(self, order, renews, resp, lease):
+        """The CA answered a finalize request with an error, recorded on the order (and on the one it
+        renews). The key sent is given up only when the CSR is refused for certain and the CA still
+        has the order ready: else it may have issued for it. At once for badCSR; for another reason,
+        when the user chooses another key."""
+        try:
+            body = resp.json()
+        except Exception:
+            body = None
+        kind = str((body or {}).get('type') or '') if isinstance(body, dict) else ''
+        refused, state = refuses_the_csr(resp.status_code, kind), None
+        if refused:
+            try:
+                state = self.fetch_order_state(order)
+            except Exception as exc:
+                logger.warning("Order %s not read after its CSR was refused, its key is kept: %s", order.id, exc)
+            refused = state in ('ready', 'invalid')
+        return self._record_refusal(order, renews, lease, state, {
+            'type': kind or None, 'detail': self._problem_detail(resp), 'status': resp.status_code,
+            'csr_refused': refused})
+
+    def _finalized_invalid(self, order, renews, lease, order_data):
+        """The CA took the finalize request, then made the order invalid; its ``error`` says why (§7.1.3)."""
+        error = order_data.get('error')
+        error = error if isinstance(error, dict) else {}
+        kind = str(error.get('type') or '')
+        return self._record_refusal(order, renews, lease, 'invalid', {
+            'type': kind or None, 'detail': str(error.get('detail') or 'Order became invalid during finalization'),
+            'status': None, 'csr_refused': kind in CSR_REFUSALS})
+
+    def _record_refusal(self, order, renews, lease, state, problem):
+        db.session.refresh(order)
+        if order.status == 'issued':  # a failure that lost to an import is no longer the order's
+            return False, f'Finalization failed: {_told_problem(problem)}', None
+        problem.update(key_type=csr_key_label(order.sent_csr), at=utc_isoformat(utc_now()))
+        for row in (order, renews):
+            if row is not None:
+                row.finalize_problem, row.sent_csr = problem, order.sent_csr
+        if problem['csr_refused'] and state == 'ready' and problem['type'] == BAD_CSR:
+            order.pending_key = None
+        if state in ('ready', 'processing', 'valid', 'invalid'):
+            order.status = state
+        message = (csr_refusal_message(order) if problem['csr_refused']
+                   else f'Finalization failed: {_told_problem(problem)}')
+        order.error_message = message
+        # One transaction with the lease: once lost, the key is its new holder's
+        if not self._keep_before_request(lease):
+            return False, LEASE_LOST, None
+        return False, message, None
+
     def finalize_order(self, order: AcmeClientOrder, *, renews: Optional[AcmeClientOrder] = None,
-                       lease=None, requester=None) -> Tuple[bool, str, Optional[int]]:
+                       lease=None, requester=None, asked=False, resumed=False) -> Tuple[bool, str, Optional[int]]:
         """Finalize ``order``, download its certificate and import it: ``(success, message, certificate_id)``.
 
         First issuance (``renews`` None): the certificate goes into a new row, which ``order``
@@ -1734,7 +1850,15 @@ class AcmeClientService:
         source certificate (reuse). ``lease`` is refreshed before the request and before the
         import: once lost, this finalization stops and leaves the order to its new holder.
         ``requester`` is the user who renews, None for the schedule (``_replaced_choice``).
+        ``resumed``: an earlier renewal opened ``order``, whose certificate may be older than the one
+        in place; NOT_NEWER when it is.
+
+        An order whose CSR the CA refused sends nothing until another key is chosen for it
+        (``order_key.change_key``), or the same request may be sent again (``may_send_again``;
+        ``asked``: by a user). No path changes the key by itself.
         """
+        if order.csr_refused and not order.may_send_again(asked or requester is not None):
+            return False, csr_refusal_message(order), None
         try:
             status, data = self.check_order_status(order)
             domains = order.domains_list
@@ -1748,7 +1872,7 @@ class AcmeClientService:
                     return False, key_error, None
                 order_data = data
             elif status == 'gone':
-                return False, ORDER_GONE, None
+                return False, order_gone_message(order), None
             elif status != 'ready':
                 return False, f"Order not ready for finalization (status: {status})", None
             else:
@@ -1762,12 +1886,15 @@ class AcmeClientService:
                 ).decode() if cert_key is not None else None
                 if keep:
                     order.pending_key = key_pem
+                order.sent_csr, order.finalize_problem = b64url_der_to_pem(csr_b64), None
+                if renews is not None:
+                    renews.finalize_problem = None
                 if not self._keep_before_request(lease):
                     return False, LEASE_LOST, None
 
                 resp = self._post(order.finalize_url, {"csr": csr_b64})
                 if resp.status_code not in [200, 201]:
-                    return False, f"Finalization failed: {self._problem_detail(resp)}", None
+                    return self._finalize_refused(order, renews, resp, lease)
                 order_data = resp.json()
                 self.write_order_status(order, order_data.get('status', 'processing'))
                 db.session.commit()
@@ -1781,9 +1908,9 @@ class AcmeClientService:
                         return False, "Certificate not ready after polling", None
                     status, order_data = self.check_order_status(order)
                     if status == 'invalid':
-                        return False, "Order became invalid during finalization", None
+                        return self._finalized_invalid(order, renews, lease, order_data)
                     if status == 'gone':
-                        return False, ORDER_GONE, None
+                        return False, order_gone_message(order), None
 
             if lease is not None and not lease.refresh():
                 return False, LEASE_LOST, None
@@ -1797,7 +1924,7 @@ class AcmeClientService:
             cert_pem = self._select_certificate_chain(cert_resp)
 
             if renews is not None:
-                return self._complete_renewal(order, renews, cert_pem, key_pem, cert_url, requester)
+                return self._complete_renewal(order, renews, cert_pem, key_pem, cert_url, requester, resumed)
 
             cert_id = self._import_certificate(
                 cert_pem=cert_pem,
@@ -1815,7 +1942,7 @@ class AcmeClientService:
             order.certificate_url = cert_url
             order.status = 'issued'
             order.error_message = None
-            order.pending_key = None
+            order.pending_key = order.finalize_problem = None
             # RFC 8555 §7.1.3: order.expires is the order resource's expiry, not the
             # certificate's; the scheduler compares expires_at with its threshold (issue #74).
             not_after = self._not_after(cert_pem, order)
@@ -1845,7 +1972,7 @@ class AcmeClientService:
             logger.warning(f"Could not parse cert notAfter for order {order.id}: {parse_err}")
             return None
 
-    def _complete_renewal(self, order, renews, cert_pem, key_pem, cert_url, requester=None):
+    def _complete_renewal(self, order, renews, cert_pem, key_pem, cert_url, requester=None, resumed=False):
         """The renewal half of finalize_order: certificate written, ``renews`` updated and
         ``order`` deleted in one commit."""
         from services.acme import client_certificates
@@ -1853,13 +1980,17 @@ class AcmeClientService:
         row = db.session.get(Certificate, renews.certificate_id) if renews.certificate_id else None
         in_place = row is not None and bool(row.crt) and not row.revoked
         old_serial = row.serial_number if in_place else None
-        from utils.datetime_utils import utc_now
         now = utc_now()
         try:
             client_certificates.check_key(client_certificates.load_leaf(cert_pem), key_pem)
         except ValueError as exc:
             self._record_finalize_failure(order, str(exc))
             return False, str(exc), None
+        not_after = self._not_after(cert_pem, order)
+        # A new order may bring a shorter certificate (the CA shortened them): only an old one is compared
+        if not_after <= now or (resumed and in_place and row.valid_to and not_after <= row.valid_to):
+            self._record_finalize_failure(order, NOT_NEWER)
+            return False, NOT_NEWER, None
         if in_place:
             from services.cert import versions
             choice = self._replaced_choice(row, requester)  # judged on the certificate replaced
@@ -1889,6 +2020,7 @@ class AcmeClientService:
         renews.certificate_id = cert_id
         renews.order_url = order.order_url
         renews.certificate_url = cert_url
+        renews.sent_csr, renews.finalize_problem = order.sent_csr, None
         # Renewed from whatever status: the order that fetched the certificate has nothing
         # of its own left and goes, or it would renew these names again
         renews.status = 'issued'
@@ -1896,10 +2028,12 @@ class AcmeClientService:
         renews.renewal_failures = 0
         renews.error_message = None
         renews.last_error_at = None
-        not_after = self._not_after(cert_pem, order)
-        if not_after is not None:
-            renews.expires_at = not_after
+        renews.expires_at = not_after
         db.session.delete(order)
+        for left in AcmeClientOrder.query.filter(
+                AcmeClientOrder.renewal_of_order_id == renews.id, AcmeClientOrder.id != order.id,
+                AcmeClientOrder.status != 'issued', AcmeClientOrder.created_at < now):
+            left.error_message = superseded_message(left)  # no renewal reads it any more
         try:
             db.session.commit()
         except SQLAlchemyError as exc:

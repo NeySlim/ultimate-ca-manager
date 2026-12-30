@@ -373,6 +373,9 @@ class AcmeClientOrder(db.Model):
 
     # From this many failed scheduled renewals on, one attempt a day
     RENEWAL_FAILURES_BEFORE_DAILY = 5
+    # The problem type that names the CSR itself (RFC 8555 §6.7)
+    BAD_CSR = 'urn:ietf:params:acme:error:badCSR'
+    SAME_REQUEST_AFTER = timedelta(days=1)
     
     id = db.Column(db.Integer, primary_key=True)
     
@@ -427,6 +430,9 @@ class AcmeClientOrder(db.Model):
 
     # Key sent in a finalize request, kept until its certificate is imported (``pending_key``)
     _pending_key = db.Column('pending_key', db.Text)
+    # PEM of the CSR last sent in a finalize request, and the CA's refusal of that request (step 225)
+    sent_csr = db.Column(db.Text)
+    _finalize_problem = db.Column('finalize_problem', db.Text)  # JSON, through ``finalize_problem``
     # Lease of the renewal or finalization running on this order (services/acme/order_lease.py)
     renewal_claimed_at = db.Column(db.DateTime)
     # JSON list of replaced certificates whose revocation the CA has not confirmed yet
@@ -486,6 +492,79 @@ class AcmeClientOrder(db.Model):
             self._pending_key = store_pem_bytes(value.encode())
         else:
             self._pending_key = None
+
+    @property
+    def holds_sent_key(self) -> bool:
+        """A key sent to the CA, which may have certified it: this row is the only place it is kept."""
+        return bool(self._pending_key) and not self.csr_refused
+
+    @property
+    def awaits_certificate(self) -> bool:
+        """A request was sent and not refused: the CA may have issued, even for a key held elsewhere (the
+        certificate it is reused from, an external CSR)."""
+        return (self.status != 'issued' and bool(self._pending_key or self.sent_csr)) and not self.csr_refused
+
+    def renewed_since(self, parent) -> bool:
+        """Whether ``parent``, the order this one was opened to renew, was renewed by another one since."""
+        return parent is not None and parent.last_renewal_at is not None and self.created_at < parent.last_renewal_at
+
+    @property
+    def finalize_problem(self):
+        """The CA's refusal of the last finalize request, None without one:
+        ``{type, detail, status, key_type, csr_refused, at}``."""
+        try:
+            problem = json.loads(self._finalize_problem) if self._finalize_problem else None
+        except ValueError:
+            return None
+        return problem if isinstance(problem, dict) else None
+
+    @finalize_problem.setter
+    def finalize_problem(self, value):
+        self._finalize_problem = json.dumps(value) if value else None
+
+    @property
+    def csr_refused(self) -> bool:
+        """The CA refused the CSR for certain, and no other key was sent since: a key held here that is
+        not that CSR's was sent by a node that does not read refusals, or came with an archive."""
+        if not (self.finalize_problem or {}).get('csr_refused'):
+            return False
+        from utils.acme_csr import csr_carries_key
+        return not self._pending_key or csr_carries_key(self.sent_csr, self.pending_key)
+
+    @property
+    def refusal_may_pass(self) -> bool:
+        """The refusal may have another cause than the key (malformed, badPublicKey): the same request
+        may be sent again. badCSR names the CSR: only another key is."""
+        return self.csr_refused and self.finalize_problem.get('type') != self.BAD_CSR
+
+    def may_send_again(self, asked: bool) -> bool:
+        """Whether a refused request goes to the CA again: when a user asks, else a day after the refusal."""
+        if not self.refusal_may_pass:
+            return False
+        if asked:
+            return True
+        try:
+            refused_at = datetime.fromisoformat(self.finalize_problem['at'].rstrip('Z'))
+        except (KeyError, ValueError, AttributeError):
+            return True
+        return utc_now() - refused_at >= self.SAME_REQUEST_AFTER
+
+    @property
+    def can_change_key(self) -> bool:
+        """Another key may be chosen here: not on the order a renewal opened, driven by the order it
+        renews, nor on one the CA made invalid."""
+        return (self.status not in ('invalid', 'expired') and not self.is_proxy_order
+                and self.renewal_of_order_id is None and self.csr_refused)
+
+    @property
+    def can_send_again(self) -> bool:
+        """The same request may be sent again here, by the user who judges the key is not the reason."""
+        return self.can_change_key and self.refusal_may_pass
+
+    def csr_for_api(self):
+        """``{pem, key_type}`` of the CSR sent to the CA, or provided for the order; None without one."""
+        from utils.acme_csr import csr_view
+        return csr_view(self.sent_csr or self.csr_pem)
 
     @staticmethod
     def parse_upstream_revocations(text):
@@ -646,6 +725,7 @@ class AcmeClientOrder(db.Model):
                 ca_account_label = self.acme_client_account.label
         except Exception:
             pass
+        problem = self.finalize_problem
         return {
             'id': self.id,
             'domains': self.domains_list,
@@ -670,6 +750,10 @@ class AcmeClientOrder(db.Model):
             'last_renewal_at': utc_isoformat(self.last_renewal_at),
             'last_error_at': utc_isoformat(self.last_error_at),
             'error_message': self.error_message,
+            'finalize_problem': problem and {**problem, 'csr_refused': self.csr_refused},
+            'can_change_key': self.can_change_key,
+            'can_send_again': self.can_send_again,
+            'holds_sent_key': self.holds_sent_key,
             'is_proxy_order': bool(self.is_proxy_order),
             'acme_client_account_id': self.acme_client_account_id,
             'acme_client_account_label': ca_account_label,

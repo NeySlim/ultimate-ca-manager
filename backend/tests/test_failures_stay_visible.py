@@ -396,7 +396,8 @@ def test_a_first_order_that_failed_is_a_row_with_its_cause(app, auth_client, ord
     assert (row['tier'], row['cause'], row['label']) == ('critical', 'CAA record forbids issuance', json.loads(domains)[0])
     assert _row(auth_client, kind, orders(status='pending')[0]) is not None
     assert _row(auth_client, kind, orders(status='error')[0]) is not None
-    for fields in ({'status': 'pending', 'error_message': None}, {'status': 'issued'}, {'is_proxy_order': True},
+    assert _row(auth_client, kind, orders(status='ready')[0]) is not None  # its CSR refused, waiting for another key
+    for fields in ({'status': 'pending', 'error_message': None}, {'status': 'ready', 'error_message': None}, {'status': 'issued'}, {'is_proxy_order': True},
                    {'created_at': utc_now() - timedelta(days=8)}, {'renewal_of_order_id': order_id},
                    {'renewal_failures': 1}):
         assert _row(auth_client, kind, orders(**fields)[0]) is None, fields
