@@ -67,11 +67,13 @@ export default function OrdersView({ data, empty }) {
   }
   const check = async (order) => {
     const answer = await run(() => acmeService.checkOrderStatus(order.id), null, 'acme.statusCheckFailed')
-    const now = answer?.data?.status
     if (!answer) return
+    const now = answer.data?.status
+    const { status: here, error_message: why } = answer.data?.order || {}
     if (now === 'ready') showSuccess(t('acme.orderReady'))
     else if (now === 'valid' || now === 'issued') showSuccess(t('acme.orderFinalized'))
-    else if (now === 'invalid') showError(t('acme.orderInvalid'))
+    else if (now === 'invalid' || here === 'invalid') showError(why || t('acme.orderInvalid'))
+    else if (here === 'error' && why) showWarning(why)
     else showWarning(t('acme.orderStillProcessing'))
   }
   const remove = async (order) => {

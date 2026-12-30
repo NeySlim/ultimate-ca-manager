@@ -7,14 +7,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const mocks = vi.hoisted(() => ({
-  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showConfirm: vi.fn(),
+  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(),
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, values) => (values?.key ? `${key}:${values.key}` : key), i18n: { language: 'en' } }),
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 vi.mock('../../../contexts', () => ({
-  useNotification: () => ({ showSuccess: vi.fn(), showError: mocks.showError, showInfo: mocks.showInfo, showWarning: vi.fn(), showConfirm: mocks.showConfirm }),
+  useNotification: () => ({ showSuccess: vi.fn(), showError: mocks.showError, showInfo: mocks.showInfo, showWarning: mocks.showWarning, showConfirm: mocks.showConfirm }),
   useMobile: () => ({ isMobile: false }),
 }))
 vi.mock('../../../hooks', async () => ({
@@ -251,6 +251,19 @@ describe('a CSR the CA refused', () => {
     expect(screen.getByTestId('csr-refused').textContent).toContain(words)
     expect(button('acme.chooseAnotherKey')).toBeNull()
   })
+})
+
+it.each([
+  [{ status: 'gone', order: { status: 'error', error_message: 'replaced since' } }, 'showWarning', 'replaced since'],
+  [{ status: 'gone', order: { status: 'invalid', error_message: 'gone at the CA' } }, 'showError', 'gone at the CA'],
+  [{ status: 'invalid', order: { status: 'invalid', error_message: 'CAA forbids it' } }, 'showError', 'CAA forbids it'],
+  [{ status: 'invalid', order: { status: 'invalid', error_message: null } }, 'showError', 'acme.orderInvalid'],
+  [{ status: 'processing', order: { status: 'processing', error_message: 'an older failure' } }, 'showWarning', 'acme.orderStillProcessing'],
+])('says after a status check what the order says: %o', async (data, how, words) => {
+  await open(order({ status: 'error' }))
+  mocks.checkOrderStatus.mockResolvedValue({ data })
+  fireEvent.click(button('acme.checkStatus'))
+  await waitFor(() => expect(mocks[how]).toHaveBeenCalledWith(words))
 })
 
 it.each([[true, true], [false, false]])('says before a deletion that a key sent to the CA goes too (%s)', async (holds_sent_key, told) => {

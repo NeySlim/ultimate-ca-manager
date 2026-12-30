@@ -17,7 +17,7 @@ import { acmeService } from '../../services'
 import { environmentLabel } from './environmentLabel'
 import { orderState } from './orderState'
 
-const ORDER_STATUSES = ['pending', 'processing', 'validating', 'ready', 'valid', 'issued', 'invalid']
+const ORDER_STATUSES = ['pending', 'processing', 'validating', 'ready', 'valid', 'issued', 'invalid', 'error']
 // The newest order first, kept in the address
 const NEWEST = { key: 'created', asc: false }
 const SORT_KEYS = ['name', 'account', 'env', 'method', 'created', 'failures', 'state']
@@ -73,7 +73,7 @@ export default function LetsEncryptOrdersTab({
         selection={canWrite ? { selected: picked, onToggle: toggle, onTogglePage: (on) => setPicked(on ? new Set(shownIds) : new Set()) } : undefined}
         toolbar={<Toolbar>
           <FilterChips label={t('acme.filterByState')} active={status} onChange={setStatus}
-            views={[{ id: '', label: t('common.all'), count: clientOrders.length }, ...present.map((s) => ({ id: s, label: stateLabel(t, s), count: clientOrders.filter((o) => statusOf(o) === s).length }))]} />
+            views={[{ id: '', label: t('common.all'), count: clientOrders.length }, ...present.map((s) => ({ id: s, label: s === 'error' ? t('common.error') : stateLabel(t, s), count: clientOrders.filter((o) => statusOf(o) === s).length }))]} />
           <span className="spacer" /><IconBtn icon="refresh" label={t('common.refresh')} onClick={onRefresh} />
         </Toolbar>}
         title={name} status={pill} openedId={selectedClientOrder?.id} onOpen={onSelectOrder}

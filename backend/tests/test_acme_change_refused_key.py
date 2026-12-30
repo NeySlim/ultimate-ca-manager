@@ -2,6 +2,7 @@
 order finalized with another key the operator chooses, without answering its challenges again."""
 import json
 import uuid
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -12,13 +13,19 @@ from api.v2.acme_client import orders as orders_module
 from models import Certificate, db
 from models.acme_models import AcmeClientOrder
 from models.audit_log import AuditLog
+from models.email_notification import NotificationLog
 from services import acme_renewal_service as renew_mod
 from services.acme import order_key
 from services.acme.order_lease import OrderLease
 from tests.acme_fake_ca import key_pem, problem
 from tests.ca_scope_b2_support import scoped  # noqa: F401 (fixture)
 from tests.test_acme_client_order_lifecycle import _compromised_twin, _csr
+from tests.test_acme_old_orders_never_delay import _elapse
 from tests.test_acme_renewal_in_place import Bench, _restore_config, _set_config, _stored_key
+from tests.test_ca_expiry_alerts import mails  # noqa: F401 (fixture)
+from tests.test_email_refused_recipients import relay  # noqa: F401 (fixture)
+from tests.test_expiry_alert_thresholds import expiry_config  # noqa: F401 (fixture)
+from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_users')
 
@@ -575,9 +582,7 @@ def test_a_same_request_whose_answer_is_lost_holds_its_key_again(client, bench):
 
 
 def test_an_order_refused_for_an_unsure_reason_is_removed_after_a_week_too(client, bench):
-    from datetime import timedelta
     from services.acme import order_housekeeping
-    from utils.datetime_utils import utc_now
     _says(bench, 'malformed', times=9)
     refused, held = _refused(client, bench), _refused(client, bench)
     _read(held).finalize_problem = {'type': None, 'detail': 'outage', 'csr_refused': False}
@@ -685,3 +690,84 @@ def test_a_key_chosen_and_never_sent_leaves_nothing_to_wait_for(client, bench):
     assert _finalize(client, order_id, key_type='EC-P384').status_code == 400
     order = _read(order_id)
     assert (order.status, order.csr_for_api()) == ('invalid', None) and len(bench.sent) == 1
+
+
+# ---- the refusal is told once by e-mail, at the first failure -----------------------------------------
+
+@pytest.fixture
+def announced(bench, monkeypatch):
+    """The renewal events, one per failure."""
+    seen = []
+    monkeypatch.setattr(renew_mod, 'emit_acme_renewal_failed', lambda order, *_a: seen.append(order['id']))
+    monkeypatch.setattr(renew_mod, '_order_is_due', lambda order, *_a: order.id == bench.parent_id)
+    NotificationLog.query.filter_by(resource_type='acme_order').delete()
+    db.session.commit()
+    return seen
+
+
+def _later(bench, span):
+    _elapse(bench, span)
+    for told in NotificationLog.query.filter_by(resource_type='acme_order'):
+        told.sent_at -= span
+    db.session.commit()
+
+
+def _daily_passes(bench, count):
+    for number in range(count):
+        if number:
+            _later(bench, timedelta(days=1, minutes=5))
+        bench.renew(call=renew_mod.scheduled_acme_renewal)
+
+
+@pytest.mark.parametrize('kind', ['badCSR', 'malformed', 'badPublicKey'])
+def test_the_first_refusal_is_mailed_and_the_next_ones_are_not(bench, announced, relay, mails, expiry_config, kind):  # noqa: F811
+    _says(bench, kind, times=99)
+    _daily_passes(bench, 1)
+    assert len(mails) == 1 and 'unsupported key size or curve' in mails[0][2]
+    assert bench.name in mails[0][2]
+    _later(bench, timedelta(days=1, minutes=5))
+    _daily_passes(bench, 7)  # past the failures that slow a renewal, told by a mail of their own otherwise
+    assert len(mails) == 1 and announced == [bench.parent_id] * 8
+
+
+def test_a_refusal_the_mail_server_did_not_take_is_mailed_at_the_next_one(bench, announced, relay, mails, expiry_config):  # noqa: F811
+    relay.refusing = {'ops@example.com'}
+    _daily_passes(bench, 1)
+    assert not [m for m in mails if m[0]]
+    relay.refusing = set()
+    _later(bench, timedelta(days=1, minutes=5))
+    _daily_passes(bench, 2)
+    assert len([m for m in mails if m[0]]) == 1
+
+
+def test_a_refusal_after_a_renewal_that_succeeded_is_mailed_again(bench, announced, relay, mails, expiry_config):  # noqa: F811
+    _says(bench, 'malformed')
+    _daily_passes(bench, 1)
+    _later(bench, timedelta(days=2))
+    _daily_passes(bench, 1)
+    assert bench.row().serial_number != bench.old_serial and len(mails) == 1
+    _later(bench, timedelta(days=60))
+    _says(bench, 'malformed')
+    _daily_passes(bench, 1)
+    assert len(mails) == 2
+
+
+def test_another_failure_is_not_mailed_at_once(bench, announced, relay, mails, expiry_config):  # noqa: F811
+    _says(bench, 'unauthorized', times=99)
+    _daily_passes(bench, 1)
+    assert announced and not mails
+
+
+def test_the_record_of_the_mail_stays_until_the_certificate_is_renewed(bench, announced, relay, mails, expiry_config):  # noqa: F811
+    from services.delivery_retention import purge_delivery_history
+    _daily_passes(bench, 1)
+    told = NotificationLog.query.filter_by(resource_type='acme_order', resource_id=str(bench.parent_id))
+    told.update({'sent_at': utc_now() - timedelta(days=400)})
+    bench.parent().created_at = utc_now() - timedelta(days=500)
+    db.session.commit()
+    purge_delivery_history()
+    assert told.count() == 1
+    bench.parent().last_renewal_at = utc_now()
+    db.session.commit()
+    purge_delivery_history()
+    assert told.count() == 0
