@@ -37,7 +37,7 @@ from utils.acme_debug import acme_log
 from utils.datetime_utils import utc_now
 from utils.san_parse import strip_wildcard
 from services.acme.dns_txt_lock import txt_record_lock
-from services.acme.single_txt_value import IN_PROGRESS, keep_for_another_order, txt_lock_name
+from services.acme.single_txt_value import IN_PROGRESS, holds_one_value, keep_for_another_order, txt_lock_name
 from utils.db_transaction import commit_or_rollback
 
 logger = logging.getLogger(__name__)
@@ -496,10 +496,21 @@ def _third_of_life(order, since, at_least):
     return max(at_least, min(A_WEEK, left / 3))
 
 
+def _next_overwrites(order, kept) -> bool:
+    """Whether another order would take the place of the TXT value the CA validates ``kept`` by: their
+    provider holds one value a name (DuckDNS)."""
+    if kept.challenge_type != 'dns-01' or kept.dns_provider_id != order.dns_provider_id or not _being_validated(kept):
+        return False
+    provider = db.session.get(DnsProvider, kept.dns_provider_id) if kept.dns_provider_id else None
+    return provider is not None and holds_one_value(dns_providers.get_provider_class(provider.provider_type))
+
+
 def _waited_until(order, kept, state):
-    """Until when a renewal of ``order`` waits for ``kept``: longer once the CA took its request."""
+    """Until when a renewal of ``order`` waits for ``kept``: longer once the CA took its request, or while
+    another order would undo its validation."""
     return kept.created_at + (
-        _third_of_life(order, kept.created_at, KEPT_WAIT) if state == 'processing' else KEPT_WAIT)
+        _third_of_life(order, kept.created_at, KEPT_WAIT)
+        if state == 'processing' or _next_overwrites(order, kept) else KEPT_WAIT)
 
 
 def _another_opens_at(order, kept):

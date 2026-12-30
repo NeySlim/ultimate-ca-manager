@@ -1123,6 +1123,10 @@ DNS records, and the renewal goes on once the CA reports the order as `ready`. F
 validate it again; then another order opens beside it, within the bounds above. The file and the records are removed once
 the order is ready, invalid or replaced, or a week after its creation if it has expired by then.
 
+DuckDNS, Hurricane Electric and FreeDNS hold one TXT value per name: another order would overwrite the value the CA is
+looking for. With them, the automatic renewal leaves the value in place as long as for an order in `processing` (a third
+of the time left, a day at least, a week at most) before it opens another order.
+
 These waits and bounds hold for the automatic renewal only. A renewal you ask for, with **Renew** or through the API,
 always goes: UCM reads the orders left at the CA, finishes the one that can be, else opens another at once. It stops only
 on what the CA answers, such as a rate limit or a refused key, or while another renewal of the same order runs.

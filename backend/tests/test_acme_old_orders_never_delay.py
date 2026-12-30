@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from models import db
-from models.acme_models import AcmeClientOrder
+from models.acme_models import AcmeClientOrder, DnsProvider
 from models.api_key import APIKey
 from services import acme_renewal_service as renew_mod
 from services.acme import http01 as http01_mod
@@ -860,3 +860,98 @@ def test_two_renewals_asked_for_at_once_are_still_one(bench, click):
     bench.client.create_order.assert_not_called()
     lease.release()
     _renewed(bench, click(), opened=1)
+
+
+# ---- a DNS provider that holds one value a name -------------------------------------------------------------
+
+class OneValueZone(Zone):
+    SINGLE_TXT_VALUE = True
+
+    @staticmethod
+    def single_value_key(record_name):
+        return record_name
+
+    def create_txt_record(self, domain, record_name, record_value, ttl=300):
+        self.values = {record_value}
+        return True, 'ok'
+
+    def delete_txt_record(self, domain, record_name, record_value=None):
+        self.values.clear()
+        return True, 'ok'
+
+
+@pytest.fixture
+def one_value(bench, slow):
+    """The renewals prove by DNS-01 at DuckDNS."""
+    if bench.parent().challenge_type != 'dns-01':
+        pytest.skip('no TXT value')
+    bench.provider.provider_type, bench.dns = 'duckdns', OneValueZone()
+    db.session.commit()
+    return slow
+
+
+def _slowly_validated(bench, slow, hours, days):
+    """Passes for ``days``; the CA validates an order whose value stayed in place for ``hours``."""
+    seen = {}
+    for number in range(days * PASSES_IN_A_DAY + 1):
+        if number:
+            _elapse(bench, PASS)
+        in_place = slow.proofs()
+        seen = {token: seen.get(token, 0) + 1 for token in in_place}
+        for order_id, token in zip(bench.extra_orders, slow.tokens):
+            order = _read_order(order_id)
+            if order is not None and seen.get(token, 0) * PASS >= timedelta(hours=hours):
+                bench.ca.orders[order.order_url]['status'] = 'ready'
+        if _passes(bench, 1, until_renewed=True) == 0:
+            return number * PASS
+    return None
+
+
+@pytest.mark.parametrize('failures', [0, 9])
+@pytest.mark.parametrize('hours', [12, 30, 60, 120])
+def test_a_ca_slower_than_a_day_validates_the_one_value_in_place(bench, one_value, hours, failures):
+    bench.parent().renewal_failures = failures
+    db.session.commit()
+    renewed = _slowly_validated(bench, one_value, hours, days=9)
+    assert renewed is not None and renewed <= timedelta(hours=hours) + timedelta(days=1)
+    assert len(one_value.tokens) == 1 and one_value.proofs() == []
+
+
+@pytest.mark.parametrize('left, days', [(2, 1), (9, 3), (30, 7)])
+def test_the_one_value_of_an_order_is_left_in_place_a_third_of_the_time_left(bench, one_value, left, days):
+    bench.parent().expires_at = utc_now() + timedelta(days=left)
+    db.session.commit()
+    _passes(bench, days * PASSES_IN_A_DAY)
+    assert len(one_value.tokens) == 1
+    _elapse(bench, PASS)
+    _passes(bench, 1)
+    assert len(one_value.tokens) == 2 and one_value.proofs() == one_value.tokens[1:]
+
+
+@pytest.mark.parametrize('case', ['request sent', 'another provider'])
+def test_the_long_wait_is_for_a_value_another_order_would_overwrite(bench, one_value, case):
+    _passes(bench, 1)
+    order = _read_order(bench.extra_orders[0])
+    if case == 'request sent':
+        order.pending_key = key_pem(ec.generate_private_key(ec.SECP256R1()))
+        bench.ca.orders[order.order_url]['status'] = 403
+    else:
+        other = DnsProvider(name=bench.name, provider_type='gandi', credentials='{}')
+        db.session.add(other)
+        db.session.flush()
+        bench.parent().dns_provider_id = other.id
+    db.session.commit()
+    _elapse(bench, timedelta(days=1))
+    _passes(bench, 1)
+    opened = len(one_value.tokens)
+    bench.parent().dns_provider_id = bench.provider.id
+    db.session.commit()
+    DnsProvider.query.filter_by(name=bench.name).delete()
+    db.session.commit()
+    assert opened == 2
+
+
+def test_a_renewal_asked_for_takes_the_one_value_at_once(bench, one_value, click):
+    _passes(bench, 1)
+    click()
+    assert len(one_value.tokens) == 2 and one_value.proofs() == one_value.tokens[1:]
