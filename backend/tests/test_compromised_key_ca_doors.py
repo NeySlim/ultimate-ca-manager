@@ -342,7 +342,8 @@ def test_an_end_certificate_of_a_compromised_key_is_imported_and_revoked(app, au
 
 @pytest.mark.parametrize('mode', ['merge', 'replace'])
 def test_a_backup_that_holds_compromised_keys_is_restored(app, tmp_path, mode):
-    """A CA, its cross-certificate and a certificate on such keys come back as the archive has them."""
+    """A CA, its cross-certificate and a certificate on such keys come back as the archive has them, and the keys
+    are known."""
     from services.backup_service import BackupService
     from tests.test_backup_cross_installation import PASSWORD, Keys, _installation
     pki, leaf_key = build_cross_pki(), new_key()
@@ -363,8 +364,10 @@ def test_a_backup_that_holds_compromised_keys_is_restored(app, tmp_path, mode):
                                         role='admin', active=True)])
         db.session.flush()
         rows.append(CACrossCertificate(ca_id=rows[1].id, issuer_caref='doors-a', fingerprint_sha256='0' * 64,
-                                       **fields(pki.cross_b), **burnt))
+                                       **fields(pki.cross_b), **{**burnt, 'revoke_reason': 'cACompromise'}))
         db.session.add(rows[-1])
+        db.session.commit()
+        CompromisedKeyRecord.query.delete()  # as archived by a release that recorded neither
         db.session.commit()
         archive = BackupService().create_backup(PASSWORD)
         for row in reversed(rows):

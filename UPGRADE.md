@@ -165,13 +165,13 @@ Database migrations run automatically at startup.
 - **EST devices that enroll with a manufacturer certificate (IDevID), and gateways that request certificates for others.** A client certificate alone now obtains only its own names: see [EST](#est-a-client-certificate-gives-only-its-own-names).
 - **Scripts that create intermediate CAs or cross-certificates without being an administrator.** They answer `403` where a policy requires approval: see [Intermediate CAs](#intermediate-cas-and-cross-certificates-follow-the-approval-policies).
 - **Requests waiting for approval.** The votes of accounts disabled or deleted since, or that lost the right to approve, no longer count and have to be given again by someone entitled: see [Votes](#votes-and-requests-of-accounts-that-are-no-longer-entitled).
-- **Certificates and CAs that share their key with one revoked for key compromise.** They are no longer renewed: see [Compromised keys](#a-compromised-key-is-never-certified-again).
+- **Certificates and CAs that share their key with one revoked for key compromise, or with a CA revoked for CA compromise.** They are no longer renewed: see [Compromised keys](#a-compromised-key-is-never-certified-again).
 - **Scripts that sign with `POST /api/v2/hsm/keys/{id}/sign`.** The key of a CA no longer signs there: see [HSM keys](#hsm-the-key-of-a-ca-signs-through-that-ca-only).
 - **HSM providers.** Test each PKCS#11 and AWS CloudHSM provider: after the upgrade, a wrong PIN suspends it at its first use. See [HSM](#hsm-a-refused-pin-suspends-the-provider).
 
 ### A compromised key is never certified again
 
-Once a certificate, a CA or a cross-certificate is revoked for **Key compromise**, nothing UCM signs or requests holds its key again, whatever the CA and even if the certificate was deleted since. This covers the revocations made before the upgrade: each start records the ones that were missing before it answers a request. A suspension and a revocation for CA compromise do not count.
+Once a certificate is revoked for **Key compromise**, or a CA or a cross-certificate for **Key compromise** or **CA compromise**, nothing UCM signs or requests holds its key again, whatever the CA and even if the certificate was deleted since. This covers the revocations made before the upgrade: each start records the ones that were missing before it answers a request. A suspension does not count, nor does **CA compromise** on an end-entity certificate: it says that the key of its issuer is out, not its own.
 
 - Signing a CSR of such a key answers `400` with the type `urn:ucm:problem:compromised-key`, and a protocol gives its own refusal. Generate a new key.
 - A valid certificate that shares its key with one revoked for key compromise is no longer renewed, even with a new key: the renewal answers `409` with the same type, and the automatic renewal records the reason. Issue a new certificate with a new key, deploy it, then revoke the old one for **Key compromise**.
@@ -187,7 +187,7 @@ The same goes for the certificates of CAs:
 - A certificate that its issuer, a CA of this instance, already revoked is accepted and arrives revoked. The certificate a CA already holds can be imported again, with its private key for instance.
 - An end-entity certificate of such a key can still be imported, to be revoked. A backup that holds such certificates is restored as it is.
 
-This version does not attach a cross-certificate of a compromised key in order to revoke it. Attach every cross-certificate of the CA **before** you revoke the first one for **Key compromise**: those already attached can all be revoked, one after the other. A cross-certificate found later has to be revoked by the CA that issued it.
+This version does not attach a cross-certificate of a compromised key in order to revoke it. Attach every cross-certificate of the CA **before** you revoke the CA or the first one for **Key compromise** or **CA compromise**: those already attached can all be revoked, one after the other. A cross-certificate found later has to be revoked by the CA that issued it.
 
 ### EST: a client certificate gives only its own names
 

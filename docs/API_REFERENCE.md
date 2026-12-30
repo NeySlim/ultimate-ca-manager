@@ -927,7 +927,7 @@ message asking to revoke it separately.
 - `privilegeWithdrawn`
 - `aACompromise`
 
-After `keyCompromise`, the key is never certified again: signing a CSR that holds it answers `400`, and renewing
+After `keyCompromise`, and after `cACompromise` when the certificate is one of a CA, the key is never certified again: signing a CSR that holds it answers `400`, and renewing
 another certificate that holds it answers `409`, both with the type `urn:ucm:problem:compromised-key`.
 
 ### Unhold Certificate (lift certificateHold)

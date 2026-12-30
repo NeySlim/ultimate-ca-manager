@@ -16,9 +16,11 @@ from cryptography.x509.oid import AttributeOID, NameOID
 from sqlalchemy import event
 
 from models import CA, Certificate, RevokedSerial, SCEPRequest, db
+from models.ca_cross_certificate import CACrossCertificate
 from models.compromised_key import CompromisedKeyRecord
 from services.acme import compromised_keys
 from services.acme.compromised_keys import COMPROMISED_CSR, COMPROMISED_KEY, COMPROMISED_RENEWAL, PROBLEM_TYPE, CompromisedKey
+from tests.fixtures.cross_pki import make_cert, pem
 from tests.test_approval_on_sign_and_renew import _drop_policy, _operator, _policy
 from tests.test_est_rfc7030 import _basic_auth, _post_csr, est_config  # noqa: F401
 from tests.test_wstep_renew import RENEW_URL, _build_signed_rst, _issue_test_cert, wstep_renew_config  # noqa: F401
@@ -183,10 +185,11 @@ def test_a_request_approved_after_the_compromise_is_refused(app, auth_client, cr
 
 # ---- CAs -------------------------------------------------------------------------------------------
 
-def test_a_compromised_ca_key_is_not_certified_and_its_crl_is_still_signed(app, auth_client, create_ca, ca):
+@pytest.mark.parametrize('reason', ['keyCompromise', 'cACompromise'])
+def test_a_compromised_ca_key_is_not_certified_and_its_crl_is_still_signed(app, auth_client, create_ca, ca, reason):
     root = create_ca(cn=f'Root {uuid.uuid4().hex[:6]}')
     sub = create_ca(cn=f'Sub {uuid.uuid4().hex[:6]}', type='intermediate', parentCAId=root['id'])
-    r = auth_client.post(f"/api/v2/cas/{sub['id']}/revoke", json={'reason': 'keyCompromise'})
+    r = auth_client.post(f"/api/v2/cas/{sub['id']}/revoke", json={'reason': reason})
     assert r.status_code == 200, r.get_json()
     with app.app_context():
         from services.crl_service import CRLService
@@ -215,13 +218,14 @@ def test_a_ca_sharing_a_compromised_key_is_not_cross_signed(app, auth_client, cr
     assert r.status_code == 400 and r.get_json()['type'] == PROBLEM_TYPE, r.get_json()
 
 
-def test_a_revoked_cross_certificate_leaves_the_key_of_its_ca(app, auth_client, create_ca, ca):
+@pytest.mark.parametrize('reason', ['keyCompromise', 'cACompromise'])
+def test_a_revoked_cross_certificate_leaves_the_key_of_its_ca(app, auth_client, create_ca, ca, reason):
     subject = create_ca(cn=f'Crossed CA {uuid.uuid4().hex[:6]}')
     r = auth_client.post(f"/api/v2/cas/{ca['id']}/cross-sign", json={'subject_ca_id': subject['id']})
     assert r.status_code == 201, r.get_json()
     cross_id = r.get_json()['data']['id']
     r = auth_client.post(f"/api/v2/cas/{subject['id']}/cross-certificates/{cross_id}/revoke",
-                         json={'reason': 'keyCompromise'})
+                         json={'reason': reason})
     assert r.status_code == 200, r.get_json()
     with app.app_context():
         held = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, subject['id']).crt))
@@ -416,6 +420,48 @@ def test_an_end_certificate_revoked_with_its_ca_keeps_its_key_usable(app, auth_c
     _issue(auth_client, ca['id'], key, cn)
 
 
+@pytest.mark.parametrize('is_ca', [True, False])
+def test_the_certificate_of_a_ca_stored_as_a_certificate_leaves_its_key(app, is_ca):
+    """A sub-CA read in the inventory of a Microsoft CA is a row of ``certificates``: when it is revoked, and
+    when an earlier release revoked it."""
+    from models.compromised_key import remember_revoked_keys
+    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(2)]
+    with app.app_context():
+        rows = [Certificate(refid=str(uuid.uuid4()), descr='of a CA', source='msca', serial_number=str(uuid.uuid4().int),
+                            crt=base64.b64encode(pem(make_cert(_name('sub'), key, 'Outside', ca=is_ca)).encode()).decode())
+                for key in keys]
+        db.session.add_all(rows)
+        db.session.commit()
+        ids = [row.id for row in rows]
+        try:
+            rows[0].revoked, rows[0].revoke_reason, rows[0].revoked_at = True, 'cACompromise', datetime(2026, 1, 2)
+            db.session.commit()
+            assert compromised_keys.key_revoked_as_compromised(keys[0].public_key()) is is_ca
+            db.session.execute(Certificate.__table__.update().where(Certificate.id == ids[1]).values(
+                revoked=True, revoked_at=datetime(2026, 1, 2), revoke_reason='cACompromise'))
+            db.session.commit()
+            remember_revoked_keys()
+            assert compromised_keys.key_revoked_as_compromised(keys[1].public_key()) is is_ca
+        finally:
+            db.session.rollback()
+            Certificate.query.filter(Certificate.id.in_(ids)).delete()
+            CompromisedKeyRecord.query.filter(CompromisedKeyRecord.public_key_sha256.in_(
+                [public_key_sha256(key.public_key()) for key in keys])).delete()
+            db.session.commit()
+
+
+def test_a_certificate_that_does_not_read_is_still_revoked(app):
+    with app.app_context():
+        row = Certificate(refid=str(uuid.uuid4()), descr='unreadable', crt=base64.b64encode(b'no certificate').decode())
+        db.session.add(row)
+        db.session.commit()
+        row.revoked, row.revoke_reason = True, 'cACompromise'
+        db.session.commit()
+        assert row.revoked is True
+        db.session.delete(row)
+        db.session.commit()
+
+
 def test_a_row_marked_from_the_record_of_its_ca_leaves_its_key(app, auth_client, ca):
     """The hourly pass marks such rows by a statement, which no flush shows."""
     from services.cert.issued_lookup import apply_persisted_revocation
@@ -455,21 +501,27 @@ def test_a_record_of_the_ca_alone_refuses_the_key(app, ca, reason, refused):
         assert compromised_keys.key_revoked_as_compromised(key.public_key()) is refused
 
 
-def test_the_hourly_pass_keeps_the_keys_revoked_before(app, auth_client, create_ca, ca):
-    """Rows an earlier release revoked on a path that recorded nothing: a restore, a CA."""
+@pytest.mark.parametrize('ca_reason', ['keyCompromise', 'cACompromise', 'ca_compromise'])
+def test_the_hourly_pass_keeps_the_keys_revoked_before(app, auth_client, create_ca, ca, ca_reason):
+    """Rows an earlier release revoked on a path that recorded nothing: a restore, a CA, a cross-certificate."""
     from services.ski_aki_backfill import backfill_ski_aki
     key = ec.generate_private_key(ec.SECP256R1())
     cert_id = _issue(auth_client, ca['id'], key, _name('before'))
-    sub = create_ca(cn=f'Before {uuid.uuid4().hex[:6]}')
+    sub, crossed = (create_ca(cn=f'Before {uuid.uuid4().hex[:6]}') for _ in range(2))
+    r = auth_client.post(f"/api/v2/cas/{ca['id']}/cross-sign", json={'subject_ca_id': crossed['id']})
+    assert r.status_code == 201, r.get_json()
+    cross_id = r.get_json()['data']['id']
     with app.app_context():
-        held = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, sub['id']).crt)).public_key()
-        for model, row_id in ((Certificate, cert_id), (CA, sub['id'])):
+        held, across = (x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, one['id']).crt)).public_key()
+                        for one in (sub, crossed))
+        for model, row_id, reason in ((Certificate, cert_id, 'keyCompromise'), (CA, sub['id'], ca_reason),
+                                      (CACrossCertificate, cross_id, ca_reason)):
             db.session.execute(model.__table__.update().where(model.id == row_id).values(
-                revoked=True, revoked_at=datetime(2026, 1, 2), revoke_reason='keyCompromise'))
+                revoked=True, revoked_at=datetime(2026, 1, 2), revoke_reason=reason))
         db.session.commit()
         assert not compromised_keys.key_revoked_as_compromised(key.public_key())
         backfill_ski_aki()
-        for public in (key.public_key(), held):
+        for public in (key.public_key(), held, across):
             assert CompromisedKeyRecord.query.filter_by(
                 public_key_sha256=public_key_sha256(public)).one().revoked_at == datetime(2026, 1, 2)
 

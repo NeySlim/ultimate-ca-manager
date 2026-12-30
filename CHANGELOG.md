@@ -11,7 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- Compromised keys: a key revoked for key compromise could be certified again. Nothing UCM signs, requests or renews holds it any more, on any path (web, CSR, approvals, CAs, ACME, EST, SCEP, Windows enrollment, Microsoft CA), and EST and the SCEP and Windows renewals no longer accept a certificate of such a key as a proof of identity.
+- Compromised keys: a key revoked for key compromise, or the key of a CA revoked for CA compromise, could be certified again. Nothing UCM signs, requests or renews holds it any more, on any path (web, CSR, approvals, CAs, ACME, EST, SCEP, Windows enrollment, Microsoft CA), and EST and the SCEP and Windows renewals no longer accept a certificate of such a key as a proof of identity.
 - CAs: a CA certificate or a cross-certificate of a compromised key could still be imported, installed or attached, and a CA created on such a key of the HSM. Each is refused now, and a bundle or an OPNsense import leaves it out and says why.
 - EST: a device that authenticates with a certificate alone could obtain other names than its own. It now obtains only names its own certificate carries and no extended key usage it lacks, unless the new setting **Names a certificate may request** says otherwise.
 - EST: the sign-in certificate of a disabled account, or of one disabled for sign-in, was accepted. It is refused, and the audit log names the certificate an enrollment presented.

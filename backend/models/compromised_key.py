@@ -1,7 +1,7 @@
 """Keys revoked as compromised, whatever CA issued their certificate.
 
 Independent of certificates and CAs (no foreign key): deleting either never forgets a key. Every row
-flushed as revoked for keyCompromise leaves its key here (``_remember_flushed``); a revocation written
+flushed as revoked for a compromise leaves its key here (``_remember_flushed``); a revocation written
 by a bulk UPDATE calls ``remember_if_compromised`` itself.
 """
 import contextvars
@@ -71,10 +71,28 @@ def _insert_absent(connection, values) -> None:
 
 
 def exposed(row) -> bool:
-    """Whether the revocation reason of a stored row says its key is out: keyCompromise alone, never a
-    suspension nor caCompromise, which speaks of the issuer's key."""
+    """Whether the revocation reason of a stored row says its own key is out (RFC 5280 §5.3.1): keyCompromise,
+    or cACompromise of a certificate of a CA. On an end certificate the latter speaks of its issuer."""
     from utils.revocation_reasons import normalize_revocation_reason
-    return normalize_revocation_reason(row.revoke_reason) == 'keyCompromise'
+    reason, table = normalize_revocation_reason(row.revoke_reason), row.__tablename__
+    return reason == 'keyCompromise' or (reason == 'cACompromise' and (
+        table in _OF_A_CA or (table == 'certificates' and _certifies_a_ca(row.crt))))
+
+
+_OF_A_CA = ('certificate_authorities', 'ca_cross_certificates')
+
+
+def _certifies_a_ca(crt) -> bool:
+    """Whether a stored certificate (base64 PEM or DER) is one of a CA; False when it does not read."""
+    import base64
+    from cryptography import x509
+    try:
+        raw = base64.b64decode(crt or '')
+        certificate = (x509.load_pem_x509_certificate if raw.lstrip().startswith(b'-----BEGIN')
+                       else x509.load_der_x509_certificate)(raw)
+        return certificate.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    except Exception:  # noqa: BLE001 - whatever it holds, its revocation goes through
+        return False
 
 
 def key_source(certificate) -> str:
@@ -159,7 +177,7 @@ def _unrecorded():
             'crt', 'revoked', 'revoke_reason', 'revoked_at', 'subject', 'refid', 'caref', 'source', 'issuer_caref')
             if name in inspect(model).column_attrs]
         rows = model.query.options(load_only(*needed)).filter(
-            model.revoked.is_(True), func.lower(model.revoke_reason).like('%key%compromise%'))
+            model.revoked.is_(True), func.lower(model.revoke_reason).like('%compromise%'))
         if hasattr(model, 'refid'):
             # Joined, not NOT EXISTS: cert_refid has no index, SQLite then scans the register for each row
             rows = rows.outerjoin(CompromisedKeyRecord, CompromisedKeyRecord.cert_refid == model.refid).filter(
