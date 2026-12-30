@@ -75,6 +75,7 @@ def test_local_acme_order_by_id_has_the_listed_shape(app, auth_client):
     assert r.status_code == 200
     one = _body(r)
     assert one['id'] == pk and one['domain'] == 'link.example.com'
+    assert one.pop('csr') is None  # in the detail only
     listed = [i for i in _body(auth_client.get('/api/v2/acme/orders?per_page=200'))['items'] if i['id'] == pk]
     assert listed == [one]
     assert auth_client.get('/api/v2/acme/orders/99999999').status_code == 404
