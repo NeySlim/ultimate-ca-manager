@@ -164,37 +164,33 @@ WORKER = textwrap.dedent('''
         return {'status': status, 'retry_after': headers.get('Retry-After'),
                 'took': time.monotonic() - started}
 
-    def idle_gap(count=20):
-        """The longest gap between two reads with no write waiting: what the host costs alone."""
-        ticks = []
-        for i in range(count):
-            ticks.append(time.monotonic())
-            call('GET', '/health/ready' if i % 2 else '/health/live')
-            time.sleep(0.05)
-        ticks.append(time.monotonic())
-        return max(b - a for a, b in zip(ticks, ticks[1:]))
+    login = json.dumps({'username': 'admin', 'password': 'Not-The-Password-1'}).encode()
 
-    def scenario(hold):
-        idle = idle_gap()
-        ready = db_path + '.held'
-        holder = subprocess.Popen([sys.executable, '-I', '-c', sys.argv[1], db_path, str(hold), ready])
-        while not os.path.exists(ready):
-            time.sleep(0.01)
-        login = json.dumps({'username': 'admin', 'password': 'Not-The-Password-1'}).encode()
+    def login_among_reads():
+        """A refused login, the reads served all along it, and the longest gap between two of them."""
         write = gevent.spawn(call, 'POST', '/api/v2/auth/login', login)
-        # Reads all along the write's wait: a stopped worker shows as a gap between two of them
         reads, ticks = [], []
-        while not write.ready():
+        while not write.ready() or len(reads) < 20:
             ticks.append(time.monotonic())
             reads.append(call('GET', '/health/ready' if len(reads) % 2 else '/health/live'))
             time.sleep(0.05)
         ticks.append(time.monotonic())
-        gap = max(b - a for a, b in zip(ticks, ticks[1:]))
-        result = {'write': write.get(), 'reads': reads, 'gap': gap, 'idle': idle, 'hold': hold}
+        return write.get(), reads, max(b - a for a, b in zip(ticks, ticks[1:]))
+
+    def scenario(hold):
+        ready = db_path + '.held'
+        holder = subprocess.Popen([sys.executable, '-I', '-c', sys.argv[1], db_path, str(hold), ready])
+        while not os.path.exists(ready):
+            time.sleep(0.01)
+        # A worker stopped by the write's wait shows as a gap between two of the reads
+        write, reads, gap = login_among_reads()
         holder.wait()
         os.remove(ready)
-        return result
+        return {'write': write, 'reads': reads, 'gap': gap, 'idle': idle, 'hold': hold}
 
+    # What the host costs alone, the password hash of the login included: it stops the worker too
+    login_among_reads()
+    idle = login_among_reads()[2]
     assert call('GET', '/health/ready')['status'] == 200
     print('RESULT ' + json.dumps({'short': scenario(2.0), 'long': scenario(8.0)}), flush=True)
 ''')
@@ -218,7 +214,7 @@ def test_the_worker_serves_reads_while_a_request_waits_for_another_writer(served
     reads, gap, idle, hold = (served[case][k] for k in ('reads', 'gap', 'idle', 'hold'))
     assert len(reads) >= 10 and all(r['status'] == 200 for r in reads), reads
     # A worker stopped by the wait shows a gap as long as the hold (or the 5 s busy timeout);
-    # a loaded host only stretches what it costs idle, measured in the same worker just before
+    # a loaded host only stretches what the same login costs with no other writer, measured just before
     bound = min(hold / 2, max(0.5, 4 * idle))
     assert gap < bound and max(r['took'] for r in reads) < bound, \
         f'the worker stopped for {gap:.2f}s (bound {bound:.2f}s, idle {idle:.2f}s) while a write waited: {reads}'
