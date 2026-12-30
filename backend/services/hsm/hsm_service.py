@@ -12,7 +12,7 @@ import hashlib
 import json
 import logging
 
-from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding as asym_padding, rsa
 from sqlalchemy import or_, update
@@ -85,13 +85,8 @@ def _verifies(public, signature: bytes, data: bytes, digest: Optional[str], pss:
 
 
 def _spki_fingerprint(pem) -> Optional[bytes]:
-    try:
-        public = serialization.load_pem_public_key(pem.encode() if isinstance(pem, str) else pem)
-        der = public.public_bytes(serialization.Encoding.DER,
-                                  serialization.PublicFormat.SubjectPublicKeyInfo)
-        return hashlib.sha256(der).digest()
-    except (ValueError, TypeError, UnsupportedAlgorithm):
-        return None
+    der = key_binding.spki_of_pem(pem)
+    return hashlib.sha256(der).digest() if der else None
 
 
 def _spki_from_pkcs1_pem(pem):
@@ -764,8 +759,7 @@ class HsmService:
     @staticmethod
     def _cached_public_key(key: HsmKey):
         try:
-            pem = key.public_key_pem
-            return serialization.load_pem_public_key(pem.encode() if isinstance(pem, str) else pem)
+            return serialization.load_der_public_key(key_binding.spki_of_pem(key.public_key_pem))
         except Exception:
             return None
 

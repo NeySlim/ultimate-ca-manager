@@ -555,7 +555,7 @@ class CACreationMixin:
             if use_hsm:
                 from services.hsm import key_binding
                 if issuer_private_key is not None:  # its parent signed, not itself
-                    key_binding.prove_held(private_key)
+                    key_binding.prove_held(bind_signature_scheme(private_key, signature_scheme))
                 key_binding.take_key(hsm_key.id, cert.public_key())
             if caref:  # counted in the commit that stores the CA
                 next_ca_serial(parent_ca)

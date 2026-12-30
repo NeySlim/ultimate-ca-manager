@@ -14,6 +14,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - HSM: deleting a key in UCM no longer destroys the key of a CA when two providers open the same token. The deletion is refused with the name of the CA, audited, and no CA can take a key while it is being deleted.
 - HSM: after a rotation, deleting another version of a CA key in UCM no longer destroys the key of that CA. Azure Key Vault, Google Cloud KMS and OpenBao delete every version of a name at once, and PKCS#11 every object of an identifier: the deletion is refused when the key of a CA is among them.
 - HSM: a key is no longer deleted on the public key UCM read before, when the module no longer gives it.
+- HSM: a signature made for a key row whose public key an earlier version of UCM stored in PKCS#1 form is checked against that key before it is returned, as for the others.
 - HSM: signing by API with the key of a CA is refused through every key that names it in the module, also when UCM had not read its public key. A key UCM cannot tell from the key of a CA is refused, with what to do.
 - HSM: a key a CA already holds through another provider is no longer offered, taken or attached when UCM had not read its public key, nor by two creations at the same time on PostgreSQL.
 

@@ -270,6 +270,29 @@ def test_the_secret_key_alone_does_not_replace_the_pair_of_a_ca(app, rows, held)
     assert _still_signs(app, first)
 
 
+@pytest.mark.parametrize('armor', ['PUBLIC KEY', 'RSA PUBLIC KEY'])
+def test_a_stale_pkcs1_public_key_is_checked_like_any_other(app, auth_client, rows, held, armor):  # noqa: F811
+    """The row holds the key that was there before, in the form an earlier version stored."""
+    first, identifier, _name = held(algorithm='RSA-2048')
+    former = pem_of(Token.keys[rows.key('RSA-2048')], serialization.PublicFormat.PKCS1).replace('PUBLIC KEY', armor)
+    second, _ = rows.row(identifier, pem=former)
+    r = _sign(auth_client, second)
+    assert r.status_code == 409 and r.get_json()['details']['cause'] == 'wrong_key', r.data
+    assert _still_signs(app, first)
+
+
+def test_an_intermediate_proves_its_key_as_it_will_sign(app, rows):  # noqa: F811
+    """The module lets the key sign RSA-PSS alone, as its owner allowed it to."""
+    from services.ca_service import CAService
+    key_id, _ = rows.row(rows.key('RSA-2048'))
+    Token.pss_only = True
+    with app.app_context():
+        parent = CAService.create_internal_ca(descr='pss parent', dn={'CN': 'pss parent'}, key_type='prime256v1')
+        made = CAService.create_internal_ca(descr='pss sub', dn={'CN': 'pss sub'}, hsm_key_id=key_id,
+                                            caref=parent.refid, signature_scheme='pss')
+        assert made.hsm_key_id == key_id
+
+
 # ---------------------------------------------------------------- erasing
 
 @pytest.mark.parametrize('without_public_key', [False, True], ids=['read', 'unread'])
