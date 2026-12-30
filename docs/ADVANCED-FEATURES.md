@@ -171,7 +171,7 @@ Hardware Security Module support for secure key storage.
 
 ### Refused PIN
 
-Many modules lock the PIN, or erase their keys, after a few wrong ones. UCM therefore tries a refused PIN once: the provider is suspended, across restarts, until its PIN or token settings change or **Test** succeeds. The reason is shown in the details of the provider.
+Many modules lock the PIN, or erase their keys, after a few wrong ones. UCM therefore tries a refused PIN once for each provider (two providers on the same token each try it once): the provider is suspended, across restarts, until its PIN or token settings change or **Test** succeeds. The reason is shown in the details of the provider.
 
 ### Key Types
 - RSA (2048, 3072, 4096 bit)

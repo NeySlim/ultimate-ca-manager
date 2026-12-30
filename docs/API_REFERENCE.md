@@ -3882,7 +3882,7 @@ From `validity_days` on, these lines describe a certificate or CSR request, read
 
 `GET /api/v2/approvals/{id}` reads the terms of a pending request as of now: `terms_changed` lists the fields that differ from those at the time of the request, `terms_error` says why they cannot be told (a template that no longer reads, a CA that cannot sign), `terms` being then `null`. The list gives the terms at the time of the request, `null` for one made before 2.254.11. A request approved keeps the terms of its decision, a rejected one those it was made with. The list leaves `terms` `null` for a request decided before 2.254.11; read alone, it gives those of its certificate. `terms` is `null` for a revocation.
 
-In `approvals`, an approval of a pending request that no longer counts carries `void`: `account_deleted`, `account_disabled` (disabled since, even if enabled again), `no_permission` or `not_in_group`. Its author may approve again once entitled.
+In `approvals`, an approval of a pending request that no longer counts carries `void`: `account_deleted`, `account_disabled` (disabled since, even if enabled again), `no_permission` or `not_in_group`. After `account_disabled`, its author votes again once the account is enabled. After `no_permission` or `not_in_group`, the same approval counts again when its author gets the right or the group back, unless a restore was made meanwhile: it is then given again.
 
 ### Approve Request
 ```http
