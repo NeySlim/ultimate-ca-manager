@@ -176,7 +176,7 @@ class DiscoveredCertificate(db.Model):
     sni_hostname = db.Column(db.String(1024), nullable=False, default='')
     subject = db.Column(db.Text)
     issuer = db.Column(db.Text)
-    serial_number = db.Column(db.String(100))
+    serial_number = db.Column(db.Text)
     not_before = db.Column(db.DateTime)
     not_after = db.Column(db.DateTime)
     fingerprint_sha256 = db.Column(db.String(64), index=True)
@@ -200,8 +200,8 @@ class DiscoveredCertificate(db.Model):
     # The handshake that presented the certificate of this fingerprint: its details are those of
     # another certificate once the two differ (a node of the release before writes none), NULL never kept
     handshake_fingerprint = db.Column(db.String(64))
-    tls_version = db.Column(db.String(16))
-    cipher = db.Column(db.String(64))
+    tls_version = db.Column(db.Text)
+    cipher = db.Column(db.Text)
     # Every certificate the server sent, in its order, PEM one after the other
     presented_chain = db.Column(db.Text)
 

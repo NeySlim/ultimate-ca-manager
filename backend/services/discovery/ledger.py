@@ -11,11 +11,11 @@ import time
 from collections import Counter
 
 from sqlalchemy import delete, exists, insert, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 
 from models import Certificate, DiscoveredCertificate, DiscoveryHostResult, ScanProfile, ScanRun, db
 from utils.datetime_utils import utc_now
-from utils.db_locks import give_way, is_deadlock, is_lock_timeout
+from utils.db_locks import give_way, is_deadlock, is_lock_timeout, sqlstate
 from utils.sqlite_wait import is_locked
 
 from .fingerprint import _fingerprint
@@ -40,6 +40,8 @@ FAILURE_OUTCOMES = ('tls', 'error', 'dns', 'network', 'blocked', 'timeout', 'ref
 OUTCOMES = CERTIFICATE_OUTCOMES + FAILURE_OUTCOMES
 # Failures to reach a TLS service at all: no record among the certificates found
 UNREACHED = ('refused', 'network', 'timeout', 'dns')
+# The columns of names: longer than any the DNS or TLS carries
+NAMES, NAME_LENGTH = ('target', 'sni_hostname', 'dns_hostname'), 1024
 _TLS_FAILURES = ('tls', 'no_cert', 'starttls', 'sni_rejected')
 
 
@@ -47,6 +49,20 @@ def failure_outcome(error_type):
     if error_type in _TLS_FAILURES:
         return 'tls'
     return error_type if error_type in FAILURE_OUTCOMES else 'error'
+
+
+def _about_the_values(exc):
+    """Whether the database refused what it was given, rather than failing itself."""
+    if isinstance(exc, OperationalError):
+        return (sqlstate(exc) or '').startswith('54')  # a PostgreSQL limit: a row or an index entry too large
+    return not (isinstance(exc, DBAPIError) and exc.connection_invalidated)
+
+
+def _storable(value):
+    """Text from a remote server as both databases store it: no NUL, no half of a character."""
+    if isinstance(value, str):
+        return value.replace('\0', '\ufffd').encode('utf-8', 'replace').decode()
+    return [_storable(item) for item in value] if isinstance(value, list) else value
 
 
 def _key(result):
@@ -68,6 +84,10 @@ class RunLedger:
             self.found += 1
         elif result.get('error_type') != 'refused':
             self.errors += 1
+        result = {name: _storable(value) for name, value in result.items()}
+        for name in NAMES:
+            if result.get(name):
+                result[name] = result[name][:NAME_LENGTH]
         self._pending.append(result)
 
     def flush_if_due(self):
@@ -76,26 +96,52 @@ class RunLedger:
 
     def flush(self, **run_values):
         """Writes what is pending, with *run_values* on the run, then announces the certificates."""
-        from websocket.emitters import on_discovery_cert_changed, on_discovery_new_cert
         batch, self._pending = self._pending, []
         if any('fingerprint_sha256' in r for r in batch):
             self._held = self._service.inventory()
             db.session.rollback()
+        try:
+            self._store(batch, run_values)
+        except Exception as e:
+            if not batch or not _about_the_values(e):
+                raise
+            # One host's answer the database does not take: the others are written, each on its own
+            logger.warning(f'Discovery scan {self._run_id}: {len(batch)} hosts written one by one: {e}')
+            for result in batch:
+                try:
+                    self._store([result], {})
+                except Exception as refused:
+                    if not _about_the_values(refused):
+                        raise
+                    logger.error(f"Discovery scan {self._run_id}: the answer of {result['target']}:"
+                                 f"{result['port']} could not be stored: {refused}")
+                    self._store([self._unstorable(result)], {})
+            if run_values:
+                self._store([], run_values)
+        self._last_flush = time.monotonic()
+
+    def _unstorable(self, result):
+        self.found -= 'fingerprint_sha256' in result
+        self.errors += 'fingerprint_sha256' in result or result.get('error_type') == 'refused'
+        return {**{name: result.get(name) for name in ('target', 'port', 'sni_hostname', 'protocol')},
+                'error': 'UCM could not store what this host sent', 'error_type': 'internal'}
+
+    def _store(self, batch, run_values):
+        from websocket.emitters import on_discovery_cert_changed, on_discovery_new_cert
         deadline, collisions = time.monotonic() + LOCK_WAIT_SECONDS, 0
         while True:
             try:
-                outcomes, new, changed = self._write(batch, run_values)
+                self.outcomes, new, changed = self._write(batch, run_values)
                 break
             except Exception as e:
                 db.session.rollback()
                 # Another scan met the same host, or another writer holds the rows: read again and write
                 collisions += isinstance(e, IntegrityError)
                 if (not (isinstance(e, IntegrityError) or is_locked(e) or is_deadlock(e)
-                             or is_lock_timeout(e))
+                         or is_lock_timeout(e))
                         or collisions > MAX_COLLISIONS or time.monotonic() >= deadline):
                     raise
                 time.sleep(0.1)
-        self.outcomes, self._last_flush = outcomes, time.monotonic()
         self.new += len(new)
         self.changed += len(changed)
         for target, port, subject, managed in new:
