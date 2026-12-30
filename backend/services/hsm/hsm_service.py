@@ -954,13 +954,14 @@ class HsmService:
                 other = listed.setdefault(key_info.key_identifier, key_info)
                 if other.key_type == 'symmetric' and key_info.key_type != 'symmetric':
                     listed[key_info.key_identifier] = key_info
-            # A pair in use of which the secret key alone is listed is missing, not turned into it; a row
-            # nothing uses is corrected in place: an earlier version took the secret keys of a cloud for pairs
+            # A pair of which the secret key alone is listed is missing, not turned into it, when it is in use
+            # or some key was not read; any other row is corrected in place: an earlier version took the
+            # secret keys of a cloud for pairs
             alone = [identifier for identifier, key in db_keys.items() if key.key_type != 'symmetric'
                      and identifier in listed and listed[identifier].key_type == 'symmetric']
             used = cls._referenced_hsm_key_ids() if alone else ()
             for identifier in alone:
-                if db_keys[identifier].id in used:
+                if listing_errors or db_keys[identifier].id in used:
                     del listed[identifier]
             
             added = 0

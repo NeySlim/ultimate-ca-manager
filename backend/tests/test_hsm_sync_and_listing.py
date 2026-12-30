@@ -293,6 +293,22 @@ class TestSyncKeys:
             assert result['listing_errors'] == 1 and result['missing_kept'] == 1
             assert _surviving(app, pid) == {'a', 'b'}
 
+    def test_a_pair_the_listing_could_not_read_does_not_become_the_secret_key_beside_it(self, app):
+        from models import db
+        from models.hsm import HsmKey
+
+        def key_type(key_id):
+            with app.app_context():
+                return db.session.get(HsmKey, key_id).key_type
+        secret = _info('a')
+        secret.algorithm, secret.key_type, secret.purpose = 'AES-256', 'symmetric', 'encryption'
+        with _provider_with_keys(app, 'unread-pair', ['a']) as (pid, ids, _ca):
+            result = _sync(app, pid, _ListingProvider([secret], errors=['a: unreadable']))
+            assert key_type(ids['a']) == 'asymmetric' and result['missing_kept'] == 1
+            # Read whole, the token holds no pair under it: the row is corrected in place
+            _sync(app, pid, _ListingProvider([secret]))
+            assert key_type(ids['a']) == 'symmetric'
+
     def test_a_listed_key_refreshes_its_protection_level(self, app):
         from models import db
         from models.hsm import HsmKey
