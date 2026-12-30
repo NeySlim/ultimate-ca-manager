@@ -4046,7 +4046,7 @@ GET /api/v2/settings/notifications
 PATCH /api/v2/settings/notifications
 GET /api/v2/settings/notifications/logs?type=cert_expiring&page=1&per_page=50
 ```
-All need `read:settings` (`write:settings` for `PATCH`). `GET` returns `configs`, each with `id`, `notification_type`, `enabled`, `recipients`, `threshold_days`, `alert_days` (`cert_expiring` and `ca_expiring` only), `cooldown_hours` and `description`. `PATCH` identifies a config by `id` (`404` when unknown) or by `notification_type` (created when it does not exist; `400` when neither is sent, or for a type UCM never sends) and changes `enabled`, `recipients`, `threshold_days` (an integer) and `cooldown_hours` (an integer from 0 to 8760). On `cert_expiring` it keeps the rule of `PUT /api/v2/system/alerts/expiry`: a change of `enabled` or of the addresses that leaves the alerts on without a recipient answers `400`, `details.reason` `recipients_required`. `ca_expiring`, `deploy_failed`, `acme_renewal_failed` (five failed renewals of an order to a public CA) and `auto_renewal` (failures, when the auto-renewal settings name no address) have no config at first: they write to the recipients of the expiry alerts while these are on. A config with `enabled` false switches the type off; its `recipients` replace those of the expiry alerts. `logs` returns `logs` (`notification_type`, `recipient`, `subject`, `sent_at`, `status`, `error_message`, `retry_count`) and `pagination`.
+All need `read:settings` (`write:settings` for `PATCH`). `GET` returns `configs`, each with `id`, `notification_type`, `enabled`, `recipients`, `threshold_days`, `alert_days` (`cert_expiring` and `ca_expiring` only), `cooldown_hours` and `description`. `PATCH` identifies a config by `id` (`404` when unknown) or by `notification_type` (created when it does not exist; `400` when neither is sent, or for a type UCM never sends) and changes `enabled`, `recipients`, `threshold_days` (an integer) and `cooldown_hours` (an integer from 0 to 8760). On `cert_expiring` it keeps the rule of `PUT /api/v2/system/alerts/expiry`: a change of `enabled` or of the addresses that leaves the alerts on without a recipient answers `400`, `details.reason` `recipients_required`. `ca_expiring`, `deploy_failed`, `acme_renewal_failed` (the first refusal of a certificate request by a public CA, or five failed renewals of an order) and `auto_renewal` (failures, when the auto-renewal settings name no address) have no config at first: they write to the recipients of the expiry alerts while these are on. A config with `enabled` false switches the type off; its `recipients` replace those of the expiry alerts. `logs` returns `logs` (`notification_type`, `recipient`, `subject`, `sent_at`, `status`, `error_message`, `retry_count`) and `pagination`.
 
 ### Email Templates and SMTP OAuth
 ```http
@@ -5537,7 +5537,10 @@ GET /api/v2/acme/client/orders?page=2&per_page=100
 Newest first, 100 per page at most (`per_page`, default 100); `meta` gives `total`, `page`
 and `total_pages`. Orders left `pending` for more than 7 days, whose order at the CA has expired
 or whose expiry is unknown, are removed by the renewal task, and so are the orders whose finalization was refused
-and that never issued. An order that still holds a key it sent is never removed: the CA may have certified it.
+and that never issued. An order whose request was sent and not refused is kept longer, as the CA may have certified its key:
+one a renewal opened goes 30 days after its expiry at the CA (120 days after its creation when the CA gave no expiry), or 30
+days later when the CA, read one last time, has the certificate, works on it or does not answer. A first order that holds a
+key it sent stays until it is deleted.
 
 An order's `environment` is `staging` or `production` when its CA account uses the Let's
 Encrypt staging or production directory URL exactly, and `custom` for any other CA; orders of
@@ -5579,7 +5582,7 @@ on that answer alone: the order is not read again at the CA. The key is the clie
 `can_send_again` whether they send the same request again when called without a body (`malformed` and `badPublicKey` only).
 
 `holds_sent_key` is `true` while the order holds a key it sent and the CA has not refused: a certificate may exist for it.
-Such an order becomes `error`, not `invalid`, when the CA answers 404 for it.
+An order whose request was sent and not refused becomes `error`, not `invalid`, when the CA answers 404 for it.
 
 ### Turn Automatic Renewal On or Off
 ```http
@@ -5734,7 +5737,7 @@ body is refused with `409`, which is not counted as a failure. A CSR of another 
 the key of the certificate renewed.
 
 A failure answers `409` when the renewal is blocked before the CA (account gone, key revoked
-as compromised, DNS provider disabled, CSR refused by the CA, or three orders of this renewal the CA does not find, the
+as compromised, DNS provider disabled, CSR refused by the CA, or three orders of this renewal still waiting at the CA, the
 newest less than a week old) and `422` otherwise, with the reason; both are counted
 on the order and emit `acme_order.renewal_failed`. `409` also answers while another renewal or
 finalization of the order runs, and that one is not counted.

@@ -364,7 +364,7 @@ In the same section, once a mail server is ready to send, enable automatic certi
 
 Each threshold is announced once. An address the mail server refuses is told again at the next pass, without a second message to the others.
 
-The same recipients are told, once, when auto-renewal fails for a certificate (unless **Automatic renewal** names its own addresses), when a queued deployment fails its last attempt, and when the renewal of a public certificate has failed five times. These failures also stay in **To handle**, on the Overview, with their cause, until they are settled. So do alerts that reach nobody: no recipient, no mail server, or a refused address.
+The same recipients are told, once, when auto-renewal fails for a certificate (unless **Automatic renewal** names its own addresses), when a queued deployment fails its last attempt, when a public CA refuses the certificate request of a renewal, and when the renewal of a public certificate has failed five times. These failures also stay in **To handle**, on the Overview, with their cause, until they are settled. So do alerts that reach nobody: no recipient, no mail server, or a refused address.
 
 The previous version of a renewed certificate is alerted too while nothing proves it is out of use: see [Renewed Certificates](#renewed-certificates).
 
@@ -1104,19 +1104,30 @@ and, asked again, still reports the order as `ready`: a request the CA takes mov
 certificate can exist for that key. After an outage, a rate limit or any other answer, the key is kept and the next
 attempt sends the same request.
 
-A CA that answers 404 for an order proves nothing either. An order that holds a key it sent stays, in the state **Error**,
-and a renewal reads it again each time it runs: if the certificate is there, it is imported with its key. Otherwise the
-renewal opens another order beside it. Once three such orders wait, another opens only a week after the newest. When
-another order has renewed the certificate, the old one is not imported over it. An order a renewal left this way is
-removed when a renewal reads it `invalid` at the CA, or 30 days after its expiry at the CA (120 days after its creation when the CA
-gave no expiry). A first order stays until you delete it: use **Check Status** to read it again. Deleting an order that
-holds a key it sent is noted in the audit log.
+A CA that answers 404 for an order proves nothing either: once its request was sent, the order stays, in the state
+**Error**. The same holds for any order a renewal opened and could not finish, whatever the CA answers about it. The next
+renewals treat such an order this way:
+
+- they wait for it for a day at most, while the CA works on it, refuses to read it or refuses its request;
+- then they leave it beside and open another order. They still read the old one each time they run;
+- a certificate the old order finally brings is imported only if no other order has renewed the certificate since, and if
+  it ends later than the one in place. Otherwise the certificate in place is neither replaced nor revoked;
+- once three orders wait, another opens only a week after the newest. A CA that answers neither its directory nor a new
+  order gets none.
+
+An order left this way is removed when a renewal reads it `invalid` at the CA, or 30 days after its expiry at the CA (120
+days after its creation when the CA gave no expiry). If no other order has renewed the certificate, UCM reads it one last
+time first: when the CA has the certificate, still works on it or does not answer, the order stays 30 days more. A first
+order stays until you delete it: use **Check Status** to read it again. Deleting an order that holds a key it sent is noted
+in the audit log.
 
 After `badCSR`, the request is not sent again: only another key finishes the order. `malformed` and `badPublicKey` can
 have another cause than the key, so UCM keeps the key: the automatic renewal sends the same request again once a day at
 most, and **Send the same request again** does it at once. The order, or the order being renewed, records the problem type, the detail and the key
 type (`finalize_problem` in the API), appears among the failures of the overview, and waits for **Choose another key**
 under **Enrollment > Public certificates**. After `badCSR`, the scheduled renewal keeps reporting the refusal without contacting the CA.
+The first refusal a scheduled renewal meets is sent by e-mail to the recipients of the renewal failures, once until the
+certificate is renewed. The `acme_order.renewal_failed` event is emitted at each failure.
 CAs name the cause differently: ZeroSSL answers `malformed` to a key type it does not take, and only its detail speaks of
 the key. Read the detail first, as `malformed` can have another cause than the key. When a CA answers any other problem
 type, the order keeps its key, and a new request with another type is needed.
