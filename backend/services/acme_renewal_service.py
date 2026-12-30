@@ -955,10 +955,11 @@ _NOTHING_ISSUED = ('pending', 'validating', 'ready', 'invalid')
 def _discard_failed_renewal_order(new_order) -> None:
     """A renewal that failed before its finalize was sent leaves no order behind.
 
-    Any other status is kept: the CA may still issue, and the order holds the way back to it.
+    Any other status is kept: the CA may still issue, and the order holds the way back to it. So is
+    an order holding a key it sent, unless invalid: the CA will not issue (RFC 8555 §7.4).
     """
     try:
-        if new_order.status not in _NOTHING_ISSUED:
+        if new_order.status not in _NOTHING_ISSUED or (new_order._pending_key and new_order.status != 'invalid'):
             return
         order_id = new_order.id  # read after the delete, it would flush it and fail
         db.session.delete(new_order)

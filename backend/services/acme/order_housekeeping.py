@@ -92,12 +92,12 @@ def delete_order(order) -> list:
 
 def purge_stale_pending_orders() -> int:
     """Remove the orders pending for more than 7 days whose CA order has expired, or whose
-    expiry is unknown."""
+    expiry is unknown; never one holding a key it sent, the CA may have certified it."""
     from services.audit.staging import stage_audit_entry
     now = cluster_utc_now()  # the clock order leases are written on
     stale = AcmeClientOrder.query.filter(
         AcmeClientOrder.status == 'pending', _not_proxy(), _no_live_lease(now),
-        AcmeClientOrder.created_at < now - PENDING_KEPT,
+        AcmeClientOrder._pending_key.is_(None), AcmeClientOrder.created_at < now - PENDING_KEPT,
         or_(AcmeClientOrder.expires_at.is_(None), AcmeClientOrder.expires_at < now),
     ).all()
     for order in stale:

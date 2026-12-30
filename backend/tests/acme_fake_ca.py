@@ -20,6 +20,12 @@ def _response(status=200, body=None, text=''):
     return SimpleNamespace(status_code=status, headers={}, json=lambda: body or {}, text=text)
 
 
+def problem(status, kind, detail='refused by the CA', **more):
+    """An RFC 8555 §6.7 error answer; *kind* is a full URN, or a name of the ACME namespace."""
+    urn = kind if ':' in kind else f'urn:ietf:params:acme:error:{kind}'
+    return _response(status, {'type': urn, 'detail': detail, 'status': status, **more})
+
+
 class FakeCA:
     def __init__(self, base='https://ca.example'):
         self.base = base
@@ -38,6 +44,8 @@ class FakeCA:
         self.serial = 0x5000
         self.finalize_status = 'valid'  # what the finalize request answers
         self.on_finalize = None  # called with the order URL once the CA has issued
+        # Called with (order URL, CSR) before anything is issued: what it returns is the answer
+        self.on_finalize_request = None
         self.on_download = None  # called with the order URL before the certificate is served
 
     @property
@@ -67,6 +75,10 @@ class FakeCA:
         self.posts.append((url, payload))
         if url in self.orders:
             o = self.orders[url]
+            if isinstance(o['status'], Exception):
+                raise o['status']
+            if isinstance(o['status'], int):
+                return _response(o['status'])
             if o['status'] == 'gone':
                 return _response(404, {'type': 'urn:ietf:params:acme:error:malformed'})
             body = {'status': o['status'], 'finalize': f'{url}/finalize'}
@@ -78,6 +90,9 @@ class FakeCA:
             o = self.orders[order_url]
             der = base64.urlsafe_b64decode(payload['csr'] + '=' * (-len(payload['csr']) % 4))
             csr = x509.load_der_x509_csr(der)
+            refused = self.on_finalize_request and self.on_finalize_request(order_url, csr)
+            if refused:
+                return refused
             o['pem'] = self.issue(csr.public_key(), o['names'])
             o['status'] = self.finalize_status
             if self.on_finalize:

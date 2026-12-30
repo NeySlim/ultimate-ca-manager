@@ -64,6 +64,8 @@ ACCOUNT_KEY_TYPES = {
     'ES384': {'alg': 'ES384', 'generate': lambda: key_algorithms.generate('EC-P384')},
 }
 
+BAD_CSR = 'urn:ietf:params:acme:error:badCSR'
+
 ORDER_GONE = 'The CA no longer has this order: it expired or was removed there, request a new certificate'
 
 ACCOUNT_GONE = ('The ACME CA account this order was issued under no longer exists, and another '
@@ -1717,6 +1719,38 @@ class AcmeClientService:
         db.session.commit()
         return True
 
+    @staticmethod
+    def _refuses_the_csr(resp) -> bool:
+        """Whether the answer is a certain refusal of the CSR (RFC 8555 §7.4, badCSR): an outage or a
+        rate limit is not, nor a problem about the JWS (badPublicKey) or the order (orderNotReady)."""
+        if not 400 <= resp.status_code < 500 or resp.status_code == 429:
+            return False
+        try:
+            body = resp.json()
+        except Exception:
+            return False
+        return isinstance(body, dict) and body.get('type') == BAD_CSR
+
+    def _finalize_refused(self, order, resp, lease):
+        """The CA answered a finalize request with an error. The key sent is given up only when the CSR
+        is refused for certain and the CA still has the order ready: else it may have issued for it."""
+        message = f"Finalization failed: {self._problem_detail(resp)}"
+        if not self._refuses_the_csr(resp):
+            return False, message, None
+        try:
+            state = self.fetch_order_state(order)
+        except Exception as exc:
+            logger.warning("Order %s not read after its CSR was refused, its key is kept: %s", order.id, exc)
+            return False, message, None
+        if state == 'ready':
+            order.pending_key = None
+        elif state in ('processing', 'valid', 'invalid'):
+            self.write_order_status(order, state)
+        # One transaction with the lease: once lost, the key is its new holder's
+        if not self._keep_before_request(lease):
+            return False, LEASE_LOST, None
+        return False, message, None
+
     def finalize_order(self, order: AcmeClientOrder, *, renews: Optional[AcmeClientOrder] = None,
                        lease=None, requester=None) -> Tuple[bool, str, Optional[int]]:
         """Finalize ``order``, download its certificate and import it: ``(success, message, certificate_id)``.
@@ -1767,7 +1801,7 @@ class AcmeClientService:
 
                 resp = self._post(order.finalize_url, {"csr": csr_b64})
                 if resp.status_code not in [200, 201]:
-                    return False, f"Finalization failed: {self._problem_detail(resp)}", None
+                    return self._finalize_refused(order, resp, lease)
                 order_data = resp.json()
                 self.write_order_status(order, order_data.get('status', 'processing'))
                 db.session.commit()
