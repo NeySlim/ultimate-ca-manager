@@ -22,7 +22,7 @@ export default function OrdersView({ data, empty }) {
   const { showSuccess, showError, showWarning, showConfirm } = useNotification()
   const { canWrite, canDelete } = usePermission()
   const navigate = useNavigate()
-  const { orders, partial, providers, loading, reload, setOrder } = data
+  const { orders, partial, providers, settings, loading, reload, setOrder } = data
   const { selected, select } = useDockSelection(orders, { ready: !loading })
   const { run, confirmed } = useServiceActions(reload)
   useLinkedOrder({ read: acmeService.getClientOrder, failing: (o) => o.renewal_failures > 0 || isCsrRefused(o), onOrder: select })
@@ -103,7 +103,7 @@ export default function OrdersView({ data, empty }) {
 
   return (
     <LetsEncryptOrdersTab clientOrders={orders} partial={partial} loading={loading} empty={empty} selectedClientOrder={selected} onSelectOrder={select} onRefresh={reload}
-      onCheckOrderStatus={check} onVerifyChallenge={verify} onFinalizeOrder={(o) => finalize(o)} readOrder={readOrder} onChangeKey={changeKey}
+      onCheckOrderStatus={check} onVerifyChallenge={verify} onFinalizeOrder={(o) => finalize(o)} readOrder={readOrder} onChangeKey={changeKey} defaultKeyType={settings?.key_type}
       onViewCertificate={(o) => (o.certificate_id ? navigate(`/certificates?item=${o.certificate_id}`) : showError(t('acme.noCertificateYet')))}
       onDownloadCertificate={download} onDeleteOrder={remove}
       onRenewCertificate={(o) => renew(o)}

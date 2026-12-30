@@ -44,9 +44,9 @@ const order = (extra = {}) => ({
 })
 const refused = (extra = {}) => order({ finalize_problem: REFUSAL, can_change_key: true, error_message: 'server words', ...extra })
 
-const open = async (row, detail = { ...row, csr: { pem: PEM, key_type: row.key_type } }) => {
+const open = async (row, detail = { ...row, csr: { pem: PEM, key_type: row.key_type } }, settings = {}) => {
   mocks.getClientOrder.mockResolvedValue({ data: detail })
-  const data = { orders: [row], partial: null, providers: [], loading: false, reload: vi.fn(), setOrder: vi.fn() }
+  const data = { orders: [row], partial: null, providers: [], settings, loading: false, reload: vi.fn(), setOrder: vi.fn() }
   render(<MemoryRouter initialEntries={['/?item=5']}><WithDockSlot><OrdersView data={data} /></WithDockSlot></MemoryRouter>)
   await waitFor(() => expect(mocks.getClientOrder).toHaveBeenCalledWith(5))
   return data
@@ -65,7 +65,7 @@ describe('the key and the CSR of an order', () => {
   it('shows the key type, where the key comes from, and the CSR to copy and download', async () => {
     await open(order())
     expect((await screen.findByTestId('order-csr')).textContent).toBe(PEM)
-    expect(fact('acme.orderKey')).toBe('EC-BP256acme.keyOriginGenerate')
+    expect(fact('acme.orderKey')).toBe('Brainpool P256r1acme.keyOriginGenerate')
     fireEvent.click(button('details.copyPem'))
     expect(mocks.copy).toHaveBeenCalledWith(PEM, 'csr')
     fireEvent.click(button('acme.downloadCsrPem'))
@@ -75,9 +75,9 @@ describe('the key and the CSR of an order', () => {
   })
 
   it.each([
-    [{ key_source: 'reuse' }, 'EC-BP256acme.keyOriginReuse'],
-    [{ key_source: 'csr', key_type: null }, 'RSA-2048acme.keyOriginCsr'],
-    [{ is_proxy_order: true, key_type: null }, 'RSA-2048acme.keyOriginClient'],
+    [{ key_source: 'reuse' }, 'Brainpool P256r1acme.keyOriginReuse'],
+    [{ key_source: 'csr', key_type: null }, 'RSA 2048acme.keyOriginCsr'],
+    [{ is_proxy_order: true, key_type: null }, 'RSA 2048acme.keyOriginClient'],
   ])('names the origin of the key of %o', async (extra, words) => {
     await open(order(extra), { ...order(extra), csr: { pem: PEM, key_type: 'RSA-2048' } })
     await waitFor(() => expect(fact('acme.orderKey')).toBe(words))
@@ -95,7 +95,7 @@ describe('the key and the CSR of an order', () => {
       : { data: { items: [local], meta: { page: 1, per_page: 50, total: 1 } } }))
     render(<MemoryRouter initialEntries={['/?item=7']}><WithDockSlot><LocalOrdersTab /></WithDockSlot></MemoryRouter>)
     expect((await screen.findByTestId('order-csr')).textContent).toBe(PEM)
-    expect(fact('acme.orderKey')).toBe('EC-P256')
+    expect(fact('acme.orderKey')).toBe('ECDSA P-256')
     fireEvent.click(button('acme.downloadCsrPem'))
     expect((await saved()).name).toBe('wildcard.example.com.csr')
   })
@@ -114,17 +114,34 @@ describe('a CSR the CA refused', () => {
   it('says the type, the detail and the key sent, once, and offers another key instead of the same again', async () => {
     await open(refused())
     const words = screen.getByTestId('csr-refused').textContent
-    for (const part of ['acme.csrRefusedKey:EC-BP256', 'unsupported curve', '(badCSR)', 'acme.csrRefusedChange']) expect(words).toContain(part)
+    for (const part of ['acme.csrRefusedKey:Brainpool P256r1', 'unsupported curve', '(badCSR)', 'acme.csrRefusedChange']) expect(words).toContain(part)
     expect(screen.queryByText('server words')).toBeNull()
     expect(screen.getAllByText('acme.stateCsrRefused').length).toBeGreaterThan(1)  // never « ready », in the list nor the dock
     expect(button('acme.finalize')).toBeNull()
     expect(button('acme.chooseAnotherKey')).not.toBeNull()
   })
 
-  it('finalizes the same order with the type chosen, none being chosen for the operator', async () => {
+  it.each([
+    ['the default of the settings', 'RSA-4096', 'EC-BP256', 'RSA-4096'],
+    ['another when the default was refused', 'RSA-2048', 'RSA-2048', 'EC-P384'],
+    ['another when the default is a Brainpool key', 'EC-BP384', 'EC-BP256', 'EC-P384'],
+    ['another when the default is an ML-DSA key', 'ML-DSA-65', 'EC-BP256', 'EC-P384'],
+    ['another without a default', undefined, 'EC-BP256', 'EC-P384'],
+    ['never the one refused', undefined, 'EC-P384', 'EC-P256'],
+  ])('opens on %s', async (_case, byDefault, key_type, proposed) => {
+    const row = refused({ key_type, finalize_problem: { ...REFUSAL, key_type } })
+    await open(row, row, { key_type: byDefault })
+    fireEvent.click(button('acme.chooseAnotherKey'))
+    const list = screen.getByLabelText('acme.keyType')
+    expect(list.value).toBe(proposed)
+    // One name for a key, the list's: the detail does not write another
+    expect([...list.options].map((o) => o.textContent)).toContain(fact('acme.orderKey').replace('acme.keyOriginGenerate', ''))
+    expect(mocks.finalizeOrder).not.toHaveBeenCalled()
+  })
+
+  it('finalizes the same order with the type chosen', async () => {
     const data = await open(refused())
     fireEvent.click(button('acme.chooseAnotherKey'))
-    expect(button('acme.sendToCa').disabled).toBe(true)
     fireEvent.change(screen.getByLabelText('acme.keyType'), { target: { value: 'EC-P256' } })
     mocks.finalizeOrder.mockResolvedValue({ data: {} })
     const done = order({ status: 'issued', key_type: 'EC-P256', certificate_id: 3 })

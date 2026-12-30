@@ -13,7 +13,7 @@ import { dateTimeOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
 import { copyRow, fact } from '../../components/atelier/facts'
 import { http01Url } from '../protocols/protocolStates'
-import { keyAlgorithmLabel } from '../../lib/keyAlgorithms'
+import { keyTypeName } from '../../lib/keyAlgorithms'
 import { environmentLabel } from './environmentLabel'
 import { isCsrRefused, orderState } from './orderState'
 import OrderCsr from './OrderCsr'
@@ -28,7 +28,7 @@ const KEY_ORIGINS = { generate: 'acme.keyOriginGenerate', reuse: 'acme.keyOrigin
 const problemName = (type) => String(type || '').replace('urn:ietf:params:acme:error:', '')
 
 export default function OrderDetailPanel({ order, onClose, onDownloadCert, onViewCertificate, onRenewCertificate, onVerifyChallenge, onCheckOrderStatus,
-  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, canWrite = false, canDelete = false }) {
+  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, defaultKeyType, canWrite = false, canDelete = false }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const name = order.primary_domain || order.domains?.[0] || t('common.unknown')
@@ -43,7 +43,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
     .filter((p) => p.enabled !== false || p.id === order.dns_provider_id).map((p) => ({ value: String(p.id), label: p.name }))]
   const byHand = writtenByHand(order, dnsProviders)
   const csr = useOrderCsr(order.id, readOrder, [order.status, order.order_url, order.error_message, order.key_type].join('|'))
-  const keyType = keyAlgorithmLabel(order.key_type || csr?.key_type, t)
+  const keyType = keyTypeName(order.key_type || csr?.key_type)
   const origin = t(proxy ? 'acme.keyOriginClient' : KEY_ORIGINS[order.key_source] || KEY_ORIGINS.generate)
   // A refused CSR is not sent again: another key is chosen, or the order is over
   const refusal = isCsrRefused(order) ? order.finalize_problem : null
@@ -91,7 +91,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
               <div className="notice bad" role="alert" data-testid="csr-refused">
                 <Icon name="warning" />
                 <span>
-                  <strong>{t(refusal.key_type ? 'acme.csrRefusedKey' : 'acme.csrRefused', { key: keyAlgorithmLabel(refusal.key_type, t) })}</strong>{' '}
+                  <strong>{t(refusal.key_type ? 'acme.csrRefusedKey' : 'acme.csrRefused', { key: keyTypeName(refusal.key_type) })}</strong>{' '}
                   {refusal.detail} <span className="mono">({problemName(refusal.type)})</span>
                   {!proxy && <><br />{t(order.can_change_key ? (order.certificate_id ? 'acme.csrRefusedRenew' : 'acme.csrRefusedChange') : order.opened_by_renewal ? 'acme.csrRefusedRenewal' : 'acme.csrRefusedOver')}</>}
                 </span>
@@ -148,7 +148,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
             </Section>
           )}
         </div>
-        {choosing && <ChangeOrderKeyDialog order={order} name={name} onClose={() => setChoosing(false)}
+        {choosing && <ChangeOrderKeyDialog order={order} name={name} defaultKeyType={defaultKeyType} onClose={() => setChoosing(false)}
           onSubmit={async (body) => { await onChangeKey(order, body); setChoosing(false) }} />}
       </DockBody>
     </Dock>
