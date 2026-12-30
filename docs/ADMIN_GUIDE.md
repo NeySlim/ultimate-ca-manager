@@ -1096,6 +1096,24 @@ Two pages hold ACME: **Enrollment > ACME server** (accounts, orders, domains, EA
 curl -k -b cookies.txt https://localhost:8443/api/v2/acme/accounts
 ```
 
+### Key refused by an ACME CA
+
+When UCM is the ACME client, it generates the key at the end of the order and keeps it until the certificate is
+imported. It gives that key up only when the CA answers `badCSR` and still reports the order as `ready` (RFC 8555 §7.4),
+so no certificate can exist for it. After an outage, a rate limit or any other answer, the key is kept and the next
+attempt sends the same request.
+
+A refused CSR is not sent again. The order, or the order being renewed, records the problem type, the detail and the key
+type (`finalize_problem` in the API), appears among the failures of the overview, and waits for **Choose another key**
+under **Enrollment > Public certificates**. The scheduled renewal keeps reporting the refusal without contacting the CA.
+Some CAs answer another problem type for a key they do not accept: the order then keeps its key, and a new request with
+another type is needed.
+
+The CSR sent is kept with the order and travels in backups. Orders finalized before 3.15 have none to show.
+
+In HA, update every node before you choose another key: a node of an earlier release does not read the recorded refusal
+and may send the refused type again.
+
 ### ACME renewals without approval
 
 A policy that requires approval and governs issuance holds every order of the ACME server, renewals included: an

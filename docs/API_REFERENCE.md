@@ -2538,7 +2538,7 @@ GET /api/v2/acme/accounts?page=1&per_page=100&sort_by=created_at&sort_order=desc
 GET /api/v2/acme/orders
 GET /api/v2/acme/orders/{order_pk}
 ```
-The list filters on `status` and `domain`, pages with `page` and `per_page` (default 50) and sorts by `sort_by`: `created_at` (default, newest first), `expires`, `status` (pending, ready, processing, valid, invalid), `account`, `domain`; see [Sorting](#sorting). `meta.states` counts the orders per status, for the `domain` asked and whatever the `status`. The second form reads one local order (`read:acme`), whatever its age; 404 when it does not exist.
+The list filters on `status` and `domain`, pages with `page` and `per_page` (default 50) and sorts by `sort_by`: `created_at` (default, newest first), `expires`, `status` (pending, ready, processing, valid, invalid), `account`, `domain`; see [Sorting](#sorting). `meta.states` counts the orders per status, for the `domain` asked and whatever the `status`. The second form reads one local order (`read:acme`), whatever its age; 404 when it does not exist. It adds `csr`, the request its client sent: `pem` and `key_type`, or `null` before the client finalizes; the list does not carry it.
 
 ### ACME Proxy Upstream Account
 The proxy's upstream account is a CA account of the [ACME Client](#acme-client-lets-encrypt) (`acme_account_id`, or the one selected as proxy account).
@@ -5536,7 +5536,8 @@ GET /api/v2/acme/client/orders?page=2&per_page=100
 
 Newest first, 100 per page at most (`per_page`, default 100); `meta` gives `total`, `page`
 and `total_pages`. Orders left `pending` for more than 7 days, whose order at the CA has expired
-or whose expiry is unknown, are removed by the renewal task.
+or whose expiry is unknown, are removed by the renewal task, and so are the orders whose finalization was refused
+and that never issued. An order that still holds a key it sent is never removed: the CA may have certified it.
 
 An order's `environment` is `staging` or `production` when its CA account uses the Let's
 Encrypt staging or production directory URL exactly, and `custom` for any other CA; orders of
@@ -5553,6 +5554,23 @@ its audit entry says how many.
 ```http
 GET /api/v2/acme/client/orders/{order_id}
 ```
+
+The fields of the list, with `csr`: the certificate request sent to the CA, or provided for the order, as `pem` and
+`key_type` (`null` on an order finalized before UCM kept it, or not finalized yet). For an order of the ACME proxy it
+is the CSR of the ACME client. The list does not carry it, and no answer carries the private key.
+
+`finalize_problem` is the last refusal of the CA at finalize, `null` without one, whichever path sent the request
+(the finalize route, the automatic finalization, a renewal, the proxy):
+
+| Field | Description |
+|-------|-------------|
+| `type` | Problem type the CA answered (RFC 8555 §6.7), such as `urn:ietf:params:acme:error:badCSR`; `null` without one |
+| `detail` | Detail the CA gave |
+| `status` | HTTP status of the answer; `null` when the CA first took the request, then made the order invalid |
+| `key_type` | Key type of the CSR sent; `null` when it cannot be read |
+| `csr_refused` | `true` when the CA refused the CSR for certain: UCM does not send it again |
+
+`can_change_key` says whether [Finalize Order](#finalize-order) or [Renew Order](#renew-order) takes another key now.
 
 ### Turn Automatic Renewal On or Off
 ```http
@@ -5662,7 +5680,22 @@ GET /api/v2/acme/client/orders/{order_id}/status
 ### Finalize Order
 ```http
 POST /api/v2/acme/client/orders/{order_id}/finalize
+Content-Type: application/json
+
+{
+  "key_type": "EC-P256"
+}
 ```
+
+Needs `write:acme`. The body is optional: without it UCM sends the CSR of the key chosen with the order. A refusal of the
+CA answers `400` with its detail, and is written on the order (`error_message`, `finalize_problem`).
+
+When the CA refuses the CSR (`badCSR`) and still has the order ready, `can_change_key` is `true` and nothing is sent
+again until another key is chosen: `key_type`, or `csr_pem` for an order placed with an external CSR. The same order is
+then finalized, without new challenges. The new key is checked as in [Request Certificate](#request-certificate)
+(`400`; `409` for a key revoked as compromised). Outside that case a body with `key_type` or `csr_pem` answers `409`:
+the CA may have issued a certificate for the key UCM holds. An order placed with the key of a certificate
+(`source_certificate_id`) takes a generated key instead.
 
 ### Delete Order
 ```http
@@ -5672,10 +5705,22 @@ DELETE /api/v2/acme/client/orders/{order_id}
 ### Renew Order
 ```http
 POST /api/v2/acme/client/orders/{order_id}/renew
+Content-Type: application/json
+
+{
+  "key_type": "EC-P256"
+}
 ```
 
+Needs `write:acme`. The body is optional. When the CA refused the CSR of the last renewal, `can_change_key` is `true` on
+the order renewed and every renewal, scheduled ones included, answers the refusal without asking the CA, until
+`key_type` (or `csr_pem` for an order placed with an external CSR) is sent here. The renewal then finishes the order it
+had opened at the CA, or opens one when that one is gone, and later renewals keep the type chosen. Outside that case the
+body is refused with `409`, which is not counted as a failure. A CSR of another key is refused with `409` when UCM holds
+the key of the certificate renewed.
+
 A failure answers `409` when the renewal is blocked before the CA (account gone, key revoked
-as compromised, DNS provider disabled) and `422` otherwise, with the reason; both are counted
+as compromised, DNS provider disabled, CSR refused by the CA) and `422` otherwise, with the reason; both are counted
 on the order and emit `acme_order.renewal_failed`. `409` also answers while another renewal or
 finalization of the order runs, and that one is not counted.
 
