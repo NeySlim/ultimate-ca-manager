@@ -735,6 +735,20 @@ A CA on an HSM key depends on its module. UCM keeps the outage of one module awa
 
 Raise the time limit for a module that is slow by nature, such as a smart card or a distant service. Calls to a PKCS#11 module, and those to Google Cloud KMS past four at once, wait their turn, for one minute or for the time limit when it is longer, and up to 200 of them. Azure Key Vault and OpenBao serve many calls at once. A caller that waits keeps no database connection, except when UCM has written or locked part of its work already: an approval, an order for a device certificate, or, on PostgreSQL, the renewal of a certificate whose key UCM holds. Such a caller keeps its connection until the module answers, and waits for its turn for the time limit only.
 
+## Google Cloud KMS keys
+
+In Google Cloud KMS the key of a CA is one version of a key. UCM lists each enabled version as a key of its own, and a CA signs with its version only.
+
+- **Rotation.** A new version made at Google changes nothing for the CA, which keeps the version its certificate names. Sync the keys to use the new version for another CA.
+- **Version disabled or scheduled for destruction.** The CA stops signing and the message says why; no other version signs in its place. Enable the version again, or restore it before Google destroys it.
+- **Deletion.** Deleting a key in UCM schedules the destruction of its version only.
+- **Algorithm.** A version signs with one digest and one padding. A key made by UCM uses RSA PKCS#1 v1.5 (SHA-256, and SHA-512 for RSA-4096), ECDSA (P-256 with SHA-256, P-384 with SHA-384) or ML-DSA. UCM lists an RSA-PSS version but does not sign with it.
+- **Integrity.** UCM checks the CRC32C checksums and the resource name of each signature and public key, asks again up to three times, then refuses the answer.
+
+The service account needs these permissions on the key ring: `cloudkms.keyRings.get`, `cloudkms.cryptoKeys.get`, `cloudkms.cryptoKeys.list`, `cloudkms.cryptoKeyVersions.get`, `cloudkms.cryptoKeyVersions.list`, `cloudkms.cryptoKeyVersions.viewPublicKey` and `cloudkms.cryptoKeyVersions.useToSign`; `cloudkms.cryptoKeys.create` to generate keys and `cloudkms.cryptoKeyVersions.destroy` to delete them.
+
+This follows the published API and its client library; it has not been run against a real Google Cloud account.
+
 ## CA/Browser Forum mode
 
 ### What the mode does
