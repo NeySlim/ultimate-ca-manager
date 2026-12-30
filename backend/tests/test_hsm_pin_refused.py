@@ -504,8 +504,28 @@ def test_a_caller_that_has_written_waits_two_seconds_at_most(app, module, provid
         assert not _row(provider)
 
 
+@pytest.fixture
+def acme_issuer(app, ca, own_connections):
+    """The CA issues for ACME; the orders leave before it."""
+    from models.acme_models import AcmeAccount, AcmeOrder
+    issuer = {'key': 'acme.issuing_ca_id'}
+    with app.app_context():
+        floors = [(model, db.session.query(db.func.max(model.id)).scalar() or 0) for model in (AcmeOrder, AcmeAccount)]
+        assert SystemConfig.query.filter_by(**issuer).first() is None
+        db.session.add(SystemConfig(value=str(ca['id']), **issuer))
+        db.session.commit()
+    yield
+    with app.app_context():
+        for model, floor in floors:
+            for row in model.query.filter(model.id > floor):
+                db.session.delete(row)
+            db.session.flush()
+        SystemConfig.query.filter_by(**issuer).delete()
+        db.session.commit()
+
+
 def test_a_module_in_use_elsewhere_fails_no_acme_order_and_no_approval(
-        app, auth_client, create_user, module, provider, ca, own_connections, monkeypatch):
+        app, auth_client, create_user, module, provider, ca, acme_issuer, monkeypatch):
     """Both write before they sign, while another process logs in for 100 ms every 130 ms."""
     from tests.test_acme_issuing_ca_unusable import _domain, _finalize
     from tests.test_approval_on_sign_and_renew import _drop_policy, _operator, _policy
@@ -519,11 +539,6 @@ def test_a_module_in_use_elsewhere_fails_no_acme_order_and_no_approval(
                      for number in waiting]
             _drop_policy(app, policy_id)
             with app.app_context():
-                row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first() or SystemConfig(
-                    key='acme.issuing_ca_id')
-                row.value = str(ca['id'])
-                db.session.add(row)
-                db.session.commit()
                 orders = [_finalize(monkeypatch, _domain())[:2] for _ in range(15)]
         assert [vote['data'].get('issue_error') or vote['data']['status'] for vote in votes] == ['approved'] * 10, votes
         assert orders == [(True, None)] * 15
