@@ -66,6 +66,8 @@ ACCOUNT_KEY_TYPES = {
 
 ACME_ERROR = 'urn:ietf:params:acme:error:'
 BAD_CSR = f'{ACME_ERROR}badCSR'
+# How CAs refuse the CSR of a finalize request: ZeroSSL answers malformed to a key type it does not take
+CSR_REFUSALS = frozenset({BAD_CSR, f'{ACME_ERROR}malformed', f'{ACME_ERROR}badPublicKey'})
 
 ORDER_GONE = 'The CA no longer has this order: it expired or was removed there, request a new certificate'
 
@@ -143,14 +145,27 @@ def csr_refusal_message(order) -> str:
     """What the CA refused on ``order`` and what to do about it (``order.csr_refused``)."""
     another = 'another CSR' if (order.key_source or 'generate') == 'csr' else 'another key type'
     advice = (f'The order is invalid: request a new certificate with {another}' if order.status == 'invalid'
-              else f'Choose {another}: UCM does not send this one again')
-    return f"The CA refused the CSR of this order: {_told_problem(order.finalize_problem or {})}. {advice}"
+              else f'UCM does not send it again by itself: choose {another}')
+    return f"The CA refused the certificate request of this order: {_told_problem(order.finalize_problem or {})}. {advice}"
+
+
+def refuses_the_csr(status, kind) -> bool:
+    """Whether a finalize answer refuses the request itself: an outage or a rate limit does not, nor a
+    problem about the order or the account. Certain once the order, read again, is still ready: a request
+    the CA takes moves it on (RFC 8555 §7.1.6), and the read is signed with the same account key."""
+    return 400 <= status < 500 and status != 429 and kind in CSR_REFUSALS
+
+
+def _key_name(label):
+    """A key type as the lists of the interface name it (keyAlgorithms.js)."""
+    row = key_algorithms.get(label) if label else None
+    return row.display.replace('EC Brainpool', 'Brainpool').replace('EC P-', 'ECDSA P-') if row else label
 
 
 def _told_problem(problem) -> str:
     """``detail (type, key type)`` of a recorded finalize problem."""
     kind = (problem.get('type') or '').removeprefix(ACME_ERROR)
-    key = problem.get('key_type')
+    key = _key_name(problem.get('key_type'))
     more = ', '.join(part for part in (kind, key and f'{key} key') if part)
     return str(problem.get('detail') or 'no detail from the CA') + (f' ({more})' if more else '')
 
@@ -1736,12 +1751,6 @@ class AcmeClientService:
         db.session.commit()
         return True
 
-    @staticmethod
-    def _refuses_the_csr(status, kind) -> bool:
-        """Whether an answer is a certain refusal of the CSR (RFC 8555 §7.4, badCSR): an outage or a
-        rate limit is not, nor a problem about the JWS (badPublicKey) or the order (orderNotReady)."""
-        return 400 <= status < 500 and status != 429 and kind == BAD_CSR
-
     def _finalize_refused(self, order, renews, resp, lease):
         """The CA answered a finalize request with an error, recorded on the order (and on the one it
         renews). The key sent is given up only when the CSR is refused for certain and the CA still
@@ -1751,7 +1760,7 @@ class AcmeClientService:
         except Exception:
             body = None
         kind = str((body or {}).get('type') or '') if isinstance(body, dict) else ''
-        refused, state = self._refuses_the_csr(resp.status_code, kind), None
+        refused, state = refuses_the_csr(resp.status_code, kind), None
         if refused:
             try:
                 state = self.fetch_order_state(order)
@@ -1769,7 +1778,7 @@ class AcmeClientService:
         kind = str(error.get('type') or '')
         return self._record_refusal(order, renews, lease, 'invalid', {
             'type': kind or None, 'detail': str(error.get('detail') or 'Order became invalid during finalization'),
-            'status': None, 'csr_refused': kind == BAD_CSR})
+            'status': None, 'csr_refused': kind in CSR_REFUSALS})
 
     def _record_refusal(self, order, renews, lease, state, problem):
         db.session.refresh(order)

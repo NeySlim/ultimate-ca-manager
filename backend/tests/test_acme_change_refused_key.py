@@ -70,10 +70,10 @@ def _refused(client, bench, **fields):
     return order_id
 
 
-def _assert_told(order, key_type='EC-P256'):
-    assert order.finalize_problem == {'type': BAD_CSR, 'detail': DETAIL, 'status': 400, 'csr_refused': True,
+def _assert_told(order, key_type='EC-P256', kind='badCSR'):
+    assert order.finalize_problem == {'type': f'urn:ietf:params:acme:error:{kind}', 'detail': DETAIL, 'status': 400, 'csr_refused': True,
                                       'key_type': key_type}
-    assert DETAIL in order.error_message and f'badCSR, {key_type} key' in order.error_message
+    assert DETAIL in order.error_message and f'{kind}, ECDSA P-256 key' in order.error_message
 
 
 # ---- the refusal, on every path ----------------------------------------------------------
@@ -104,19 +104,20 @@ def test_another_refusal_is_written_too_and_keeps_the_key(client, bench):
     bench.ca.on_finalize_request = lambda *_a: problem(429, 'rateLimited', 'Too many certificates')
     order = _read(_refused(client, bench))
     assert order.finalize_problem['type'].endswith(':rateLimited') and not order.csr_refused
-    assert order.error_message == 'Finalization failed: Too many certificates (rateLimited, EC-P256 key)'
+    assert order.error_message == 'Finalization failed: Too many certificates (rateLimited, ECDSA P-256 key)'
     assert order.pending_key and not order.can_change_key
 
 
+@pytest.mark.parametrize('kind', ['badCSR', 'malformed', 'badPublicKey'])
 @pytest.mark.parametrize('renewed', [False, True])
-def test_an_order_the_ca_made_invalid_for_its_csr_says_why(bench, renewed):
+def test_an_order_the_ca_made_invalid_for_its_csr_says_why(bench, renewed, kind):
     """The CA takes the request, then refuses the CSR through the order's error (RFC 8555 §7.1.3)."""
     real_post = bench.client._post
 
     def taken_then_invalid(url, payload, use_jwk=False):
         answer = real_post(url, payload)
         if url in bench.ca.orders and bench.ca.orders[url]['status'] == 'invalid':
-            body = {'status': 'invalid', 'error': {'type': BAD_CSR, 'detail': DETAIL}}
+            body = {'status': 'invalid', 'error': {'type': f'urn:ietf:params:acme:error:{kind}', 'detail': DETAIL}}
             answer.json = lambda: body
         return answer
 
@@ -146,7 +147,7 @@ def test_an_order_the_ca_made_invalid_for_its_csr_says_why(bench, renewed):
         assert _read(bench.parent_id).can_change_key
     else:
         done = _read(bench.extra_orders[-1])
-        assert done.status == 'invalid' and done.finalize_problem['type'] == BAD_CSR and not done.can_change_key
+        assert done.status == 'invalid' and done.finalize_problem['type'].endswith(f':{kind}') and not done.can_change_key
 
 
 def _renew_without_patching_sleep(bench):
@@ -173,6 +174,25 @@ def test_the_same_order_is_finalized_with_another_key_type(client, bench):
     assert isinstance(_stored_key(db.session.get(Certificate, done.certificate_id)).curve, ec.SECP384R1)
     entry = AuditLog.query.filter_by(action='acme_order_update', resource_id=str(order_id)).one()
     assert 'EC-P384' in entry.details and entry.username != 'system'
+
+
+def test_the_answer_of_zerossl_lets_another_type_finish_the_order(client, bench):
+    """#534: the CA says malformed, not badCSR, and names the key in its detail alone."""
+    only_p384 = bench.ca.on_finalize_request
+    bench.ca.on_finalize_request = lambda url, csr: only_p384(url, csr) and problem(400, 'malformed', DETAIL)
+    order_id = _refused(client, bench)
+    _assert_told(_read(order_id), kind='malformed')
+    answer = _finalize(client, order_id, key_type='EC-P384')
+    assert answer.status_code == 200, answer.get_json()
+    bench.extra_certs.append(_read(order_id).certificate_id)
+    assert _read(order_id).status == 'issued'
+
+
+@pytest.mark.parametrize('label, name', [
+    ('RSA-2048', 'RSA 2048'), ('EC-P384', 'ECDSA P-384'), ('EC-BP384', 'Brainpool P384r1'), ('ML-DSA-65', 'ML-DSA-65')])
+def test_the_message_names_the_key_as_the_list_of_types_does(label, name):
+    from services.acme.acme_client_service import _told_problem
+    assert _told_problem({'detail': 'no', 'type': BAD_CSR, 'key_type': label}) == f'no (badCSR, {name} key)'
 
 
 def test_finalize_alone_does_not_ask_the_ca_again(client, bench):

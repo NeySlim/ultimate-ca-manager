@@ -2641,11 +2641,12 @@ class AcmeProxyService:
 
         if resp.status_code != 200:
             refusal = UpstreamProblem.from_response(resp)
+            from services.acme.acme_client_service import refuses_the_csr
             problem = refusal.problem or {}
             local_order.finalize_problem = {
                 'type': problem.get('type'), 'detail': str(problem.get('detail') or refusal),
                 'status': resp.status_code, 'key_type': csr_key_label(csr_pem),
-                'csr_refused': refusal.type_name == 'badCSR'}
+                'csr_refused': refuses_the_csr(resp.status_code, problem.get('type'))}
             commit_or_rollback(logger, "[ACME Proxy] Refusal of the finalize request not kept")
             raise refusal
         self.retry_after = retry_after_of(resp)

@@ -1,5 +1,5 @@
 """The key of a certificate the CA may have issued is never lost: a finalize request that fails
-keeps its key, except on a certain refusal of the CSR (RFC 8555 §7.4) with the order still ready."""
+keeps its key, except on a certain refusal of the request (RFC 8555 §7.4) with the order still ready."""
 import uuid
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -38,6 +38,10 @@ LOST = ConnectionError('connection reset')
 OUTAGE = SimpleNamespace(status_code=503, headers={'Retry-After': '30'}, json=_unreadable, text='<html>')
 CUT_SHORT = SimpleNamespace(status_code=200, headers={}, json=_unreadable, text='{"status": "proc')
 BAD_CSR = problem(400, 'badCSR')
+# What ZeroSSL answered to the CSR of a P-521 key, word for word
+ZEROSSL = SimpleNamespace(status_code=400, headers={}, text='', json=lambda: {
+    'type': 'urn:ietf:params:acme:error:malformed', 'status': 400,
+    'detail': "The CSR's public key uses an unsupported key size or curve"})
 
 # (answer to the finalize request, what the CA then says of the order)
 KEPT = {
@@ -49,9 +53,21 @@ KEPT = {
     'rate limited': (problem(429, 'rateLimited'), 'ready'),
     'badCSR sent as a rate limit': (problem(429, 'badCSR'), 'ready'),
     'order not ready': (problem(403, 'orderNotReady'), 'processing'),
-    'account key refused': (problem(400, 'badPublicKey'), 'ready'),
+    'account key refused, order read too': (problem(400, 'badPublicKey'), 400),
+    'badPublicKey, order processing': (problem(400, 'badPublicKey'), 'processing'),
     'unauthorized': (problem(403, 'unauthorized'), 'ready'),
-    'malformed': (problem(400, 'malformed'), 'ready'),
+    'malformed, order processing': (ZEROSSL, 'processing'),
+    'malformed, order valid': (ZEROSSL, 'valid'),
+    'malformed, order pending': (ZEROSSL, 'pending'),
+    'malformed, order unreadable': (ZEROSSL, 500),
+    'malformed, order read lost': (ZEROSSL, LOST),
+    'malformed sent as a server error': (problem(500, 'malformed'), 'ready'),
+    'malformed sent as a rate limit': (problem(429, 'malformed'), 'ready'),
+    'malformed of another namespace': (problem(400, 'urn:example:error:malformed'), 'ready'),
+    'rejected identifier': (problem(400, 'rejectedIdentifier'), 'ready'),
+    'nonce refused': (problem(400, 'badNonce'), 'ready'),
+    'user action required': (problem(403, 'userActionRequired'), 'ready'),
+    'CAA': (problem(403, 'caa'), 'ready'),
     'compound': (problem(400, 'compound', subproblems=[{'type': 'urn:ietf:params:acme:error:badCSR'}]), 'ready'),
     'badCSR of another namespace': (problem(400, 'urn:example:error:badCSR'), 'ready'),
     'no problem document': (SimpleNamespace(status_code=400, headers={}, json=_unreadable, text=''), 'ready'),
@@ -66,6 +82,9 @@ KEPT = {
 DROPPED = {
     'badCSR 400': problem(400, 'badCSR'),
     'badCSR 403': problem(403, 'badCSR'),
+    'malformed, as ZeroSSL answers': ZEROSSL,
+    # Not the account key: it signed the read of the order that follows
+    'badPublicKey': problem(400, 'badPublicKey'),
 }
 
 

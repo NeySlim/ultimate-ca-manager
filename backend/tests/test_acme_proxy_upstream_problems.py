@@ -163,8 +163,9 @@ class TestUpstreamProblemRelayed:
         assert problem['type'] == rejected['type']
         assert problem['subproblems'] == rejected['subproblems']
 
-    def test_finalize_bad_csr_reaches_the_client(self, app, client, route, monkeypatch):
-        bad_csr = {'type': 'urn:ietf:params:acme:error:badCSR',
+    @pytest.mark.parametrize('kind', ['badCSR', 'malformed'])
+    def test_finalize_bad_csr_reaches_the_client(self, app, client, route, monkeypatch, kind):
+        bad_csr = {'type': f'urn:ietf:params:acme:error:{kind}',
                    'detail': 'CSR contains unrequested names', 'status': 400}
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
