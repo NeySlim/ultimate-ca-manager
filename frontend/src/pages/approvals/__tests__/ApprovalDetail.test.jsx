@@ -229,6 +229,20 @@ describe('ApprovalDetail', () => {
     expect(screen.queryByTestId('approval-posed-names')).toBeNull()
   })
 
+  it('says which names of an ACME request no challenge proved, the first ones only', () => {
+    const names = [1, 2, 3, 4, 5, 6, 7].map((n) => `DNS:n${n}.example.test`)
+    show({ ...PROTOCOL, request_type: 'acme_order', request_summary: { ...PROTOCOL.request_summary, protocol: 'acme', names, unproven_names: names } })
+    const notice = screen.getByTestId('approval-unproven-names')
+    expect(notice).toHaveTextContent('n’a pas prouvé qu’il contrôle n1.example.test, n2.example.test')
+    expect(notice).toHaveTextContent(/n5\.example\.test .*2/)
+    expect(notice).not.toHaveTextContent('n6.example.test')
+  })
+
+  it.each([[[]], [undefined]])('says nothing of the control of the names when none is unproven (%s)', (unproven) => {
+    show({ ...PROTOCOL, request_type: 'acme_order', request_summary: { ...PROTOCOL.request_summary, protocol: 'acme', names: ['DNS:a.example.test'], unproven_names: unproven } })
+    expect(screen.queryByTestId('approval-unproven-names')).toBeNull()
+  })
+
   it('shows a decided request in French, with its decision', () => {
     show({ ...PROTOCOL, status: 'rejected', resolved_at: '2026-11-08T10:00:00Z',
       approvals: [vote({ username: 'bob', action: 'reject', comment: 'Mauvais profil', timestamp: '2026-11-08T10:00:00Z' })] })

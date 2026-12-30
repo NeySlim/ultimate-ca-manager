@@ -7147,6 +7147,7 @@
         "nameNotCovered": "Von der Richtlinie nicht erfasst",
         "nameCoveredNote": "Die Richtlinie {{policy}} hält diese Anfrage zurück: Ihr Namensmuster erfasst die markierten Namen am Anfang der Liste.",
         "posedNamesOnly": "Aus dem CSR unten wird nur der öffentliche Schlüssel übernommen: Das Zertifikat trägt die obigen Namen aus der Geräteliste und nichts von dem, was der CSR anfordert.",
+        "unprovenNames": "Auto-approved domain: the ACME client has not proven that it controls {{names}}.",
         "relatedNames": "Namen des zweiten Zertifikats ({{total}})",
         "relatedHidden": "Diese Anfrage betrifft auch ein zweites Zertifikat einer anderen Zertifizierungsstelle. Sie dürfen es nicht lesen: Seine Namen werden nicht angezeigt.",
         "mustStaple": "OCSP Must-Staple",

@@ -468,6 +468,7 @@ class IssuanceMixin:
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url, **issued.organization,
+                       'unproven_names': self.unproven_names(order),
                        'identifiers': json.loads(order.identifiers)},
                 still_holding=self._renewal_exemption.still_holding, renewed=lambda: held_certificate(order, ca),
                 subject=issued.subject)

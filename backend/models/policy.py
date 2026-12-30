@@ -473,6 +473,8 @@ class ApprovalRequest(db.Model):
             'csr': rd['csr'] if isinstance(rd.get('csr'), str) else None,
             # Attested device: every name of the certificate; the CSR gives its key alone (#515)
             'posed_names': _texts(rd.get('posed_names')),
+            # ACME: the names auto-approved, whose control no challenge proved
+            'unproven_names': _texts(rd.get('unproven_names')),
             # What else the certificate would be: the template, the key named, the organisation of the subject
             'template_id': _scalar(rd.get('template_id')),
             'template_name': _template_name(rd.get('template_id')),

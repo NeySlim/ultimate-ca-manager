@@ -347,20 +347,28 @@ class OrderMixin:
             return held.first()
         return None
 
-    def _auto_approval_withdrawn(self, authorization: AcmeAuthorization) -> bool:
-        """Whether a valid authorization rests on an auto-approval its domain no longer has. A reused
-        copy shares its source's expiry, and its proof. Raises when the domains cannot be read."""
-        if authorization.status != 'valid' or authorization.identifier_type != 'dns':
-            return False
+    @staticmethod
+    def _is_proven(authorization: AcmeAuthorization) -> bool:
+        """Whether a challenge proved *authorization*: a reused copy shares its source's expiry, and its proof."""
         same_proof = AcmeAuthorization.query.filter(
             db.or_(AcmeAuthorization.id == authorization.id,
                    db.and_(AcmeAuthorization.account_id == authorization.account_id,
                            AcmeAuthorization.identifier == authorization.identifier,
                            AcmeAuthorization.wildcard == authorization.wildcard,
                            AcmeAuthorization.expires == authorization.expires)))
-        if same_proof.filter(AcmeAuthorization.proven()).first() is not None:
+        return same_proof.filter(AcmeAuthorization.proven()).first() is not None
+
+    def _auto_approval_withdrawn(self, authorization: AcmeAuthorization) -> bool:
+        """Whether a valid authorization rests on an auto-approval its domain no longer has.
+        Raises when the domains cannot be read."""
+        if authorization.status != 'valid' or authorization.identifier_type != 'dns' or self._is_proven(authorization):
             return False
         return not self._domain_auto_approval(authorization.identifier_value)
+
+    def unproven_names(self, order: AcmeOrder) -> List[str]:
+        """The names of *order* granted by auto-approval, no challenge having proved their control."""
+        return [f"DNS:{'*.' if a.wildcard else ''}{a.identifier_value}" for a in order.authorizations
+                if a.identifier_type == 'dns' and not self._is_proven(a)]
 
     def withdrawn_auto_approval(self, order: AcmeOrder) -> Optional[str]:
         """Why *order* may not issue: one of its names was auto-approved and no longer is. None otherwise."""

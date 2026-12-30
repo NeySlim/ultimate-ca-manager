@@ -6683,6 +6683,8 @@ A revocation is never refused for this, whatever the certificate: it is queued u
 
 `request_summary.posed_names` lists every name of the certificate when UCM sets them itself, for an order of [ACME device attestation](#attested-devices) (`CN=...`, `DNS:...`, `email:...`, and `permanent-identifier` when the serial number or UDID goes in the SAN): the CSR then gives its public key alone. It is empty for any other request, whose names are those of the request.
 
+`request_summary.unproven_names` lists the names of an ACME order granted by the auto-approval of their domain (`DNS:...`): no challenge proved that the client controls them. It is empty when every name was proven, and for any other request; the e-mail sent to the approvers says the same.
+
 ### Approve Request
 ```http
 POST /api/v2/approvals/{request_id}/approve

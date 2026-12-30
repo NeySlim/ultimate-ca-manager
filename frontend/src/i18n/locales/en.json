@@ -7230,6 +7230,7 @@
         "nameNotCovered": "Not covered by the policy",
         "nameCoveredNote": "The policy {{policy}} holds this request: its name pattern covers the names marked, listed first.",
         "posedNamesOnly": "Of the CSR below, only the public key is used: the certificate carries the names above, taken from the device list, and nothing the CSR asks for.",
+        "unprovenNames": "Auto-approved domain: the ACME client has not proven that it controls {{names}}.",
         "relatedNames": "Names of the second certificate ({{total}})",
         "relatedHidden": "This request also applies to a second certificate, of another authority. You may not read it: its names are not shown.",
         "mustStaple": "OCSP Must-Staple",
