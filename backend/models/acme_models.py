@@ -491,6 +491,11 @@ class AcmeClientOrder(db.Model):
             self._pending_key = None
 
     @property
+    def holds_sent_key(self) -> bool:
+        """A key sent to the CA, which may have certified it: this row is the only place it is kept."""
+        return bool(self._pending_key) and not self.csr_refused
+
+    @property
     def finalize_problem(self):
         """The CA's refusal of the last finalize request, None without one:
         ``{type, detail, status, key_type, csr_refused}``."""

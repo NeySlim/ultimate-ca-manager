@@ -70,6 +70,10 @@ BAD_CSR = f'{ACME_ERROR}badCSR'
 CSR_REFUSALS = frozenset({BAD_CSR, f'{ACME_ERROR}malformed', f'{ACME_ERROR}badPublicKey'})
 
 ORDER_GONE = 'The CA no longer has this order: it expired or was removed there, request a new certificate'
+ORDER_NOT_FOUND_KEPT = ('The CA does not find this order. Its key is kept, as the CA may have issued the certificate: '
+                        'check the order again later, or request a new certificate')
+RENEWAL_NOT_FOUND_KEPT = ('The CA does not find the order of this renewal. Its key is kept, as the CA may have issued the '
+                          'certificate: the next renewal reads the order again, and opens another one if needed')
 
 ACCOUNT_GONE = ('The ACME CA account this order was issued under no longer exists, and another '
                 'account could be at another CA. Request a new certificate for these names '
@@ -139,6 +143,12 @@ def fips_csr_refusal(csr):
         return (f'The CSR key (algorithm {oid}) cannot be read; FIPS mode accepts RSA 2048+ '
                 'and ECDSA P-256, P-384 or P-521 keys')
     return f'{name} keys not available in FIPS mode'
+
+
+def order_gone_message(order) -> str:
+    if not order.holds_sent_key:
+        return ORDER_GONE
+    return ORDER_NOT_FOUND_KEPT if order.renewal_of_order_id is None else RENEWAL_NOT_FOUND_KEPT
 
 
 def csr_refusal_message(order) -> str:
@@ -1648,11 +1658,13 @@ class AcmeClientService:
     
     @staticmethod
     def _record_order_gone(order) -> None:
-        """An order the CA answers 404 or 410 for cannot complete: invalid here too, with the
-        reason. An issued order keeps its status."""
+        """The CA answers 404 or 410 for an order: invalid here too, with the reason, unless it holds
+        a key it sent. A 404 may pass, and proves nothing of the certificate: only an order read
+        invalid at the CA has none to come (RFC 8555 §7.4). An issued order keeps its status."""
         AcmeClientOrder.query.filter(
             AcmeClientOrder.id == order.id, AcmeClientOrder.status != 'issued',
-        ).update({'status': 'invalid', 'error_message': ORDER_GONE}, synchronize_session=False)
+        ).update({'status': 'error' if order.holds_sent_key else 'invalid',
+                  'error_message': order_gone_message(order)}, synchronize_session=False)
         db.session.commit()
 
     # =========================================================================
@@ -1836,7 +1848,7 @@ class AcmeClientService:
                     return False, key_error, None
                 order_data = data
             elif status == 'gone':
-                return False, ORDER_GONE, None
+                return False, order_gone_message(order), None
             elif status != 'ready':
                 return False, f"Order not ready for finalization (status: {status})", None
             else:
@@ -1874,7 +1886,7 @@ class AcmeClientService:
                     if status == 'invalid':
                         return self._finalized_invalid(order, renews, lease, order_data)
                     if status == 'gone':
-                        return False, ORDER_GONE, None
+                        return False, order_gone_message(order), None
 
             if lease is not None and not lease.refresh():
                 return False, LEASE_LOST, None

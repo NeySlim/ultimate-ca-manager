@@ -1,6 +1,7 @@
 """The key of a certificate the CA may have issued is never lost: a finalize request that fails
 keeps its key, except on a certain refusal of the request (RFC 8555 §7.4) with the order still ready."""
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -8,14 +9,16 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from models import db
+from models import Certificate, db
 from models.acme_models import AcmeClientOrder
 from services import acme_renewal_service as renew_mod
 from services.acme import order_housekeeping as housekeeping
+from services.acme.acme_client_service import ORDER_NOT_FOUND_KEPT, RENEWAL_NOT_FOUND_KEPT
 from services.acme.order_lease import OrderLease
-from tests.acme_fake_ca import key_pem, problem
+from tests.acme_fake_ca import key_pem, leaf_of, problem
 from tests.test_acme_client_order_lifecycle import _aged
 from tests.test_acme_renewal_in_place import Bench, _pub, _restore_config, _set_config
+from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -195,3 +198,174 @@ def test_an_expired_pending_order_that_holds_a_key_is_not_purged(bench):
     with patch('services.acme.acme_client_service.AcmeClientService.cleanup_dns_challenge'):
         housekeeping.purge_stale_pending_orders()
     assert _held_key(kept) is not None
+
+
+# ---- a 404 is no proof: the order is kept, read again, and another one opened beside it -----
+
+def _gone_once_taken(bench):
+    """Case A: the CA takes the request, then answers 404 to the poll. The keys it was sent."""
+    sent = []
+
+    def taken(order_url, csr):
+        sent.append(csr.public_key())
+        bench.ca.finalize_status = 'processing'
+        bench.ca.on_finalize = lambda url: bench.ca.orders[url].update(status='gone')
+
+    bench.ca.on_finalize_request = taken
+    return sent
+
+
+def _answer_again(bench):
+    bench.ca.finalize_status, bench.ca.on_finalize, bench.ca.on_finalize_request = 'valid', None, None
+
+
+def _reads(bench, order_id, state):
+    bench.ca.orders[db.session.get(AcmeClientOrder, order_id).order_url]['status'] = state
+
+
+def _left_behind(bench, case):
+    """A renewal whose order holds the key of a certificate the CA issued, and answers 404."""
+    sent = _gone_once_taken(bench) if case == 'A' else _answers(bench, LOST, 'valid')
+    with pytest.raises(Exception):
+        bench.renew()
+    child_id = bench.extra_orders[-1]
+    _reads(bench, child_id, 'gone')
+    assert _pub(_held_key(child_id)) == _spki(sent[0])
+    return child_id
+
+
+@pytest.mark.parametrize('case', ['A', 'B'])
+def test_a_renewal_whose_order_disappeared_says_what_comes_next(bench, case):
+    _gone_once_taken(bench) if case == 'A' else _answers(bench, LOST, 'gone')
+    with pytest.raises(Exception) as failed:
+        bench.renew()
+    child = _read_order(bench.extra_orders[-1])
+    if case == 'A':
+        assert str(failed.value) == child.error_message == RENEWAL_NOT_FOUND_KEPT
+    assert child.pending_key
+
+
+@pytest.mark.parametrize('case', ['A', 'B'])
+def test_a_passing_404_does_not_lose_the_certificate_issued(bench, case):
+    child_id = _left_behind(bench, case)
+    issued = bench.ca.orders[db.session.get(AcmeClientOrder, child_id).order_url]['pem']
+    _reads(bench, child_id, 'valid')
+    bench.client.create_order.reset_mock()
+    _answer_again(bench)
+    ok, _message = bench.renew()
+    assert ok
+    bench.client.create_order.assert_not_called()
+    assert bench.row().serial_number == str(leaf_of(issued).serial_number)
+
+
+@pytest.mark.parametrize('case', ['A', 'B'])
+def test_another_order_renews_beside_the_one_the_ca_does_not_find(bench, case):
+    child_id = _left_behind(bench, case)
+    _answer_again(bench)
+    ok, _message = bench.renew()
+    assert ok and bench.row().serial_number != bench.old_serial
+    assert _held_key(child_id) is not None
+
+
+@pytest.mark.parametrize('case', ['A', 'B'])
+def test_an_order_that_completes_after_another_renewed_is_not_imported_over_it(bench, case):
+    child_id = _left_behind(bench, case)
+    _answer_again(bench)
+    bench.renew()
+    serial, rows = bench.row().serial_number, Certificate.query.count()
+    _reads(bench, child_id, 'valid')
+    bench.client.create_order.reset_mock()
+    bench.renew()  # the next renewal: a certificate of its own, not the old one
+    bench.client.create_order.assert_called_once()
+    old = str(leaf_of(bench.ca.orders[db.session.get(AcmeClientOrder, child_id).order_url]['pem']).serial_number)
+    assert bench.row().serial_number not in (serial, old) and _held_key(child_id) is not None
+    assert Certificate.query.filter_by(serial_number=old).count() == 0
+    assert Certificate.query.count() == rows + 1  # the version replaced, nothing else
+
+
+def test_an_order_the_ca_reads_invalid_goes_with_its_key(bench):
+    child_id = _left_behind(bench, 'B')
+    _reads(bench, child_id, 'invalid')  # RFC 8555 §7.4: "The certificate will not be issued"
+    _answer_again(bench)
+    bench.renew()
+    assert _read_order(child_id) is None
+
+
+def test_the_certificate_already_issued_is_taken_before_another_request_is_sent(bench):
+    first = _left_behind(bench, 'B')
+    _reads(bench, first, 'gone')
+    second = _left_behind(bench, 'B')
+    assert first != second
+    _reads(bench, first, 'valid')
+    _reads(bench, second, 'ready')
+    issued = bench.ca.orders[_read_order(first).order_url]['pem']
+    _answer_again(bench)
+    bench.renew()
+    assert bench.row().serial_number == str(leaf_of(issued).serial_number)
+
+
+def _read_order(order_id):
+    db.session.rollback()
+    db.session.expire_all()
+    return db.session.get(AcmeClientOrder, order_id)
+
+
+def test_the_orders_opened_beside_are_bounded(bench):
+    """Three at once, then one a week: a CA that forgets its orders does not get one per pass."""
+    children = [_left_behind(bench, 'B') for _ in range(renew_mod.KEPT_BESIDE)]
+    assert len(set(children)) == renew_mod.KEPT_BESIDE
+    bench.client.create_order.reset_mock()
+    with pytest.raises(renew_mod.RenewalBlocked, match='does not find'):
+        bench.renew()
+    bench.client.create_order.assert_not_called()
+    for child_id in children:
+        _aged(_read_order(child_id), 8)
+    _answer_again(bench)
+    ok, _message = bench.renew()
+    assert ok and all(_held_key(child_id) for child_id in children)
+
+
+@pytest.mark.parametrize('expired_for, kept', [(29, True), (31, False)])
+def test_a_kept_order_goes_a_month_after_the_ca_stops_taking_it(bench, expired_for, kept):
+    child_id = _left_behind(bench, 'B')
+    order = _read_order(child_id)
+    order.created_at = utc_now() - timedelta(days=60)
+    order.expires_at = utc_now() - timedelta(days=expired_for)
+    db.session.commit()
+    housekeeping.purge_stale_pending_orders()
+    assert (_read_order(child_id) is not None) is kept
+
+
+@pytest.mark.parametrize('days, kept', [(119, True), (121, False)])
+def test_a_kept_order_of_unknown_expiry_goes_after_the_longest_one_known(bench, days, kept):
+    child_id = _left_behind(bench, 'B')
+    order = _read_order(child_id)
+    order.created_at, order.expires_at = utc_now() - timedelta(days=days), None
+    db.session.commit()
+    housekeeping.purge_stale_pending_orders()
+    assert (_read_order(child_id) is not None) is kept
+
+
+def test_the_purge_leaves_the_orders_of_a_renewal_under_way(bench):
+    child_id = _left_behind(bench, 'B')
+    order = _read_order(child_id)
+    order.created_at, order.expires_at = utc_now() - timedelta(days=60), utc_now() - timedelta(days=31)
+    db.session.commit()
+    OrderLease.take(bench.parent_id)  # a renewal may be finishing this very order
+    housekeeping.purge_stale_pending_orders()
+    assert _read_order(child_id) is not None
+
+
+@pytest.mark.parametrize('path', ['finalize', 'status', 'verify'])
+def test_a_404_on_an_order_that_holds_a_key_does_not_make_it_invalid(auth_client, bench, path):
+    order = bench.child(status='processing', renewal_enabled=True)
+    order.pending_key = key_pem(ec.generate_private_key(ec.SECP256R1()))
+    db.session.commit()
+    order_id = order.id
+    _reads(bench, order_id, 'gone')
+    url = f'/api/v2/acme/client/orders/{order_id}/{path}'
+    with patch('services.acme.acme_client_service.AcmeClientService.for_order', return_value=bench.client):
+        answer = auth_client.get(url) if path == 'status' else auth_client.post(url, json={'force': True} if path == 'verify' else {})
+    assert answer.status_code == (400 if path == 'finalize' else 200)
+    order = _read_order(order_id)
+    assert order.status == 'error' and order.error_message == ORDER_NOT_FOUND_KEPT and order.pending_key

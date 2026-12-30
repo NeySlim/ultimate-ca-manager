@@ -6,7 +6,7 @@ from sqlalchemy import and_, or_
 
 from models import db
 from models.acme_models import AcmeClientOrder
-from services.acme.order_lease import LEASE_DURATION
+from services.acme.order_lease import LEASE_DURATION, OrderLease
 from services.scheduler_leader import cluster_utc_now
 
 logger = logging.getLogger(__name__)
@@ -14,6 +14,11 @@ logger = logging.getLogger(__name__)
 INTERRUPTED = ('Interrupted by a restart of UCM before validation: verify the challenges '
                'again, or delete the order')
 PENDING_KEPT = timedelta(days=7)
+# A CA takes a finalize request until the order expires (RFC 8555 §7.1.3), then may take days to issue
+# and answer: a renewal's order that holds the key it sent is kept a month past that
+SENT_KEY_KEPT = timedelta(days=30)
+# When the CA gave no expiry: the longest life of an order among public CAs
+LONGEST_ORDER = timedelta(days=90)
 # The auto-poll refreshes updated_at during its DNS wait: a fresher order may be another instance's
 PROCESSING_IDLE = timedelta(minutes=15)
 
@@ -90,9 +95,42 @@ def delete_order(order) -> list:
     return notes
 
 
+def _purge_kept_renewal_orders(now) -> int:
+    """Remove the orders of renewals kept only for the key they sent, SENT_KEY_KEPT after their expiry
+    at the CA. Under the lease of the order they renew: a renewal may be finishing one."""
+    from services.audit.staging import stage_audit_entry
+    kept = AcmeClientOrder.query.filter(
+        AcmeClientOrder.renewal_of_order_id.isnot(None), AcmeClientOrder._pending_key.isnot(None),
+        AcmeClientOrder.status != 'issued', _not_proxy(),
+        AcmeClientOrder.created_at < now - SENT_KEY_KEPT).all()
+    over = [(order.id, order.renewal_of_order_id) for order in kept
+            if (order.expires_at or order.created_at + LONGEST_ORDER) < now - SENT_KEY_KEPT]
+    removed = 0
+    for order_id, parent_id in over:
+        lease = OrderLease.take(parent_id)
+        if lease is None:
+            continue
+        try:
+            order = db.session.get(AcmeClientOrder, order_id)
+            if order is None or order._pending_key is None:
+                continue
+            name = order.primary_domain
+            notes = delete_order(order)
+            stage_audit_entry(
+                action='acme_order_cancel', resource_type='acme_order', resource_id=str(order_id), resource_name=name,
+                details='; '.join([f'Removed ACME order {order_id}, left by a renewal of order {parent_id} and expired '
+                                   f'at the CA for more than {SENT_KEY_KEPT.days} days'] + notes))
+            db.session.commit()
+            removed += 1
+        finally:
+            lease.release()
+    return removed
+
+
 def purge_stale_pending_orders() -> int:
     """Remove the orders pending, or refused at finalize, for more than 7 days whose CA order has
-    expired, or whose expiry is unknown; never one holding a key it sent, the CA may have certified it."""
+    expired, or whose expiry is unknown; one holding a key it sent only if a renewal opened it, long
+    after its expiry (``_purge_kept_renewal_orders``): the CA may have certified that key."""
     from services.audit.staging import stage_audit_entry
     now = cluster_utc_now()  # the clock order leases are written on
     stale = AcmeClientOrder.query.filter(
@@ -113,4 +151,4 @@ def purge_stale_pending_orders() -> int:
     db.session.commit()
     if stale:
         logger.info("Removed %s ACME order(s) pending for more than 7 days", len(stale))
-    return len(stale)
+    return len(stale) + _purge_kept_renewal_orders(now)

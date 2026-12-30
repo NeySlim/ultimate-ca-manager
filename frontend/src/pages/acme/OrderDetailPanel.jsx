@@ -58,10 +58,8 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
         sectionsLabel={t('atelier.sectionsOf', { name })} sections={[['order', t('acme.orderInfo')]]}
         actions={<>
           {!proxy && canWrite && ['pending', 'processing'].includes(status) && <Btn tone="primary" icon="send" id="acme-order-verify" onClick={() => onVerifyChallenge(order)}>{t(byHand ? 'acme.recordAdded' : 'acme.verifyChallenge')}</Btn>}
-          {!proxy && canWrite && status === 'validating' && <>
-            <Btn icon="search" onClick={() => onCheckOrderStatus(order)}>{t('acme.checkStatus')}</Btn>
-            <Btn icon="send" onClick={() => onVerifyChallenge(order)}>{t('acme.retryVerification')}</Btn>
-          </>}
+          {!proxy && canWrite && ['validating', 'error'].includes(status) && <Btn icon="search" onClick={() => onCheckOrderStatus(order)}>{t('acme.checkStatus')}</Btn>}
+          {!proxy && canWrite && status === 'validating' && <Btn icon="send" onClick={() => onVerifyChallenge(order)}>{t('acme.retryVerification')}</Btn>}
           {changeable && <Btn tone="primary" icon="key" id="acme-order-change-key" onClick={() => setChoosing(true)}>{t(order.key_source === 'csr' ? 'acme.provideAnotherCsr' : 'acme.chooseAnotherKey')}</Btn>}
           {!proxy && !refusal && canWrite && ['ready', 'processing'].includes(status) && <Btn icon="check" onClick={() => onFinalizeOrder(order)}>{t('acme.finalize')}</Btn>}
           {order.certificate_id && <Btn icon="eye" onClick={() => onViewCertificate(order)}>{t('common.viewCertificate')}</Btn>}

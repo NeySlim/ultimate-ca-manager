@@ -25,7 +25,8 @@ from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from models import db, DnsProvider, AcmeClientOrder, SystemConfig
 from services.acme.acme_client_service import (
-    ORDER_GONE,
+    ORDER_NOT_FOUND_KEPT,
+    order_gone_message,
     AcmeClientService,
     AUTHZ_INVALID_USER_MSG,
     cert_key_type_refusal,
@@ -650,7 +651,7 @@ def verify_challenges(order_id):
             try:
                 le_status, _ = client.check_order_status(order)
                 if le_status == 'gone':
-                    new_status = 'invalid'  # the check recorded why
+                    new_status = order.status  # the check recorded it, with the reason
                 else:
                     new_status = le_status if le_status in ['ready', 'valid'] else 'validating'
             except Exception:
@@ -708,7 +709,7 @@ def check_order_status(order_id):
             return error_response(AcmeClientService.missing_account_message(order), 409)
         status, data = client.check_order_status(order)
         if status == 'gone':
-            status = order.status  # invalid with the reason, or issued as it was
+            status = order.status  # as the check recorded it, or issued as it was
         if status == 'valid' and data and _resumable_here(client, order):
             status = _resume_finalization(client, order) or status
 
@@ -1050,8 +1051,8 @@ def _auto_poll_and_finalize(client, order, submitted=False) -> dict:
             result['polling_status'] = le_status
             logger.info(f'ACME order {order.id} status after {elapsed}s: {le_status}')
 
-            if le_status == 'gone':  # recorded as invalid by the status check
-                result['error'] = ORDER_GONE
+            if le_status == 'gone':  # recorded by the status check
+                result['error'] = order_gone_message(order)
                 drop_txt = True
                 break
 
@@ -1080,7 +1081,7 @@ def _auto_poll_and_finalize(client, order, submitted=False) -> dict:
                     # What the CA last said stays: only a valid order can be renewed, and one whose CSR
                     # was refused is still ready for another key
                     _set_status(order.status if order.status in ('valid', 'invalid') or order.csr_refused
-                                else 'pending', fin_msg)
+                                or fin_msg == ORDER_NOT_FOUND_KEPT else 'pending', fin_msg)
                     drop_txt = True  # the authorizations were valid already
                 break
 

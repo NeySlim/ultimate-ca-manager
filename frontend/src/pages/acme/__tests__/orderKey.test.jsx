@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const mocks = vi.hoisted(() => ({
-  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(),
+  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(),
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, values) => (values?.key ? `${key}:${values.key}` : key), i18n: { language: 'en' } }),
@@ -27,7 +27,7 @@ vi.mock('../../../services', () => ({
   apiClient: { get: mocks.apiGet },
   policiesService: { getEffective: vi.fn().mockResolvedValue({ data: {} }) },
   certificatesService: {},
-  acmeService: { getClientOrder: mocks.getClientOrder, finalizeOrder: mocks.finalizeOrder, renewOrder: mocks.renewOrder },
+  acmeService: { getClientOrder: mocks.getClientOrder, finalizeOrder: mocks.finalizeOrder, renewOrder: mocks.renewOrder, checkOrderStatus: mocks.checkOrderStatus },
 }))
 vi.mock('../../../lib/utils', async () => ({ ...(await vi.importActual('../../../lib/utils')), downloadBlob: mocks.downloadBlob }))
 vi.mock('../../../stores/timezoneStore', () => ({ getAppTimezone: () => 'UTC' }))
@@ -99,6 +99,15 @@ describe('the key and the CSR of an order', () => {
     fireEvent.click(button('acme.downloadCsrPem'))
     expect((await saved()).name).toBe('wildcard.example.com.csr')
   })
+})
+
+it('checks again an order the CA did not find, whose key is kept', async () => {
+  const data = await open(order({ status: 'error', error_message: 'not found, key kept' }))
+  expect(screen.getByText('not found, key kept')).toBeTruthy()
+  mocks.checkOrderStatus.mockResolvedValue({ data: { status: 'issued' } })
+  fireEvent.click(button('acme.checkStatus'))
+  await waitFor(() => expect(data.reload).toHaveBeenCalled())
+  expect(mocks.checkOrderStatus).toHaveBeenCalledWith(5)
 })
 
 describe('a CSR the CA refused', () => {

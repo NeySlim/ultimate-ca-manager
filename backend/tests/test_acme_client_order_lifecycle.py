@@ -13,7 +13,7 @@ from models import Certificate, WebhookDelivery, db
 from models.acme_models import AcmeClientOrder
 from models.audit_log import AuditLog
 from services import acme_renewal_service as renew_mod
-from services.acme.acme_client_service import ORDER_GONE
+from services.acme.acme_client_service import ORDER_GONE, ORDER_NOT_FOUND_KEPT
 from services.compromised_keys import COMPROMISED_CSR, COMPROMISED_RENEWAL, CompromisedKey
 from services.acme.order_lease import OrderLease
 from services.cert_service import CertificateService
@@ -184,10 +184,11 @@ def test_a_finalization_stops_when_the_order_disappears(bench):
     sleeps = []
     with patch('services.acme.acme_client_service.time.sleep', side_effect=sleeps.append):
         ok, message, _cert = bench.client.finalize_order(order)
-    assert not ok and message == ORDER_GONE and len(sleeps) == 1
+    # The request was taken: the key it carried stays, whatever this 404 means
+    assert not ok and message == ORDER_NOT_FOUND_KEPT and len(sleeps) == 1
     db.session.expire_all()
     order = db.session.get(AcmeClientOrder, order.id)
-    assert order.status == 'invalid' and order.error_message == ORDER_GONE
+    assert order.status == 'error' and order.error_message == ORDER_NOT_FOUND_KEPT and order.pending_key
 
 
 def test_the_automatic_path_stops_when_the_order_disappears(app, bench, monkeypatch):
