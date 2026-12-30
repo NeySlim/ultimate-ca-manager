@@ -88,10 +88,10 @@ class SigningKeyUnavailable(Exception):
 def loading_key():
     """Around the load of a CA key: inside a watch, what a library says of it stays in the logs."""
     from fips_mode import FipsRestricted
-    from services.hsm.base_provider import HsmCredentialsRefused
+    from services.hsm.base_provider import HsmUnavailable
     try:
         yield
-    except (FipsRestricted, HsmCredentialsRefused):  # UCM's own words
+    except (FipsRestricted, HsmUnavailable):  # UCM's own words
         raise
     except Exception as e:
         if _WATCH.get() is None:

@@ -22,7 +22,7 @@ from utils.sanitize import sanitize_filename
 from services.ca_service import CAService
 from services.ca.signature_scheme import ca_public_key
 from services.import_service import CrossCertificateImport, ImportConflict, cross_mode_from
-from services.hsm.base_provider import HsmCredentialsRefused
+from services.hsm.base_provider import HsmUnavailable
 from services.crl import CRLService, ExternalCRLConflict
 from models import CA, db
 from utils import key_algorithms, notices as notices_mod
@@ -248,7 +248,7 @@ def renew_ca_csr(ca_id):
         db.session.rollback()
         logger.info(f"CSR renewal refused for CA {ca_id}: {e}")
         return error_response(str(e), 400)
-    except HsmCredentialsRefused:
+    except HsmUnavailable:
         raise  # the app handler answers 503 with its message
     except Exception as e:
         db.session.rollback()

@@ -223,7 +223,17 @@ class HsmConnectionError(HsmError):
     pass
 
 
-class HsmCredentialsRefused(HsmConnectionError):
+class HsmUnavailable(HsmConnectionError):
+    """Not used for now; its text, UCM's own, says what to do"""
+    pass
+
+
+class HsmTryAgain(HsmUnavailable):
+    """Not asked: another login is under way, or the configuration has just changed"""
+    pass
+
+
+class HsmCredentialsRefused(HsmUnavailable):
     """The module refused the PIN or password: never tried again on UCM's own initiative"""
     pass
 

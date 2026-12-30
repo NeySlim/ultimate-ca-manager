@@ -4,10 +4,14 @@ What is kept says only that it was refused: a PIN is short, and any digest of it
 offline. It ends when the login itself changes, seen as the provider row is written, or with an
 administrator's test. The `system_config` row waits for the end of the caller's transaction, which may
 hold SQLite's write lock; until then a file next to the database tells every process.
+
+Requests share one thread (gevent): one that waited here while holding that lock, or for that lock, would
+stop them all. It is told to try again instead, and never logs in without its turn.
 """
 import logging
 import os
 from contextlib import contextmanager
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 
@@ -17,7 +21,7 @@ from sqlalchemy.orm import Session
 from config.settings import Config
 from models import SystemConfig, db
 from models.hsm import PIN_REFUSED_PREFIX, HsmProvider
-from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused, HsmSuspended
+from services.hsm.base_provider import HsmCredentialsRefused, HsmSuspended, HsmTryAgain
 from utils.datetime_utils import utc_now
 from utils.pkcs11_config import normalize_pkcs11_config, user_pin_of
 from utils.process_lock import LockBusyError, process_lock
@@ -31,6 +35,8 @@ SUSPENDED = ('The module refused the PIN or credentials. UCM does not try again 
 
 _PROVIDERS, _SETTINGS = HsmProvider.__table__, SystemConfig.__table__
 _PENDING = 'ucm_hsm_refusals'
+# Provider id -> (since, type, config) of a refusal met here that its row does not say yet
+_unsaved = {}
 
 
 def _marker(provider_id) -> Path:
@@ -50,11 +56,23 @@ def same_login(kind, config, other_kind, other_config) -> bool:
     return login(kind, config) == login(other_kind, other_config)
 
 
-def _noted(provider_id):
+def _on_disk(provider_id):
     try:
         return _marker(provider_id).read_text() or 'unknown'
     except FileNotFoundError:
         return None
+
+
+def _noted(provider_id):
+    # The memory of the process for a data directory that took no file
+    return _on_disk(provider_id) or _unsaved.get(provider_id, (None,))[0]
+
+
+def _holds_write_lock() -> bool:
+    """Whether the transaction of the caller has written to SQLite, which has one writer at a time."""
+    session = db.session()
+    return (db.engine.dialect.name == 'sqlite' and session.in_transaction()
+            and session.connection().connection.driver_connection.in_transaction)
 
 
 def refused_since(provider_id):
@@ -70,8 +88,12 @@ def refused_since(provider_id):
 def lift(provider_id, connection=None) -> bool:
     """Forget the refusal, with the transaction of the caller; whether there was one."""
     noted = _noted(provider_id)
+    _unsaved.pop(provider_id, None)
     _marker(provider_id).unlink(missing_ok=True)
-    return bool((connection or db.session).execute(delete(_SETTINGS).where(_row(provider_id))).rowcount or noted)
+    connection = connection or db.session
+    # A refusal being written holds this row: it ends first, and is deleted too
+    connection.execute(select(_PROVIDERS.c.id).where(_PROVIDERS.c.id == provider_id).with_for_update())
+    return bool(connection.execute(delete(_SETTINGS).where(_row(provider_id))).rowcount or noted)
 
 
 @contextmanager
@@ -82,7 +104,10 @@ def login_turn(provider_id, name, kind, config, retry_of=None):
     """
     try:
         with process_lock(Path(Config.DATA_DIR) / f'.ucm_hsm_login_{provider_id}.lock',
-                          timeout=LOGIN_LOCK_TIMEOUT, purpose='logging in to an HSM', subject='HSM login'):
+                          timeout=0 if _holds_write_lock() else LOGIN_LOCK_TIMEOUT,
+                          purpose='logging in to an HSM', subject='HSM login'):
+            if provider_id in _unsaved and not _holds_write_lock():
+                _record(db.engine, provider_id, _unsaved[provider_id][0])
             since = refused_since(provider_id)
             if since and since != retry_of:
                 raise HsmSuspended(f"HSM '{name}' is suspended. {SUSPENDED}")
@@ -90,7 +115,7 @@ def login_turn(provider_id, name, kind, config, retry_of=None):
                 stored = db.session.execute(select(_PROVIDERS.c.type, _PROVIDERS.c.config)
                                             .where(_PROVIDERS.c.id == provider_id)).one_or_none()
             if stored and not same_login(*stored, kind, config):
-                raise HsmConnectionError(f"The configuration of HSM '{name}' has just changed: try again")
+                raise HsmTryAgain(f"The configuration of HSM '{name}' has just changed: try again")
             try:
                 yield
             except HsmCredentialsRefused as e:
@@ -98,11 +123,13 @@ def login_turn(provider_id, name, kind, config, retry_of=None):
                 _suspend(provider_id, kind, config)
                 raise HsmCredentialsRefused(f"HSM '{name}' refused its PIN. {SUSPENDED}") from e
     except LockBusyError as e:
-        raise HsmConnectionError(f"HSM '{name}' is busy with another login") from e
+        raise HsmTryAgain(f"HSM '{name}' is busy with another login: try again in a moment") from e
 
 
 def _suspend(provider_id, kind, config):
     since = utc_now().isoformat()
+    _unsaved[provider_id] = (since, kind, config)
+    told = True
     try:
         with open(os.open(_marker(provider_id), os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), 'w') as out:
             out.write(since)
@@ -110,33 +137,62 @@ def _suspend(provider_id, kind, config):
             os.fsync(out.fileno())
     except OSError as e:
         logger.error("HSM provider %s: its refused PIN could not be noted on disk: %s", provider_id, e)
-    record = partial(_record, db.engine, provider_id, kind, config, since)
+        told = False
+    record = partial(_record, db.engine, provider_id, since)
     session = db.session()
-    if session.in_transaction():
+    # Without the file, the row alone tells the other processes: at once when it can be written
+    if session.in_transaction() and (told or _holds_write_lock()):
         session.info.setdefault(_PENDING, []).append(record)
     else:
         record()
 
 
-def _record(engine, provider_id, kind, config, since):
+def _record(engine, provider_id, since):
+    """Write the row of the refusal met at *since*, unless that was done, or the refusal lifted, meanwhile."""
+    refusal = _unsaved.get(provider_id)
+    if refusal is None or refusal[0] != since:
+        return
     try:
-        with engine.begin() as connection:
-            _store(connection, provider_id, kind, config, since)
-    except Exception as e:  # the file stands in
+        with engine.connect() as connection, _not_waiting(connection), connection.begin():
+            _store(connection, provider_id, refusal[1], refusal[2], since)
+    except Exception as e:  # the file, or the memory, stands in: the next caller writes it
         logger.error("HSM provider %s: its suspension could not be written: %s", provider_id, e)
         return
-    if _noted(provider_id) == since:
+    if _unsaved.get(provider_id) is refusal:
+        del _unsaved[provider_id]
+    if _on_disk(provider_id) == since:
         _marker(provider_id).unlink(missing_ok=True)
 
 
+@contextmanager
+def _not_waiting(connection):
+    """SQLite's write lock is not waited for: that wait stops every request of the process, its holder too."""
+    if connection.dialect.name != 'sqlite':
+        yield
+        return
+    driver = connection.connection.driver_connection
+    usual = driver.execute('PRAGMA busy_timeout').fetchone()[0]
+    driver.execute('PRAGMA busy_timeout = 0')
+    try:
+        yield
+    finally:
+        driver.execute(f'PRAGMA busy_timeout = {usual}')
+
+
 def _store(connection, provider_id, kind, config, since):
+    if connection.dialect.name == 'sqlite':
+        # The write lock before the provider is read: no test comes in between
+        connection.exec_driver_sql('BEGIN IMMEDIATE')
     if connection.dialect.name == 'postgresql':
         # Whoever holds the row may be another request of this very process
         connection.execute(text("SET LOCAL lock_timeout = '3s'"))
-    stored = connection.execute(select(_PROVIDERS.c.type, _PROVIDERS.c.config)
-                                .where(_PROVIDERS.c.id == provider_id).with_for_update()).one_or_none()
-    if stored is None or not same_login(*stored, kind, config):
+    stored = connection.execute(select(
+        _PROVIDERS.c.type, _PROVIDERS.c.config, _PROVIDERS.c.status, _PROVIDERS.c.last_tested_at)
+        .where(_PROVIDERS.c.id == provider_id).with_for_update()).one_or_none()
+    if stored is None or not same_login(*stored[:2], kind, config):
         return  # another PIN was saved meanwhile: that one was not refused
+    if stored.status == 'connected' and stored.last_tested_at and stored.last_tested_at > datetime.fromisoformat(since):
+        return  # the module took it since, in the test of an administrator, whatever process made it
     connection.execute(delete(_SETTINGS).where(_row(provider_id)))
     connection.execute(insert(_SETTINGS).values(
         key=f'{PIN_REFUSED_PREFIX}{provider_id}', value=since, encrypted=False,

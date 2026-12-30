@@ -1,5 +1,6 @@
 """A PIN the module refused is shown to it once, whatever asks next, until it changes or an administrator tests."""
 import base64
+import contextlib
 import json
 import os
 import subprocess
@@ -350,6 +351,179 @@ def test_a_row_that_cannot_be_written_still_suspends(app, module, provider, monk
     assert module.pins == ['1234'] and _marker(provider).exists()
 
 
+def _elsewhere(app, call):
+    """What *call* returns in another request, with its own session."""
+    answers = []
+
+    def run():
+        with app.app_context():
+            answers.append(call())
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join(60)
+    return answers[0]
+
+
+@pytest.mark.parametrize('told', [True, False], ids=['same process', 'another process'])
+def test_a_refused_request_that_ends_after_a_test_does_not_suspend_again(
+        app, module, provider, own_connections, told):
+    from services.hsm import pin_guard
+    module.pin = 'changed on the module'
+    with app.app_context():
+        with pytest.raises(HsmCredentialsRefused):
+            HsmService.sign(_key(provider), b'x')
+        module.pin = '1234'  # set back on the module, while the request goes on
+        known = dict(getattr(pin_guard, '_unsaved', {}))
+        assert _elsewhere(app, lambda: HsmService.test_provider(provider, retry=True))['success'] is True
+        if not told:  # a test made in another process empties no memory here
+            pin_guard._unsaved.update(known)
+        else:
+            module.pin, module.refusal = 'x', pkcs11.exceptions.DeviceError
+            assert _elsewhere(app, lambda: HsmService.test_provider(provider))['success'] is False
+            module.pin = '1234'
+        db.session.rollback()
+        assert _row(provider) is None and not _marker(provider).exists()
+        assert db.session.get(HsmProvider, provider).status == ('error' if told else 'connected')
+        HsmService.sync_keys(provider)
+
+
+def test_a_test_made_while_the_refusal_is_being_written_wins(app, module, provider, own_connections, monkeypatch):
+    from services.hsm import pin_guard
+    module.pin = 'changed on the module'
+    real, me, tests = pin_guard.same_login, threading.get_ident(), []
+
+    def test():  # in another process: it only knows the file
+        pin_guard._unsaved.clear()
+        with app.app_context():
+            tests.append(HsmService.test_provider(provider, retry=True)['success'])
+    admin = threading.Thread(target=test)
+
+    def compared(*logins):  # between the reading of the provider and the writing of the row
+        if threading.get_ident() == me:
+            admin.start()
+            time.sleep(0.7)
+        return real(*logins)
+    with app.app_context():
+        with pytest.raises(HsmCredentialsRefused):
+            HsmService.sign(_key(provider), b'x')
+        module.pin = '1234'
+        monkeypatch.setattr(pin_guard, 'same_login', compared)
+        db.session.rollback()
+        admin.join(60)
+        assert tests == [True]
+        assert _row(provider) is None and not _marker(provider).exists()
+
+
+@pytest.fixture
+def no_file(monkeypatch, tmp_path):
+    """The data directory takes no new file."""
+    from services.hsm import pin_guard
+    monkeypatch.setattr(pin_guard, '_marker', lambda pid: tmp_path / 'absent' / str(pid))
+
+
+@pytest.mark.parametrize('wrote', [False, True])
+def test_a_refusal_that_no_file_takes_still_holds(app, module, provider, own_connections, no_file, wrote):
+    """Known at once to this process, and to every one as soon as the database takes it."""
+    module.pin = 'changed on the module'
+    module.pins.clear()
+    with app.app_context():
+        if wrote:
+            db.session.add(SystemConfig(key=f'busy_{provider}', value='x'))
+            db.session.flush()
+        with pytest.raises(HsmCredentialsRefused):
+            HsmService.sign(_key(provider), b'x')
+        if not wrote:
+            assert _elsewhere(app, lambda: _row(provider) is not None)
+        with pytest.raises(HsmSuspended):
+            HsmService.sign(_key(provider), b'x')
+        db.session.rollback()
+        assert _row(provider)
+        with pytest.raises(HsmSuspended):
+            HsmService.sign(_key(provider), b'x')
+    assert module.pins == ['1234']
+
+
+# -- nobody waits while holding SQLite's write lock: it would stop every other request of the process
+
+@contextlib.contextmanager
+def _another_login(pid, seconds):
+    """Another process is logging in to the provider."""
+    script = textwrap.dedent('''
+        import sys, time
+        from utils.process_lock import process_lock
+        with process_lock(sys.argv[1], timeout=5):
+            print('held', flush=True)
+            time.sleep(float(sys.argv[2]))
+    ''')
+    path = Path(Config.DATA_DIR) / f'.ucm_hsm_login_{pid}.lock'
+    other = subprocess.Popen([sys.executable, '-c', script, str(path), str(seconds)], cwd=BACKEND, stdout=subprocess.PIPE)
+    try:
+        assert other.stdout.readline().strip() == b'held'
+        yield
+    finally:
+        other.kill()
+        other.wait(20)
+        other.stdout.close()
+
+
+def test_a_caller_that_has_written_does_not_wait_for_its_turn(app, module, provider, own_connections):
+    """It is told to try again, never let in without its turn; PostgreSQL has no such lock: it waits."""
+    module.pins.clear()
+    with app.app_context():
+        key, sqlite = _key(provider), db.engine.dialect.name == 'sqlite'
+        with _another_login(provider, 1.5):
+            db.session.add(SystemConfig(key=f'busy_{provider}', value='x'))
+            db.session.flush()
+            started = time.monotonic()
+            with pytest.raises(HsmError, match='try again') if sqlite else contextlib.nullcontext():
+                HsmService.sign(key, b'x')
+            assert (time.monotonic() - started < 0.5) is sqlite
+            assert module.pins == ([] if sqlite else ['1234'])
+            db.session.rollback()
+        HsmService.sign(key, b'x')
+        assert not _row(provider)
+
+
+def test_a_refusal_does_not_wait_for_the_database(app, module, provider, own_connections):
+    """The file stands in while another request holds the write lock, and the next caller writes the row."""
+    module.pin = 'changed on the module'
+    module.pins.clear()
+    with app.app_context():
+        if db.engine.dialect.name != 'sqlite':
+            pytest.skip('one writer at a time: SQLite')
+        key = _key(provider)
+        with db.engine.connect() as other:
+            with pytest.raises(HsmCredentialsRefused):
+                HsmService.sign(key, b'x')
+            other.exec_driver_sql('BEGIN IMMEDIATE')
+            started = time.monotonic()
+            db.session.rollback()
+            assert time.monotonic() - started < 0.5
+            assert _marker(provider).exists()
+            other.rollback()
+        with pytest.raises(HsmSuspended):
+            HsmService.sign(key, b'x')
+        assert _row(provider) and not _marker(provider).exists()
+        assert db.session.get(HsmProvider, provider).status == 'error'
+        with db.engine.connect() as other:  # the others still wait for the lock as they did
+            assert other.exec_driver_sql('PRAGMA busy_timeout').scalar() == 30000
+    assert module.pins == ['1234']
+
+
+def test_a_test_that_finds_the_module_busy_says_nothing_of_the_provider(
+        app, auth_client, module, provider, monkeypatch):
+    from services.hsm import pin_guard
+    monkeypatch.setattr(pin_guard, 'LOGIN_LOCK_TIMEOUT', 0.2)
+    url = f'/api/v2/hsm/providers/{provider}'
+    assert auth_client.post(f'{url}/test').get_json()['data']['success'] is True
+    before = auth_client.get(url).get_json()['data']
+    with _another_login(provider, 20):
+        answer = auth_client.post(f'{url}/test').get_json()['data']
+    assert answer['success'] is False and 'try again' in answer['message'], answer
+    after = auth_client.get(url).get_json()['data']
+    assert after == before and after['status'] == 'connected'
+
+
 # -- one attempt at a time
 
 def test_simultaneous_callers_make_one_attempt(app, module, provider, own_connections):
@@ -374,24 +548,10 @@ def test_simultaneous_callers_make_one_attempt(app, module, provider, own_connec
 
 def test_two_processes_take_turns(app, provider):
     """The turn is a lock file: a login in another process is waited for."""
-    script = textwrap.dedent('''
-        import sys, time
-        from utils.process_lock import process_lock
-        with process_lock(sys.argv[1], timeout=5):
-            print('held', flush=True)
-            time.sleep(1.5)
-    ''')
-    path = Path(Config.DATA_DIR) / f'.ucm_hsm_login_{provider}.lock'
-    other = subprocess.Popen([sys.executable, '-c', script, str(path)], cwd=BACKEND, stdout=subprocess.PIPE)
-    try:
-        assert other.stdout.readline().strip() == b'held'
+    with _another_login(provider, 1.5), app.app_context():
         started = time.monotonic()
-        with app.app_context():
-            HsmService.sync_keys(provider)
+        HsmService.sync_keys(provider)
         assert time.monotonic() - started > 1
-    finally:
-        other.wait(20)
-        other.stdout.close()
 
 
 def test_a_caller_that_still_holds_the_old_pin_does_not_show_it(app, module, provider):
@@ -414,16 +574,24 @@ def test_a_pin_saved_while_the_refused_caller_ends_is_not_suspended(app, module,
     def save():
         with app.app_context():
             HsmService.update_provider(provider, config=module.config(pin='5678'))
+
+    def write_then_sign():  # another request, which reads nothing again of the refusal: it has written
+        db.session.add(SystemConfig(key=f'busy_{provider}', value='x'))
+        db.session.flush()
+        HsmService.sign(_key(provider), b'x')
+        db.session.rollback()
+        return b'signed'
     with app.app_context():
         with pytest.raises(HsmCredentialsRefused):
             HsmService.sign(_key(provider), b'x')
         admin = threading.Thread(target=save)
         admin.start()
         admin.join(30)
+        assert _elsewhere(app, write_then_sign) == b'signed'
         db.session.rollback()  # the caller ends after the new PIN was saved
         assert _row(provider) is None and not _marker(provider).exists()
         HsmService.sync_keys(provider)
-    assert module.pins == ['1234', '5678']
+    assert module.pins == ['1234', '5678', '5678']
 
 
 # -- what ends it

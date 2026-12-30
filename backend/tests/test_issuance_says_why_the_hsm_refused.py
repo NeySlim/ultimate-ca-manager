@@ -10,7 +10,7 @@ from models import CA, Certificate, RevokedSerial, db
 from models.hsm import HsmKey
 from tests.test_approval_on_sign_and_renew import _drop_policy, _operator, _policy
 from tests.test_compromised_key_every_door import _csr, _name, _sign, _upload
-from tests.test_hsm_pin_refused import ca, module, provider  # noqa: F401
+from tests.test_hsm_pin_refused import _another_login, ca, module, provider  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -187,6 +187,18 @@ def test_no_request_is_made_for_a_ca_on_that_module(app, auth_client, module, pr
         with app.app_context():  # before the key it holds
             CA.query.filter_by(id=ca_id).delete()
             db.session.commit()
+
+
+@pytest.mark.parametrize('door', [_web, _renewal, _request, _bulk_request, _intermediate, _tsa],
+                         ids=lambda d: d.__name__.strip('_'))
+def test_a_module_busy_with_another_login_asks_to_try_again(
+        app, auth_client, module, provider, ca, door, monkeypatch):  # noqa: F811
+    from services.hsm import pin_guard
+    monkeypatch.setattr(pin_guard, 'LOGIN_LOCK_TIMEOUT', 0.1)
+    monkeypatch.setattr(__name__ + '.SAID', 'busy with another login: try again')
+    ask = door(auth_client, ca)
+    with _another_login(provider, 20):
+        ask()
 
 
 def test_another_failure_of_the_module_keeps_its_generic_answer(app, auth_client, module, provider, ca):  # noqa: F811

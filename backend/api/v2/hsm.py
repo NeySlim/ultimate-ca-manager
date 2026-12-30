@@ -18,7 +18,7 @@ from services.hsm import HsmService
 from services.hsm.key_binding import HsmKeyBound
 from utils.process_lock import LockBusyError
 from services.hsm.base_provider import (
-    HsmError, HsmKeyExistsError, HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmConfigError)
+    HsmError, HsmKeyExistsError, HsmConnectionError, HsmUnavailable, HsmOperationError, HsmConfigError)
 from models import db, CA
 from models.hsm import HsmProvider, HsmKey
 from services.audit_service import AuditService
@@ -43,8 +43,8 @@ def _audit_user():
 
 
 def _hsm_failure(error, otherwise):
-    """The generic answer of a route, unless the PIN was refused: an administrator has to act."""
-    return error_response(str(error) if isinstance(error, HsmCredentialsRefused) else otherwise, 500)
+    """The generic answer of a route, unless the module was not used: the text says what to do."""
+    return error_response(str(error) if isinstance(error, HsmUnavailable) else otherwise, 500)
 
 
 # =============================================================================

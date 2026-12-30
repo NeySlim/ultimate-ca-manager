@@ -30,7 +30,7 @@ from utils.key_algorithms import (
 from utils.key_type import validate_enrollment_public_key
 import fips_mode
 from fips_mode import FipsRestricted
-from services.hsm.base_provider import HsmCredentialsRefused
+from services.hsm.base_provider import HsmUnavailable
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.validity import DEFAULT_CERTIFICATE_VALIDITY_DAYS, MAX_VALIDITY_DAYS as MAX_RENEWAL_DAYS
 from utils.x509_aki import authority_key_identifier_from_issuer
@@ -252,7 +252,7 @@ def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 's
             # Renewed alone and naming none: the row leaves its pair, as its certificate has
             from services.cert.related_pair import leave_pair
             leave_pair(staged_all[0]['cert'])
-    except HsmCredentialsRefused as e:
+    except HsmUnavailable as e:
         db.session.rollback()
         raise RenewalError(str(e), 503) from e
     except Exception:
@@ -449,7 +449,7 @@ def _signing_ca(cert, ca):
         ca_key = get_ca_signing_key(ca)
     except FipsRestricted as e:
         raise RenewalError.from_fips(e) from e
-    except HsmCredentialsRefused:
+    except HsmUnavailable:
         raise
     except Exception as e:
         logger.error(f"Failed to load the signing key of CA {ca.id}: {e}", exc_info=True)

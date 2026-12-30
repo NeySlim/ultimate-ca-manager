@@ -31,7 +31,7 @@ from utils.csr_extensions import csr_extensions
 from utils.dn_parse import common_names
 from utils.custom_extensions import TemplateConfigError
 from fips_mode import FipsRestricted
-from services.hsm.base_provider import HsmCredentialsRefused
+from services.hsm.base_provider import HsmUnavailable
 from utils.key_type import unsignable_csr_key
 from utils.san_parse import (general_names_from_buckets, parse_extra_san_payload,
                              san_buckets_from_general_names)
@@ -1226,7 +1226,7 @@ def sign_csr(csr_id):
             meta=notices_mod.meta_with_notices(
                 notices_mod.collect(validity_notice, ca_clamp_notice, sign_notices)),
         )
-    except (FipsRestricted, HsmCredentialsRefused):
+    except (FipsRestricted, HsmUnavailable):
         raise
     except PolicyViolation as e:
         return error_response(f'Policy violation: {e}', 400)
@@ -1349,7 +1349,7 @@ def bulk_sign_csrs():
             signed_notices += [f'CSR {csr_id}: {n}' for n in item_notices if n]
         except PolicyViolation as e:
             results['failed'].append({'id': csr_id, 'error': f'Policy violation: {e}'})
-        except (FipsRestricted, HsmCredentialsRefused, TemplateConfigError, RequestRejected) as e:
+        except (FipsRestricted, HsmUnavailable, TemplateConfigError, RequestRejected) as e:
             results['failed'].append({'id': csr_id, 'error': str(e)})
         except Exception as e:
             logger.error(f"Bulk sign: CSR {csr_id} failed (template {data.get('template_id')}): {e}", exc_info=True)

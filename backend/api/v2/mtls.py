@@ -26,7 +26,7 @@ from models.auth_certificate import AuthCertificate
 from services.audit_service import AuditService
 from services.cert_service import CertificateService
 from services.certificate_parser import CertificateParser
-from services.hsm.base_provider import HsmCredentialsRefused
+from services.hsm.base_provider import HsmUnavailable
 from utils import notices as notices_mod
 from utils import trusted_proxy
 from utils.key_codec import load_pem_bytes
@@ -257,7 +257,7 @@ def create_mtls_certificate():
         # key...) is the caller's to act on, not a server fault
         logger.warning(f'mTLS cert creation refused: {e}')
         return error_response(str(e), 400)
-    except HsmCredentialsRefused:
+    except HsmUnavailable:
         raise  # the app handler answers 503 with its message
     except Exception as e:
         logger.error(f'mTLS cert creation error: {e}', exc_info=True)

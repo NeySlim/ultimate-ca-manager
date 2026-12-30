@@ -17,7 +17,7 @@ from utils.pagination import paginate
 from utils.dn_validation import validate_dn_field, validate_dn
 from services.approval_names import names_of
 from services.ca import ca_approval
-from services.hsm.base_provider import HsmCredentialsRefused, HsmKeyExistsError
+from services.hsm.base_provider import HsmUnavailable, HsmKeyExistsError
 from utils.process_lock import LockBusyError
 from utils.protocol_url import get_protocol_base_url
 from utils.decorators import require_json_body
@@ -722,7 +722,7 @@ def create_ca():
             message='CA created successfully',
             meta=notices_mod.meta_with_notices(notices),
         )
-    except (FipsRestricted, HsmCredentialsRefused):
+    except (FipsRestricted, HsmUnavailable):
         raise
     except ValueError as e:
         # Validation errors (HSM key conflicts, missing fields, etc.) -- surface to user

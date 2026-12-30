@@ -3578,6 +3578,8 @@ One login attempt, made even on a provider suspended after a refused PIN; the mo
 
 After a PKCS#11 or AWS CloudHSM module refused the PIN or password, the provider has the status `error` and says so in `error_message`. UCM no longer logs in to it until its PIN, module path, token label or slot changes, or a test succeeds. Synchronizing the keys, generating, deleting or reading a key and signing then answer `500` with a message that says the HSM is suspended; issuing a certificate and creating a CA answer `503` with the same message.
 
+UCM logs in to such a module one caller at a time. A request that cannot wait for its turn is answered in the same way with a message that says to try again: the module was not asked and the status of the provider does not change, that of a test included.
+
 ### Sync HSM Provider
 ```http
 POST /api/v2/hsm/providers/{provider_id}/sync

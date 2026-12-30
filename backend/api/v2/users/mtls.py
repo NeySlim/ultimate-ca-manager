@@ -19,7 +19,7 @@ from utils.response import success_response, error_response, created_response, n
 from utils.db_transaction import safe_commit
 from models import db, User, Certificate, CA
 from services.audit_service import AuditService
-from services.hsm.base_provider import HsmCredentialsRefused
+from services.hsm.base_provider import HsmUnavailable
 from utils.key_codec import load_pem_bytes
 from utils.issuance_defaults import browser_key_type
 from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS
@@ -195,7 +195,7 @@ def create_user_mtls_certificate(user_id):
         except ValueError as e:
             logger.warning(f"mTLS cert generation refused for user {user_id}: {e}")
             return error_response(str(e), 400)
-        except HsmCredentialsRefused:
+        except HsmUnavailable:
             raise  # the app handler answers 503 with its message
         except Exception as e:
             logger.error(f"Failed to generate mTLS cert for user {user_id}: {e}")

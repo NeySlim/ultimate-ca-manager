@@ -24,7 +24,7 @@ from services.hsm import pin_guard
 from services.hsm.ecdsa_signature import coordinate_bytes, ecdsa_to_der
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, mldsa_refusal,
-    HsmError, HsmConnectionError, HsmOperationError, HsmConfigError
+    HsmError, HsmConnectionError, HsmOperationError, HsmConfigError, HsmTryAgain
 )
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
@@ -382,6 +382,9 @@ class HsmService:
             
             return result
             
+        except HsmTryAgain as e:
+            # The module was not asked: nothing is known of the provider
+            return {'success': False, 'message': str(e)}
         except HsmError as e:
             provider.status = 'error'
             provider.last_tested_at = utc_now()
