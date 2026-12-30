@@ -195,6 +195,24 @@ class TestAuthRequired:
 class TestAcmeServerSettings:
     """GET/PATCH /api/v2/acme/settings"""
 
+    @pytest.fixture(autouse=True)
+    def settings_put_back(self, app):
+        """ACME left off, or issuing from a CA since deleted, fails the tests that follow."""
+        from models import SystemConfig, db
+
+        def rows():
+            return SystemConfig.query.filter(SystemConfig.key.like('acme.%'))
+        with app.app_context():
+            before = {row.key: row.value for row in rows()}
+        yield
+        with app.app_context():
+            for row in rows():
+                if row.key in before:
+                    row.value = before[row.key]
+                else:
+                    db.session.delete(row)
+            db.session.commit()
+
     def test_get_settings_returns_dict(self, auth_client):
         r = auth_client.get('/api/v2/acme/settings')
         data = assert_success(r)
