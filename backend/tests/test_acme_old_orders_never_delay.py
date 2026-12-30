@@ -1,12 +1,15 @@
-"""INVARIANT. While the CA is healthy, an old order, whatever its state and whatever the CA answers about it,
-never delays a renewal by more than a day; and the orders opened or finalized for one certificate stay
-bounded, whatever the answers: three, then one a week.
+"""INVARIANT. While the CA is healthy, an old order never delays a renewal by more than a day, whatever error
+the CA answers about it and while it validates it; one the CA says it is processing, by no more than a
+third of the time the certificate had left (a day at least, a week at most). So no wait outlasts the
+certificate. The orders opened for one certificate stay bounded, whatever the answers: three, then one
+every third of that time (34 hours at least, a week at most), and never more than five in seven days.
 
 The matrix crosses the state of the order at the CA, the answer to its request and the passes, with a key
 UCM generated, one it reuses and an external CSR. Orders the CA reads invalid are not counted: they have no
 certificate to come, and the ordinary pace of failed renewals applies to them."""
 import uuid
 from datetime import datetime, timedelta
+from itertools import count as counting
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -28,6 +31,14 @@ pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
 PASS = timedelta(seconds=renew_mod.RENEWAL_PASS_SECONDS)
 PASSES_IN_A_DAY = timedelta(days=1) // PASS
+PASSES_IN_A_WEEK = 7 * PASSES_IN_A_DAY
+
+
+def _longest(case):
+    """The passes an order may delay the renewal of the bench's certificate, which has 30 days left."""
+    return PASSES_IN_A_WEEK if 'processing' in case else PASSES_IN_A_DAY
+
+
 TAKEN = SimpleNamespace(status_code=200, headers={}, text='', json=lambda: {'status': 'processing'})
 
 # (answer to the finalize request, what the CA says of the order from then on)
@@ -147,7 +158,8 @@ def test_a_request_never_answered_well_delays_the_renewal_by_a_day_at_most(bench
     bench.parent().renewal_failures = failures
     db.session.commit()
     _answer(bench, *ANSWERS[case], only_first=True)
-    assert _passes(bench, 12, until_renewed=True) in range(1, PASSES_IN_A_DAY + 1)
+    passed = _passes(bench, 30, until_renewed=True)
+    assert passed in range(1, PASSES_IN_A_DAY + 1) if _longest(case) == PASSES_IN_A_DAY else passed == _longest(case)
 
 
 @pytest.mark.parametrize('failures', [0, 3, 4, 9])
@@ -156,13 +168,13 @@ def test_an_order_left_in_any_state_delays_the_renewal_by_a_day_at_most(bench, s
     bench.parent().renewal_failures = failures
     db.session.commit()
     _left(bench, STATES[state])
-    assert _passes(bench, 12, until_renewed=True) in range(PASSES_IN_A_DAY + 1)
+    assert _passes(bench, 30, until_renewed=True) in range(_longest(state) + 1)
 
 
 @pytest.mark.parametrize('state', STATES)
 def test_an_order_already_old_does_not_delay_the_renewal_at_all(bench, source, state):
     _left(bench, STATES[state])
-    _elapse(bench, timedelta(days=3))
+    _elapse(bench, timedelta(days=8))
     assert _passes(bench, 1, until_renewed=True) == 0
 
 
@@ -187,13 +199,148 @@ def test_no_request_is_sent_for_another_order_while_a_recent_one_is_waited_for(b
     assert not asked and _read_order(old.id) is not None
 
 
+# ---- the certificate's life sets the waits ---------------------------------------------------------
+
+def _runs(bench, left, heals, answer, state, days):
+    """Scheduled passes for ``days``, the certificate ending ``left`` from the first: the time of the pass that
+    renewed it (None: never), and when each order was first sent a request. Healthy from ``heals`` on, the CA
+    still says ``state`` of the orders it took before."""
+    parent = bench.parent()
+    parent.expires_at = utc_now() + left
+    db.session.commit()
+    clock, sent = [timedelta(0)], {}
+
+    def answered(url, csr):
+        if url not in sent:
+            sent[url] = clock[0]
+            if heals is not None and clock[0] >= heals:
+                return None
+        bench.ca.orders[url]['status'] = state
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    bench.ca.on_finalize_request = answered
+    for number in counting():
+        clock[0] = number * PASS
+        if clock[0] > timedelta(days=days):
+            return None, sorted(sent.values())
+        if number:
+            _elapse(bench, PASS)
+        if _passes(bench, 1, until_renewed=True) == 0:
+            return clock[0], sorted(sent.values())
+
+
+def _most_in_a_week(times):
+    return max(sum(start <= t < start + timedelta(days=7) for t in times) for start in times)
+
+
+STUCK = ['taken, processing for ever', 'taken, then 403', 'taken, then 404', 'no answer']
+
+
+@pytest.mark.parametrize('case', STUCK)
+# Healthy again with less than a day left (6-day certificate, 3/4), no wait of a day can hold
+@pytest.mark.parametrize('life, share', [(life, share) for life in (6, 47, 90) for share in (0, 0.25, 0.5, 0.75)
+                                         if (life, share) != (6, 0.75)])
+def test_the_certificate_is_renewed_before_its_end_whenever_the_ca_heals(bench, life, share, case):
+    left = timedelta(days=life) / 3
+    renewed, sent = _runs(bench, left, left * share, *ANSWERS[case], days=life)
+    assert renewed is not None and renewed < left
+    assert _most_in_a_week(sent) <= 5
+
+
+@pytest.mark.parametrize('case', STUCK)
+@pytest.mark.parametrize('left', [-1, 2, 16, 30])
+def test_a_ca_that_never_answers_well_issues_five_certificates_a_week_at_most(bench, left, case):
+    _renewed, sent = _runs(bench, timedelta(days=left), None, *ANSWERS[case], days=21)
+    assert _most_in_a_week(sent) <= 5
+    gaps = [later - sooner for sooner, later in zip(sent[2:], sent[3:])]
+    assert gaps and min(gaps) >= timedelta(hours=34)
+    if left < 0:  # nothing in service any more: never a week without a try
+        assert max(gaps) <= timedelta(days=2)
+
+
+@pytest.mark.parametrize('left, hours', [(-1, 34), (3, 34), (9, 72), (30, 168)])
+def test_past_three_orders_another_opens_after_a_third_of_the_time_left(bench, left, hours):
+    for _ in range(renew_mod.KEPT_BESIDE):
+        _left(bench, 403)
+    _elapse(bench, timedelta(hours=hours) - timedelta(minutes=30))
+    bench.parent().expires_at = utc_now() - timedelta(hours=hours) + timedelta(days=left, minutes=30)
+    db.session.commit()
+    assert _passes(bench, 1, until_renewed=True) is None
+    _elapse(bench, timedelta(hours=1))
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
+@pytest.mark.parametrize('failures', [1, 9])
+@pytest.mark.parametrize('left, hours', [(-1, 21), (2, 21), (9, 72), (30, 168)])
+def test_an_order_the_ca_is_processing_is_waited_for_a_third_of_the_time_left(bench, left, hours, failures):
+    order, _key = _left(bench, 'processing')
+    order.status = 'processing'
+    parent = bench.parent()
+    parent.expires_at = utc_now() + timedelta(days=left)
+    parent.renewal_failures = failures
+    db.session.commit()
+    _elapse(bench, timedelta(hours=hours) - timedelta(minutes=30))
+    bench.parent().last_error_at = None
+    db.session.commit()
+    assert _passes(bench, 1, until_renewed=True) is None
+    bench.client.create_order.assert_not_called()
+    _elapse(bench, timedelta(hours=1))
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
+@pytest.mark.parametrize('failures', [1, 9])
+def test_the_pass_that_may_open_another_order_is_not_held_back_by_the_daily_pace(bench, failures):
+    for _ in range(renew_mod.KEPT_BESIDE):
+        _left(bench, 403)
+    _elapse(bench, timedelta(hours=33))
+    parent = bench.parent()
+    parent.expires_at, parent.renewal_failures, parent.last_error_at = utc_now(), failures, utc_now()
+    db.session.commit()
+    _elapse(bench, timedelta(hours=2))
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
+def test_one_request_only_is_sent_in_a_pass_when_the_ca_takes_it(bench):
+    """Two old orders ready: the CA takes the first request, and may issue for it."""
+    first, second = _left(bench)[0].id, _left(bench)[0].id
+    _elapse(bench, timedelta(days=8))
+    asked = _answer(bench, TAKEN, 'processing')
+    _passes(bench, 1)
+    assert len(asked) == 1
+    bench.client.create_order.assert_not_called()
+    assert 'not ready after polling' in _read_order(bench.parent_id).error_message
+    assert {_read_order(first).status, _read_order(second).status} != {'processing'}
+
+
+@pytest.mark.parametrize('state', ['processing', 'valid'])
+def test_an_order_whose_key_is_not_held_is_not_waited_for(bench, state):
+    order, _key = _left(bench, state)
+    order.pending_key = None
+    db.session.commit()
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
+def test_an_order_replaced_since_does_not_quicken_the_daily_pace(bench):
+    _left(bench, 403)
+    _elapse(bench, timedelta(hours=20))
+    parent = bench.parent()
+    parent.last_renewal_at = parent.last_error_at = utc_now()
+    parent.renewal_failures = 9
+    db.session.commit()
+    _elapse(bench, timedelta(hours=2))
+    _passes(bench, 1)
+    bench.client.create_order.assert_not_called()
+
+
 # ---- the orders stay bounded -----------------------------------------------------------------------
 
 @pytest.mark.parametrize('case', ANSWERS)
 def test_a_ca_that_never_issues_is_not_asked_for_one_order_per_pass(bench, source, case):
     asked = _answer(bench, *ANSWERS[case])
     _passes(bench, 6 * PASSES_IN_A_DAY)
-    assert bench.client.create_order.call_count == renew_mod.KEPT_BESIDE
+    assert bench.client.create_order.call_count == (renew_mod.KEPT_BESIDE if _longest(case) == PASSES_IN_A_DAY else 1)
     _passes(bench, 8 * PASSES_IN_A_DAY)
     # A request refused with the order still ready issued nothing: its order goes after a week
     may_be_certified = case not in ('malformed', 'badPublicKey')
@@ -311,7 +458,7 @@ def test_the_dates_of_the_bench_move_together(bench):
 # ---- the clock of the wait -----------------------------------------------------------------------------
 
 @pytest.mark.parametrize('failures', [1, 9])
-@pytest.mark.parametrize('age, waited', [(timedelta(hours=17), True), (timedelta(hours=23, minutes=50), False)])
+@pytest.mark.parametrize('age, waited', [(timedelta(hours=20, minutes=50), True), (timedelta(hours=23, minutes=50), False)])
 def test_the_pass_a_day_later_no_longer_waits_for_an_order_opened_during_the_first(bench, age, waited, failures):
     """The order is a few minutes younger than the pass that opened it, and older than its failure."""
     _left(bench, 403)

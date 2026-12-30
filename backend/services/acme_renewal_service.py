@@ -63,11 +63,15 @@ class RenewalBlocked(Exception):
 _ARI_CACHE = {}
 # Interval of the scheduled renewal pass (acme_auto_renewal task)
 RENEWAL_PASS_SECONDS = 21600
-# Orders left beside, whose certificate may still come: past this many, another opens once a week
+# Orders left beside, whose certificate may still come: past this many, another opens at a slower pace
 KEPT_BESIDE = 3
-KEPT_BESIDE_PACE = timedelta(days=7)
-# How long a renewal waits for the order an earlier one opened: a day, less the pass that finds it over
-KEPT_WAIT = timedelta(days=1) - timedelta(seconds=RENEWAL_PASS_SECONDS)
+# Let's Encrypt gives back one certificate for the same names every 34 hours, five in seven days:
+# https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers
+KEPT_BESIDE_PACE = timedelta(hours=34)
+KEPT_PER_WEEK = 5
+A_WEEK = timedelta(days=7)
+# How long a renewal waits for the order an earlier one opened: over at the pass a day later, not before
+KEPT_WAIT = timedelta(days=1) - timedelta(seconds=RENEWAL_PASS_SECONDS) / 2
 # RFC 9773 §4.2: the renewal instant drawn per certificate, kept while its window is unchanged
 _ARI_PICKS = {}
 _ARI_MIN_RETRY = timedelta(minutes=1)
@@ -449,13 +453,43 @@ def _attempt_allowed(order, now):
 
 
 def _a_wait_ended(order, now=None) -> bool:
-    """Whether an order a renewal of ``order`` opened is no longer waited for, since the last failure."""
+    """Whether, since the last failure, an order a renewal of ``order`` opened is no longer waited for, or
+    another one may be opened."""
     if order.last_error_at is None:
         return False
-    return AcmeClientOrder.query.filter(
-        AcmeClientOrder.renewal_of_order_id == order.id, AcmeClientOrder.status != 'issued',
-        AcmeClientOrder.created_at <= (now or utc_now()) - KEPT_WAIT,
-        AcmeClientOrder.created_at > order.last_error_at - KEPT_WAIT).first() is not None
+    opened = [child for child in AcmeClientOrder.query.filter(
+        AcmeClientOrder.renewal_of_order_id == order.id, AcmeClientOrder.status != 'issued').all()
+        if not child.renewed_since(order)]
+    ends = [child.created_at + KEPT_WAIT for child in opened]
+    ends += [_waited_until(order, child, child.status) for child in opened]
+    another = _another_opens_at(order, [child for child in opened if child.awaits_certificate])
+    if another is not None:
+        ends.append(another)
+    return any(order.last_error_at < end <= (now or utc_now()) for end in ends)
+
+
+def _third_of_life(order, since, at_least):
+    """A third of the time the certificate had left at ``since``, ``at_least`` that long, a week at most:
+    a wait so bounded ends before the certificate."""
+    left = order.expires_at - since if order.expires_at else timedelta(0)
+    return max(at_least, min(A_WEEK, left / 3))
+
+
+def _waited_until(order, kept, state):
+    """Until when a renewal of ``order`` waits for ``kept``: longer once the CA took its request."""
+    return kept.created_at + (
+        _third_of_life(order, kept.created_at, KEPT_WAIT) if state == 'processing' else KEPT_WAIT)
+
+
+def _another_opens_at(order, kept):
+    """When one more order may be opened beside ``kept``; None while they are fewer than KEPT_BESIDE."""
+    if len(kept) < KEPT_BESIDE:
+        return None
+    opened = sorted((child.created_at for child in kept), reverse=True)
+    again = opened[0] + _third_of_life(order, opened[0], KEPT_BESIDE_PACE)
+    if len(opened) >= KEPT_PER_WEEK:
+        again = max(again, opened[KEPT_PER_WEEK - 1] + A_WEEK)
+    return again
 
 
 def record_renewal_failure(order, error, manual=False):
@@ -774,8 +808,9 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
     """Finish an order an earlier renewal left at the CA: ``(certificate id, useless)``, the id None when
     another order is to be opened. ``useless`` are the ids of the orders certified for another key.
 
-    An order that may still bring a certificate is waited for during KEPT_WAIT, then left beside and
-    read again by each renewal: it never stops the renewal for longer, whatever the CA answers about it.
+    An order that may still bring a certificate is waited for during KEPT_WAIT, or a third of the
+    certificate's life left once the CA took its request, then left beside and read again by each
+    renewal: it never stops the renewal for longer, whatever the CA answers about it.
     One read invalid, or whose request was never sent, has none to come: removed."""
     orders = _kept_renewal_orders(order, account_id)
     if not orders:
@@ -789,7 +824,6 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
     beside, useless = [], []
     for kept in sorted(orders, key=lambda k: _RESUME_FIRST.get(states[k.id][0], 3)):
         state, unread = states[kept.id]
-        waited_for = utc_now() - kept.created_at < KEPT_WAIT
         resumable = state == 'ready' or (
             state in ('processing', 'valid') and acme_client.held_finalize_key(kept)[1] is None)
         if resumable:
@@ -804,11 +838,17 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
                 logger.warning("Renewal of order %s: the certificate the CA issued for order %s does not match the key "
                                "kept for it; a new order is opened", order.id, kept.id)
                 useless.append(kept.id)
-            elif message != NOT_NEWER and (waited_for or (order.csr_refused and not order.refusal_may_pass)):
+            elif message != NOT_NEWER and (
+                    utc_now() < _waited_until(order, kept, kept.status)
+                    or (state, kept.status) == ('ready', 'processing')  # just taken: one request a pass
+                    or (order.csr_refused and not order.refusal_may_pass)):
                 raise _finalize_failure(order, kept, message)
             state, unread = kept.status, message
-        elif state is None and waited_for:
-            raise RuntimeError(unread)
+        # Read processing or valid here, its key is not held: no certificate to wait for
+        elif (state is None or (state not in ('invalid', 'processing', 'valid') and kept.awaits_certificate)) \
+                and utc_now() < _waited_until(order, kept, state):
+            raise RuntimeError(unread or (
+                RENEWAL_NOT_FOUND_KEPT if state == 'gone' else f'Order {kept.id} is {state} at the CA'))
         if state == 'invalid' or (state is not None and not resumable and not kept.awaits_certificate):
             logger.info("Renewal of order %s drops order %s (%s at the CA)", order.id, kept.id, state)
             _drop_kept_order(kept)
@@ -820,12 +860,10 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
 
 
 def _refuse_one_more_beside(order, kept):
-    """RenewalBlocked while KEPT_BESIDE orders or more are left beside, the newest less than a week old:
-    a CA that issues without saying so, or loses its orders, is not asked for one more at each pass."""
-    if len(kept) < KEPT_BESIDE:
-        return
-    again = max(child.created_at for child in kept) + KEPT_BESIDE_PACE
-    if again > utc_now():
+    """RenewalBlocked while KEPT_BESIDE orders or more are left beside, the newest too recent: a CA that
+    issues without saying so, or loses its orders, is not asked for one more at each pass."""
+    again = _another_opens_at(order, kept)
+    if again is not None and again > utc_now():
         raise RenewalBlocked(csr_refusal_message(order) if order.csr_refused else (
             f'{len(kept)} orders of this renewal wait at the CA, which may have issued their certificates. Each renewal '
             f'reads them again: another order opens from {again:%Y-%m-%d %H:%M} UTC, or once one is deleted'))

@@ -74,7 +74,7 @@ ORDER_GONE = 'The CA no longer has this order: it expired or was removed there, 
 ORDER_NOT_FOUND_KEPT = ('The CA does not find this order. It is kept, as the CA may have issued the certificate: '
                         'check the order again later, or request a new certificate')
 RENEWAL_NOT_FOUND_KEPT = ('The CA does not find the order of this renewal. It is kept, as the CA may have issued the '
-                          'certificate: the next renewal reads the order again, and opens another one if needed')
+                          'certificate: each renewal reads the order again, and opens another one a day after this one')
 
 SUPERSEDED = ('Another order has renewed the certificate since. This one is kept for the key it sent, until 30 days '
               'after its expiry at the CA')

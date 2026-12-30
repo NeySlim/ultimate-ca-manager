@@ -238,13 +238,15 @@ def _reads(bench, order_id, state):
 
 
 def _left_behind(bench, case):
-    """A renewal whose order holds the key of a certificate the CA issued, and answers 404."""
+    """A renewal, a day ago, whose order holds the key of a certificate the CA issued, and answers 404."""
     sent = _gone_once_taken(bench) if case == 'A' else _answers(bench, LOST, 'valid')
     with pytest.raises(Exception):
         bench.renew()
     child_id = bench.extra_orders[-1]
     _reads(bench, child_id, 'gone')
     assert _pub(_held_key(child_id)) == _spki(sent[0])
+    _read_order(child_id).created_at -= timedelta(days=1)
+    db.session.commit()
     return child_id
 
 
@@ -325,7 +327,7 @@ def _read_order(order_id):
 
 
 def test_the_orders_opened_beside_are_bounded(bench):
-    """Three at once, then one a week: a CA that forgets its orders does not get one per pass."""
+    """Three, then a slower pace: a CA that forgets its orders does not get one per pass."""
     children = [_left_behind(bench, 'B') for _ in range(renew_mod.KEPT_BESIDE)]
     assert len(set(children)) == renew_mod.KEPT_BESIDE
     bench.client.create_order.reset_mock()
