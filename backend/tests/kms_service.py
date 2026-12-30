@@ -277,8 +277,11 @@ def _handler(service, method, request_type):
                 meanwhile()
             except BaseException as e:  # noqa: BLE001 - the test looks at it, this thread cannot fail it
                 service.failures.append(e)
+        asked_of = service.keys
         time.sleep(service.slow.get(method, 0))
         try:
+            if service.keys is not asked_of:
+                raise Refused('UNAVAILABLE', 'asked by a test that is over')
             if service.fails.get(method):
                 raise Refused(service.fails[method].pop(0) if isinstance(service.fails[method], list)
                               else service.fails[method], 'as the test asks')

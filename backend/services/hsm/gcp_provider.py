@@ -321,13 +321,15 @@ class GcpKmsProvider(BaseHsmProvider):
                 self.list_errors.append("the other keys were not read in time")
                 break
             try:
-                infos[name] = self._key_infos(crypto_key)
+                infos[name], pending = self._key_infos(crypto_key)
             except Exception as e:
                 logger.warning(f"Failed to read key: {e}")
                 self.list_errors.append(f"{name}: {e}")
                 if self._list_ended():
                     break
-            read[name] = time.monotonic()
+                pending = False
+            if not pending:  # else it keeps its turn, for the next sync to find it
+                read[name] = time.monotonic()
         return [info for crypto_key in crypto_keys for info in infos.get(crypto_key.name, ())]
 
     def _in_turn(self, crypto_keys, read):
@@ -349,13 +351,14 @@ class GcpKmsProvider(BaseHsmProvider):
     def _list_ended(self) -> bool:
         return time.monotonic() >= self._list_until
     
-    def _key_infos(self, crypto_key) -> List[HsmKeyInfo]:
-        """A symmetric key, or each version of a key pair that can be used. What this client library does not know,
-        a purpose or an algorithm Google added since, UCM cannot use: left out."""
+    def _key_infos(self, crypto_key):
+        """(a symmetric key, or each version of a key pair that can be used; whether a version is still being made).
+        What this client library does not know, a purpose or an algorithm Google added since, is left out."""
         name = crypto_key.name.split('/')[-1]
         if not isinstance(crypto_key.purpose, kms_types.CryptoKey.CryptoKeyPurpose):
             logger.info("Google KMS key %s left out: unknown purpose %s", name, crypto_key.purpose)
-            return []
+            return [], False
+        pending = False
         if crypto_key.purpose in SECRET_PURPOSES:
             found = [(crypto_key.name, name, crypto_key.primary or crypto_key.version_template)]
         else:
@@ -363,6 +366,7 @@ class GcpKmsProvider(BaseHsmProvider):
             for version in self._client.list_crypto_key_versions(parent=crypto_key.name, **self._bounded()):
                 if self._list_ended():
                     raise HsmOperationError("its versions were not read in time")
+                pending = pending or version.state in (_STATE.PENDING_GENERATION, _STATE.PENDING_IMPORT)
                 if version.state == _STATE.ENABLED:
                     number = version.name.split('/')[-1]
                     found.append((version.name, name if number == '1' else f'{name}/{number}', version))
@@ -372,7 +376,7 @@ class GcpKmsProvider(BaseHsmProvider):
                 infos.append(self._key_info(crypto_key, identifier, label, holder))
             else:
                 logger.info("Google KMS key %s left out: unknown algorithm %s", label, holder.algorithm)
-        return infos
+        return infos, pending
 
     def version_among(self, key_identifier, spki, listed):
         versions = [info for info in listed if info.key_identifier.startswith(key_identifier + VERSION)]

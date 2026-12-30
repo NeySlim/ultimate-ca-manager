@@ -480,6 +480,8 @@ def _refusal_in(verdict):
 
 # -- what the caller is told
 
+# How a sentence says to ask the same again: left out where that cannot work (``without_retry``)
+_RETRIES = (' Try again shortly.', ': sync the keys before you try again.')
 _SENTENCES = {
     'suspended': "HSM '{name}' is suspended: it refused its PIN or credentials. Change them, or retry from the HSM page.",
     'credentials_refused': "HSM '{name}' refused its PIN or credentials: UCM stopped using it. Change them, or retry "
@@ -537,6 +539,13 @@ def sentence(error) -> str:
     return known.format(name=getattr(error, 'provider_name', None) or '', holder=getattr(error, 'holder', 'this CA'),
                         signs=getattr(error, 'signs', ''), why=getattr(error, 'why', ''),
                         label=getattr(error, 'label', ''))
+
+
+def without_retry(message: str) -> str:
+    """*message* for one who has something else to do than to ask the same again."""
+    for retry in _RETRIES:
+        message = message.removesuffix(retry)
+    return message.rstrip('.') + '.'
 
 
 def told(error, otherwise: str) -> str:

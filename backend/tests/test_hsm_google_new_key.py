@@ -326,6 +326,24 @@ def test_a_key_made_then_deleted_leaves_its_name_taken_and_it_is_said_at_once(
     assert done['certificate_issued'] is True, done
 
 
+@pytest.mark.parametrize('how, why', [
+    ({'fails': {'AsymmetricSign': 'RESOURCE_EXHAUSTED'}}, 'quota is exceeded'),
+    ({'slow': {'AsymmetricSign': 3}}, 'did not answer in time'),
+    ({'slow': {'CreateCryptoKey': 6}}, 'may still make the key')], ids=['quota', 'proof unanswered', 'creation unanswered'])
+def test_a_request_that_lost_its_key_is_not_told_to_try_again(app, operator, held, auth_client, kms, ring, how, why):  # noqa: F811
+    approval_id = _held(_sub(operator, held, **_hsm(ring(call_timeout=1), 'sub')))
+    for name, value in how.items():
+        setattr(kms, name, value)
+    said = _approve(auth_client, approval_id)['issue_error']
+    assert why in said and 'reject this request' in said and 'try again' not in said.lower(), said
+    assert said.count('sync the keys') == 1, said
+
+
+def test_a_failure_before_any_key_still_says_to_try_again(auth_client, kms, asked):  # noqa: F811
+    kms.fails = {'CreateCryptoKey': 'RESOURCE_EXHAUSTED'}
+    assert _approve(auth_client, asked[1])['issue_error'].endswith('Try again shortly.')
+
+
 def test_a_failure_that_made_no_key_says_nothing_of_one(auth_client, kms, asked):  # noqa: F811
     kms.fails = {'CreateCryptoKey': 'PERMISSION_DENIED'}
     assert 'key name' not in _approve(auth_client, asked[1])['issue_error']
