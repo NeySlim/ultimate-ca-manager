@@ -188,6 +188,8 @@ Una clave de HSM respalda una sola autoridad, X.509 o SSH. Crear una CA sobre un
 
 \`POST /api/v2/hsm/keys/{id}/sign\` responde \`409\` para una clave que tiene una CA X.509 o SSH, u otra fila de la misma clave del token: esa clave solo firma a través de su CA, donde una CA en el modo CA/Browser Forum comprueba primero. El rechazo queda auditado.
 
+Cuando dos proveedores abren el mismo token, UCM muestra dos veces la misma clave, y la clave de una CA no se puede eliminar por ninguno de los dos. Para quitar el duplicado, elimine su proveedor: las claves permanecen en el módulo. Una clave que UCM no puede distinguir de la de una CA, porque el módulo no da su clave pública, no firma por la API ni se elimina: restablezca su clave pública en el módulo y sincronice las claves.
+
 > ⚠ Las claves generadas en un HSM no pueden exportarse. Si pierde el acceso al HSM, pierde las claves: un respaldo de UCM no las contiene, así que respalde el módulo con sus propias herramientas.
 
 > 💡 Use SoftHSM para desarrollo y pruebas antes de desplegar con HSM físicos.

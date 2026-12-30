@@ -109,12 +109,12 @@ def busy_message(subject: str, timeout: float, purpose: str) -> str:
             f"{purpose} was not started.")
 
 
-def _acquire(fd: int, timeout: float, message: str, busy_error) -> None:
-    """Take the exclusive lock, waiting at most ``timeout`` seconds."""
+def _acquire(fd: int, timeout: float, message: str, busy_error, shared: bool = False) -> None:
+    """Take the lock, exclusive unless ``shared``, waiting at most ``timeout`` seconds."""
     deadline = time.monotonic() + max(timeout, 0.0)
     while True:
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
             return
         except OSError as exc:
             if exc.errno not in _BUSY_ERRNOS:
@@ -129,7 +129,7 @@ def _acquire(fd: int, timeout: float, message: str, busy_error) -> None:
 @contextmanager
 def process_lock(path, *, timeout: float = 0, purpose: str = 'the operation',
                  subject: str = 'operation', busy_error=LockBusyError,
-                 fail_open: bool = True, where: str = 'the data directory'):
+                 fail_open: bool = True, where: str = 'the data directory', shared: bool = False):
     """Hold the lock at ``path`` for the duration of the block.
 
     ``timeout=0`` (the default) does not wait: if another process holds the
@@ -137,6 +137,9 @@ def process_lock(path, *, timeout: float = 0, purpose: str = 'the operation',
     started. A positive ``timeout`` waits that many seconds before raising.
     ``purpose`` and ``subject`` only name the caller in the message and in the
     logs.
+
+    ``shared`` holders do not exclude each other, only an exclusive one; a block
+    nested in a shared one stays shared, whatever it asks for.
 
     Re-entering the same lock from the same thread is free: the nested block
     does not re-lock, and the descriptor is released once the outermost block
@@ -172,7 +175,7 @@ def process_lock(path, *, timeout: float = 0, purpose: str = 'the operation',
         if fcntl is None:
             raise OSError(errno.ENOSYS, 'flock is unavailable on this platform')
         fd = _open_lock_file(path)
-        _acquire(fd, timeout, busy_message(subject, timeout, purpose), busy_error)
+        _acquire(fd, timeout, busy_message(subject, timeout, purpose), busy_error, shared)
         held = True
     except LockBusyError:
         _close(fd)

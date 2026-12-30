@@ -1,22 +1,57 @@
-"""One HSM key backs one authority at most: an X.509 CA or an SSH CA, never both, never two.
+"""One HSM key backs one authority at most: an X.509 CA or an SSH CA, never both, never two; and what
+an authority holds is signed with, taken and erased through that authority alone.
 
-A binding locks the ``hsm_keys`` row first (``lock_key``) and checks both tables under it:
-two creations racing on one key serialise on that row lock until the first one commits.
-Two rows naming one token key (two providers on one token) are matched by their public key
-(``refuse_same_token_key``). On PostgreSQL each takes its own row lock: two creations racing on
-the two rows at once are not serialised, and both may be created. SQLite serialises them, its
-``lock_key`` taking the database write lock.
+Several ``hsm_keys`` rows may name one key of a module (two providers on one token): they are told by
+their public key, an authority's by its certificate, request or SSH public key besides its row. What
+cannot be told from the key of an authority is refused (``HsmKeyBound``).
+
+A binding takes the lock of the public key, then the ``hsm_keys`` row (``take_key``), and checks both
+tables under them, until its commit. ``no_erasure`` spans the module's proof that it holds the key and
+that commit; an erasure runs alone (``erasing``), without a database lock while the module works.
 """
-from cryptography.hazmat.primitives import serialization
-from sqlalchemy import update
+import base64
+import hashlib
+import logging
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import FrozenSet, NamedTuple, Optional
 
+from asn1crypto import keys as asn1_keys, pem as asn1_pem
+from cryptography import x509
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives import serialization
+from sqlalchemy import text, update
+
+from config.settings import Config
 from models import CA, db
 from models.hsm import HsmKey
 from models.ssh import SSHCertificateAuthority
+from utils.foreign_algorithms import comparable_spki
+from utils.ha import ha_enabled
+from utils.process_lock import LockBusyError, process_lock
+
+logger = logging.getLogger(__name__)
+
+# Seconds an erasure waits for the authorities being made on HSM keys, and each of them for it
+TURN_TIMEOUT = 60
+# Advisory lock of the erasures across nodes: the ASCII of 'UCME', then 0
+_ERASURE_LOCK = 0x55434D45
 
 
 class HsmKeyBound(ValueError):
-    """The key already backs an authority (409)."""
+    """The key already backs an authority, or cannot be told from one that does (409)."""
+
+
+class HsmKeysBusy(HsmKeyBound, LockBusyError):
+    """An erasure and a binding met: the later one waited long enough."""
+
+
+class _Authority(NamedTuple):
+    name: str
+    key_id: int
+    identifier: Optional[str]  # of its key row
+    spkis: FrozenSet[bytes]  # what its public key is known by, its row's last reading included
 
 
 def _x509(descr):
@@ -36,10 +71,75 @@ def lock_key(key_id):
     return HsmKey.query.filter_by(id=key_id).with_for_update().one_or_none()
 
 
+def lock_public_key(public_key):
+    """Until the commit, no other binding of this key through any row, on any node. Before ``lock_key``,
+    always; SQLite needs none, ``lock_key`` taking its one write lock."""
+    if db.session.get_bind().dialect.name == 'postgresql':
+        digest = hashlib.sha256(_spki(public_key)).digest()
+        db.session.execute(text('SELECT pg_advisory_xact_lock(:k)'),
+                           {'k': int.from_bytes(digest[:8], 'big', signed=True)})
+
+
+def _busy(message):
+    return HsmKeysBusy(f'{message} Try again shortly.')
+
+
+@contextmanager
+def _turn(shared, purpose, most=None):
+    """The erasure lock, shared by the bindings: a file for the processes of a node, and a connection of
+    its own, outside the pool and the caller's transaction, for the nodes of a cluster."""
+    seconds = min(most or TURN_TIMEOUT, TURN_TIMEOUT)
+    path = Path(Config.DATA_DIR) / '.ucm_hsm_erasure.lock'
+    with process_lock(path, timeout=seconds, shared=shared, fail_open=shared, purpose=purpose,
+                      subject='operation on HSM keys', busy_error=_busy):
+        if ha_enabled() and db.engine.dialect.name == 'postgresql':
+            with _cluster_turn(shared, purpose, seconds):
+                yield
+        else:
+            yield
+
+
+@contextmanager
+def _cluster_turn(shared, purpose, seconds):
+    from services.hsm.provider_guard import _cluster_connection
+    ask = text(f"SELECT pg_try_advisory_xact_lock{'_shared' if shared else ''}(:a, 0)")
+    deadline = time.monotonic() + seconds
+    with _cluster_connection('erasure') as connection:
+        while not connection.execute(ask, {'a': _ERASURE_LOCK}).scalar():
+            connection.rollback()
+            if time.monotonic() >= deadline:
+                raise _busy(f'Another operation on HSM keys is still in progress on another node; '
+                            f'{purpose} was not started.')
+            time.sleep(0.05)
+        yield
+
+
+def no_erasure(writing=False):
+    """No HSM key is erased inside the block, by this node or another. Around the module's proof that it
+    holds the key of a new authority, up to that authority's commit; other bindings are not kept waiting.
+    *writing*: the caller may hold the write lock of SQLite, which the erasure needs to end within 5 s."""
+    return _turn(True, 'taking an HSM key', 2 if writing else None)
+
+
+def erasing():
+    """No authority takes an HSM key inside the block. Entered outside ``no_erasure``, with nothing written."""
+    return _turn(False, 'deleting an HSM key')
+
+
+def prove_held(key):
+    """HsmError unless the module still signs with *key* (a loaded one), for an authority whose creation
+    asks it for no signature. Inside ``no_erasure``."""
+    from utils.signing_hash import rsa_padding_for, signing_hash_for
+    digest = signing_hash_for(key)
+    x509.CertificateSigningRequestBuilder().subject_name(x509.Name([])).sign(
+        key, digest, rsa_padding=rsa_padding_for(key, digest))
+
+
 def take_key(key_id, public_key):
     """Before the row of a new authority on *key_id*: its key row, locked until the authority's commit so
     that concurrent X.509 and SSH bindings serialise, and still free. Refused otherwise (HsmKeyBound,
     ValueError when it is gone). Not before the module is asked for a signature: it may take long."""
+    lock_public_key(public_key)
     key = lock_key(key_id)
     if key is None:
         raise ValueError(f"HSM key {key_id} not found")
@@ -64,21 +164,80 @@ def holders(key_id=None, provider_id=None):
             + [_ssh(t, d) for t, d in ssh.order_by(SSHCertificateAuthority.id)])
 
 
-def token_key_holders(key):
-    """holders of *key* and of every other bound row naming the same token key (same public key,
-    as refuse_same_token_key reads it): one token key, whichever row names it."""
-    held = holders(key_id=key.id)
-    pem = key.public_key_pem
-    try:
-        spki = _spki(serialization.load_pem_public_key(pem.encode() if isinstance(pem, str) else pem)) if pem else None
-    except ValueError:
-        spki = None
-    if spki is None:
+def _authorities():
+    """Every authority on an HSM key, revoked, expired and offline ones included: X.509 first."""
+    x509_rows = (db.session.query(CA.descr, CA.hsm_key_id, CA.crt, CA.csr, HsmKey.key_identifier, HsmKey.public_key_pem)
+                 .outerjoin(HsmKey, CA.hsm_key_id == HsmKey.id).filter(CA.hsm_key_id.isnot(None)).order_by(CA.id))
+    model = SSHCertificateAuthority
+    ssh_rows = (db.session.query(model.ca_type, model.descr, model.hsm_key_id, model.public_key, HsmKey.key_identifier,
+                                 HsmKey.public_key_pem)
+                .outerjoin(HsmKey, model.hsm_key_id == HsmKey.id).filter(model.hsm_key_id.isnot(None))
+                .order_by(model.id))
+    return ([_Authority(_x509(descr), key_id, identifier, frozenset({_spki_of_ca(crt, csr), spki_of_pem(pem)} - {None}))
+             for descr, key_id, crt, csr, identifier, pem in x509_rows]
+            + [_Authority(_ssh(ca_type, descr), key_id, identifier,
+                          frozenset({_spki_of_ssh(public_key), spki_of_pem(pem)} - {None}))
+               for ca_type, descr, key_id, public_key, identifier, pem in ssh_rows])
+
+
+def _refuse_untold(authorities):
+    """HsmKeyBound for an authority whose public key nothing gives: any key may be its own."""
+    for authority in authorities:
+        if not authority.spkis:
+            raise HsmKeyBound(f"UCM does not know the public key of the {authority.name}, which any HSM key may be: "
+                              f"sync the keys of the HSM provider of '{label_of(authority.key_id)}', then try again")
+
+
+def token_key_holders(key, reread=False):
+    """Names of the authorities whose key *key* names, through its row or another. A public key UCM lacks,
+    or any with *reread*, is asked of the module (its HsmError goes up) and kept on the row, not flushed:
+    no write waits for what the module is asked next. HsmKeyBound when nothing tells."""
+    authorities = _authorities()
+    held = [a.name for a in authorities if a.key_id == key.id]
+    # A symmetric key is nobody's, but a module signs and erases by identifier, whatever the row says it is
+    if held or not authorities or (key.key_type == 'symmetric' and not key.public_key_pem
+                                   and all(a.identifier != key.key_identifier for a in authorities)):
         return held
-    for other_id, other_spki in sorted(_bound_spki().items()):
-        if other_id != key.id and other_spki == spki:
-            held += [name for name in holders(key_id=other_id) if name not in held]
+    spkis = {spki_of_pem(key.public_key_pem)} - {None}
+    if reread or not spkis:
+        from services.hsm.hsm_service import HsmService
+        pem = HsmService.read_public_key(key)
+        read = spki_of_pem(pem)
+        if read is not None:
+            if not spkis:
+                key.public_key_pem = pem
+            spkis.add(read)
+    if not spkis:
+        raise HsmKeyBound(f"UCM cannot tell HSM key '{key.label}' from the key of a CA: the module gives no public key "
+                          f"for it. Restore its public key in the module, then sync the keys of the provider")
+    held = [a.name for a in authorities if a.spkis & spkis]
+    if not held:
+        _refuse_untold(authorities)
     return held
+
+
+def refuse_signing(key):
+    """HsmKeyBound unless *key* is of no authority: theirs sign through them, where a CA in the
+    CA/Browser Forum mode checks first."""
+    held = token_key_holders(key)
+    if held:
+        raise HsmKeyBound(f"Cannot sign with HSM key '{key.label}': it backs the {summary(held)}, "
+                          f"and signs through it only")
+
+
+def refuse_erasure(key):
+    """HsmKeyBound unless *key* is of no authority, by the module's own reading. Inside ``erasing``."""
+    own = holders(key_id=key.id)
+    if own:
+        raise HsmKeyBound(f"Cannot delete key: it backs the {summary(own)}")
+    held = token_key_holders(key, reread=True)
+    if held:
+        provider = key.provider
+        # Deleting a provider asks its module nothing; refused while one of its rows backs an authority
+        way_out = '' if holders(provider_id=provider.id) else (
+            f". If its provider is a duplicate, delete HSM provider '{provider.name}' instead: "
+            f"the keys stay in the module")
+        raise HsmKeyBound(f"Cannot delete key: in the module, it is the key of the {summary(held)}{way_out}")
 
 
 def bound_key_ids():
@@ -129,64 +288,77 @@ def _spki(public_key):
     return public_key.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
 
 
-def _bound_spki():
-    """{key id: SPKI} of every bound key row whose public key UCM holds."""
-    bound = bound_key_ids()
-    out = {}
-    if not bound:
-        return out
-    for row in HsmKey.query.filter(HsmKey.id.in_(bound), HsmKey.public_key_pem.isnot(None)):
-        pem = row.public_key_pem
-        try:
-            out[row.id] = _spki(serialization.load_pem_public_key(pem.encode() if isinstance(pem, str) else pem))
-        except ValueError:
-            continue
-    return out
+def spki_of_pem(pem):
+    """DER SubjectPublicKeyInfo of a stored public key, a PKCS#1 one of an earlier version included;
+    as it is for an algorithm the loaded library lacks. None when it holds no public key."""
+    try:
+        der = asn1_pem.unarmor(pem.encode() if isinstance(pem, str) else pem)[2]
+    except (TypeError, ValueError):
+        return None
+    try:
+        return _spki(serialization.load_der_public_key(der))
+    except (UnsupportedAlgorithm, ValueError):
+        pass
+    try:
+        info = asn1_keys.PublicKeyInfo.load(der, strict=True)
+        return der if info['algorithm']['algorithm'].native and info['public_key'].contents else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _spki_of_ca(crt, csr):
+    """Of its certificate, or of its request while it has none."""
+    try:
+        return comparable_spki(x509.load_pem_x509_certificate(base64.b64decode(crt)) if crt
+                               else x509.load_pem_x509_csr(base64.b64decode(csr or '')))
+    except (TypeError, ValueError):
+        return None
+
+
+def _spki_of_ssh(public_key):
+    try:
+        return _spki(serialization.load_ssh_public_key((public_key or '').encode()))
+    except (UnsupportedAlgorithm, ValueError):
+        return None
+
+
+def holder_of_public_key(spki):
+    """Name of the authority that holds the token key with this public key, else None."""
+    return next((a.name for a in _authorities() if spki in a.spkis), None)
 
 
 def taken_key_ids():
-    """Ids of the bound key rows and of every other row naming the same token key (same public key)."""
-    spkis = _bound_spki()
-    taken = bound_key_ids()
-    if not spkis:
-        return taken
-    wanted = set(spkis.values())
-    for row in HsmKey.query.filter(HsmKey.id.notin_(taken), HsmKey.public_key_pem.isnot(None)):
-        pem = row.public_key_pem
-        try:
-            if _spki(serialization.load_pem_public_key(pem.encode() if isinstance(pem, str) else pem)) in wanted:
-                taken.add(row.id)
-        except ValueError:
-            continue
+    """Ids of the bound key rows and of every other row whose stored public key is an authority's. No
+    module is read: a row without one stays in, and is judged when it is used."""
+    authorities = _authorities()
+    taken = {a.key_id for a in authorities}
+    wanted = frozenset().union(*(a.spkis for a in authorities))
+    if wanted:
+        taken |= {key_id for key_id, pem in db.session.query(HsmKey.id, HsmKey.public_key_pem).filter(
+            HsmKey.id.notin_(taken), HsmKey.public_key_pem.isnot(None)) if spki_of_pem(pem) in wanted}
     return taken
 
 
 def shared_token_keys():
     """{(key id, key id): (holder, holder)} for two bound key rows naming one token key (same public key)."""
     by_spki = {}
-    for key_id, spki in sorted(_bound_spki().items()):
-        by_spki.setdefault(spki, []).append(key_id)
+    for authority in _authorities():
+        for spki in authority.spkis:
+            by_spki.setdefault(spki, {}).setdefault(authority.key_id, authority.name)
     pairs = {}
-    for ids in by_spki.values():
+    for names in by_spki.values():
+        ids = sorted(names)
         for i, first in enumerate(ids):
             for second in ids[i + 1:]:
-                pairs[(first, second)] = (holders(key_id=first)[0], holders(key_id=second)[0])
+                pairs[(first, second)] = names[first], names[second]
     return pairs
 
 
 def refuse_same_token_key(key, public_key):
-    """HsmKeyBound when another key row with *public_key* backs an authority: it is the same token key."""
-    spki = _spki(public_key)
-    bound = bound_key_ids() - {key.id}
-    if not bound:
-        return
-    rows = HsmKey.query.filter(HsmKey.id.in_(bound), HsmKey.public_key_pem.isnot(None)).order_by(HsmKey.id)
-    for other in rows:
-        try:
-            pem = other.public_key_pem
-            if _spki(serialization.load_pem_public_key(pem.encode() if isinstance(pem, str) else pem)) != spki:
-                continue
-        except ValueError:
-            continue
-        raise HsmKeyBound(f"HSM key '{key.label}' is the token key of HSM key '{other.label}', "
-                          f"which backs the {holders(key_id=other.id)[0]}: an HSM key backs one authority only")
+    """HsmKeyBound when an authority on another key row holds *public_key*: it is the same token key."""
+    spki, others = _spki(public_key), [a for a in _authorities() if a.key_id != key.id]
+    for other in others:
+        if spki in other.spkis:
+            raise HsmKeyBound(f"HSM key '{key.label}' is the token key of HSM key '{label_of(other.key_id)}', "
+                              f"which backs the {other.name}: an HSM key backs one authority only")
+    _refuse_untold(others)

@@ -6117,6 +6117,7 @@ GET /api/v2/hsm/keys?unused=true
 ```
 
 `unused=true` keeps the asymmetric signing keys no X.509 or SSH CA holds, through that key row or another row with the same public key (the same token key under a second provider).
+No module is read for this list: a key whose public key UCM has not read yet is listed, then checked when it is used.
 
 ### Create HSM Key
 ```http
@@ -6152,7 +6153,13 @@ GET /api/v2/hsm/keys/{key_id}
 DELETE /api/v2/hsm/keys/{key_id}
 ```
 
-`409`, naming the X.509 or SSH CA, while the key backs one.
+Destroys the key in the module. `409`, naming the X.509 or SSH CA, while the key backs one, through this key row or another
+row of the same token key (a second provider on one token). To remove such a duplicate from UCM, delete its provider: the keys
+stay in the module.
+
+Once a CA uses an HSM key, the public key is read in the module first. `409` when the module gives none, since UCM cannot tell
+the key from the key of a CA. When the module does not answer, nothing is deleted. `409` too when a CA is still being created
+on an HSM key after 60 seconds: try again. A refusal for a CA is audited (`hsm_key_deleted`, failed).
 
 ### Get Public Key
 ```http
@@ -6174,8 +6181,9 @@ In FIPS mode only an RSA key of an even length from 2048 to 16384 bits or an ECD
 with the `urn:ucm:problem:fips-restricted` problem type, as do certificate issuance and CRL
 regeneration for a CA on such a key; its OCSP responder answers `unauthorized`.
 
-A key that backs an X.509 or SSH CA answers `409`: it signs through its CA only, where a CA in the
-CA/Browser Forum mode checks what it signs first.
+A key that backs an X.509 or SSH CA, through this key row or another row of the same token key, answers `409`: it signs
+through its CA only, where a CA in the CA/Browser Forum mode checks what it signs first. So does a key whose public key
+neither UCM nor the module gives, once a CA uses an HSM key. The refusal is audited.
 
 A signature that does not verify with the public key UCM holds for the key is not returned: `409`, cause `wrong_key`.
 

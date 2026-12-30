@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from models import CA, db
 from models.hsm import HsmKey, HsmProvider
 from services.hsm import HsmService, key_binding, provider_guard
+from services.hsm.key_binding import spki_of_pem
 from services.hsm.base_provider import HsmError, HsmSecretUnreadable, HsmWrongKey
 from utils.datetime_utils import utc_now
 
@@ -34,16 +35,9 @@ def _spki(public_key):
     return public_key.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
 
 
-def _spki_of_pem(pem):
-    try:
-        return _spki(serialization.load_pem_public_key(pem.encode() if isinstance(pem, str) else pem))
-    except (ValueError, TypeError):
-        return None
-
-
 def matches_certificate(pem, cert):
     """Whether the public key *pem* is *cert*'s: SubjectPublicKeyInfo DER compared byte for byte."""
-    spki = _spki_of_pem(pem) if pem else None
+    spki = spki_of_pem(pem) if pem else None
     return spki is not None and spki == _spki(cert.public_key())
 
 
@@ -85,7 +79,7 @@ def _signing_keys(hsm, provider_name):
                 logger.info(f"HSM key {info.label!r} on {provider_name}: public key unreadable: {e}")
                 pem = None
             info.public_key_pem = pem
-        out.append((info, _spki_of_pem(pem) if pem else None))
+        out.append((info, spki_of_pem(pem) if pem else None))
     return out
 
 
@@ -102,14 +96,6 @@ def _token_keys(provider):
         raise AttachRefused(provider_guard.told(e, unreachable) if isinstance(e, HsmError) else unreachable, 502)
 
 
-def _holder_of(spki):
-    """Name of the authority that holds a key row with this public key, else None."""
-    for key_id, bound in key_binding._bound_spki().items():
-        if bound == spki:
-            return key_binding.holders(key_id=key_id)[0]
-    return None
-
-
 def compatible_keys(ca, provider_id):
     """The provider's keys whose public key is the CA certificate's, each with the authority holding it."""
     cert = keyless_ca_certificate(ca)
@@ -123,7 +109,7 @@ def compatible_keys(ca, provider_id):
         # A bound row without a cached public key is matched by its id, not its SPKI
         held = (key_binding.holders(key_id=row.id) if row else None) or [None]
         keys.append({'key_identifier': info.key_identifier, 'label': info.label, 'algorithm': info.algorithm,
-                     'hsm_key_id': row.id if row else None, 'held_by': held[0] or _holder_of(spki),
+                     'hsm_key_id': row.id if row else None, 'held_by': held[0] or key_binding.holder_of_public_key(spki),
                      'refusal': HsmService.algorithm_refusal(provider.type, info.algorithm)})
     return sorted(keys, key=lambda k: (k['label'], k['key_identifier']))
 
@@ -184,6 +170,7 @@ def _refuse_signing(ca, cert, provider, algorithm):
         raise AttachRefused(refusal)
 
 
+@key_binding.no_erasure()
 def attach(ca_id, provider_id, key_identifier):
     """Bind the token key *key_identifier* of *provider_id* to the keyless CA *ca_id*; returns (ca, key row).
 
@@ -199,7 +186,7 @@ def attach(ca_id, provider_id, key_identifier):
     info = next((i for i, _ in _token_keys(provider) if i.key_identifier == key_identifier), None)
     if info is None:
         raise AttachRefused('HSM key not found on this provider', 404)
-    if not info.public_key_pem or _spki_of_pem(info.public_key_pem) is None:
+    if not info.public_key_pem or spki_of_pem(info.public_key_pem) is None:
         raise AttachRefused('The public key of this HSM key could not be read')
     if not matches_certificate(info.public_key_pem, cert):
         raise AttachRefused('HSM key does not match the CA certificate')
@@ -213,6 +200,7 @@ def attach(ca_id, provider_id, key_identifier):
     db.session.commit()
     _prove(ca, cert, key_row)
 
+    key_binding.lock_public_key(cert.public_key())
     key_row = key_binding.lock_key(key_row.id)
     ca = CA.query.filter_by(id=ca_id).with_for_update().populate_existing().one_or_none()
     try:

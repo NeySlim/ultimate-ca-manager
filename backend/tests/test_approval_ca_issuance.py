@@ -183,8 +183,18 @@ def _hsm(provider_id, label):
     return {'hsm_provider_id': provider_id, 'hsm_key_label': label, 'hsm_key_algorithm': 'EC-P256'}
 
 
+def _signing():
+    """A module that signs: a new intermediate CA is made only on a key that does."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    fake = _Fake()
+    fake.sign = lambda _identifier, data, _algorithm=None, hash_algorithm=None: fake.key.sign(
+        data, ec.ECDSA(getattr(hashes, hash_algorithm.upper())()))
+    return fake
+
+
 def test_a_new_hsm_key_is_made_at_the_decision_only(app, auth_client, operator, held, hsm_provider):  # noqa: F811
-    fake, label = _Fake(), f'sub-{_tag()}'
+    fake, label = _signing(), f'sub-{_tag()}'
     made = []
     generate = fake.generate_key
     fake.generate_key = lambda *a, **k: made.append(1) or generate(*a, **k)
@@ -211,7 +221,7 @@ def test_a_failed_approved_creation_leaves_no_key_and_a_pending_request(
         app, auth_client, operator, held, hsm_provider, failure):  # noqa: F811
     from models.hsm import HsmKey
     from services.trust_store import TrustStoreService
-    fake, label = _Fake(), f'lost-{_tag()}'
+    fake, label = _signing(), f'lost-{_tag()}'
     real_commit = db.session.commit
 
     def refuse_the_ca():

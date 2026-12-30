@@ -187,6 +187,8 @@ Une clé HSM sert une seule autorité, X.509 ou SSH. Créer une AC sur une clé 
 
 \`POST /api/v2/hsm/keys/{id}/sign\` répond \`409\` pour une clé que détient une AC X.509 ou SSH, ou une autre ligne de la même clé du jeton : cette clé ne signe que par son AC, où une AC dans le mode CA/Browser Forum contrôle d’abord. Le refus est journalisé.
 
+Quand deux fournisseurs ouvrent le même jeton, UCM affiche deux fois la même clé, et la clé d’une AC ne peut être supprimée par aucun des deux. Pour retirer le doublon, supprimez son fournisseur : les clés restent dans le module. Une clé qu’UCM ne peut pas distinguer de celle d’une AC, parce que le module n’en donne pas la clé publique, ne signe pas par l’API et ne se supprime pas : rétablissez sa clé publique dans le module, puis synchronisez les clés.
+
 > ⚠ Les clés générées sur un HSM ne peuvent pas être exportées. Si vous perdez l’accès au HSM, vous perdez les clés : une sauvegarde d’UCM ne les contient pas, sauvegardez donc le module avec ses propres outils.
 
 > 💡 Utilisez SoftHSM pour le développement et les tests avant le déploiement avec des HSM physiques.

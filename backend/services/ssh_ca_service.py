@@ -25,6 +25,7 @@ import fips_mode
 from models import db
 from models.hsm import HsmKey
 from models.ssh import SSHCertificateAuthority
+from services.hsm import key_binding
 from utils import key_algorithms
 from utils.key_codec import refuse_eddsa_key
 from utils.datetime_utils import utc_now
@@ -350,6 +351,7 @@ class SSHCAService:
         return ca
 
     @staticmethod
+    @key_binding.no_erasure()
     def import_hsm_ca(descr, ca_type, hsm_key_id, username=None,
                       default_ttl=None, max_ttl=0, default_extensions=None,
                       allowed_principals=None, comment=None, owner_group_id=None,
@@ -371,7 +373,7 @@ class SSHCAService:
         if ca_type not in SSHCertificateAuthority.VALID_CA_TYPES:
             raise ValueError(f"Invalid CA type: {ca_type}. Must be 'user' or 'host'.")
 
-        from services.hsm import HsmService, key_binding
+        from services.hsm import HsmService
         from services.hsm.hsm_private_key import load_hsm_private_key
 
         # Binding checks come before the token; they run again under lock_key after the proof
@@ -432,6 +434,7 @@ class SSHCAService:
         # here, and the token round trip then holds no lock; the binding is checked again after it
         db.session.commit()
         _prove_hsm_ssh_signer(wrapper)
+        key_binding.lock_public_key(public_key)
         key_row = key_binding.lock_key(hsm_key_id)
         if not key_row:
             raise ValueError(f"HSM key {hsm_key_id} not found")

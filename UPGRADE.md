@@ -181,6 +181,19 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.15
+
+#### Scripts that sign with HSM keys or delete them
+
+Two HSM providers can open the same token, and UCM then lists the same key twice. The key of an X.509 or SSH CA is now protected through both.
+
+- `DELETE /api/v2/hsm/keys/{id}` answers `409` for every key that is the key of a CA in the module, not only for the one the CA was created on. To remove a duplicate from UCM, delete its **provider**: the keys stay in the module.
+- `DELETE /api/v2/hsm/keys/{id}` and `POST /api/v2/hsm/keys/{id}/sign` answer `409` when a CA uses an HSM and UCM cannot tell the key from the key of that CA, because the module gives no public key for it. Restore the public key in the module, then sync the keys of the provider.
+- Both read the public key in the module when they need it. When the module does not answer, nothing is signed nor deleted.
+- A deletion waits up to 60 seconds for the CAs being created on HSM keys, and they wait for it; past that, `409`: try again. The deletion of an HSM key is refused when the data directory does not support file locks.
+
+Without a CA on an HSM, nothing changes.
+
 ### Upgrading to v3.14
 
 #### Check before you upgrade

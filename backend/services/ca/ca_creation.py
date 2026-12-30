@@ -1,7 +1,7 @@
 """
 CA creation and import operations
 """
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import base64
 import logging
 import uuid
@@ -135,6 +135,13 @@ def _discarding_new_hsm_key(hsm_provider_id, hsm_key):
         if key_id is not None:
             _discard_generated_hsm_key(key_id, named)
         raise
+
+
+def _keeping(hsm_key, writing=False):
+    """No erasure of an HSM key while a CA is made on one: inside ``_discarding_new_hsm_key``, whose own
+    erasure comes after."""
+    from services.hsm import key_binding
+    return nullcontext() if hsm_key is None else key_binding.no_erasure(writing)
 
 
 def _refuse_on_violations(violations):
@@ -486,7 +493,7 @@ class CACreationMixin:
         private_key, key_pem, hsm_key = CACreationMixin._resolve_signing_key(
             key_type, hsm_provider_id, hsm_key_id, hsm_key_label, hsm_key_algorithm, keep_transaction
         )
-        with _discarding_new_hsm_key(hsm_provider_id, hsm_key):
+        with _discarding_new_hsm_key(hsm_provider_id, hsm_key), _keeping(hsm_key, keep_transaction):
             use_hsm = hsm_key is not None
             if use_hsm:  # an existing key: a root would sign its own certificate with it
                 from services.compromised_keys import refuse_compromised_key
@@ -544,9 +551,11 @@ class CACreationMixin:
 
             # Parse certificate for details
             cert = x509.load_pem_x509_certificate(cert_pem, default_backend())
-            if hsm_key_id:
+            if use_hsm:
                 from services.hsm import key_binding
-                key_binding.take_key(hsm_key_id, cert.public_key())
+                if issuer_private_key is not None:  # its parent signed, not itself
+                    key_binding.prove_held(private_key)
+                key_binding.take_key(hsm_key.id, cert.public_key())
             if caref:  # counted in the commit that stores the CA
                 next_ca_serial(parent_ca)
             cabf_on = cabf_activation.mode_of_new_ca(parent, cabf_mode, cert)
@@ -793,7 +802,7 @@ class CACreationMixin:
         private_key, key_pem, hsm_key = CACreationMixin._resolve_signing_key(
             key_type, hsm_provider_id, hsm_key_id, hsm_key_label, hsm_key_algorithm
         )
-        with _discarding_new_hsm_key(hsm_provider_id, hsm_key):
+        with _discarding_new_hsm_key(hsm_provider_id, hsm_key), _keeping(hsm_key):
             from services.compromised_keys import refuse_compromised_key
             refuse_compromised_key(private_key.public_key())
             _refuse_on_violations(PolicyEvaluationService.enforce_rules(
@@ -807,9 +816,9 @@ class CACreationMixin:
                 digest=digest or _key_default_digest(private_key),
                 path_length=path_length, key_usage=key_usage,
             )
-            if hsm_key_id:
+            if hsm_key is not None:
                 from services.hsm import key_binding
-                key_binding.take_key(hsm_key_id, private_key.public_key())
+                key_binding.take_key(hsm_key.id, private_key.public_key())
 
             ca = CA(
                 refid=str(uuid.uuid4()),

@@ -590,10 +590,6 @@ def delete_key(key_id):
     label = key.label
     provider_name = key.provider.name
 
-    held = key_binding.holders(key_id=key_id)
-    if held:
-        return error_response(f"Cannot delete key: it backs the {key_binding.summary(held)}", 409)
-
     try:
         HsmService.delete_key(key_id)
 
@@ -611,6 +607,10 @@ def delete_key(key_id):
 
         return no_content_response()
 
+    except key_binding.HsmKeyBound as e:
+        return _refused(key, 'hsm_key_deleted', 'Delete', str(e))
+    except ValueError:  # deleted meanwhile
+        return error_response('Key not found', 404)
     except HsmError as e:
         logger.error(f"HSM key deletion error: {e}")
         return error_response('HSM key deletion error', 500)
@@ -642,11 +642,11 @@ def get_public_key(key_id):
         return error_response('Failed to get public key', 500)
 
 
-def _refused_sign(key, message):
-    """409 for the key of an authority, audited as every refused signature of the route."""
+def _refused(key, action, what, message):
+    """409 for the key of an authority, audited."""
     user_id, username = _audit_user()
-    AuditService.log_action(action='hsm_key_used_sign', resource_type='hsm_key', resource_id=key.id,
-                            resource_name=key.label, details=f'Sign refused: {message}', success=False,
+    AuditService.log_action(action=action, resource_type='hsm_key', resource_id=key.id,
+                            resource_name=key.label, details=f'{what} refused: {message}', success=False,
                             user_id=user_id, username=username)
     return error_response(message, 409)
 
@@ -667,10 +667,6 @@ def sign_data(key_id):
     
     if key.purpose not in ('signing', 'all'):
         return error_response('This key is not authorized for signing', 400)
-    # An authority's key signs through it, where a CA in the CA/Browser Forum mode checks first
-    held = key_binding.token_key_holders(key)
-    if held:
-        return _refused_sign(key, f"Cannot sign with this key: it backs the {key_binding.summary(held)}")
 
     data = request.get_json()
     if not data:
@@ -739,8 +735,8 @@ def sign_data(key_id):
             username=username,
         )
         raise
-    except key_binding.HsmKeyBound as e:  # bound since the check above
-        return _refused_sign(key, str(e))
+    except key_binding.HsmKeyBound as e:
+        return _refused(key, 'hsm_key_used_sign', 'Sign', str(e))
     except HsmError as e:
         logger.error(f"HSM signing error: {e}")
         AuditService.log_action(

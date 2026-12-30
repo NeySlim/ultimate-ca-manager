@@ -590,19 +590,22 @@ class HsmService:
     
     @classmethod
     def drop_unrecorded_key(cls, provider, key_info) -> None:
-        """A key whose row could not be stored leaves the HSM, unless a row holds its name:
-        deleting by name would then take someone else's key (Azure ids differ by version)."""
+        """A key whose row could not be stored leaves the HSM, unless a row of its provider, or the key of an
+        authority on any, holds its name: deleting by name would then take someone else's key (Azure ids
+        differ by version)."""
+        from services.hsm import key_binding
         try:
             db.session.rollback()
-            held = HsmKey.query.filter(
-                HsmKey.provider_id == provider.id,
-                or_(HsmKey.key_identifier == key_info.key_identifier, HsmKey.label == key_info.label),
-            ).first()
-            if held:
-                logger.warning("HSM key %s has no row of its own, kept: another row holds its name",
-                               key_info.key_identifier)
-                return
-            cls._with_provider(provider, lambda hsm: hsm.delete_key(key_info.key_identifier))
+            with key_binding.erasing():
+                held = HsmKey.query.filter(
+                    or_(HsmKey.provider_id == provider.id, HsmKey.id.in_(key_binding.bound_key_ids())),
+                    or_(HsmKey.key_identifier == key_info.key_identifier, HsmKey.label == key_info.label),
+                ).first()
+                if held:
+                    logger.warning("HSM key %s has no row of its own, kept: another row holds its name",
+                                   key_info.key_identifier)
+                    return
+                cls._with_provider(provider, lambda hsm: hsm.delete_key(key_info.key_identifier))
         except Exception:
             logger.warning("HSM key %s was not recorded and could not be deleted",
                            key_info.key_identifier, exc_info=True)
@@ -610,7 +613,8 @@ class HsmService:
     @classmethod
     def delete_key(cls, key_id: int) -> bool:
         """
-        Delete a key from the HSM and database.
+        Delete a key from the HSM and database. The key of an authority is never deleted, whichever row
+        names it (HsmKeyBound), nor is one taken by an authority meanwhile.
         
         Args:
             key_id: Key ID
@@ -618,6 +622,14 @@ class HsmService:
         Returns:
             True if deleted
         """
+        from services.hsm import key_binding
+        db.session.commit()  # neither a connection nor a write is held while it waits
+        with key_binding.erasing():
+            return cls._erase_key(key_id)
+
+    @classmethod
+    def _erase_key(cls, key_id: int) -> bool:
+        from services.hsm import key_binding
         key = db.session.get(HsmKey, key_id)
         if not key:
             raise ValueError(f"Key not found: {key_id}")
@@ -626,6 +638,7 @@ class HsmService:
         label = key.label
         
         try:
+            key_binding.refuse_erasure(key)
             # Delete from HSM
             identifier = key.key_identifier
             cls._with_provider(provider, lambda hsm: hsm.delete_key(identifier))
@@ -638,7 +651,7 @@ class HsmService:
             logger.info(f"Deleted HSM key: {label} from {provider.name}")
             return True
             
-        except HsmError:
+        except (HsmError, key_binding.HsmKeyBound):
             raise
         except Exception as e:
             logger.exception(f"Failed to delete HSM key: {label}")
@@ -687,6 +700,19 @@ class HsmService:
             logger.exception(f"Failed to get public key: {key.label}")
             raise HsmOperationError(f"Failed to get public key: {str(e)}")
     
+    @classmethod
+    def read_public_key(cls, key: HsmKey) -> Optional[str]:
+        """The PEM the module gives for *key* now, None when it answers that it has none to give. No
+        answer, or a provider that cannot be used, is the usual HsmError; nothing is stored."""
+        identifier = key.key_identifier
+        try:
+            return cls._with_provider(key.provider, lambda hsm: hsm.get_public_key(identifier))
+        except (HsmConnectionError, HsmConfigError):
+            raise
+        except Exception as e:
+            logger.info("HSM key %s: the module gives no public key: %s", key.id, e)
+            return None
+
     _signing_hash_cache: dict = {}
 
     @classmethod
@@ -705,8 +731,10 @@ class HsmService:
         if not key:
             raise ValueError(f"Key not found: {key_id}")
         # Read the shared row even if this session still holds an older ORM instance.
-        pem = db.session.execute(db.select(HsmKey.public_key_pem).where(HsmKey.id == key_id)).scalar_one()
-        fingerprint = _spki_fingerprint(pem)
+        row = db.session.execute(db.select(HsmKey.public_key_pem).where(HsmKey.id == key_id)).one_or_none()
+        if row is None:
+            raise ValueError(f"Key not found: {key_id}")
+        fingerprint = _spki_fingerprint(row.public_key_pem)
         cache_key = (key_id, fingerprint, requested)
         # No SPKI, no cache: the row has no version to bind to; wrappers load the SPKI first, so one round trip.
         if fingerprint and cache_key in cls._signing_hash_cache:
@@ -810,11 +838,8 @@ class HsmService:
         if key.purpose not in ('signing', 'all'):
             raise ValueError(f"Key {key.label} is not for signing")
         if not _AUTHORITY_SIGNING.get():
-            # An authority's key signs through it, where a CA in the CA/Browser Forum mode checks first
-            from services.hsm.key_binding import HsmKeyBound, summary, token_key_holders
-            held = token_key_holders(key)
-            if held:
-                raise HsmKeyBound(f"HSM key '{key.label}' backs the {summary(held)}: it signs through it only")
+            from services.hsm import key_binding
+            key_binding.refuse_signing(key)
         # The HSM signs, not the module: a key bound before the switch or restored after it
         # signs in FIPS mode only if every module approves its algorithm
         cls.refuse_signing_in_fips_mode(key)
@@ -881,6 +906,7 @@ class HsmService:
                              and key_info.algorithm != known.algorithm)
         if algorithm_changed:
             known.algorithm = key_info.algorithm
+        known.key_type = key_info.key_type  # the identifier may name a key of another kind by now
         if current:
             known.public_key_pem = key_info.public_key_pem
         elif algorithm_changed:

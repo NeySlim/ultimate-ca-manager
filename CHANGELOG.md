@@ -9,6 +9,16 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Security
+
+- HSM: deleting a key in UCM no longer destroys the key of a CA when two providers open the same token. The deletion is refused with the name of the CA, audited, and no CA can take a key while it is being deleted.
+- HSM: signing by API with the key of a CA is refused through every key that names it in the module, also when UCM had not read its public key. A key UCM cannot tell from the key of a CA is refused, with what to do.
+- HSM: a key a CA already holds through another provider is no longer offered, taken or attached when UCM had not read its public key, nor by two creations at the same time on PostgreSQL.
+
+### Changed
+
+- HSM: creating an intermediate CA on an existing HSM key asks the module for a signature first, so a key that is no longer in the module is refused at once.
+
 ## [3.14] - 2026-12-29
 
 ### Security
