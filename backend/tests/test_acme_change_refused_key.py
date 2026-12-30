@@ -616,6 +616,16 @@ def test_an_order_over_at_the_ca_says_so_when_asked_for_another_key(client, benc
     assert answer.status_code == 409 and answer.get_json()['message'] == order_key.ORDER_OVER
 
 
+@pytest.mark.parametrize('refused', [False, True])
+def test_deleting_an_order_that_holds_a_sent_key_is_told_in_the_audit(client, bench, refused):
+    _says(bench, 'malformed' if refused else 'rateLimited')
+    order_id = _refused(client, bench)
+    assert client.get(f'{ORDERS}/{order_id}').get_json()['data']['holds_sent_key'] is not refused
+    assert client.delete(f'{ORDERS}/{order_id}').status_code == 200
+    entry = AuditLog.query.filter_by(action='acme_order_cancel', resource_id=str(order_id)).one()
+    assert ('key sent to the CA' in entry.details) is not refused
+
+
 # ---- the CSR in the detail ------------------------------------------------------------------
 
 def test_the_detail_shows_the_csr_sent_and_the_lists_do_not(client, bench):

@@ -84,6 +84,9 @@ def delete_order(order) -> list:
         if not ok:
             logger.warning("TXT records of ACME order %s not removed: %s", order.id, message)
             notes.append(f'TXT records not removed: {message}')
+    if order.holds_sent_key:
+        logger.warning("ACME order %s deleted with the key it sent to the CA", order.id)
+        notes.append('it held a key sent to the CA: a certificate issued for that key can no longer be imported')
     owed = len(order.upstream_revocations_list)
     if owed:  # never refused: the operator chose to drop the order
         logger.warning("ACME order %s deleted with %s revocation(s) the CA never confirmed", order.id, owed)
