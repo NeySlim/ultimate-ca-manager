@@ -51,7 +51,7 @@ export function SslBatch({ batch, onStop, renderResult }) {
         {batch.running && <Btn write={false} icon="close" onClick={onStop} disabled={batch.stopped}>{t('tools.batchStop')}</Btn>}
       </div>
       {batch.duplicates > 0 && <p className="muted small">{t('tools.targetsDuplicates', { count: batch.duplicates })}</p>}
-      <div className="table-container">
+      <div className="table-container phone-table">
         <div className="table-scroll" role="region" tabIndex={0} aria-label={t('tools.batchResults')}>
           <table className="cert-table module-table">
             <thead>
