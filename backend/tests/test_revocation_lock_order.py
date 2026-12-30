@@ -60,9 +60,9 @@ def test_an_import_mark_during_a_revocation_does_not_deadlock(app, issuer):
 
 
 def test_an_unhold_and_a_revocation_lock_the_spellings_of_a_serial_in_one_order(app, issuer):
-    """Three records of one serial (decimal, hex, HEX) stored in reverse id order: the unhold's
+    """Three records of one serial (decimal, hex, HEX), the table in reverse id order: the unhold's
     lock and the revocation's both take them by id, so they wait on each other without a cycle."""
-    from sqlalchemy import select, update
+    from sqlalchemy import select, text
     from models import CA, RevokedSerial
     from services.cert.issued_lookup import lock_serial_records
     from services.cert.mixins.lifecycle import _lock_own_record
@@ -76,19 +76,26 @@ def test_an_unhold_and_a_revocation_lock_the_spellings_of_a_serial_in_one_order(
            for column in (str(serial), format(serial, 'x'), format(serial, 'X'))]
     with app.app_context():
         engine = db.engine
+
+    def as_stored(connection):
+        """Read in the order of the table, whatever its size and statistics make the planner prefer."""
+        for scan in ('indexscan', 'indexonlyscan', 'bitmapscan'):
+            connection.execute(text(f'SET LOCAL enable_{scan} = off'))
     with engine.begin() as conn:
-        # An indexed column changed (no HOT update): the middle, then the first, move to the end
-        for record_id in (ids[1], ids[0]):
-            conn.execute(update(RevokedSerial).where(RevokedSerial.id == record_id)
-                         .values(certificate_id=row_id))
-    with app.app_context():
-        planned = [r.id for r in RevokedSerial.query.filter(RevokedSerial.id.in_(ids))]
+        # The table itself in the reverse order of the ids, the holes and rows of earlier files aside
+        for statement in ('CREATE INDEX latest_first ON revoked_serials (id DESC)',
+                          'CLUSTER revoked_serials USING latest_first', 'DROP INDEX latest_first'):
+            conn.execute(text(statement))
+    with engine.connect() as conn:
+        as_stored(conn)
+        planned = list(conn.scalars(select(RevokedSerial.id).where(RevokedSerial.id.in_(ids))))
     assert planned == ids[::-1], planned
     outcome = {}
 
     def locking(name, lock):
         with app.app_context():
             try:
+                as_stored(db.session)
                 lock()
                 db.session.commit()
                 outcome[name] = 'ok'
