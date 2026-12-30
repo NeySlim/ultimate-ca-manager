@@ -12,6 +12,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from sqlalchemy import bindparam, event, inspect, select
 from sqlalchemy.orm import Session, object_session
+from sqlalchemy.pool import QueuePool
 
 from models.ca import CA
 from models.certificate import Certificate
@@ -73,12 +74,20 @@ def _ended(session, transaction):
             logger.warning('Discovery not told of a certificate stored: %s', e)
 
 
+def _pool_is_full(pool):
+    """Whether a connection would have to be waited for, DB_POOL_TIMEOUT seconds."""
+    limit = pool._max_overflow if isinstance(pool, QueuePool) else -1  # -1: no limit
+    return limit >= 0 and pool.checkedout() >= pool.size() + limit
+
+
 def _tell(engine, stored):
     deadline = time.monotonic() + TELL_SECONDS
     for model in (Certificate, CA):
         ids = sorted(number for kind, number in stored if kind is model)
         for start in range(0, len(ids), TOLD_AT_ONCE):
             while True:
+                if _pool_is_full(engine.pool):
+                    raise RuntimeError('every database connection is in use')
                 try:
                     with wait_at_most(max(deadline - time.monotonic(), 0)), engine.begin() as connection:
                         give_way(connection)

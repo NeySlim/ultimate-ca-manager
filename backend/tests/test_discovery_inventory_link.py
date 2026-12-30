@@ -219,6 +219,28 @@ def test_a_busy_sqlite_does_not_hold_up_a_certificate(app, tmp_path):
     engine.dispose()
 
 
+@pytest.mark.parametrize('spare', [0, 1])
+def test_a_full_pool_does_not_hold_up_a_certificate(app, tmp_path, caplog, spare):
+    """Every connection is taken when the certificate is committed: the discovery waits for none."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    engine = create_engine(f'sqlite:///{tmp_path}/full.db', pool_size=1, max_overflow=spare, pool_timeout=8)
+    db.metadata.create_all(engine)
+    pem = _pem(_issue('full.test')[0])
+    with app.app_context(), engine.connect() as only, Session(bind=only) as session:
+        session.add(DiscoveredCertificate(target='full', port=443, status='unmanaged',
+                                          fingerprint_sha256=digest(pem)))
+        session.commit()
+        session.add(Certificate(refid='full', descr='full', crt=stored(pem)))
+        started = time.monotonic()
+        session.commit()
+        assert time.monotonic() - started < 2
+        assert ('Discovery not told' in caplog.text) is not bool(spare)
+        assert session.query(Certificate).count() == 1
+        assert session.query(DiscoveredCertificate).one().status == ('managed' if spare else 'unmanaged')
+    engine.dispose()
+
+
 def test_a_certificate_stored_with_its_chain_is_told_by_its_own(app, seen, tag):  # noqa: F811
     leaf, issuer = _pem(_issue(f'{tag}.test')[0]), _pem(_issue(f'{tag} CA', ca=True)[0])
     with app.app_context():
