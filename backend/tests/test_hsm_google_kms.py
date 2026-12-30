@@ -66,6 +66,16 @@ def test_a_key_is_made_read_and_signs(google, kms, label):  # noqa: F811
     assert set(kms.asked('AsymmetricSign')) == {version}
 
 
+@pytest.mark.parametrize('algorithm, digest', [('RSA_SIGN_PSS_2048_SHA256', 'sha256'),
+                                               ('RSA_SIGN_PSS_4096_SHA512', 'sha512')])
+def test_a_pss_version_signs_when_pss_is_asked(google, kms, algorithm, digest):  # noqa: F811
+    """By the provider: UCM offers no RSA-PSS on this type yet (SIGNS_PSS)."""
+    version, bound = kms.key('ca', Algorithm[algorithm]) + '/cryptoKeyVersions/1', DIGESTS[digest]
+    kms.material[version].public_key().verify(
+        google.sign(version, b'tbs', hash_algorithm=digest, padding='pss'), b'tbs',
+        padding.PSS(padding.MGF1(bound), bound.digest_size), bound)
+
+
 @pytest.mark.parametrize('level', ['HSM', 'SOFTWARE'])
 def test_the_protection_level_asked_for(kms, level):  # noqa: F811
     from services.hsm.gcp_provider import GcpKmsProvider
