@@ -38,6 +38,8 @@ _BUSY_ERRNOS = frozenset(filter(None, (
 # enough that an operation queued behind another feels immediate, and long
 # enough not to spin a worker while a multi-second export finishes.
 _POLL_INTERVAL = 0.05
+# Polled closer when nothing else runs meanwhile: the wait has to be short
+_POLL_INTERVAL_ALONE = 0.01
 
 _local = threading.local()
 
@@ -97,9 +99,16 @@ def busy_message(subject: str, timeout: float, purpose: str) -> str:
             f"{purpose} was not started.")
 
 
-def _acquire(fd: int, timeout: float, message: str, busy_error) -> None:
+def _real_sleep(seconds: float) -> None:
+    """Stop the thread itself: gevent's ``time.sleep`` would let another request run on it."""
+    from gevent.monkey import get_original
+    get_original('time', 'sleep')(seconds)
+
+
+def _acquire(fd: int, timeout: float, message: str, busy_error, yielding: bool = True) -> None:
     """Take the exclusive lock, waiting at most ``timeout`` seconds."""
     deadline = time.monotonic() + max(timeout, 0.0)
+    sleep, interval = (time.sleep, _POLL_INTERVAL) if yielding else (_real_sleep, _POLL_INTERVAL_ALONE)
     while True:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -111,13 +120,13 @@ def _acquire(fd: int, timeout: float, message: str, busy_error) -> None:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise busy_error(message)
-        time.sleep(min(_POLL_INTERVAL, remaining))
+        sleep(min(interval, remaining))
 
 
 @contextmanager
 def process_lock(path, *, timeout: float = 0, purpose: str = 'the operation',
                  subject: str = 'operation', busy_error=LockBusyError,
-                 fail_open: bool = True):
+                 fail_open: bool = True, yielding: bool = True):
     """Hold the lock at ``path`` for the duration of the block.
 
     ``timeout=0`` (the default) does not wait: if another process holds the
@@ -140,6 +149,10 @@ def process_lock(path, *, timeout: float = 0, purpose: str = 'the operation',
     right trade-off wherever a concurrent run would destroy something — two
     migrations filling the same target, each writing its own answer into the
     configuration file.
+
+    ``yielding=False`` is for a caller whose other requests must not run while
+    it waits, because it holds what they would block the thread on. Keep the
+    timeout short: the whole process waits with it.
     """
     path = Path(path)
     key = str(path)
@@ -159,7 +172,7 @@ def process_lock(path, *, timeout: float = 0, purpose: str = 'the operation',
         if fcntl is None:
             raise OSError(errno.ENOSYS, 'flock is unavailable on this platform')
         fd = _open_lock_file(path)
-        _acquire(fd, timeout, busy_message(subject, timeout, purpose), busy_error)
+        _acquire(fd, timeout, busy_message(subject, timeout, purpose), busy_error, yielding)
         held = True
     except LockBusyError:
         _close(fd)

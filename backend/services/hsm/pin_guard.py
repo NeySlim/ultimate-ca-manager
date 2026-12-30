@@ -5,11 +5,14 @@ offline. It ends when the login itself changes, seen as the provider row is writ
 administrator's test. The `system_config` row waits for the end of the caller's transaction, which may
 hold SQLite's write lock; until then a file next to the database tells every process.
 
-Requests share one thread (gevent): one that waited here while holding that lock, or for that lock, would
-stop them all. It is told to try again instead, and never logs in without its turn.
+Requests share one thread (gevent): one that let the others run while it holds that lock would see them block
+the thread on it. It waits for its turn shortly and without yielding, then is told to try again; it never
+logs in without its turn, and nobody waits for that lock here.
 """
 import logging
 import os
+import threading
+from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
@@ -30,11 +33,16 @@ logger = logging.getLogger(__name__)
 
 # Seconds a login waits for another one on the same provider
 LOGIN_LOCK_TIMEOUT = 15
+# The same while holding SQLite's write lock: well under the 5 s another process waits for that lock
+WRITER_LOCK_TIMEOUT = 2
 SUSPENDED = ('The module refused the PIN or credentials. UCM does not try again until they are changed '
              'or an administrator tests the connection, which makes one attempt.')
 
 _PROVIDERS, _SETTINGS = HsmProvider.__table__, SystemConfig.__table__
 _PENDING = 'ucm_hsm_refusals'
+_WAITED = 'ucm_hsm_waited_in_vain'
+# (provider id, thread of the system) of the turns taken in this process
+_turns = Counter()
 # Provider id -> (since, type, config) of a refusal met here that its row does not say yet
 _unsaved = {}
 
@@ -75,6 +83,16 @@ def _holds_write_lock() -> bool:
             and session.connection().connection.driver_connection.in_transaction)
 
 
+def _wait_for_turn(provider_id) -> dict:
+    """How long the caller may wait for its turn, and whether other requests run meanwhile."""
+    if not _holds_write_lock():
+        return {'timeout': LOGIN_LOCK_TIMEOUT}
+    # A turn taken on this very thread is another request's, which cannot end it while this one waits.
+    # A session that has waited in vain does not stop the process again: a bulk action is one session.
+    in_vain = _turns[provider_id, threading.get_native_id()] or db.session().info.get(_WAITED)
+    return {'timeout': 0 if in_vain else min(WRITER_LOCK_TIMEOUT, LOGIN_LOCK_TIMEOUT), 'yielding': False}
+
+
 def refused_since(provider_id):
     """When the module refused the PIN of this provider, or None."""
     # The file first: it goes once the row is in
@@ -97,6 +115,17 @@ def lift(provider_id, connection=None) -> bool:
 
 
 @contextmanager
+def _turn_taken(provider_id):
+    turn = provider_id, threading.get_native_id()
+    _turns[turn] += 1
+    db.session().info.pop(_WAITED, None)
+    try:
+        yield
+    finally:
+        _turns[turn] -= 1
+
+
+@contextmanager
 def login_turn(provider_id, name, kind, config, retry_of=None):
     """The one login to the provider at a time, in every process: a refusal is known before the next one.
 
@@ -104,8 +133,8 @@ def login_turn(provider_id, name, kind, config, retry_of=None):
     """
     try:
         with process_lock(Path(Config.DATA_DIR) / f'.ucm_hsm_login_{provider_id}.lock',
-                          timeout=0 if _holds_write_lock() else LOGIN_LOCK_TIMEOUT,
-                          purpose='logging in to an HSM', subject='HSM login'):
+                          **_wait_for_turn(provider_id),
+                          purpose='logging in to an HSM', subject='HSM login'), _turn_taken(provider_id):
             if provider_id in _unsaved and not _holds_write_lock():
                 _write_row(db.engine, provider_id, _unsaved[provider_id][0])
             since = refused_since(provider_id)
@@ -123,6 +152,7 @@ def login_turn(provider_id, name, kind, config, retry_of=None):
                 _suspend(provider_id, kind, config)
                 raise HsmCredentialsRefused(f"HSM '{name}' refused its PIN. {SUSPENDED}") from e
     except LockBusyError as e:
+        db.session().info[_WAITED] = True
         raise HsmTryAgain(f"HSM '{name}' is busy with another login: try again in a moment") from e
 
 

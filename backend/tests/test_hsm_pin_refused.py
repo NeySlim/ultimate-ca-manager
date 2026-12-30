@@ -22,7 +22,7 @@ from models import CA, Certificate, RevokedSerial, SystemConfig, db
 from models.hsm import HsmKey, HsmProvider
 from services.hsm import HsmService
 from services.hsm import pkcs11_provider
-from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused, HsmError, HsmSuspended
+from services.hsm.base_provider import HsmConnectionError, HsmCredentialsRefused, HsmError, HsmSuspended, HsmTryAgain
 from tests.test_hsm_pss import HAS_SOFTHSM, SOFTHSM_LIB
 from tests.test_one_decision_per_request import _two_connections
 
@@ -444,20 +444,26 @@ def test_a_refusal_that_no_file_takes_still_holds(app, module, provider, own_con
     assert module.pins == ['1234']
 
 
-# -- nobody waits while holding SQLite's write lock: it would stop every other request of the process
+# -- who holds SQLite's write lock waits shortly, and lets no other request of the process run into that lock
 
 @contextlib.contextmanager
-def _another_login(pid, seconds):
-    """Another process is logging in to the provider."""
+def _another_login(pid, seconds, pause=None):
+    """Another process is logging in to the provider: once, or again and again after each *pause*."""
     script = textwrap.dedent('''
         import sys, time
         from utils.process_lock import process_lock
-        with process_lock(sys.argv[1], timeout=5):
-            print('held', flush=True)
-            time.sleep(float(sys.argv[2]))
+        seconds, pause = float(sys.argv[2]), float(sys.argv[3])
+        while True:
+            with process_lock(sys.argv[1], timeout=5):
+                print('held', flush=True)
+                time.sleep(seconds)
+            if not pause:
+                break
+            time.sleep(pause)
     ''')
     path = Path(Config.DATA_DIR) / f'.ucm_hsm_login_{pid}.lock'
-    other = subprocess.Popen([sys.executable, '-c', script, str(path), str(seconds)], cwd=BACKEND, stdout=subprocess.PIPE)
+    other = subprocess.Popen([sys.executable, '-c', script, str(path), str(seconds), str(pause or 0)],
+                             cwd=BACKEND, stdout=subprocess.PIPE)
     try:
         assert other.stdout.readline().strip() == b'held'
         yield
@@ -467,22 +473,135 @@ def _another_login(pid, seconds):
         other.stdout.close()
 
 
-def test_a_caller_that_has_written_does_not_wait_for_its_turn(app, module, provider, own_connections):
-    """It is told to try again, never let in without its turn; PostgreSQL has no such lock: it waits."""
+def test_a_caller_that_has_written_waits_two_seconds_at_most(app, module, provider, own_connections):
+    """Then it is told to try again, never let in without its turn, and its session does not wait a second time
+    (a bulk action is one session). PostgreSQL has no such lock: it waits to the end."""
     module.pins.clear()
+
+    def sign_after_a_write():
+        db.session.add(SystemConfig(key=f'busy_{provider}', value='x'))
+        db.session.flush()
+        started = time.monotonic()
+        try:
+            HsmService.sign(key, b'x')
+        except HsmTryAgain:
+            return False, time.monotonic() - started
+        finally:
+            db.session.rollback()
+        return True, time.monotonic() - started
     with app.app_context():
         key, sqlite = _key(provider), db.engine.dialect.name == 'sqlite'
-        with _another_login(provider, 1.5):
-            db.session.add(SystemConfig(key=f'busy_{provider}', value='x'))
-            db.session.flush()
-            started = time.monotonic()
-            with pytest.raises(HsmError, match='try again') if sqlite else contextlib.nullcontext():
-                HsmService.sign(key, b'x')
-            assert (time.monotonic() - started < 0.5) is sqlite
+        with _another_login(provider, 4):
+            signed, waited = sign_after_a_write()
+            assert (signed, 1.8 < waited < 2.5 if sqlite else waited > 2.5) == (not sqlite, True), waited
             assert module.pins == ([] if sqlite else ['1234'])
-            db.session.rollback()
+            if sqlite:
+                signed, waited = sign_after_a_write()
+                assert not signed and waited < 0.5, waited
         HsmService.sign(key, b'x')
+        with _another_login(provider, 1):  # its turn came since: it waits again
+            assert sign_after_a_write()[0]
         assert not _row(provider)
+
+
+def test_a_module_in_use_elsewhere_fails_no_acme_order_and_no_approval(
+        app, auth_client, create_user, module, provider, ca, own_connections, monkeypatch):
+    """Both write before they sign, while another process logs in for 100 ms every 130 ms."""
+    from tests.test_acme_issuing_ca_unusable import _domain, _finalize
+    from tests.test_approval_on_sign_and_renew import _drop_policy, _operator, _policy
+    policy_id, client = _policy(app, ca['id'], 'in use'), _operator(app, create_user)
+    try:
+        waiting = [client.post('/api/v2/certificates', json={
+            'cn': f'v{uuid.uuid4().hex[:8]}.example.com', 'ca_id': ca['id'], 'validity_days': 30,
+        }).get_json()['data']['approval_id'] for _ in range(10)]
+        with _another_login(provider, 0.1, pause=0.03):
+            votes = [auth_client.post(f'/api/v2/approvals/{number}/approve', json={'comment': 'ok'}).get_json()
+                     for number in waiting]
+            _drop_policy(app, policy_id)
+            with app.app_context():
+                row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first() or SystemConfig(
+                    key='acme.issuing_ca_id')
+                row.value = str(ca['id'])
+                db.session.add(row)
+                db.session.commit()
+                orders = [_finalize(monkeypatch, _domain())[:2] for _ in range(15)]
+        assert [vote['data'].get('issue_error') or vote['data']['status'] for vote in votes] == ['approved'] * 10, votes
+        assert orders == [(True, None)] * 15
+    finally:
+        _drop_policy(app, policy_id)
+
+
+# Real gevent, in a process of its own: one thread, one SQLite database, the 5 s UCM waits for its lock
+_GREENLETS = '''
+from gevent import monkey
+monkey.patch_all()
+import json, sys, time
+import gevent
+from flask import Flask
+from config.settings import Config
+from models import SystemConfig, db
+from models.hsm import HsmProvider
+from services.hsm import pin_guard
+from services.hsm.base_provider import HsmTryAgain
+data, held_by = sys.argv[1:]
+Config.DATA_DIR = data
+app = Flask('greenlets')
+app.config.update(SQLALCHEMY_DATABASE_URI=f'sqlite:///{data}/one.db', SQLALCHEMY_ENGINE_OPTIONS={'connect_args': {'timeout': 5}})
+db.init_app(app)
+said = {}
+def turn(seconds=0):
+    with pin_guard.login_turn(1, 'one', 'pkcs11', '{}'):
+        gevent.sleep(seconds)
+def write(key):
+    db.session.add(SystemConfig(key=key, value='x'))
+    db.session.flush()
+def timed(name, call):
+    started = time.monotonic()
+    try:
+        with app.app_context():
+            call()
+            db.session.commit()
+            said[name] = 'ok'
+    except Exception as e:
+        said[name] = 'locked' if 'database is locked' in str(e) else type(e).__name__
+    said[name + '_took'] = time.monotonic() - started
+with app.app_context():
+    HsmProvider.__table__.create(db.engine), SystemConfig.__table__.create(db.engine)
+    db.session.add(HsmProvider(id=1, name='one', type='pkcs11', config='{}'))
+    db.session.commit()
+def write_then_sign():
+    write('first')
+    gevent.spawn(timed, 'other', lambda: write('second'))
+    turn()
+tasks = [gevent.spawn(timed, 'holder', lambda: turn(1))] if held_by == 'greenlet' else []
+gevent.sleep(0.1)
+gevent.joinall(tasks + [gevent.spawn(timed, 'writer', write_then_sign)])
+gevent.sleep(0)
+gevent.wait(timeout=10)
+print(json.dumps(said))
+'''
+
+
+def _greenlets(directory, held_by):
+    ran = subprocess.run([sys.executable, '-c', _GREENLETS, str(directory), held_by], cwd=BACKEND, timeout=60,
+                         capture_output=True, text=True, env={**os.environ, 'DATA_DIR': str(directory)})
+    assert ran.returncode == 0, ran.stderr
+    return json.loads(ran.stdout.splitlines()[-1])
+
+
+def test_no_other_request_meets_the_lock_of_one_that_waits_for_its_turn(tmp_path, monkeypatch):
+    monkeypatch.setattr(Config, 'DATA_DIR', tmp_path)
+    with _another_login(1, 20):
+        said = _greenlets(tmp_path, 'process')
+    assert said['writer'] == 'HsmTryAgain' and 1.8 < said['writer_took'] < 2.5, said
+    assert said['other'] == 'ok' and said['other_took'] < 2.5, said
+
+
+def test_a_turn_held_by_another_request_of_the_process_is_not_waited_for(tmp_path):
+    """It cannot end while the thread waits."""
+    said = _greenlets(tmp_path, 'greenlet')
+    assert said['writer'] == 'HsmTryAgain' and said['writer_took'] < 0.5, said
+    assert said['holder'] == said['other'] == 'ok', said
 
 
 def test_a_refusal_does_not_wait_for_the_database(app, module, provider, own_connections):
