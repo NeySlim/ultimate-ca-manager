@@ -134,13 +134,14 @@ class TestAHomonymImportNeverLiftsARevocation:
         return real, key, row_id, revoked_at
 
     def test_the_record_of_the_replaced_serial_follows_its_version(self, app, auth_client, issuer):
-        _, refid, _, _ = issuer
+        ca_id, refid, _, _ = issuer
         real, _, row_id, revoked_at = self._revoked_then_replaced(
             app, auth_client, issuer, 'homonym-unlinked.example.test')
         with app.app_context():
             record = RevokedSerial.query.filter_by(caref=refid, serial_number=str(real.serial_number)).one()
             assert (record.certificate_id, record.revoke_reason, record.revoked_at) == (
                 _kept_version(app, row_id, real), 'keyCompromise', revoked_at)
+        assert _surfaces(app, ca_id, real) == KEY_COMPROMISED
 
     def test_the_revoked_certificate_imported_again_answers_revoked_everywhere(
             self, app, auth_client, issuer):
@@ -965,7 +966,7 @@ class TestANegativeSerialNamesItsOwnRecordOnly:
 class TestAnImportOverARenewedRowUnlinksOnlyItsOwnSerial:
 
     def test_the_record_of_the_serial_renewed_away_stays_linked(self, app, auth_client, issuer):
-        _, refid, ca_cert, ca_key = issuer
+        ca_id, refid, ca_cert, ca_key = issuer
         cn = 'renewed-then-imported.example.test'
         first, key = _leaf(cn, ca_cert, ca_key)
         row_id = _store(app, first, refid, key=key)
@@ -984,6 +985,7 @@ class TestAnImportOverARenewedRowUnlinksOnlyItsOwnSerial:
             assert db.session.get(Certificate, row_id).serial_number == str(namesake.serial_number)
             record = RevokedSerial.query.filter_by(caref=refid, serial_number=str(first.serial_number)).one()
             assert record.certificate_id == version_id
+        assert _surfaces(app, ca_id, first)[::3] == ('revoked', 'revoked') and _surfaces(app, ca_id, first)[2] is not None
 
 
 class TestARecordedHoldIsShownAndLifted:
