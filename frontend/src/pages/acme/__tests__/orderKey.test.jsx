@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const mocks = vi.hoisted(() => ({
-  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(), exportCert: vi.fn(),
+  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(), exportCert: vi.fn(), granted: vi.fn(),
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, values) => (values?.key ? `${key}:${values.key}` : key), i18n: { language: 'en' } }),
@@ -20,7 +20,7 @@ vi.mock('../../../contexts', () => ({
 vi.mock('../../../hooks', async () => ({
   usePersistedState: (await vi.importActual('../../../hooks/usePersistedState')).usePersistedState,
   useClipboard: () => ({ copy: vi.fn() }),
-  usePermission: () => ({ hasPermission: () => true, canWrite: () => true, canDelete: () => true }),
+  usePermission: () => ({ hasPermission: (p) => mocks.granted(p) ?? true, canWrite: () => true, canDelete: () => true }),
 }))
 vi.mock('../../../hooks/useClipboard', () => ({ useClipboard: () => ({ copy: mocks.copy, isCopied: () => false }) }))
 vi.mock('../../../services', () => ({
@@ -70,6 +70,17 @@ describe('the download of the certificate of an order', () => {
     // The names certificatesService.export reads: the ones of the API were ignored
     await waitFor(() => expect(mocks.exportCert).toHaveBeenCalledWith(9, 'pem', { includeKey, includeChain: true }))
     await waitFor(() => expect(mocks.showWarning).toHaveBeenCalledWith('export.chainGap.upper'))
+  })
+
+  it('with its key is off, and says why, without the right to export a key', async () => {
+    mocks.granted.mockImplementation((p) => p !== 'read:private_keys')
+    await open(order({ status: 'issued', certificate_id: 9 }))
+    const withKey = await screen.findByRole('button', { name: 'acme.downloadWithKey' })
+    expect(withKey).toBeDisabled()
+    expect(withKey).toHaveAttribute('title', 'export.noKeyPermission')
+    fireEvent.click(withKey)
+    expect(mocks.exportCert).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'acme.downloadCert' })).toBeEnabled()
   })
 })
 

@@ -28,7 +28,7 @@ const KEY_ORIGINS = { generate: 'acme.keyOriginGenerate', reuse: 'acme.keyOrigin
 const problemName = (type) => String(type || '').replace('urn:ietf:params:acme:error:', '')
 
 export default function OrderDetailPanel({ order, onClose, onDownloadCert, onViewCertificate, onRenewCertificate, onVerifyChallenge, onCheckOrderStatus,
-  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, defaultKeyType, canWrite = false, canDelete = false }) {
+  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, defaultKeyType, canWrite = false, canDelete = false, canExportKey = false }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const name = order.primary_domain || order.domains?.[0] || t('common.unknown')
@@ -143,7 +143,8 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
             <Section title={t('acme.certificateActions')}>
               <div className="copy-url">
                 <Btn icon="download" onClick={() => onDownloadCert(order, 'pem', false)}>{t('acme.downloadCert')}</Btn>{' '}
-                <Btn icon="key" onClick={() => onDownloadCert(order, 'pem', true)}>{t('acme.downloadWithKey')}</Btn>
+                <Btn icon="key" disabled={!canExportKey || undefined} title={canExportKey ? undefined : t('export.noKeyPermission')}
+                  onClick={() => onDownloadCert(order, 'pem', true)}>{t('acme.downloadWithKey')}</Btn>
               </div>
             </Section>
           )}
