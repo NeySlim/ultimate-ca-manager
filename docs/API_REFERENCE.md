@@ -1773,7 +1773,7 @@ Content-Type: multipart/form-data
 
 Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `replace_key` (default `false`), `description` and `tag`, as `POST /api/v2/cas/import` does. `import_chain` (`true` or `false`, default `false`) also adds the CAs of the file: see [Certificate Import](#certificate-import-file-upload). A JSON body is not read: it answers `400` (`No file or PEM content provided`).
 
-A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing.
+A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing. An older certificate (it starts before and ends no later) is refused: `409` with `details.code` `newer_certificate_held`, nothing changed. Smart Import stores it as a record of its own.
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http

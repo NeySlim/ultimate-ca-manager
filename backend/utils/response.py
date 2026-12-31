@@ -69,6 +69,8 @@ def success_response(data=None, message=None, meta=None, status=200):
 ALREADY_STORED = {'code': 'already_stored'}
 # A CA already holds a certificate of this key issued after the imported one (#504)
 LATER_CERTIFICATE_HELD = {'code': 'later_certificate_held'}
+# A certificate record holds one that starts later and ends no earlier than the imported one
+NEWER_CERTIFICATE_HELD = {'code': 'newer_certificate_held'}
 
 
 def build_problem(message, code=400, details=None, problem_type=None, title=None):

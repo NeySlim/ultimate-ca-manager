@@ -12,7 +12,7 @@ from fips_mode import FipsRestricted
 from utils.export_options import query_boolean
 from utils.db_transaction import DEADLOCK_RETRY, is_deadlock, safe_commit
 from utils.key_codec import MalformedKey
-from utils.response import success_response, error_response, created_response, ALREADY_STORED, LATER_CERTIFICATE_HELD
+from utils.response import success_response, error_response, created_response, ALREADY_STORED, LATER_CERTIFICATE_HELD, NEWER_CERTIFICATE_HELD
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from models import Certificate, CA, db
 from models.ca_parent_lock import PARENT_GONE, ParentGone
@@ -477,6 +477,11 @@ def _import_file(said, import_chain):
                     409, ALREADY_STORED
                 )
             replaced = versions.capture_for_import(existing_cert, cert)
+            if replaced and versions.holds_newer(replaced, cert):
+                held = f'"{existing_cert.descr}" (ID {existing_cert.id})'
+                db.session.rollback()
+                return error_response(f'Certificate {held} is newer than this one, nothing was changed. '
+                                      'Use Smart Import to store the older one beside it', 409, NEWER_CERTIFICATE_HELD)
 
             # Decide what becomes of the stored key before touching the record
             # (#347 review)

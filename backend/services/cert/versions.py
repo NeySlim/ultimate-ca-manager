@@ -207,6 +207,17 @@ def store(record, captured, choice, now) -> Optional[Certificate]:
     return version
 
 
+def holds_newer(captured, cert) -> bool:
+    """Whether the captured certificate starts after *cert* and ends no earlier. A new short-lived
+    certificate starts later, so it replaces one that ends after it."""
+    try:
+        held = x509.load_pem_x509_certificate(base64.b64decode(captured['crt']))
+    except (TypeError, ValueError):
+        return False
+    return (cert.not_valid_before_utc < held.not_valid_before_utc
+            and cert.not_valid_after_utc <= held.not_valid_after_utc)
+
+
 def capture_for_import(record, cert) -> Optional[dict]:
     """What ``record`` holds before an import gives it *cert*, None when it is that very certificate. The row
     is locked: of two imports at once, the second keeps the certificate of the first."""
