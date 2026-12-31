@@ -37,8 +37,8 @@ afterEach(() => {
 })
 
 const alert = (text) => <p role="alert">{text}</p>
-/** A form whose sending is refused, each time with the next of `texts`; `answer` draws the refusal. */
-function Refused({ answer = alert, texts = ['Refused'] }) {
+/** A form whose sending is refused, each time with the next of `texts`; `answer` draws the refusal, `foot` among the actions. */
+function Refused({ answer = alert, texts = ['Refused'], foot = null }) {
   const [n, setN] = useState(0)
   const [busy, setBusy] = useState(false)
   return (
@@ -46,7 +46,7 @@ function Refused({ answer = alert, texts = ['Refused'] }) {
       <form onSubmit={(e) => { e.preventDefault(); setBusy(true); Promise.resolve().then(() => { setN((v) => v + 1); setBusy(false) }) }}>
         <input aria-label="name" />
         {n > 0 && answer(texts[Math.min(n, texts.length) - 1])}
-        <div className="modal-actions"><button type="submit" className="btn primary" disabled={busy}>Send</button></div>
+        <div className="modal-actions">{n > 0 && foot?.(texts[0])}<button type="submit" className="btn primary" disabled={busy}>Send</button></div>
       </form>
     </AtelierDialog>
   )
@@ -138,6 +138,14 @@ describe('a refusal in a dialog', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'b' } })
     await settle()
     expect(shown).toEqual([['The token cannot be read', 'nearest']])
+  })
+
+  it('leaves the scroll alone when it is drawn among the actions, always in view', async () => {
+    render(<Refused answer={() => null} foot={alert} />)
+    await send()
+    expect(screen.getByRole('alert')).toHaveTextContent('Refused')
+    await resize()
+    expect(shown).toEqual([])
   })
 })
 

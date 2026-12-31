@@ -6,6 +6,8 @@
  */
 import { useEffect } from 'react'
 
+// The actions adjust.css keeps at the dialog's foot (sticky): the last of the body, or of its form
+export const FOOT = ':scope > .modal-body > .modal-actions:last-child, :scope > .modal-body > form > .modal-actions:last-child'
 // What draws a refusal; a `.notice.bad` without a role may be a plain statement, so it counts only as the answer to a sending
 const REFUSAL = '[role="alert"], .field-error'
 const ANSWER = `${REFUSAL}, .notice.bad`
@@ -26,7 +28,8 @@ export function useRefusalInView(ref) {
     let held = null
 
     const reveal = () => {
-      if (!held?.isConnected) return
+      // Among the actions of the foot it is in view already: scrolling to it would only move the form
+      if (!held?.isConnected || dialog.querySelector(FOOT)?.contains(held)) return
       const foot = parseFloat(dialog.style.getPropertyValue('--modal-foot')) || 0
       const room = dialog.clientHeight - foot - GAP
       // Taller than the room above the actions: its beginning, the rest follows by scrolling

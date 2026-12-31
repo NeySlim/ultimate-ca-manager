@@ -67,10 +67,10 @@ test('an authority refused by the CA/Browser Forum mode, at the end of the longe
 test('a refusal brought into view, then the field typed in: the scroll is the user\'s again', async ({ page, api }) => {
   const ca = await createCA(api)
   await page.route(`**/api/v2/cas/${ca.id}`, (route) => (route.request().method() === 'GET' ? route.fallback() : route.fulfill(plain())))
-  await page.setViewportSize({ width: 1280, height: 420 })
   await page.goto(`/cas?authority=${ca.id}`)
   await page.locator('aside.ca-side').getByRole('button', { name: 'Edit', exact: true }).click()
   const dialog = page.locator('dialog[open]')
+  await page.setViewportSize({ width: 1280, height: 420 })
   await dialog.locator('.modal-actions .btn').last().click()
   await whole(dialog.getByRole('alert'), 'the refusal')
   await dialog.locator('[data-autofocus]').click()
@@ -132,4 +132,28 @@ test('a message longer than the window keeps the buttons in it, and is read to i
   await expect(words).toBeInViewport({ ratio: 1 })
   for (const button of await dialog.locator('.modal-actions .btn').all()) await expect(button).toBeInViewport({ ratio: 1 })
   expect(await words.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1 })).toBe(true)
+})
+
+/** Two frames: what follows a change of layout has run. */
+const settled = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))))
+
+test('a refusal in the action bar, sent with Enter: the dialog does not scroll, nor when the window changes', async ({ page, api: _api }) => {
+  await page.route('**/api/v2/cas', (route) => (route.request().method() === 'POST' ? route.fulfill(plain('E2E refusal: this name is taken')) : route.fallback()))
+  await page.goto('/cas')
+  await page.locator('[data-action=create-ca]').first().click()
+  const dialog = page.getByTestId('create-ca-dialog')
+  await dialog.locator('#ca-cn').fill(uid('refused'))
+  for (const [width, height] of [[1280, 600], [390, 700]]) {
+    await page.setViewportSize({ width, height })
+    await dialog.locator('#ca-cn').focus()
+    await dialog.evaluate((d) => { d.scrollTop = 0 })
+    const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.status() === 409)
+    await page.keyboard.press('Enter')
+    await answered
+    await whole(dialog.locator('.dialog-notice'), `the refusal at ${width}x${height}`)
+    await settled(page)
+    expect(await dialog.evaluate((d) => d.scrollTop), `after the refusal at ${width}x${height}`).toBe(0)
+    for (const by of [10, 20]) { await page.setViewportSize({ width: width - by, height: height - by }); await settled(page) }
+    expect(await dialog.evaluate((d) => d.scrollTop), `after the window changed from ${width}x${height}`).toBe(0)
+  }
 })
