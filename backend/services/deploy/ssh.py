@@ -249,17 +249,24 @@ class PushClock:
             timer.cancel()
 
 
+def open_sftp(client):
+    """The SFTP session of *client*; DeploySSHError when the server has none, whatever it answers instead."""
+    paramiko = _require_paramiko()
+    try:
+        return client.open_sftp()
+    except (paramiko.SSHException, paramiko.SFTPError, EOFError, OSError) as e:
+        raise DeploySSHError('The server accepted the connection but did not open an SFTP session '
+                             f'({str(e).rstrip(".") or type(e).__name__}): enable its SFTP subsystem for this '
+                             'account, and print nothing in the login scripts of its shell') from e
+
+
 def push_files(client, files):
     """SFTP-write files atomically. files: [(path, content_bytes, mode)].
 
     Writes to '<path>.ucm-tmp' then renames over the destination, so a reader
     never sees a half-written certificate.
     """
-    paramiko = _require_paramiko()
-    try:
-        sftp = client.open_sftp()
-    except paramiko.SSHException as e:
-        raise DeploySSHError(f"SFTP unavailable on target: {e}")
+    sftp = open_sftp(client)
     try:
         for path, content, mode in files:
             tmp_path = path + '.ucm-tmp'

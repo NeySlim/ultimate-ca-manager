@@ -778,7 +778,7 @@ class DeployService:
             target.host, target.port, target.username, private_key, target.host_key)
         try:
             with clock.step(client, 'The SFTP session'):
-                client.open_sftp().close()
+                deploy_ssh.open_sftp(client).close()
         finally:
             client.close()
         if learned:

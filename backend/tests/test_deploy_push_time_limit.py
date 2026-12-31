@@ -415,6 +415,27 @@ def test_testing_a_target_ends_within_the_limit_of_a_push(own, bind, sshd, monke
         assert db.session.get(DeployTarget, made[-1][0]).host_key is None
 
 
+@pytest.mark.parametrize('how', ['refused', 'closed', 'garbage'])
+def test_a_server_without_sftp_is_a_verdict_that_says_so(own, bind, sshd, monkeypatch, how):
+    """The subsystem refused, its program missing (the channel closes), a login shell that prints a text."""
+    app, made = own
+    bind(sshd.port)
+
+    def subsystem(self, channel, name):
+        if how != 'refused':
+            threading.Timer(0.1, lambda: (how == 'garbage' and channel.send(b'Welcome to this host\n'), channel.close())).start()
+        return how != 'refused'
+    monkeypatch.setattr(_Host, 'check_channel_subsystem_request', subsystem)
+    answer = _client(app, _admin_user(app)['username']).post(f'/api/v2/deploy/targets/{made[-1][0]}/test')
+    body = answer.get_json()
+    assert answer.status_code == 400 and body['data']['success'] is False, body
+    assert body['details']['reason'] == 'failed'
+    assert 'did not open an SFTP session' in body['message'] and 'enable its SFTP subsystem' in body['message']
+    assert '()' not in body['message']
+    with app.app_context():
+        assert db.session.get(DeployTarget, made[-1][0]).host_key is None
+
+
 def test_the_wait_before_a_retry_starts_at_the_end_of_the_push(own, bind, monkeypatch):
     app, _made = own
     ended = []
