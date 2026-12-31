@@ -5,6 +5,8 @@ database the row still reads pending, and would be sent again once its lease end
 kept in the process that sent it, which writes it before it sends anything else.
 """
 import logging
+import time
+from datetime import timedelta
 
 from sqlalchemy import update
 from sqlalchemy.exc import InterfaceError, OperationalError
@@ -15,6 +17,13 @@ logger = logging.getLogger(__name__)
 
 # The database did not take the write now: locked, or its connection lost
 UNAVAILABLE = (OperationalError, InterfaceError)
+
+
+def clock_from(start):
+    """A clock that reads *start* now and goes on without the database, which may be lost once the
+    delivery is sent: the end of the sending, on the clock the queue is read by."""
+    began = time.monotonic()
+    return lambda: start + timedelta(seconds=time.monotonic() - began)
 
 
 class DeliveryOutcomes:

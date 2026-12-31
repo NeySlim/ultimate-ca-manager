@@ -19,6 +19,7 @@ from typing import Optional, Tuple
 import fips_mode
 from services.deploy.limits import PUSH_SECONDS
 from utils.key_codec import refuse_eddsa_key
+from utils.ssrf_protection import Overdue, within
 
 logger = logging.getLogger(__name__)
 
@@ -198,13 +199,31 @@ class PushClock:
         self.seconds = PUSH_SECONDS
         self._ends = time.monotonic() + self.seconds
 
+    def connect(self, *args):
+        """``open_client(*args)`` in the time left, name and every address included. A connection that
+        opens after it is closed at once."""
+        def opened(limit):
+            client, learned = open_client(*args)
+            if limit.fired:
+                client.close()
+                raise Overdue
+            return client, learned
+        try:
+            return within(max(self._ends - time.monotonic(), 0), opened)
+        except Overdue:
+            raise DeploySSHError(self._too_long)
+
+    @property
+    def _too_long(self):
+        return f'The target took more than {self.seconds} s to connect'
+
     @contextmanager
     def step(self, client, what: str):
         """One step on *client*, whose connection is closed when the time is up: that ends any wait in it,
         and nothing more reaches the target."""
         left = self._ends - time.monotonic()
         if left <= 0:
-            raise DeploySSHError(f'The target took more than {self.seconds} s to connect')
+            raise DeploySSHError(self._too_long)
         up = threading.Event()
 
         def cut():

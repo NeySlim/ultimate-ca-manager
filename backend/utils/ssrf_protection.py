@@ -1,5 +1,6 @@
 """SSRF protection utilities — validate URLs/hosts don't resolve to private IPs."""
 
+import contextvars
 import ipaddress
 import logging
 import socket
@@ -561,7 +562,7 @@ class SocketDeadline:
         self._lock = threading.Lock()
         self._socks = []
         self.fired = False
-        self._timer = threading.Timer(max(0.0, delay), self._fire)
+        self._timer = threading.Timer(max(0.0, delay), self.fire)
         self._timer.daemon = True
 
     def watch(self, sock):
@@ -572,7 +573,7 @@ class SocketDeadline:
         if fired:
             _shutdown(dup)
 
-    def _fire(self):
+    def fire(self):
         with self._lock:
             self.fired = True
             socks = list(self._socks)
@@ -596,6 +597,42 @@ def _shutdown(sock):
         sock.shutdown(socket.SHUT_RDWR)
     except OSError:
         pass
+
+
+class Overdue(Exception):
+    """The call given to `within` was not over in time."""
+
+
+# What a call has to return once its sockets are cut
+UNWIND_SECONDS = 1.0
+
+
+def within(seconds: float, call):
+    """`call(limit)` on a thread of its own; Overdue after `seconds` whatever it waits for: a name,
+    each address tried, an answer. The sockets urllib3 opened there are cut then, and one it opens
+    later is cut at once: nothing more is sent. `limit.fired` tells the call its time is up."""
+    limit = SocketDeadline(seconds)
+    result = {}
+
+    def run():
+        try:
+            with watch_sockets(limit.watch):
+                result['value'] = call(limit)
+        except BaseException as e:  # noqa: BLE001 - raised again in the caller's thread
+            result['error'] = e
+    thread = threading.Thread(target=contextvars.copy_context().run, args=(run,), daemon=True)
+    with limit:
+        thread.start()
+        thread.join(seconds)
+        if thread.is_alive():
+            limit.fire()
+            thread.join(UNWIND_SECONDS)
+        if 'value' in result:
+            return result['value']
+        error = result.get('error')
+        if error is None or limit.fired:
+            raise Overdue(f'not over in {seconds} s') from error
+        raise error
 
 
 @contextmanager

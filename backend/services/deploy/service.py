@@ -21,7 +21,7 @@ from models import (
     CRLDeployBinding, DeployDelivery,
 )
 from security.encryption import encrypt_text, decrypt_text
-from services.delivery_outcomes import DeliveryOutcomes
+from services.delivery_outcomes import DeliveryOutcomes, clock_from
 # next_attempt_at is due time and claim lease alike: one clock for every node
 from services.scheduler_leader import cluster_utc_now
 from utils.export_options import json_boolean
@@ -244,6 +244,7 @@ class DeployService:
         the database does not take now.
         """
         now = cluster_utc_now()
+        ended = clock_from(now)  # a retry waits from the end of the push
         lease = delivery.next_attempt_at
         binding_type = delivery.binding_type or DeployDelivery.BINDING_CERTIFICATE
         if binding_type not in (
@@ -278,40 +279,40 @@ class DeployService:
         if target.is_http:
             if binding_type == DeployDelivery.BINDING_CRL:
                 DeployService._settle_failure(
-                    delivery, target, 'CRL deployment requires an SSH target', now, lease, claimed, permanent=True)
+                    delivery, target, 'CRL deployment requires an SSH target', ended(), lease, claimed, permanent=True)
                 return False
             try:
                 variables = DeployService.resolve_variables(
                     binding, certificate, event=delivery.event_type or 'manual')
                 detail = deploy_http.push(target, variables)
             except ValueError as e:
-                DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, permanent=True)
+                DeployService._settle_failure(delivery, target, str(e), ended(), lease, claimed, permanent=True)
                 return False
             except DeployHTTPError as e:
-                DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, detail=detail)
+                DeployService._settle_failure(delivery, target, str(e), ended(), lease, claimed, detail=detail)
                 return False
             except Exception as e:
                 logger.error(f"Deploy delivery {delivery.id} unexpected failure: {e}", exc_info=True)
-                DeployService._settle_failure(delivery, target, 'Internal deploy error', now, lease, claimed, detail=detail)
+                DeployService._settle_failure(delivery, target, 'Internal deploy error', ended(), lease, claimed, detail=detail)
                 return False
             if serial:
                 detail['serial_number'] = serial
             return DeployService._settle_success(delivery, target, binding_type, binding,
-                                                 certificate, detail, now, lease, claimed)
+                                                 certificate, detail, ended(), lease, claimed)
 
         try:
             files = (DeployService.resolve_crl_files(binding)
                      if binding_type == DeployDelivery.BINDING_CRL
                      else DeployService.resolve_files(binding, certificate))
         except ValueError as e:
-            DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, permanent=True)
+            DeployService._settle_failure(delivery, target, str(e), ended(), lease, claimed, permanent=True)
             return False
 
         client = None
         clock = deploy_ssh.PushClock()
         try:
             private_key = decrypt_text(target.private_key)
-            client, learned = deploy_ssh.open_client(
+            client, learned = clock.connect(
                 target.host, target.port, target.username, private_key, target.host_key)
             if learned:
                 target.host_key = learned
@@ -333,17 +334,17 @@ class DeployService:
                             f"Reload command exited {exit_status}"
                             + (f": {stderr_tail[:300]}" if stderr_tail else ''))
         except deploy_ssh.HostKeyMismatch as e:
-            DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, detail=detail)
+            DeployService._settle_failure(delivery, target, str(e), ended(), lease, claimed, detail=detail)
             return False
         except DeploySSHError as e:
-            DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, detail=detail)
+            DeployService._settle_failure(delivery, target, str(e), ended(), lease, claimed, detail=detail)
             return False
         except FipsRestricted as e:
-            DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, permanent=True, detail=detail)
+            DeployService._settle_failure(delivery, target, str(e), ended(), lease, claimed, permanent=True, detail=detail)
             return False
         except Exception as e:
             logger.error(f"Deploy delivery {delivery.id} unexpected failure: {e}", exc_info=True)
-            DeployService._settle_failure(delivery, target, 'Internal deploy error', now, lease, claimed, detail=detail)
+            DeployService._settle_failure(delivery, target, 'Internal deploy error', ended(), lease, claimed, detail=detail)
             return False
         finally:
             if client is not None:
@@ -352,7 +353,7 @@ class DeployService:
                 except Exception:
                     pass
         return DeployService._settle_success(delivery, target, binding_type, binding,
-                                             certificate, detail, now, lease, claimed)
+                                             certificate, detail, ended(), lease, claimed)
 
     @staticmethod
     def _record(delivery, target, write, audit, lease, claimed) -> bool:

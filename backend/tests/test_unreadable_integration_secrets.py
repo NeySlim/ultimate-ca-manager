@@ -26,7 +26,7 @@ def sent(monkeypatch):
 
     def fake_post(url, **kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(ok=True, status_code=200)
+        return SimpleNamespace(ok=True, status_code=200, close=lambda: None)
 
     monkeypatch.setattr('utils.ssrf_protection.safe_request_post', fake_post)
     return calls
