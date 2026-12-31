@@ -364,7 +364,7 @@ def outcome_sentence(fields) -> str:
         return ', '.join(row['serial_number'] for row in rows)
     done, failed, untold = (fields.get(f'previous_{name}') or [] for name in ('revoked', 'not_revoked', 'unpublished'))
     return ((f'. Previous versions revoked with it: {named(done)}' if done else '')
-            + (f'. Previous versions revoked in UCM only, which no CRL or OCSP answer says yet: {named(untold)}' if untold else '')
+            + (f'. Previous versions revoked but not published yet: {named(untold)}' if untold else '')
             + (f'. Previous versions not revoked: {named(failed)}' if failed else '')
             + ('. UCM tries again in a few minutes' if any(row['retried'] for row in failed) else ''))
 

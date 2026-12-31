@@ -1646,10 +1646,10 @@ previous version; it is closed as rejected when its reason is `keyCompromise` an
 kept the same key: ask again. A revocation made directly closes a pending request only when it covers the
 certificate, by its serial, and the previous versions the request names.
 
-`previous_revoked`, `previous_unpublished` and `previous_not_revoked` name them in the answer (`id`, `serial_number`), for a
-caller who may read them. `previous_revoked` holds those the CRL or the OCSP responder of their CA says revoked, or whose
-ACME or Microsoft CA is told; `previous_unpublished` those revoked in UCM that no CRL or OCSP answer says yet (the CA cannot
-sign, or UCM holds no CA that signed them). One of `previous_not_revoked` that could not be revoked carries `retried`: when `true`, UCM tries again every five minutes.
+The answer names those the caller may read (`id`, `serial_number`):
+- `previous_revoked`: revoked, and their CA says so;
+- `previous_unpublished`: revoked in UCM, but no CRL or OCSP answer says so yet;
+- `previous_not_revoked`: the revocation failed. With `retried` `true`, UCM tries again every five minutes.
 
 **`same_key_certificates`**, after a revocation for `keyCompromise`, names the certificates still valid on the same
 key, or on that of the related certificate revoked with it, which must be revoked too: `certificates` (`id`, `name`, `serial_number`), those the caller may read, and
@@ -1773,7 +1773,7 @@ Content-Type: multipart/form-data
 
 Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `replace_key` (default `false`), `description` and `tag`, as `POST /api/v2/cas/import` does. `import_chain` (`true` or `false`, default `false`) also adds the CAs of the file: see [Certificate Import](#certificate-import-file-upload). A JSON body is not read: it answers `400` (`No file or PEM content provided`).
 
-A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing. One stored before its CA was in UCM is linked to that CA then, when the CA's key signed it.
+A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing.
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http
