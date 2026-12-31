@@ -130,6 +130,27 @@ test('the old certificate of a renewal stays valid, its revocation planned, canc
   await expect(page.getByTestId('previous-version-notice')).toContainText(`Previous version of ${cert.common_name}`)
 })
 
+// The form is longer than a small window: its refusal is brought above the buttons that stay at the foot
+test('a refused renewal is read without scrolling on a small window', async ({ page, api }) => {
+  const ca = await createCA(api)
+  const cert = await api.post('/certificates', { cn: `${uid('renew')}.example.com`, ca_id: ca.id, validity_days: 90 })
+  const message = `The policy refuses this renewal: ${'the names of this certificate need separate approvals, '.repeat(4)}ask for one certificate per policy.`
+  await page.route(`**/api/v2/certificates/${cert.id}/renew`, (route) => route.fulfill({ status: 409, json: { error: true, code: 409, message } }))
+  for (const [width, height] of [[1366, 650], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/certificates/${cert.id}`)
+    await page.locator('#inspector').getByRole('button', { name: 'Renew', exact: true }).click()
+    const dialog = page.getByRole('dialog').filter({ has: page.getByTestId('renew-form') })
+    await dialog.getByRole('button', { name: 'Renew the certificate' }).click()
+    const refusal = dialog.getByTestId('issue-error')
+    await expect(refusal).toContainText('ask for one certificate per policy')
+    await expect.poll(async () => {
+      const [text, foot] = [await refusal.boundingBox(), await dialog.locator('.modal-actions').boundingBox()]
+      return text!.y >= 0 && text!.y + text!.height <= foot!.y
+    }, { message: `the refusal at ${width}px` }).toBe(true)
+  }
+})
+
 test('a certificate revoked from the inspector is listed by the next CRL', async ({ page, api }) => {
   const ca = await createCA(api)
   const cert = await issueCert(api, ca.id)

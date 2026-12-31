@@ -65,6 +65,7 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, o
   const [duration, setDuration] = useState(() => (original ? durationFromStored(null, original) : { amount: '', unit: 'days' }))
   const [invalid, setInvalid] = useState('')
   const [refused, setRefused] = useState(null)
+  const refusal = useRef(null)
   const [sending, setSending] = useState(false)
   // A ref, not state: a fast second click lands before React renders again
   const sent = useRef(false)
@@ -85,6 +86,9 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, o
     }).catch(() => {})
     return () => { live = false }
   }, [asked])
+  // Brought above the buttons that stay at the foot, again when the choice of the old certificate comes late
+  const choosesOld = !!old
+  useEffect(() => { if (refused) refusal.current?.scrollIntoView?.({ block: 'center' }) }, [refused, choosesOld])
 
   const issuer = cas.find((c) => certificate?.caref && c.refid === certificate.caref) || null
   const typed = String(duration.amount ?? '').trim() !== ''
@@ -165,9 +169,9 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, o
         </button>
         <div id={id('kept')} hidden={!open}><Kept certificate={certificate} issuer={issuer} cas={cas} t={t} /></div>
       </div>
-      {refused?.cabf && <CabfRefusal refusal={refused.cabf} t={t} />}
+      {refused?.cabf && <div ref={refusal}><CabfRefusal refusal={refused.cabf} t={t} /></div>}
       {refused && !refused.cabf && (
-        <div className="notice bad" role="alert" data-testid="issue-error"><Icon name="warning" /><span>{refused.message}</span></div>
+        <div ref={refusal} className="notice bad" role="alert" data-testid="issue-error"><Icon name="warning" /><span>{refused.message}</span></div>
       )}
       <span className="sr-only" role="status">{sending ? t(`${P}issuing`) : ''}</span>
       <div className="modal-actions">
