@@ -71,6 +71,8 @@ class CRLMetadata(db.Model):
             "id": self.id,
             "ca_id": self.ca_id,
             "crl_number": self.crl_number,
+            # A JavaScript number is exact up to 2**53 only: the text always is
+            "crl_number_text": str(self.crl_number) if self.crl_number is not None else None,
             "this_update": utc_isoformat(self.this_update),
             "next_update": utc_isoformat(self.next_update),
             "revoked_count": self.revoked_count,
@@ -81,6 +83,7 @@ class CRLMetadata(db.Model):
             "generated_by": self.generated_by,
             "is_delta": self.is_delta or False,
             "base_crl_number": self.base_crl_number,
+            "base_crl_number_text": str(self.base_crl_number) if self.base_crl_number is not None else None,
             "is_external": self.is_external or False,
         }
         if include_crl_data:

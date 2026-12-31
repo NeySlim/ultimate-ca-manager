@@ -111,6 +111,40 @@ describe('a CRL that lacks revocations', () => {
   })
 })
 
+describe('a CRL number above 2^53', () => {
+  // What the browser makes of the API's JSON: the number is rounded, its text is not
+  const read = (json) => JSON.parse(json)
+  const [low, high] = ['9223372036854775806', '9223372036854775807']
+  const rows = [
+    `{"ca_id":1,"crl_number":${high},"crl_number_text":"${high}"`, `{"ca_id":2,"crl_number":${low},"crl_number_text":"${low}"`,
+    '{"ca_id":3,"crl_number":20261231130455123,"crl_number_text":"20261231130455123"',
+  ].map((r) => read(`${r},"revoked_count":0,"this_update":"2026-11-08T06:00:00Z","next_update":"2026-11-15T06:00:00Z"}`))
+
+  it('is shown whole in the list and the panel, and sorts by its exact value', async () => {
+    expect(String(rows[0].crl_number)).not.toBe(high)
+    svc.getAll.mockResolvedValue({ data: rows })
+    page()
+    await screen.findByRole('button', { name: 'Services CA' })
+    expect(rowOf('Services CA').children[1]).toHaveTextContent(high)
+    expect(rowOf('Old CA').children[1]).toHaveTextContent('20261231130455123')
+    const order = () => screen.getAllByRole('row').map((r) => ['Services CA', 'Internal CA', 'Old CA'].find((n) => within(r).queryByRole('button', { name: n }))).filter(Boolean)
+    fireEvent.click(within(screen.getByRole('columnheader', { name: /^CRL/ })).getByRole('button'))
+    expect(order()).toEqual(['Old CA', 'Internal CA', 'Services CA'])
+    fireEvent.click(screen.getByRole('button', { name: 'Services CA' }))
+    expect((await screen.findAllByText(new RegExp(high))).length).toBeGreaterThan(1)
+  })
+
+  it('is shown whole for a delta CRL and its base', async () => {
+    svc.getAll.mockResolvedValue({ data: [{ ...rows[1], delta_crl: read(`{"crl_number":${high},"crl_number_text":"${high}","base_crl_number":${low},"base_crl_number_text":"${low}","revoked_count":0,"next_update":"2026-11-09T06:00:00Z"}`) }] })
+    cas.getAll.mockResolvedValue({ data: CAS.map((c) => (c.id === 2 ? { ...c, cdp_enabled: true, delta_crl_enabled: true } : c)) })
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Internal CA' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'crlOcsp.tabs.publication' }))
+    expect(await screen.findByText(`#${high}`)).toBeInTheDocument()
+    expect(screen.getByText(`#${low}`)).toBeInTheDocument()
+  })
+})
+
 describe('the CRL / OCSP list', () => {
   it('draws the mockup columns and a state per CRL from its real dates', async () => {
     const { container } = page()

@@ -3186,6 +3186,9 @@ list, and `signing_block`, what stops UCM from signing the next one (a `cause` o
 [Where a Revocation Stands](#where-a-revocation-stands)) or `null`. A revoked certificate stays on the CRL
 until a complete CRL issued after its expiry has listed it (RFC 5280 §3.3).
 
+`crl_number` and `base_crl_number` are JSON numbers, which a JavaScript client rounds above 2^53 (a number made of
+the date and time passes it). `crl_number_text` and `base_crl_number_text` carry the same values as text, always exact.
+
 ### Regenerate CRL
 ```http
 POST /api/v2/crl/{ca_id}/regenerate

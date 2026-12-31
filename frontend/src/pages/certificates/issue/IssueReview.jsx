@@ -1,5 +1,5 @@
 /** The Review step: the request about to be sent, read from its body, and the button that sends it. */
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment } from 'react'
 import { Icon } from '../../../components/atelier/Icon'
 import { Facts } from '../../../components/atelier/Detail'
 import { CabfRefusal } from '../../../components/cabf/CabfRefusal'
@@ -12,11 +12,6 @@ export function IssueReview({
   const { title, rows } = describeRequest(request, {
     t, templates, cas, ekuLabel, defaultEkus, appliedUsages, defaults: { cert_type: templateType(template), subject: templateSubject(template) },
   })
-  // A refusal comes below the summary, under the buttons that stay at the foot of the window: brought into view,
-  // again when a late answer of the server lengthens the summary above it
-  const refused = useRef(null)
-  const summaryLines = rows.reduce((n, r) => n + r.lines.length, 0)
-  useEffect(() => { if (submitError) refused.current?.scrollIntoView?.({ block: 'center' }) }, [submitError, summaryLines])
   const fields = new Set(rows.flatMap((r) => r.fields))
   const action = request.kind === 'csr' ? `${P}signAction` : `${P}issueAction`
   return (
@@ -49,10 +44,10 @@ export function IssueReview({
         </div>
       )}
       {submitError?.refusal && (
-        <div ref={refused} style={{ marginTop: 18 }}><CabfRefusal refusal={submitError.refusal} t={t} /></div>
+        <div style={{ marginTop: 18 }}><CabfRefusal refusal={submitError.refusal} t={t} /></div>
       )}
       {submitError && !submitError.refusal && (
-        <div ref={refused} className="notice bad" style={{ marginTop: 18, marginBottom: 0 }} role="alert" data-testid="issue-error">
+        <div className="notice bad" style={{ marginTop: 18, marginBottom: 0 }} role="alert" data-testid="issue-error">
           <Icon name="warning" /><span>{submitError}</span>
         </div>
       )}

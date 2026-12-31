@@ -80,8 +80,10 @@ describe('CabfModeSection', () => {
     render(<CabfModeSection ca={CA} canWrite />)
     const dialog = await openDialog()
     await within(dialog).findByText(/^cabf\.codes\.operator_duties/)
+    // The findings of the opening state things; those met at the confirmation refuse it
+    expect(within(dialog).queryByRole('alert')).toBeNull()
     fireEvent.click(within(dialog).getByTestId('cabf-confirm'))
-    await within(dialog).findByText(/^cabf\.codes\.cluster_node_version/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('cabf.codes.cluster_node_version')
     expect(within(dialog).getByTestId('cabf-confirm')).toBeDisabled()
     expect(mocks.showError).not.toHaveBeenCalled()
   })

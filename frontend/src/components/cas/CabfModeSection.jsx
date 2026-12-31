@@ -199,7 +199,8 @@ function ActivateDialog({ ca, onClose, onDone }) {
             ))}
             {report.br_version && <span className="muted small">{t('cas.cabf.brVersion', { version: report.br_version })}</span>}
           </div>
-          <CabfFindings findings={findings} caId={ca.id} onFix={fix} />
+          {/* What the confirmation met is a refusal: told as one, and brought into view by the dialog */}
+          <div role={refused ? 'alert' : undefined}><CabfFindings findings={findings} caId={ca.id} onFix={fix} /></div>
           {before && before.active > 0 && (
             <p className={before.nonconform ? 'notice warn' : 'notice'} style={{ marginTop: 16 }} data-testid="cabf-issued-before">
               <Icon name={before.nonconform ? 'warning' : 'help'} />
