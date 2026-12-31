@@ -49,6 +49,18 @@ describe('ExportDialog, incomplete chain', () => {
     expect(notice()).not.toHaveClass('warn')
   })
 
+  it.each([
+    ['a direct gap', direct, false, false], ['an upper gap', upper, true, false], ['no gap', null, true, true],
+  ])('previews only what the file holds: %s', async (_name, gap, chain, root) => {
+    status(gap)
+    show('certificate')
+    await waitFor(() => expect(mocks.cert).toHaveBeenCalled())
+    if (gap) await waitFor(() => expect(notice()).not.toBeNull())
+    fireEvent.click(within(dialog()).getByRole('checkbox', { name: /export.includeRoot/ }))
+    const preview = dialog().querySelector('#export-preview').textContent
+    expect([preview.includes('export.previewChain'), preview.includes('export.previewRoot')]).toEqual([chain, root])
+  })
+
   it('says nothing when the chain is complete', async () => {
     status(null)
     show('certificate')

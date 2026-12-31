@@ -102,8 +102,8 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
   const lines = [
     entityName || null,
     bundle ? `  ${t('export.previewRelated')}` : null,
-    includeChain && carriesChain ? `  ${t('export.previewChain')}` : null,
-    includeChain && carriesChain && includeRoot && entityType === 'certificate' ? `  ${t('export.previewRoot')}` : null,
+    includeChain && carriesChain && gap?.position !== 'direct' ? `  ${t('export.previewChain')}` : null,
+    includeChain && carriesChain && !gap && includeRoot && entityType === 'certificate' ? `  ${t('export.previewRoot')}` : null,
     effectiveKey ? `  ${t(withKey ? 'export.previewKeyEncrypted' : 'export.previewKey')}` : null,
   ].filter(Boolean)
   const valid = !withKey || isExportPasswordValid(password, policy)
