@@ -760,3 +760,5 @@
 :root .atl .link-list+.field{margin-top:16px}
 :root .atl .revoke-previous{margin-top:14px}
 :root .atl .key-presence.with-text{display:inline-flex;align-items:center;gap:4px}
+/* The count of the authority tree and its button: the button goes to a second line on a phone when the labels are long (Russian) */
+@media(max-width:800px){:root .atl .ca-tree-panel .panel-heading .actions{flex-wrap:wrap}}
