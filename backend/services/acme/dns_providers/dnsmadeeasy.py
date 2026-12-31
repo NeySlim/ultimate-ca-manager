@@ -100,6 +100,5 @@ class DnsMadeEasyDnsProvider(BaseDnsProvider):
         return [
             {'name': 'api_key', 'label': 'API Key', 'type': 'password', 'required': True,
              'help': 'dnsmadeeasy.com > Config > Account Info'},
-            {'name': 'secret_key', 'label': 'Secret Key', 'type': 'password', 'required': True,
-             'help': 'HMAC secret key'},
+            {'name': 'secret_key', 'label': 'Secret Key', 'type': 'password', 'required': True},
         ]

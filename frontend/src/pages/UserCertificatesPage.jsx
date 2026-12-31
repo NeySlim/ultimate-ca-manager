@@ -352,7 +352,7 @@ export default function UserCertificatesPage() {
           <NoMatch title={t('table.noResults')} text={t('table.adjustFilters')} resetLabel={t('table.clearFilters')}
             onReset={() => { setSearchValue(''); chooseState('') }} />
         ) : (
-          <EmptyBlock id="user-certificates" icon="cert" title={t('userCertificates.empty.title')} text={t('userCertificates.empty.description')} />
+          <EmptyBlock id="user-certificates" icon="cert" title={t('userCertificates.empty.title')} />
         )}
         footer={{
           range: t('userCertificates.module.range', { start: first, end: last, count: total }),

@@ -123,7 +123,7 @@ describe('SSL Checker list: import', () => {
     await checked('one.example.com\ntwo.example.com', 2)
     fireEvent.click(within(group()).getByLabelText(t.includeChain))
     askImport()
-    expect(within(dialog()).getByText(/2 distinct CA certificates will be added to the trust store/)).toBeInTheDocument()
+    expect(within(dialog()).getByText(/2 CA certificates will be added to the trust store; roots become trust anchors/)).toBeInTheDocument()
     const cas = [...within(dialog()).getByRole('list', { name: t.batchConfirmTrustList }).querySelectorAll('li')]
     expect(cas).toHaveLength(2)
     expect(cas[0]).toHaveTextContent('Example Issuing CA')

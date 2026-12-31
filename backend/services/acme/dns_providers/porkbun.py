@@ -86,6 +86,5 @@ class PorkbunDnsProvider(BaseDnsProvider):
         return [
             {'name': 'api_key', 'label': 'API Key', 'type': 'password', 'required': True,
              'help': 'porkbun.com > Account > API Access'},
-            {'name': 'secret_api_key', 'label': 'Secret API Key', 'type': 'password', 'required': True,
-             'help': 'Porkbun Secret API Key'},
+            {'name': 'secret_api_key', 'label': 'Secret API Key', 'type': 'password', 'required': True},
         ]

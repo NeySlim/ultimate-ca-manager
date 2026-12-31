@@ -38,8 +38,8 @@ describe('DeleteCATreeDialog', () => {
     expect(submit()).toBeDisabled()
     expect(screen.queryByTestId('ca-delete-tree-name')).toBeNull()
     tick()
-    expect(screen.getByTestId('ca-delete-tree-stops').textContent).toMatch(/^The CRL and the OCSP responder of these CAs stop\./)
-    expect(screen.getByTestId('ca-delete-tree-stops').textContent).toContain('revoke the top CA at its parent before deleting')
+    expect(screen.getByTestId('ca-delete-tree-stops').textContent).toMatch(/^The CRL and OCSP of these CAs stop\./)
+    expect(screen.getByTestId('ca-delete-tree-stops').textContent).toContain('first revoke the top CA at its parent: impossible afterwards')
     type('Lab Roo')
     expect(submit()).toBeDisabled()
     type('Lab Root')
@@ -108,9 +108,9 @@ describe('DeleteCATreeDialog', () => {
     tick()
     const items = [...screen.getByTestId('ca-delete-tree-refusals').querySelectorAll('li')].map((li) => li.textContent)
     expect(items).toEqual([
-      'CA #8: outside your scope, your right to revoke certificates does not cover this CA, whose 2 valid certificates are revoked before the deletion.',
+      'CA #8: outside your scope: you may not revoke certificates of this CA, whose 2 valid certificates are revoked before the deletion.',
       'Lab Leaf: revoking 1 certificate of this CA requires approval (revocation policy: "Two eyes"): '
-        + 'request its revocation through the approval workflow, then delete once it is revoked.'])
+        + 'request its revocation, then delete once it is revoked.'])
     expect(submit()).toBeDisabled()
   })
 
@@ -123,7 +123,7 @@ describe('DeleteCATreeDialog', () => {
     const items = [...screen.getByTestId('ca-delete-tree-refusals').querySelectorAll('li')].map((li) => li.textContent)
     expect(items).toEqual([
       'Lab Leaf: revoking 2 certificates of this CA requires approval under a revocation policy: '
-        + 'request their revocation through the approval workflow, then delete once they are revoked.',
+        + 'request their revocation, then delete once they are revoked.',
       'Lab Root: the revocation policies could not be evaluated: nothing was revoked or deleted.'])
   })
 
@@ -155,7 +155,7 @@ describe('DeleteCATreeDialog', () => {
     render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, blockers: [big], can_delete: false }} onClose={vi.fn()} onDeleted={vi.fn()} />)
     tick()
     expect(screen.getByTestId('ca-delete-tree-refusals').textContent)
-      .toContain('Lab Root: more than 2000 certificates to delete at once: delete its sub-CAs one by one first, each with what it issued, then this CA.')
+      .toContain('Lab Root: more than 2000 certificates to delete at once: delete its sub-CAs one by one first, then this CA.')
   })
 
   it('says the valid certificates of CAs in CA/Browser Forum mode are revoked first, for the reason chosen', async () => {
