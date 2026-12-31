@@ -158,4 +158,18 @@ describe('TSAPage signer key, from the registry', () => {
     expect(offered).toEqual(TSA_LABELS.filter(l => findAlgorithm(l)?.group !== GROUP_PQ && findAlgorithm(l)?.generate))
     expect(offered).toContain('EC-BP256')
   })
+
+  it('sends a key it offers when FIPS mode withdraws the one picked', async () => {
+    const select = await openGenerateModal()
+    fireEvent.change(select, { target: { value: 'ML-DSA-87' } })
+    fipsMode = true
+    fireEvent.change(screen.getByLabelText('tsa.signerGenerateValidity'), { target: { value: '90' } })
+    expect(Array.from(select.options).map(o => o.value)).not.toContain('ML-DSA-87')
+    expect(screen.queryByText('tsa.signerMldsaVerifyNote')).toBeNull()
+    submit()
+    await waitFor(() => expect(tsaService.issueSignerCertificate).toHaveBeenCalled())
+    const [key_type, key_size] = findAlgorithm(select.value).issue
+    expect(select.value).toBe(TSA_LABELS[0])
+    expect(tsaService.issueSignerCertificate.mock.calls[0][0]).toMatchObject({ key_type, key_size })
+  })
 })

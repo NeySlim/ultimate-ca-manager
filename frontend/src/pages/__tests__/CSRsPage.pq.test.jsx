@@ -77,6 +77,8 @@ vi.mock('../../components/SmartImport', () => ({ SmartImportModal: () => null })
 
 import CSRsPage from '../CSRsPage'
 import { openRow } from '../../test/atelierRows'
+import { clickOnceShown } from '../../test/clickOnceShown'
+import { policiesService } from '../../services'
 
 const PQ_ROWS = KEY_ALGORITHMS.filter(a => a.group === GROUP_PQ)
 // A CSR as the API lists it: a post-quantum key has its label and no size
@@ -243,5 +245,22 @@ describe('CSRsPage Generate CSR starts on the server default key', () => {
     await openGenerate()
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.getByLabelText('common.keyType')).toHaveValue(findAlgorithm(CSR_LABELS[0]).csr)
+  })
+
+  it('sends the key shown as soon as FIPS mode withdraws the one picked', async () => {
+    let answer
+    policiesService.getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    try {
+      await openGenerate()
+      fireEvent.change(document.getElementById('csr-gen-cn'), { target: { value: 'pq.example.test' } })
+      fireEvent.change(screen.getByLabelText('common.keyType'), { target: { value: 'ML-DSA-65' } })
+      const clicked = clickOnceShown(() => !offeredKeys().includes('ML-DSA-65'), () => screen.getAllByText('csrs.generateCSR').at(-1))
+      answer({ data: { fips: true } })
+      await clicked
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      expect(mocks.create.mock.calls[0][0].key_type).toBe(offeredKeys()[0])
+    } finally {
+      policiesService.getEffective.mockImplementation(() => Promise.resolve({ data: mocks.effective }))
+    }
   })
 })

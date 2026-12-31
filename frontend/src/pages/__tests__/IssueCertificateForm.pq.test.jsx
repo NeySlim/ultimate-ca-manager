@@ -3,7 +3,7 @@
  * key_type=ml-dsa key_size=<level>, kept when an ML-DSA template is picked.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { GROUP_PQ, KEY_ALGORITHMS, findAlgorithm } from '../../lib/keyAlgorithms'
 
 const mocks = vi.hoisted(() => ({ getEffective: vi.fn(), templates: [] }))
@@ -23,6 +23,7 @@ vi.mock('../../contexts', () => ({
 
 import { IssueCertificateForm } from '../certificates/IssueCertificateForm'
 import { LABEL, choose, field, optionValues, reviewAndIssue, type } from '../certificates/__tests__/issueFormTestUtils'
+import { clickOnceShown } from '../../test/clickOnceShown'
 
 const PQ_ROWS = KEY_ALGORITHMS.filter(a => a.group === GROUP_PQ)
 const t = (key) => key
@@ -90,5 +91,22 @@ describe('IssueCertificateForm ML-DSA', () => {
     await waitFor(() => expect(mocks.getEffective).toHaveBeenCalled())
     await waitFor(() => expect(optionValues(LABEL.key).some((l) => l.startsWith('ML-DSA'))).toBe(false))
     expect(optionValues(LABEL.key).filter(Boolean).every((l) => /^(RSA|EC)-/.test(l))).toBe(true)
+  })
+
+  it('reviews and sends a key the policies allow, from the moment they are known', async () => {
+    let answer
+    const onSubmit = renderForm({})
+    mocks.getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    choose(LABEL.ca, '')
+    choose(LABEL.ca, '3')
+    type(LABEL.cn, 'pq.example.test')
+    choose(LABEL.key, 'ML-DSA-65')
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    const clicked = clickOnceShown(() => !optionValues(LABEL.key).includes('ML-DSA-44'), () => screen.getByRole('button', { name: /toReview/ }))
+    answer({ data: { fips: true } })
+    await clicked
+    fireEvent.click(await screen.findByTestId('issue-submit'))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][0].key_type).toBe('rsa')
   })
 })

@@ -241,18 +241,14 @@ export function KeyModal({ provider, onSave, onClose }) {
     purpose: 'signing',
     extractable: false,
   }))
-  // The policy answer can withdraw the group picked before it (ML-DSA in FIPS mode)
-  const groupGone = !groupOptions.some(g => g.value === formData.group)
-  useEffect(() => {
-    if (groupGone) {
-      setFormData(f => ({ ...f, group: groupOptions[0].value, algorithm: algorithmsOf(groupOptions[0].value)[0] }))
-    }
-  }, [groupGone]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The policy answer can withdraw the key picked before it (ML-DSA in FIPS mode): what is shown is what is sent
+  const group = groupOptions.some(g => g.value === formData.group) ? formData.group : groupOptions[0].value
+  const algorithm = algorithmsOf(group).includes(formData.algorithm) ? formData.algorithm : algorithmsOf(group)[0]
 
   const handleSubmit = () => {
     onSave({
       label: formData.label,
-      algorithm: formData.algorithm,
+      algorithm,
       purpose: formData.purpose,
       extractable: formData.extractable,
     })
@@ -271,17 +267,17 @@ export function KeyModal({ provider, onSave, onClose }) {
         <Select
           id="hsm-key-group"
           label={t('common.keyType')}
-          value={formData.group}
+          value={group}
           onChange={value => setFormData({ ...formData, group: value, algorithm: algorithmsOf(value)[0] })}
           options={groupOptions}
         />
         <Select
           id="hsm-key-algorithm"
           label={t('common.keySize')}
-          value={formData.algorithm}
-          onChange={value => setFormData({ ...formData, algorithm: value })}
-          options={algorithmsOf(formData.group).map(label => ({ value: label, label }))}
-          after={<><BrainpoolNotice atelier label={formData.algorithm} /><UntestedKeyNotice atelier label={formData.algorithm} provider={providerType} /></>}
+          value={algorithm}
+          onChange={value => setFormData({ ...formData, group, algorithm: value })}
+          options={algorithmsOf(group).map(label => ({ value: label, label }))}
+          after={<><BrainpoolNotice atelier label={algorithm} /><UntestedKeyNotice atelier label={algorithm} provider={providerType} /></>}
         />
       <Select id="hsm-key-purpose" full label={t('common.purpose')} value={formData.purpose} onChange={value => setFormData({...formData, purpose: value})} options={[{ value: 'signing', label: t('hsm.purposes.caSigning') }, { value: 'encryption', label: t('common.smtpEncryption') }, { value: 'wrapping', label: t('hsm.purposes.general') }, { value: 'all', label: t('common.all') }]} />
     </FormModal>

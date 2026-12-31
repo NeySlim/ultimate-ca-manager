@@ -44,6 +44,7 @@ vi.mock('../../services', () => ({
 }))
 
 import SSHCAsPage from '../SSHCAsPage'
+import { clickOnceShown } from '../../test/clickOnceShown'
 
 async function createCa() {
   render(<MemoryRouter><SSHCAsPage /></MemoryRouter>)
@@ -111,5 +112,16 @@ describe('SSHCAsPage RSA key size', () => {
     await waitFor(() => expect(create).toHaveBeenCalled())
     expect(create.mock.calls[0][0].key_type).toBe('rsa')
     expect(create.mock.calls[0][0]).not.toHaveProperty('key_size')
+  })
+
+  it('creates the ECDSA CA shown as soon as FIPS mode is known', async () => {
+    let answer
+    getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const form = await createCa()
+    const clicked = clickOnceShown(() => !form.textContent.includes('Ed25519'), () => form.querySelector('button[type="submit"]'))
+    answer({ data: { fips: true } })
+    await clicked
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    expect(create.mock.calls[0][0].key_type).toBe('ecdsa-p256')
   })
 })

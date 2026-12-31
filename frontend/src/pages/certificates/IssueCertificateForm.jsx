@@ -3,7 +3,7 @@
  * Review reads the request about to be sent (describeRequest), and Issue is only there.
  * A form closed without issuing keeps its draft for the next opening.
  */
-import { useState, useEffect, useMemo, useRef, useId } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useId } from 'react'
 import { Icon } from '../../components/atelier/Icon'
 import { Steps as StepBar } from '../../components/atelier/Steps'
 import { hintAsTip } from '../../components/atelier/hintRule'
@@ -177,13 +177,14 @@ export function IssueCertificateForm({
   const csrMode = canUseCsr && d.keySource === 'csr'
   const isHybrid = d.hybrid && hybridAvailable && !csrMode
 
-  // The server's default key for this CA and template, until the user or a template picks one
-  useEffect(() => {
+  // The server's default key for this CA and template, until the user or a template picks one. Set, as the switch below,
+  // before the form is drawn: a key shown is the key sent
+  useLayoutEffect(() => {
     const label = defaultKeyType && findAlgorithm(defaultKeyType)?.issue ? defaultKeyType : ''
     setD((prev) => (prev.keyBy || prev.key === label ? prev : { ...prev, key: label }))
   }, [defaultKeyType])
   // A key the policies forbid switches to the server default, else one of its family, else the first allowed
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (noKeyAllowed) return
     const cur = dRef.current
     if (duplicate?.key && cur.key === duplicate.key && !singleLabels.includes(cur.key)) {

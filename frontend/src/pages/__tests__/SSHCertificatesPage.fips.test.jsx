@@ -64,6 +64,7 @@ vi.mock('../../services', () => ({
 }))
 
 import SSHCertificatesPage from '../SSHCertificatesPage'
+import { clickOnceShown } from '../../test/clickOnceShown'
 
 
 
@@ -109,5 +110,22 @@ describe('SSHCertificatesPage generated key type (#399)', () => {
     getEffective.mockResolvedValue({ data: {} })
     const payload = await generateWithDefaults(false)
     expect(payload.key_type).toBe('ed25519')
+  })
+
+  it('generates the ECDSA key shown as soon as FIPS mode is known', async () => {
+    let answer
+    getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    render(<MemoryRouter><SSHCertificatesPage /></MemoryRouter>)
+    await waitFor(() => expect(getAll).toHaveBeenCalled())
+    fireEvent.click(screen.getAllByText('sshCertificates.issueCertificate')[0])
+    fireEvent.click(await screen.findByText('sshCertificates.generateKeyPair'))
+    await waitFor(() => expect(getEffective).toHaveBeenCalled())
+    const form = document.querySelector('form')
+    fireEvent.change(form.querySelector('input'), { target: { value: 'alice' } })
+    const clicked = clickOnceShown(() => !form.textContent.includes('Ed25519'), () => form.querySelector('button[type="submit"]'))
+    answer({ data: { fips: true } })
+    await clicked
+    await waitFor(() => expect(generate).toHaveBeenCalled())
+    expect(generate.mock.calls[0][0].key_type).toBe('ecdsa-p256')
   })
 })
