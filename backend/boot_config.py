@@ -7,6 +7,7 @@ uses: a PostgreSQL install used to find no SQLite file and silently serve a
 socket that never asked for a client certificate.
 """
 import base64
+import errno
 import os
 import ssl
 import sys
@@ -259,9 +260,25 @@ class HttpsNotLoadable(HttpsMaterialError):
     """The TLS listener of this node cannot load the pair: writing it would leave UCM without HTTPS."""
 
 
+# <linux/memfd.h>, unnamed by Python: asked for where vm.memfd_noexec is 2, unknown before Linux 6.3
+_MFD_NOEXEC_SEAL = 0x0008
+_told_unjudged = None  # digest of the last pair said unjudged: one line for it, not one per writer
+
+
+def _memory_file(name):
+    try:
+        return os.memfd_create(name, os.MFD_CLOEXEC | _MFD_NOEXEC_SEAL)
+    except OSError as e:
+        if e.errno != errno.EINVAL:
+            raise
+        return os.memfd_create(name, os.MFD_CLOEXEC)
+
+
 def _listener_refusal(cert_pem, key_pem):
     """Why the listener would not load this pair, None when it does. Judged by the context gunicorn builds
-    for it, so by this process's OpenSSL security level and FIPS provider; nothing goes to disk."""
+    for it, so by this process's OpenSSL security level and FIPS provider; nothing goes to disk. A host that
+    refuses the memory files or /proc leaves the pair unjudged: None, with a warning."""
+    global _told_unjudged
     from gunicorn.config import Config
     from gunicorn.sock import ssl_context
     if '-----BEGIN ENCRYPTED PRIVATE KEY-----' in key_pem or 'Proc-Type: 4,ENCRYPTED' in key_pem:
@@ -269,13 +286,19 @@ def _listener_refusal(cert_pem, key_pem):
     conf, opened = Config(), []
     try:
         for setting, text in (('certfile', cert_pem), ('keyfile', key_pem)):
-            opened.append(os.memfd_create(f'ucm-https-{setting}'))
+            opened.append(_memory_file(f'ucm-https-{setting}'))
             with os.fdopen(os.dup(opened[-1]), 'w', encoding='utf-8') as handle:
                 handle.write(text)
             conf.set(setting, f'/proc/self/fd/{opened[-1]}')
         ssl_context(conf)
     except ssl.SSLError as e:
         return (e.reason or 'not a certificate and its private key').replace('_', ' ').lower()
+    except OSError as e:  # after SSLError, which is one
+        digest = restored_pair_digest(cert_pem, key_pem)
+        if digest != _told_unjudged:
+            _told_unjudged = digest
+            print(f"HTTPS: warning: the certificate is used without being tried first ({type(e).__name__}: {e})",
+                  file=sys.stderr)
     finally:
         for fd in opened:
             os.close(fd)
@@ -550,6 +573,22 @@ def materialize_https(data_path, cert_path, key_path):
 def _pair_on_disk_loads(cert_path, key_pem):
     with open(cert_path, encoding='utf-8') as handle:
         return _listener_refusal(handle.read(), key_pem) is None
+
+
+def tell_refused_pair(cert_path, key_path):
+    """At start, one line when the TLS listener cannot load the files it is about to serve, whoever wrote them
+    (the container's UCM_HTTPS_CERT, an operator). They are left as they are and the start goes on."""
+    try:
+        with open(cert_path, encoding='utf-8', errors='replace') as cert, \
+                open(key_path, encoding='utf-8', errors='replace') as key:
+            reason = _listener_refusal(cert.read(), key.read())
+    except FileNotFoundError:
+        return  # a first start: the application makes them
+    except Exception as e:  # noqa: BLE001  # told only
+        reason = f"{type(e).__name__}: {e}"
+    if reason:
+        print(f"ERROR: HTTPS: the TLS listener cannot load {cert_path} with its key {key_path} ({reason}): "
+              "no HTTPS until these files are replaced", file=sys.stderr)
 
 
 def restored_pair_digest(cert_pem, key_pem):
