@@ -21,6 +21,7 @@ from models import (
     CRLDeployBinding, DeployDelivery,
 )
 from security.encryption import encrypt_text, decrypt_text
+from services.cluster_maintenance import MaintenanceActive
 from services.delivery_outcomes import DeliveryOutcomes, clock_from
 from services.events import kept as kept_events
 # next_attempt_at is due time and claim lease alike: one clock for every node
@@ -60,7 +61,8 @@ def _safe_commit(context: str) -> bool:
         return True
     except Exception as e:
         db.session.rollback()
-        logger.log(logging.WARNING if is_locked(e) else logging.ERROR, f"Deploy commit failed ({context}): {e}")
+        later = is_locked(e) or isinstance(e, MaintenanceActive)
+        logger.log(logging.WARNING if later else logging.ERROR, f"Deploy commit failed ({context}): {e}")
         return False
 
 

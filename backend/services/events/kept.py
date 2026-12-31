@@ -45,12 +45,11 @@ def _commit(write, event, again):
 def queue(name, write, event):
     """Write the rows of *event* (JSON values) in the queue *name*, or keep it. Never raises.
     ``write(event, again)`` returns how many it wrote."""
-    from services.cluster_maintenance import MaintenanceActive
     from utils.ha import ha_enabled
     what = f"{event['event_type']} for the {name} queue"
     try:
         _commit(write, event, False)
-    except (*UNAVAILABLE, MaintenanceActive) as e:
+    except UNAVAILABLE as e:
         cause = getattr(e, 'orig', e)
         if ha_enabled():
             logger.error(f'Event {what} lost: {cause}')

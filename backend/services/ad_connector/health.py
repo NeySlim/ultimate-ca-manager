@@ -326,6 +326,7 @@ def _probe_one(config):
     """One connector's probe, verdict stored: the scheduler's outcome for it."""
     from services.ad_connector import lookup
     from models import db
+    from services.cluster_maintenance import MaintenanceActive
     from utils.sqlite_wait import is_locked
 
     if not config.enabled or not config.server:
@@ -361,7 +362,7 @@ def _probe_one(config):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        if is_locked(e):
+        if is_locked(e) or isinstance(e, MaintenanceActive):
             raise  # no other verdict can be stored either: the scheduler runs the pass again
         logger.error('Failed to store AD Connector health: %s', e, exc_info=True)
         # Nothing was stored: the verdict in hand is not the one _connect will
