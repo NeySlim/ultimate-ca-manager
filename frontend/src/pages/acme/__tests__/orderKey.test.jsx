@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const mocks = vi.hoisted(() => ({
-  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(), exportCert: vi.fn(), granted: vi.fn(),
+  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(), exportCert: vi.fn(), granted: vi.fn(), keyCas: vi.fn(), getCert: vi.fn(), getCas: vi.fn(),
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, values) => (values?.key ? `${key}:${values.key}` : key), i18n: { language: 'en' } }),
@@ -20,13 +20,18 @@ vi.mock('../../../contexts', () => ({
 vi.mock('../../../hooks', async () => ({
   usePersistedState: (await vi.importActual('../../../hooks/usePersistedState')).usePersistedState,
   useClipboard: () => ({ copy: vi.fn() }),
-  usePermission: () => ({ hasPermission: (p) => mocks.granted(p) ?? true, canWrite: () => true, canDelete: () => true }),
+  usePermission: () => {
+    const hasPermission = (p) => mocks.granted(p) ?? true
+    const cas = mocks.keyCas() || []
+    return { hasPermission, canWrite: () => true, canDelete: () => true, canAny: (p) => hasPermission(p) || cas.length > 0, canOnCa: (p, ca) => hasPermission(p) || cas.includes(ca) }
+  },
 }))
 vi.mock('../../../hooks/useClipboard', () => ({ useClipboard: () => ({ copy: mocks.copy, isCopied: () => false }) }))
 vi.mock('../../../services', () => ({
   apiClient: { get: mocks.apiGet },
   policiesService: { getEffective: vi.fn().mockResolvedValue({ data: {} }) },
-  certificatesService: { export: (...a) => mocks.exportCert(...a) },
+  certificatesService: { export: (...a) => mocks.exportCert(...a), getById: (...a) => mocks.getCert(...a) },
+  casService: { getAll: (...a) => mocks.getCas(...a) },
   acmeService: { getClientOrder: mocks.getClientOrder, finalizeOrder: mocks.finalizeOrder, renewOrder: mocks.renewOrder, checkOrderStatus: mocks.checkOrderStatus },
 }))
 vi.mock('../../../lib/utils', async () => ({ ...(await vi.importActual('../../../lib/utils')), downloadBlob: mocks.downloadBlob }))
@@ -81,6 +86,26 @@ describe('the download of the certificate of an order', () => {
     fireEvent.click(withKey)
     expect(mocks.exportCert).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'acme.downloadCert' })).toBeEnabled()
+    expect(mocks.getCert).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the CA of the certificate', { ca_id: 3 }, true], ['its CA by reference', { caref: 'ref-3' }, true],
+    ['another CA', { ca_id: 4 }, false], ['no CA of UCM', {}, false], ['a certificate it may not read', null, false],
+  ])('with its key follows a right held on some CAs only: %s', async (_name, cert, allowed) => {
+    mocks.granted.mockImplementation((p) => p !== 'read:private_keys')
+    mocks.keyCas.mockReturnValue([3])
+    mocks.getCas.mockResolvedValue({ data: [{ id: 3, refid: 'ref-3' }] })
+    if (cert) mocks.getCert.mockResolvedValue({ data: { id: 9, ...cert } })
+    else mocks.getCert.mockRejectedValue(Object.assign(new Error('403'), { status: 403 }))
+    await open(order({ status: 'issued', certificate_id: 9 }))
+    await waitFor(() => expect(mocks.getCert).toHaveBeenCalledWith(9))
+    const withKey = await screen.findByRole('button', { name: 'acme.downloadWithKey' })
+    if (allowed) await waitFor(() => expect(withKey).toBeEnabled())
+    else {
+      await new Promise((done) => setTimeout(done, 20))
+      expect(withKey).toBeDisabled()
+    }
   })
 })
 
