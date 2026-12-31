@@ -211,11 +211,18 @@ class PushClock:
         try:
             return within(max(self._ends - time.monotonic(), 0), opened)
         except Overdue:
-            raise DeploySSHError(self._too_long)
+            raise self._timed_out(self._too_long)
 
     @property
     def _too_long(self):
         return f'The target took more than {self.seconds} s to connect'
+
+    @staticmethod
+    def _timed_out(message):
+        """Caused by a TimeoutError: a connection test then answers the reason ``timeout``."""
+        error = DeploySSHError(message)
+        error.__cause__ = TimeoutError(message)
+        return error
 
     @contextmanager
     def step(self, client, what: str):
@@ -223,7 +230,7 @@ class PushClock:
         and nothing more reaches the target."""
         left = self._ends - time.monotonic()
         if left <= 0:
-            raise DeploySSHError(self._too_long)
+            raise self._timed_out(self._too_long)
         up = threading.Event()
 
         def cut():
@@ -234,12 +241,23 @@ class PushClock:
         timer.start()
         try:
             yield
-        except Exception as e:
+        except Exception:
             if up.is_set():
-                raise DeploySSHError(f'{what} did not finish in {left:.0f} s (a push has {self.seconds} s in all)') from e
+                raise self._timed_out(f'{what} did not finish in {left:.0f} s (a push has {self.seconds} s in all)')
             raise
         finally:
             timer.cancel()
+
+
+def open_sftp(client):
+    """The SFTP session of *client*; DeploySSHError when the server has none, whatever it answers instead."""
+    paramiko = _require_paramiko()
+    try:
+        return client.open_sftp()
+    except (paramiko.SSHException, paramiko.SFTPError, EOFError, OSError) as e:
+        raise DeploySSHError('The server accepted the connection but did not open an SFTP session '
+                             f'({str(e).rstrip(".") or type(e).__name__}): enable its SFTP subsystem for this '
+                             'account, and print nothing in the login scripts of its shell') from e
 
 
 def push_files(client, files):
@@ -248,11 +266,7 @@ def push_files(client, files):
     Writes to '<path>.ucm-tmp' then renames over the destination, so a reader
     never sees a half-written certificate.
     """
-    paramiko = _require_paramiko()
-    try:
-        sftp = client.open_sftp()
-    except paramiko.SSHException as e:
-        raise DeploySSHError(f"SFTP unavailable on target: {e}")
+    sftp = open_sftp(client)
     try:
         for path, content, mode in files:
             tmp_path = path + '.ucm-tmp'

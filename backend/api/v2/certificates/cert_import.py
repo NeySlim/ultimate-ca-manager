@@ -14,7 +14,7 @@ from utils.db_transaction import DEADLOCK_RETRY, is_deadlock, safe_commit
 from utils.key_codec import MalformedKey
 from utils.response import success_response, error_response, created_response, ALREADY_STORED, LATER_CERTIFICATE_HELD
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
-from models import Certificate, CA, RevokedSerial, db
+from models import Certificate, CA, db
 from models.ca_parent_lock import PARENT_GONE, ParentGone
 from services.audit_service import AuditService
 from utils.cert_issuer import ca_signature_verdict, ca_signed, private_key_matches, signing_ca_for, stored_private_key_matches
@@ -32,7 +32,8 @@ from services.import_bundle import FileReport, SeveralCertificates, read_bundle
 from services.smart_import.chain_import import ChainImport, read_hsm_keys_first
 from services.smart_import.importer import ChainRefused
 from services.cert_service import CertificateService
-from services.cert.issued_lookup import apply_persisted_revocation, record_serial_clause
+from services.cert import versions
+from services.cert.issued_lookup import apply_persisted_revocation
 from services.ca_service import CAService
 from services.ca import labels as ca_labels, tags as ca_tags
 from security.encryption import encrypt_private_key
@@ -475,6 +476,7 @@ def _import_file(said, import_chain):
                     f'Certificate with subject "{cert_info["cn"]}" already exists (ID: {existing_cert.id})',
                     409, ALREADY_STORED
                 )
+            replaced = versions.capture_for_import(existing_cert, cert)
 
             # Decide what becomes of the stored key before touching the record
             # (#347 review)
@@ -527,12 +529,7 @@ def _import_file(said, import_chain):
                 kept = CA.query.filter_by(refid=existing_cert.caref).first()
                 caref = existing_cert.caref if ca_signed(kept, cert) else None
             existing_cert.caref = caref
-            if serial_changed:
-                # The row now holds another certificate: the old serial's record stays, unlinked
-                RevokedSerial.query.filter(
-                    RevokedSerial.certificate_id == existing_cert.id,
-                    record_serial_clause(old_serial),
-                ).update({RevokedSerial.certificate_id: None}, synchronize_session='fetch')
+            versions.store_imported(existing_cert, replaced)
             came_back_revoked = apply_persisted_revocation(existing_cert)
 
             # A key reaching a renewed certificate takes the bindings left behind for it;
@@ -571,7 +568,7 @@ def _import_file(said, import_chain):
 
             message = f'Certificate "{existing_cert.descr}" updated (already existed)'
             if key_dropped:
-                message += '; the stored key did not match the new certificate and was unbound'
+                message += '; the stored key did not match the new certificate and stays with the previous version'
             return success_response(data=with_readable_related(existing_cert, dict(cert_dict)), message=message)
 
         # Create certificate record

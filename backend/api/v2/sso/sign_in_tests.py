@@ -28,6 +28,7 @@ from services.sso_sign_in_test_purge import purge_expired_sign_in_tests as _purg
 from utils.datetime_utils import utc_isoformat, utc_now
 from utils.db_transaction import safe_commit
 from utils.response import error_response, success_response
+from utils.session_store import SIGN_IN_LIFETIME
 
 from . import bp, saml_sp
 from .diagnostics import MAX_NAMES, MAX_VALUES, NAME_LENGTH, VALUE_LENGTH
@@ -36,7 +37,7 @@ from . import login_routes
 
 logger = logging.getLogger(__name__)
 
-TRANSACTION_TTL = timedelta(minutes=10)
+TRANSACTION_TTL = SIGN_IN_LIFETIME
 REPORT_TTL = timedelta(minutes=10)
 BROWSER_COOKIE = 'ucm_sso_test'
 DONE_PAGE = '/sso-test-complete'

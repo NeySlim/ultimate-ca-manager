@@ -946,7 +946,7 @@ def test_a_second_post_of_the_same_saml_response_is_a_replay(app, saml_provider,
         case.cleanup()
 
 
-def test_a_test_expires_ten_minutes_after_its_start_and_its_report_after_its_return(
+def test_a_test_expires_half_an_hour_after_its_start_and_its_report_ten_minutes_after_its_return(
         app, oidc_provider, monkeypatch):
     case = Case(app, oidc_provider, 'oauth2')
     try:
@@ -955,7 +955,7 @@ def test_a_test_expires_ten_minutes_after_its_start_and_its_report_after_its_ret
         started = _start(client, oidc_provider)
         with app.app_context():
             test = SSOSignInTest.query.filter_by(token=started['id']).one()
-            assert test.expires_at - test.created_at == timedelta(minutes=10)
+            assert test.expires_at - test.created_at == timedelta(minutes=30)
             test.expires_at = utc_now() - timedelta(seconds=1)
             db.session.commit()
         state = parse_qs(urlsplit(started['url']).query)['state'][0]

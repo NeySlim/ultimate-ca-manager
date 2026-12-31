@@ -124,6 +124,8 @@ tests/test_chain_cache_scope.py
 tests/test_cas_list_query_count.py
 tests/test_ca_display_name.py
 tests/test_ca_import_labels.py
+tests/test_events_kept_ha_pg.py
+tests/test_anonymous_session_lifetime.py
 tests/test_fresh_app.py
 tests/test_policy_algorithms_397.py
 tests/test_startup_backend_guards.py
@@ -135,6 +137,7 @@ tests/test_scep_intune_fake_service.py
 tests/test_scep_challenge_states.py
 tests/test_import_weak_ca_key.py
 tests/test_import_parent_link.py
+tests/test_import_keeps_previous_certificate.py
 tests/test_relink_parent_self_signed_first.py
 tests/test_ca_parent_confirmation.py
 tests/test_parent_candidate_scope.py

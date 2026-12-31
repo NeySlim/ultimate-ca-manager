@@ -618,8 +618,18 @@ class SchedulerService:
         except Exception as e:
             duration_ms = (time.time() - start_time) * 1000
             task.last_duration_ms = duration_ms
+            from services.cluster_maintenance import MaintenanceActive, blocks_writes
             from utils.sqlite_wait import is_locked
             met_before, task.met_lock = task.met_lock, is_locked(e)
+            if isinstance(e, MaintenanceActive) or task.met_lock and self._app and blocks_writes(self._app):
+                # A restore started during the run: it is due as soon as writes are accepted again
+                task.met_lock = False
+                task.last_error, task.last_status = None, 'skipped'
+                task.last_reason = 'another operation in progress'
+                task.last_run = task.retry_at = utc_now()
+                logger.warning(f"Task '{task.name}' stopped by a restore or a maintenance: "
+                               "it runs again once writes are accepted")
+                return
             if task.met_lock and not met_before and task.interval <= LOCK_CAUGHT_UP_SECONDS:
                 # The next pass is near and does the work: no failure to show, nor to trace
                 task.last_error, task.last_status = None, 'skipped'

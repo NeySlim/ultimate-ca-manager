@@ -14,6 +14,7 @@ import logging
 
 import fips_mode
 from services.delivery_outcomes import DeliveryOutcomes, clock_from
+from services.events import kept as kept_events
 from services.scheduler_leader import cluster_utc_now
 from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text
 from utils.sqlite_wait import is_locked
@@ -325,54 +326,41 @@ class WebhookService:
     @staticmethod
     def enqueue_deliveries(event_type: str, payload: dict, ca_refid: str = None, meta: dict = None):
         """Bus subscriber: queue one delivery per matching, enabled endpoint."""
-        try:
-            endpoints = WebhookEndpoint.query.filter_by(enabled=True).all()
-        except Exception as e:
-            logger.error(f"Webhook enqueue skipped ({event_type}): {e}")
-            return
-
         if ca_refid is None:  # as the WebSocket rooms read it: a certificate names its CA
             ca_refid = (payload.get('certificate') or {}).get('caref')
-        now = cluster_utc_now()  # next_attempt_at is a lease: one clock for every node
-        payload_json = json.dumps(payload, default=_json_default)
-        ts = utc_isoformat(now)
+        kept_events.queue(WebhookService._QUEUE, WebhookService._write_deliveries, {
+            'event_type': event_type,
+            'payload': json.dumps(payload, default=_json_default),
+            'ca_refid': ca_refid,
+        })
+
+    _QUEUE = 'webhook'
+
+    @staticmethod
+    def _write_deliveries(event, again):
+        """One pending row per endpoint; the caller commits. *again*: an earlier try may have left them."""
+        now = datetime.fromisoformat(event['at'])
+        event_type, ca_refid = event['event_type'], event['ca_refid']
         queued = 0
-        for endpoint in endpoints:
+        for endpoint in WebhookEndpoint.query.filter_by(enabled=True).all():
             subscribed = endpoint.get_events()
             if event_type not in subscribed and '*' not in subscribed:
                 continue
             # An event of no known CA may be another client's: a filtered endpoint never gets it
             if endpoint.ca_filter and endpoint.ca_filter != ca_refid:
                 continue
+            told = {'endpoint_id': endpoint.id, 'event_type': event_type, 'payload': event['payload'],
+                    'event_timestamp': utc_isoformat(now)}
+            if again and WebhookDelivery.query.filter_by(**told).first():
+                continue
             db.session.add(WebhookDelivery(
-                endpoint_id=endpoint.id,
-                event_type=event_type,
-                payload=payload_json,
-                event_timestamp=ts,
+                **told,
                 status=WebhookDelivery.STATUS_PENDING,
                 next_attempt_at=now,
                 max_attempts=WebhookService.DEFAULT_MAX_ATTEMPTS,
             ))
             queued += 1
-        if not queued:
-            return
-        # This subscriber runs synchronously inside the originating request
-        # (e.g. certificate issuance). Committing here must NOT expire the
-        # caller's ORM instances, otherwise a freshly-created Certificate/CA
-        # the caller still holds would be invalidated on next access and raise
-        # ObjectDeletedError. Suspend expire-on-commit just for this commit
-        # (on the underlying Session — the scoped_session proxy doesn't expose
-        # the attribute).
-        session = db.session()
-        prev_expire = session.expire_on_commit
-        try:
-            session.expire_on_commit = False
-            db.session.commit()
-        except Exception as e:
-            db.session.rollback()
-            logger.error(f"Failed to queue webhook deliveries for {event_type}: {e}")
-        finally:
-            session.expire_on_commit = prev_expire
+        return queued
 
     @staticmethod
     def _build_body_json(event_type: str, payload: dict, timestamp: str) -> str:
@@ -473,6 +461,7 @@ class WebhookService:
         """Scheduler task: deliver due pending webhook deliveries with backoff.
         Raises, nothing sent, while the database is busy with another write."""
         WebhookService._outcomes.flush()
+        kept_events.replay(WebhookService._QUEUE, WebhookService._write_deliveries)
         now = cluster_utc_now()
         result = {'attempted': 0, 'delivered': 0, 'retry': 0, 'failed': 0}
         try:

@@ -7,7 +7,7 @@ from flask_session.redis import RedisSessionInterface
 from redis.exceptions import WatchError
 
 from utils.session_store import (LOCK_MERGE_ATTEMPTS, MOVED_TTL,
-                                 KeepsRemovedRecordsGone, carries_lock, keep_stored_lock,
+                                 KeepsRemovedRecordsGone, carries_lock, keep_stored_lock, lifetime_of,
                                  moved_pointer, moved_target)
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,7 @@ class GuardedRedisSessionInterface(KeepsRemovedRecordsGone, RedisSessionInterfac
         return bool(self.client.delete(store_id))
 
     def _upsert_session(self, session_lifetime, session, store_id):
+        session_lifetime = lifetime_of(session, session_lifetime)
         moved = getattr(session, 'rotated_from', None)
         if not moved and not self._opened_from_store(session):
             return super()._upsert_session(session_lifetime, session, store_id)

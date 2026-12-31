@@ -121,6 +121,18 @@ def carries_lock(session):
     return is_locked(session)
 
 
+# A sign-in not finished: begun at an identity provider, or awaiting its second factor. Keycloak's default
+# login timeout, which leaves time to enroll a second factor there; OpenID Connect Core sets no bound
+SIGN_IN_LIFETIME = timedelta(minutes=30)
+
+
+def lifetime_of(session, configured):
+    """How long the store keeps ``session``: ``configured``, less until an account is signed in."""
+    if session.get('user_id') or carries_lock(session):
+        return configured
+    return min(configured, SIGN_IN_LIFETIME)
+
+
 # A move leaves this long, under the store prefix + MOVED_PREFIX + the old identifier, the new
 # one: a sign-out opened before the move and saved after it ends the session there too. A
 # generated identifier never holds a colon, and a cookie starting with MOVED_PREFIX opens nothing
@@ -309,6 +321,7 @@ class GuardedFileSystemSessionInterface(KeepsRemovedRecordsGone, FileSystemSessi
             super()._delete_session(store_id)
 
     def _upsert_session(self, session_lifetime, session, store_id):
+        session_lifetime = lifetime_of(session, session_lifetime)
         moved = getattr(session, 'rotated_from', None)
         if not moved and not self._opened_from_store(session):
             return super()._upsert_session(session_lifetime, session, store_id)
@@ -531,7 +544,7 @@ class IsolatedSqlSessionInterface(KeepsRemovedRecordsGone, SqlAlchemySessionInte
             session.store_refused = 'busy'
             return
         model = self.sql_session_model
-        expiry = datetime.utcnow() + session_lifetime
+        expiry = datetime.utcnow() + lifetime_of(session, session_lifetime)
         with self._store() as s:
             moved = getattr(session, 'rotated_from', None)
             if moved:

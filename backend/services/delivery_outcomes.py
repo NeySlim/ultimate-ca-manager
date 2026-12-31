@@ -12,11 +12,12 @@ from sqlalchemy import update
 from sqlalchemy.exc import InterfaceError, OperationalError
 
 from models import db
+from services.cluster_maintenance import MaintenanceActive
 
 logger = logging.getLogger(__name__)
 
-# The database did not take the write now: locked, or its connection lost
-UNAVAILABLE = (OperationalError, InterfaceError)
+# The database did not take the write now: locked, its connection lost, or refused for a restore
+UNAVAILABLE = (OperationalError, InterfaceError, MaintenanceActive)
 
 
 def clock_from(start):
@@ -42,9 +43,11 @@ class DeliveryOutcomes:
         except UNAVAILABLE as e:
             if keep:
                 self._kept[delivery_id] = (lease, write, then)
-                logger.warning(f'{self.label} {delivery_id} was sent, its outcome is written at the next pass: {e.orig}')
+                logger.warning(f'{self.label} {delivery_id} was sent, its outcome is written at the next pass: '
+                               f'{getattr(e, "orig", e)}')
             else:
-                logger.warning(f'{self.label} {delivery_id} was sent, its outcome is not recorded: {e.orig}')
+                logger.warning(f'{self.label} {delivery_id} was sent, its outcome is not recorded: '
+                               f'{getattr(e, "orig", e)}')
                 then(False)
             return False
 

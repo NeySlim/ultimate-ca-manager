@@ -20,6 +20,7 @@ from services.deploy.service import DeployService
 from services.webhook_service import WebhookService  # noqa: F401 (its subscribers, as in production)
 from tests.test_restore_held_database import _admin_user, _client, _on_sqlite, file_database
 from utils.datetime_utils import utc_now
+from utils.response import connection_failure_reason
 
 
 class _Files(paramiko.SFTPServerInterface):
@@ -273,9 +274,10 @@ def test_an_api_that_never_ends_its_answer_is_a_failure_that_says_so(slow_api, m
     monkeypatch.setattr(deploy_http, 'PUSH_SECONDS', 1)
     target = DeployTarget(kind='http', url=f'http://api.example.test:{slow_api.port}/x', body_template='{}', http_method='PUT')
     started = time.monotonic()
-    with pytest.raises(deploy_http.DeployHTTPError, match='did not answer in 1 s'):
+    with pytest.raises(deploy_http.DeployHTTPError, match='did not answer in 1 s') as late:
         deploy_http.push(target, {})
     assert time.monotonic() - started < 5
+    assert connection_failure_reason(late.value) == 'timeout'
 
 
 def _http_target(port):
@@ -321,6 +323,39 @@ def test_every_address_tried_is_within_the_limit(monkeypatch):
     assert time.monotonic() - started < 2.5 and tried
 
 
+def test_no_address_is_tried_once_the_time_is_up(monkeypatch):
+    """The address being joined when the time ends is the last one, for a push as for an HTTP-01 check."""
+    import requests
+    import utils.ssrf_protection as ssrf
+    from services.acme import http01
+    ssrf._ensure_urllib3_patched()
+    addresses = [f'192.0.2.{i}' for i in range(1, 7)]
+    limits, tried = [], []
+    deadline = ssrf.SocketDeadline
+
+    def remember(seconds):
+        limits.append(deadline(seconds))
+        return limits[-1]
+    monkeypatch.setattr(ssrf, 'SocketDeadline', remember)
+    monkeypatch.setattr(http01, 'SocketDeadline', remember)
+
+    def mute(address, *args, **kwargs):
+        tried.append(address[0])
+        if len(tried) == 2:
+            limits[-1].fire()
+        raise socket.timeout('timed out')
+    monkeypatch.setattr(ssrf, '_orig_create_connection', mute)
+    monkeypatch.setattr(ssrf, '_resolve_and_validate', lambda url, *a, **k: ('api.example.test', addresses))
+    with pytest.raises(deploy_http.DeployHTTPError, match='did not answer'):
+        deploy_http.push(_http_target(80), {})
+    assert tried == addresses[:2]
+    tried.clear()
+    with pytest.raises(requests.Timeout, match='not received in time'):
+        http01.fetch_following_redirects(
+            'http://api.example.test/x', ('api.example.test', addresses), allow_private=True)
+    assert tried == addresses[:2]
+
+
 def test_a_target_that_takes_all_the_time_to_connect_is_given_up(own, bind, sshd, monkeypatch):
     """The name, each address and the handshake: the push does not wait for them past its limit."""
     app, _made = own
@@ -344,6 +379,61 @@ def test_a_target_that_takes_all_the_time_to_connect_is_given_up(own, bind, sshd
         time.sleep(0.1)
     assert opened[0].get_transport() is None  # closed as soon as it was open
     assert sshd.commands == []
+
+
+@pytest.mark.parametrize('stuck, expected', [
+    ('connect', 'The target took more than 0.5 s to connect'),
+    ('sftp', 'The SFTP session did not finish in'),
+])
+def test_testing_a_target_ends_within_the_limit_of_a_push(own, bind, sshd, monkeypatch, stuck, expected):
+    app, made = own
+    bind(sshd.port)
+    monkeypatch.setattr(deploy_ssh, 'PUSH_SECONDS', 0.5 if stuck == 'connect' else 2)
+    release = threading.Event()
+    real = deploy_ssh.open_client
+
+    def slow(*args):
+        release.wait(6)
+        return real(*args)
+
+    def never(self, *args):
+        release.wait(6)
+        return False
+    if stuck == 'connect':
+        monkeypatch.setattr(deploy_ssh, 'open_client', slow)
+    else:
+        monkeypatch.setattr(_Host, 'check_channel_subsystem_request', never)
+    started = time.monotonic()
+    try:
+        answer = _client(app, _admin_user(app)['username']).post(f'/api/v2/deploy/targets/{made[-1][0]}/test')
+    finally:
+        release.set()
+    assert time.monotonic() - started < 5
+    assert expected in answer.get_data(as_text=True)
+    assert answer.get_json()['details']['reason'] == 'timeout'
+    with app.app_context():
+        assert db.session.get(DeployTarget, made[-1][0]).host_key is None
+
+
+@pytest.mark.parametrize('how', ['refused', 'closed', 'garbage'])
+def test_a_server_without_sftp_is_a_verdict_that_says_so(own, bind, sshd, monkeypatch, how):
+    """The subsystem refused, its program missing (the channel closes), a login shell that prints a text."""
+    app, made = own
+    bind(sshd.port)
+
+    def subsystem(self, channel, name):
+        if how != 'refused':
+            threading.Timer(0.1, lambda: (how == 'garbage' and channel.send(b'Welcome to this host\n'), channel.close())).start()
+        return how != 'refused'
+    monkeypatch.setattr(_Host, 'check_channel_subsystem_request', subsystem)
+    answer = _client(app, _admin_user(app)['username']).post(f'/api/v2/deploy/targets/{made[-1][0]}/test')
+    body = answer.get_json()
+    assert answer.status_code == 400 and body['data']['success'] is False, body
+    assert body['details']['reason'] == 'failed'
+    assert 'did not open an SFTP session' in body['message'] and 'enable its SFTP subsystem' in body['message']
+    assert '()' not in body['message']
+    with app.app_context():
+        assert db.session.get(DeployTarget, made[-1][0]).host_key is None
 
 
 def test_the_wait_before_a_retry_starts_at_the_end_of_the_push(own, bind, monkeypatch):

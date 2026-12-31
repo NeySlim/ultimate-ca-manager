@@ -938,6 +938,18 @@ def create_app(config_name=None):
             description="Write and remove this node's certificate and key files after a restore",
             per_node=True
         )
+
+        # HA: the passes of the queues run on the leader; on a single node they do this themselves
+        from utils.ha import ha_enabled
+        if ha_enabled():
+            from services.events.kept import replay_all
+            scheduler.register_task(
+                name="kept_events",
+                func=replay_all,
+                interval=60,
+                description="Queue the events this node kept while the database was unavailable",
+                per_node=True
+            )
         
         # SQLite only: its statistics stay as the last ANALYZE left them (PostgreSQL has autovacuum)
         if app.config.get('SQLALCHEMY_DATABASE_URI', '').startswith('sqlite'):

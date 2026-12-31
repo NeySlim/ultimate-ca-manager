@@ -676,13 +676,42 @@ def escape_nul_in_archive(backup_data, sections) -> List[str]:
     return warnings
 
 
+def _refuse_malformed_reference(value: Any, where: str) -> None:
+    """The identity beside a number: absent, or an object of single values, as the export writes it."""
+    if value is None or (isinstance(value, dict)
+                         and not any(isinstance(part, (list, dict)) for part in value.values())):
+        return
+    raise RestoreValidationError(
+        f"Invalid backup: {where} is not the reference an export writes "
+        "(an object of single values naming a row); nothing has been changed")
+
+
+def _refuse_malformed_setting_references(configuration: Any) -> None:
+    """``settings_refs``: a list of {key, part, table, identity}, absent from an older archive."""
+    from .setting_refs import SETTINGS_REFS
+    entries = configuration.get(SETTINGS_REFS) if isinstance(configuration, dict) else None
+    where = f'configuration.{SETTINGS_REFS}'
+    if entries is None:
+        return
+    if not isinstance(entries, list) or not all(
+            isinstance(entry, dict) and all(isinstance(entry.get(name), str) for name in ('key', 'part', 'table'))
+            for entry in entries):
+        raise RestoreValidationError(
+            f"Invalid backup: {where} is not the list of references an export writes; nothing has been changed")
+    for entry in entries:
+        _refuse_malformed_reference(entry.get('identity'), where)
+
+
 def refuse_containers_in_columns(backup_data) -> None:
     """RestoreValidationError, before any write, for a value no restorer of the row can take.
 
     A list or an object in a non JSON column, or in a secret property over a column of
     another name; a field the dedicated restorers read themselves (`Section.handled`) that is
-    neither absent nor of the shape they read: text for a PEM, an object for the encrypted key."""
+    neither absent nor of the shape they read: text for a PEM, an object for the encrypted key;
+    a reference that is not the identity of a row."""
     from ..section_store import SectionStore, section_kind
+    if section_kind(backup_data, 'configuration') == 'mapping':
+        _refuse_malformed_setting_references(backup_data['configuration'])
     for section_name, section in SECTIONS.items():
         if section_kind(backup_data, section_name) != 'list':
             continue
@@ -695,7 +724,10 @@ def refuse_containers_in_columns(backup_data) -> None:
                 continue
             for name, value in row.items():
                 column = columns.get(name)
-                if name in handled:
+                named = name.removesuffix(REFERENCE_SUFFIX)
+                if named != name and (named in section.references or named in row):
+                    _refuse_malformed_reference(value, f"{section_name}.{name}")
+                elif name in handled:
                     _refuse_unreadable_handled(name, value, f"{section_name}.{name}")
                 elif column is not None and name not in section.handled:
                     _refuse_container(value, column, f"{section_name}.{name}")
