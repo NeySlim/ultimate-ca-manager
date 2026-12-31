@@ -11,7 +11,7 @@ test('an intermediate duplicated on screen is a new CA under the same parent, wi
   await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Duplicate' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Create a certificate authority' })
-  await expect(dialog.getByTestId('duplicate-ca-note')).toContainText('The common name is left empty')
+  await expect(dialog.getByTestId('duplicate-ca-note')).toContainText('Enter a new common name')
   const cn = dialog.getByLabel('Common name (CN)')
   await expect(cn).toHaveValue('')
   await expect(cn).toBeFocused()
