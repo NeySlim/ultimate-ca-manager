@@ -106,3 +106,47 @@ describe('SettingsPage: HTTPS name check', { timeout: 20000 }, () => {
     expect(systemService.applyHttpsCert).not.toHaveBeenCalled()
   })
 })
+
+describe('SettingsPage: chain of the HTTPS certificate', { timeout: 20000 }, () => {
+  const GAP = { position: 'direct', missing_issuer: 'CN=Example CA' }
+  const COVERED = { ...MISMATCH, covered: true, references: [] }
+  const checked = (data) => { systemService.getHttpsNameCheck = data ? vi.fn().mockResolvedValue({ data }) : vi.fn().mockRejectedValue(new Error('500')) }
+  const applied = (chain_gap) => { systemService.applyHttpsCert = vi.fn().mockResolvedValue({ data: { listener_reload: 'reloading', chain_gap } }) }
+  beforeEach(() => { notificationSpies.showConfirm = vi.fn().mockResolvedValue(true) })
+
+  it('names the missing CA in the confirmation that follows an import', async () => {
+    checked({ ...COVERED, chain_gap: GAP }); applied(GAP)
+    await onHttps()
+    await act(async () => { screen.getByText('imported').click() })
+    await waitFor(() => expect(systemService.applyHttpsCert).toHaveBeenCalled())
+    expect(notificationSpies.showConfirm.mock.calls[0][0]).toContain('export.chainGap.direct')
+    expect(notificationSpies.showWarning).not.toHaveBeenCalled()
+  })
+
+  it.each(['apply', 'imported'])('says it after the apply when the check gave no answer (%s)', async (way) => {
+    checked(null); applied(GAP)
+    await onHttps()
+    if (way === 'apply') await act(async () => { screen.getByText('pick').click() })
+    await act(async () => { screen.getByText(way).click() })
+    await waitFor(() => expect(notificationSpies.showWarning).toHaveBeenCalledWith(expect.stringContaining('export.chainGap.direct')))
+  })
+
+  it.each(['apply', 'imported'])('says nothing for a complete chain (%s)', async (way) => {
+    checked({ ...COVERED, chain_gap: null }); applied(null)
+    await onHttps()
+    if (way === 'apply') await act(async () => { screen.getByText('pick').click() })
+    await act(async () => { screen.getByText(way).click() })
+    await waitFor(() => expect(systemService.applyHttpsCert).toHaveBeenCalled())
+    expect(notificationSpies.showConfirm.mock.calls[0][0]).not.toContain('chainGap')
+    expect(notificationSpies.showWarning).not.toHaveBeenCalled()
+  })
+
+  it('does not say it twice when the page showed it before', async () => {
+    checked({ ...COVERED, chain_gap: GAP }); applied(GAP)
+    await onHttps()
+    await act(async () => { screen.getByText('pick').click() })
+    await act(async () => { screen.getByText('apply').click() })
+    await waitFor(() => expect(notificationSpies.showSuccess).toHaveBeenCalled())
+    expect(notificationSpies.showWarning).not.toHaveBeenCalled()
+  })
+})

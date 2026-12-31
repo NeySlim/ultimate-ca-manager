@@ -18,7 +18,7 @@ import { authorizeKeyCommand } from './deploySnippets'
 import { certificatesService, deployService, settingsService } from '../../services'
 import { isConnectionTestFailure, testFailureReason } from '../../services/connectionTest'
 import { usePermission } from '../../hooks'
-import { chainGapText } from '../../lib/chainGap'
+import { ChainGapNotice } from '../ChainGapNotice'
 import { autoRenewalCoverage } from '../../lib/autoRenewalCoverage'
 import { MAX_OLD_DAYS, oldChoiceBody, oldChoiceOf, oldDaysValid } from '../../lib/previousVersions'
 import { OldCertificateChoice } from '../../pages/certificates/previous/OldCertificateChoice'
@@ -462,11 +462,7 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
             {detail.reload_exit != null && <span style={{ display: 'block' }}>{t(`${P}reloadExit`, { code: detail.reload_exit })}</span>}
           </Notice>
         )}
-        {last?.status === 'delivered' && !queuedNone && detail.chain_incomplete && (
-          <Notice tone={detail.chain_incomplete.position === 'direct' ? 'warn' : undefined} role="status">
-            <span title={detail.chain_incomplete.missing_issuer}>{chainGapText(detail.chain_incomplete, t)}</span>
-          </Notice>
-        )}
+        {last?.status === 'delivered' && !queuedNone && <ChainGapNotice gap={detail.chain_incomplete} />}
         {last?.status === 'delivered' && !queuedNone && pinnedAtDelivery && (
           <Notice tone="warn" role="status">{t(`${P}pinnedAtDelivery`, { fingerprint: pinnedAtDelivery })}</Notice>
         )}

@@ -8,12 +8,11 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon } from '../../../components/atelier'
-import { Notice } from '../../../components/atelier/Form'
+import { ChainGapNotice } from '../../../components/ChainGapNotice'
 import { variantLabel } from '../../../components/ChainVariantSelect'
 import { extractData } from '../../../lib/utils'
 import { certificatesService } from '../../../services'
 import { fetchExportChain } from '../../../lib/crossCertificates'
-import { chainGapText } from '../../../lib/chainGap'
 import { exportPasswordPolicy, isExportPasswordValid, loadExportPasswordPolicy } from '../../../lib/exportPassword'
 import { isExportFormatAllowed } from '../../../lib/keyAlgorithms'
 
@@ -155,11 +154,7 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
             <small>{t('chainVariant.exportHint')}</small>
           </label>
         )}
-        {carriesChain && includeChain && gap && (
-          <Notice id="export-chain-gap" role="status" tone={gap.position === 'direct' ? 'warn' : undefined}>
-            <span title={gap.missing_issuer}>{chainGapText(gap, t)}</span>
-          </Notice>
-        )}
+        {carriesChain && includeChain && <ChainGapNotice id="export-chain-gap" gap={gap} />}
         {carriesChain && includeChain && entityType === 'certificate' && check('export-root', includeRoot, setIncludeRoot, t('export.includeRoot'), t('export.includeRootDesc'))}
         {keyOffered && carriesKey && !withKey && !keyOnly && check('export-key', includeKey, setIncludeKey, t('export.includeKey'))}
         {format === 'pkcs12' && check('export-legacy', legacy, setLegacy, t('export.legacyPkcs12'), t('export.legacyPkcs12Desc'))}

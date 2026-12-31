@@ -8,6 +8,7 @@ import { useNotification } from '../../../contexts'
 import { useServiceReconnect } from '../../../hooks'
 import { systemService } from '../../../services'
 import { reportSilentFailure } from '../../../lib/silentFailure'
+import { chainGapText } from '../../../lib/chainGap'
 import { confirmNameCheck, fetchNameCheck } from '../httpsNameCheck'
 import HttpsSection from '../HttpsSection'
 
@@ -60,6 +61,8 @@ export default function HttpsPanel() {
       onRestart()
     }
   }
+  // The check read before the apply says what the chain lacks; without its answer, the apply does
+  const tellChain = (check, data) => { if (!check && data?.chain_gap) showWarning(chainGapText(data.chain_gap, t)) }
   const failed = (error, key) => {
     const cut = error.message?.includes('Failed to fetch') || error.code === 'ERR_NETWORK'
     if (!isDocker && cut) waitForRestart()
@@ -71,7 +74,9 @@ export default function HttpsPanel() {
     const confirmed = await showConfirm(t('settings.applyHttpsCertConfirm'), { title: t('settings.applyCertificate'), confirmText: t('settings.applyAndRestart') })
     if (!confirmed || !await confirmNameCheck(selected.id, { t, showConfirm })) return
     try {
-      after((await systemService.applyHttpsCert({ cert_id: selected.id })).data, 'messages.success.https.applied')
+      const { data } = await systemService.applyHttpsCert({ cert_id: selected.id })
+      after(data, 'messages.success.https.applied')
+      tellChain(nameCheck, data)
     } catch (error) { failed(error, 'messages.errors.https.applyFailed') }
   }
   const regenerate = async () => {
@@ -93,11 +98,14 @@ export default function HttpsPanel() {
   const imported = async (cert) => {
     setImporting(false)
     if (!cert?.id || !cert?.has_private_key) { showSuccess(t('common.importSuccess')); return }
-    const confirmed = await showConfirm(t('settings.applyImportedCertConfirm'), { title: t('settings.applyCertificate'), confirmText: t('settings.applyAndRestart') })
+    const check = await fetchNameCheck(cert.id)
+    const question = [t('settings.applyImportedCertConfirm'), check?.chain_gap && chainGapText(check.chain_gap, t)].filter(Boolean).join(' ')
+    const confirmed = await showConfirm(question, { title: t('settings.applyCertificate'), confirmText: t('settings.applyAndRestart') })
     if (!confirmed || !await confirmNameCheck(cert.id, { t, showConfirm })) return
     try {
       const response = await systemService.applyHttpsCert({ cert_id: cert.id })
       after(response.data, 'messages.success.https.applied', () => setTimeout(() => window.location.reload(), 3000))
+      tellChain(check, response.data)
     } catch (error) { showError(error.message || t('messages.errors.https.applyFailed')) }
   }
 

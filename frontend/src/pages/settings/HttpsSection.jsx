@@ -4,6 +4,7 @@ import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { formatDate, certificateLabel } from '../../lib/utils'
 import { fact } from '../../components/atelier/facts'
 import { Breakable } from '../../components/atelier/Breakable'
+import { ChainGapNotice } from '../../components/ChainGapNotice'
 import { nameMismatch, uncoveredHosts } from './httpsNameCheck'
 
 // The API says « - » for what it could not read
@@ -77,6 +78,7 @@ export default function HttpsSection({ httpsInfo, selectedHttpsCert, httpsNameCh
               : t('settings.httpsNameMismatchNoSan')}
           </Notice>
         )}
+        {selectedHttpsCert && <ChainGapNotice id="https-chain-gap" gap={httpsNameCheck?.chain_gap} />}
         <div className="settings-actions">
           <Btn icon="search" onClick={() => setShowCertPicker(true)}>{t('settings.chooseCertificate')}</Btn>
           {selectedHttpsCert && <Btn tone="primary" icon="shield" onClick={handleApplyUcmCert}>{t('settings.applySelectedCertificate')}</Btn>}

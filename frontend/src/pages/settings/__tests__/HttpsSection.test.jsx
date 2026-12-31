@@ -150,3 +150,27 @@ describe('HttpsSection: the chosen certificate against the names this interface 
     }
   })
 })
+
+describe('HttpsSection, chain of the certificate chosen', () => {
+  const choose = (chain_gap, name = {}) => render(
+    <HttpsSection httpsInfo={{}} selectedHttpsCert={{ id: 7, common_name: 'ucm.example.com' }} httpsNameCheck={{ covered: true, references: [], ...name, chain_gap }}
+      setSelectedHttpsCert={vi.fn()} setShowCertPicker={vi.fn()} handleApplyUcmCert={vi.fn()} handleRegenerateHttpsCert={vi.fn()} setShowHttpsImportModal={vi.fn()} />)
+  const notice = () => document.querySelector('#https-chain-gap')
+
+  it.each([['direct', true], ['upper', false]])('says before applying which CA is missing (%s)', (position, warned) => {
+    choose({ position, missing_issuer: 'CN=Example CA,O=Example' })
+    expect(notice()).toHaveTextContent(`export.chainGap.${position}`)
+    expect(notice().classList.contains('warn')).toBe(warned)
+    expect(screen.getByTitle('CN=Example CA,O=Example')).toBeInTheDocument()
+  })
+
+  it('says nothing when the chain is complete', () => {
+    choose(null)
+    expect(notice()).toBeNull()
+  })
+
+  it('says it behind a proxy too, where the names are not checked', () => {
+    choose({ position: 'direct', missing_issuer: 'CN=Example CA' }, { skipped: 'behind_proxy', covered: null })
+    expect(notice()).not.toBeNull()
+  })
+})

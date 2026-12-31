@@ -62,3 +62,16 @@ def test_the_trust_store_completes_the_chain_served(app, apply, https_paths, tru
         with app.app_context():
             TrustedCertificate.query.filter(TrustedCertificate.id.in_(rows)).delete()
             db.session.commit()
+
+
+@pytest.mark.parametrize('known, missing, position', [
+    ('none', 'inter', 'direct'), ('inter', 'root', 'upper'), ('all', None, None)])
+def test_the_name_check_tells_it_before_the_certificate_is_applied(app, auth_client, known, missing, position):
+    pki = Pki()
+    with app.app_context():
+        root = pki.hold(pki.root) if known == 'all' else None
+        cert_id = pki.store_leaf(pki.hold(pki.inter, parent=root) if known != 'none' else None)
+    r = auth_client.get(f'/api/v2/system/https/name-check?cert_id={cert_id}')
+    assert r.status_code == 200, r.data[:300]
+    expected = {'missing_issuer': dn(getattr(pki, missing)), 'position': position} if missing else None
+    assert r.get_json()['data']['chain_gap'] == expected
