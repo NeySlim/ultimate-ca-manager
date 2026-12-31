@@ -35,6 +35,8 @@ vi.mock('../../../stores/timezoneStore', () => ({ getAppTimezone: () => 'UTC' })
 import OrdersView from '../client/OrdersView'
 import LocalOrdersTab from '../LocalOrdersTab'
 import { WithDockSlot } from '../../protocols/__tests__/withDockSlot'
+import { policiesService } from '../../../services'
+import { clickOnceShown } from '../../../test/clickOnceShown'
 
 const PEM = '-----BEGIN CERTIFICATE REQUEST-----\nAQID\n-----END CERTIFICATE REQUEST-----\n'
 const REFUSAL = { type: 'urn:ietf:params:acme:error:badCSR', detail: 'unsupported curve', status: 400, key_type: 'EC-BP256', csr_refused: true }
@@ -184,6 +186,27 @@ describe('a CSR the CA refused', () => {
     expect(mocks.renewOrder).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByTestId('change-order-key')).toBeNull())
     expect(screen.queryByTestId('csr-refused')).toBeNull()  // the dock shows the order as it is now
+  })
+
+  it('sends the key shown once FIPS mode withdraws the one chosen', async () => {
+    let answer
+    policiesService.getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    mocks.finalizeOrder.mockResolvedValue({ data: {} })
+    try {
+      await open(refused())
+      fireEvent.click(button('acme.chooseAnotherKey'))
+      const list = screen.getByLabelText('acme.keyType')
+      fireEvent.change(list, { target: { value: 'ML-DSA-65' } })
+      let shown
+      const clicked = clickOnceShown(() => ![...list.options].some((o) => o.value === 'ML-DSA-65'), () => { shown = list.value; return button('acme.sendToCa') })
+      answer({ data: { fips: true } })
+      await clicked
+      await waitFor(() => expect(mocks.finalizeOrder).toHaveBeenCalled())
+      expect(shown).toBe('EC-P384')
+      expect(mocks.finalizeOrder).toHaveBeenCalledWith(5, { key_type: shown })
+    } finally {
+      policiesService.getEffective.mockResolvedValue({ data: {} })
+    }
   })
 
   it('renews with the type chosen when the refused CSR was a renewal’s', async () => {
