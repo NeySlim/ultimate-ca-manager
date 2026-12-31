@@ -440,14 +440,20 @@ class OrderMixin:
         the challenge(s) that were used. A reused authorization therefore
         repeats the source's validated rows, type and ``validated`` timestamp
         included, under fresh challenge URLs. Types the client never performed
-        are not listed, and nothing is dated to the reuse (#338).
+        are not listed, and nothing is dated to the reuse (#338). The copy of a
+        proof stands without its source, whose order may be deleted.
         """
+        proven = self._is_proven(source)
         copied = []
         for challenge in source.challenges:
             if challenge.status != 'valid':
                 continue
+            created_at = challenge.created_at
+            if proven and challenge.validated:
+                created_at = min(created_at, challenge.validated - timedelta(microseconds=1))
             copy = AcmeChallenge(
                 authorization_id=auth.authorization_id,
+                created_at=created_at,
                 type=challenge.type,
                 status='valid',
                 token=challenge.token,

@@ -3,9 +3,13 @@
 No challenge proved the control: once the domain is no longer auto-approved, it is revoked, and the
 orders resting on it become invalid (RFC 8555 §7.1.6). One a challenge proved is reused to its term.
 """
+import hashlib
 import json
+import socket
+import ssl
 import uuid
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from cryptography import x509
@@ -13,13 +17,13 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from models import Certificate, db
-from models.acme_models import AcmeAuthorization, AcmeChallenge, AcmeLocalDomain, AcmeOrder
+from models.acme_models import AcmeAccount, AcmeAuthorization, AcmeChallenge, AcmeLocalDomain, AcmeOrder
 from services.acme.acme_service import AcmeService
 from tests.acme_proof_support import proven_authorization
 from tests.conftest import assert_success
 from tests.protocol_approval_support import approval_policy, approve, requests_of
 from tests.test_acme_server_rfc_conformance import (
-    BASE, _b64u, _csr_pem, _issue_cert, _new_account, _signed,
+    BASE, _FakeSock, _FakeTls, _alpn_cert, _b64u, _csr_pem, _issue_cert, _new_account, _signed,
 )
 from utils.datetime_utils import utc_now
 
@@ -257,3 +261,182 @@ class TestRevocationOfACertificate:
         assert r.status_code == 200, r.get_json()
         with app.app_context():
             assert db.session.get(Certificate, cert_id).revoked
+
+
+class TestAProofIsNeverTakenForAnAutoApproval:
+    """Whatever happens to the authorization it was copied from, or to the clocks of the nodes."""
+
+    def _reused(self, app, client, account, name):
+        """An order whose authorization is a copy of a proof: ``(order, order id of the source)``."""
+        source = _new_order(client, account, name)
+        source_id = source.headers['Location'].split('/')[-1]
+        with app.app_context():
+            from tests.acme_proof_support import prove
+            row = AcmeOrder.query.filter_by(order_id=source_id).one()
+            prove(row.authorizations[0], validated=utc_now() - timedelta(hours=1))
+            row.status = 'ready'
+            db.session.commit()
+        order = _new_order(client, account, name)
+        assert order.get_json()['status'] == 'ready'
+        return order, source_id
+
+    @staticmethod
+    def _delete(app, auth_client, order_id):
+        with app.app_context():
+            pk = AcmeOrder.query.filter_by(order_id=order_id).one().id
+        assert auth_client.delete(f'/api/v2/acme/orders/{pk}').status_code == 200
+
+    def _authorization(self, app, order):
+        return AcmeOrder.query.filter_by(order_id=order.headers['Location'].split('/')[-1]).one().authorizations[0]
+
+    def test_a_copy_outlives_the_order_it_was_copied_from(self, app, client, auth_client, account, ca):
+        name = f'copy-{uuid.uuid4().hex[:8]}.example.test'
+        order, source_id = self._reused(app, client, account, name)
+        self._delete(app, auth_client, source_id)
+        assert _read(client, account, order.headers['Location'])['status'] == 'ready'
+
+    def test_so_does_a_copy_of_a_copy(self, app, client, auth_client, account, ca):
+        name = f'copy2-{uuid.uuid4().hex[:8]}.example.test'
+        first, source_id = self._reused(app, client, account, name)
+        self._delete(app, auth_client, source_id)
+        second = _new_order(client, account, name)
+        assert second.get_json()['status'] == 'ready'
+        self._delete(app, auth_client, first.headers['Location'].split('/')[-1])
+        assert _read(client, account, second.headers['Location'])['status'] == 'ready'
+
+    @pytest.mark.parametrize('kind', ['http-01', 'dns-01', 'tls-alpn-01', 'dns-persist-01'])
+    def test_a_copy_made_by_an_earlier_release_too(self, app, client, auth_client, account, ca, kind):
+        """It was dated from the reuse, after its validation: an auto-approval listed every type."""
+        name = f'old-{uuid.uuid4().hex[:8]}.example.test'
+        order, source_id = self._reused(app, client, account, name)
+        with app.app_context():
+            challenge, = self._authorization(app, order).challenges
+            challenge.created_at, challenge.type = challenge.validated + timedelta(hours=1), kind
+            db.session.commit()
+        self._delete(app, auth_client, source_id)
+        assert _read(client, account, order.headers['Location'])['status'] == 'ready'
+
+    def test_a_copy_of_such_a_copy_is_dated_as_proven(self, app, client, auth_client, account, ca):
+        """A wildcard lists dns-01 alone, proven or not: what is known at the reuse is written there."""
+        name = f'*.old-{uuid.uuid4().hex[:8]}.example.test'
+        first, source_id = self._reused(app, client, account, name)
+        with app.app_context():
+            challenge, = self._authorization(app, first).challenges
+            challenge.created_at, challenge.type = challenge.validated + timedelta(hours=1), 'dns-01'
+            source, = AcmeOrder.query.filter_by(order_id=source_id).one().authorizations
+            source.challenges[0].type = 'dns-01'
+            db.session.commit()
+            service = AcmeService(base_url=BASE)
+            old = self._authorization(app, first)
+            copy = AcmeAuthorization(account_id=old.account_id, identifier=old.identifier, wildcard=True,
+                                     status='valid', expires=old.expires + timedelta(seconds=1))
+            db.session.add(copy)
+            db.session.flush()
+            service._copy_validated_challenges(copy, old)
+            db.session.commit()
+            assert service._is_proven(copy)
+
+    def test_a_copy_of_an_auto_approval_proves_nothing(self, app, client, auth_client, account, ca, domain):
+        _born_valid(app, account, domain[0])
+        order = _new_order(client, account, domain[0])
+        with app.app_context():
+            AcmeAuthorization.query.filter_by(account_id=account['account_id'], order_id=None).one().expires = utc_now()
+            db.session.commit()
+        _untick(auth_client, domain, ca)
+        assert _read(client, account, order.headers['Location'])['status'] == 'invalid'
+
+    def test_a_wildcard_auto_approval_of_an_earlier_release_proves_nothing(self, app, client, auth_client, account,
+                                                                           ca, domain):
+        with app.app_context():
+            authz = AcmeAuthorization(
+                account_id=account['account_id'], status='valid', wildcard=True,
+                identifier=json.dumps({'type': 'dns', 'value': domain[0]}), expires=utc_now() + timedelta(days=6))
+            db.session.add(authz)
+            db.session.flush()
+            db.session.add(AcmeChallenge(authorization_id=authz.authorization_id, type='dns-01', status='valid',
+                                         url=f'{BASE}/acme/challenge/{uuid.uuid4().hex}', validated=utc_now()))
+            db.session.commit()
+        _untick(auth_client, domain, ca)
+        assert _new_order(client, account, f'*.{domain[0]}').get_json()['status'] == 'pending'
+
+    def test_a_validation_by_a_node_whose_clock_is_behind(self, app, account):
+        with app.app_context():
+            ahead = utc_now() + timedelta(minutes=5)
+            authz = AcmeAuthorization(account_id=account['account_id'], wildcard=True,
+                                      identifier=json.dumps({'type': 'dns', 'value': 'skew.example.test'}))
+            db.session.add(authz)
+            db.session.flush()
+            challenge = AcmeChallenge(authorization_id=authz.authorization_id, type='dns-01', created_at=ahead)
+            db.session.add(challenge)
+            db.session.commit()
+            challenge.mark_validated()
+            authz.status = 'valid'
+            db.session.commit()
+            db.session.expire_all()
+            assert challenge.status == 'valid' and challenge.validated > ahead
+            assert AcmeService(base_url=BASE)._is_proven(authz)
+            db.session.delete(authz)
+            db.session.commit()
+
+    @pytest.mark.parametrize('kind', ['http-01', 'dns-01', 'dns-persist-01', 'tls-alpn-01', 'device-attest-01'])
+    def test_every_validation_is_dated_after_the_challenge(self, app, account, monkeypatch, kind):
+        """The challenge was created by a node five minutes ahead of the one that validates it."""
+        import dns.resolver
+        import utils.ssrf_protection as ssrf
+        from services.acme import dns_persist
+        from services.acme.devices import attestation, issuance
+        from services.acme.mixins import challenge as checks
+        with app.app_context():
+            service = AcmeService(base_url=BASE)
+            holder = AcmeAccount.query.filter_by(account_id=account['account_id']).one()
+            ahead = utc_now() + timedelta(minutes=5)
+            authz = AcmeAuthorization(account_id=holder.account_id, wildcard=False,
+                                      identifier=json.dumps({'type': 'dns', 'value': 'skew.example.test'}))
+            db.session.add(authz)
+            db.session.flush()
+            challenge = AcmeChallenge(authorization_id=authz.authorization_id, type=kind, created_at=ahead)
+            db.session.add(challenge)
+            db.session.commit()
+            proof = service._compute_key_authorization(challenge.token, holder.jwk_thumbprint)
+            digest = hashlib.sha256(proof.encode()).digest()
+            record = (f'ca.example.test; accounturi={BASE}/acme/acct/{holder.account_id}' if 'persist' in kind
+                      else _b64u(digest))
+            monkeypatch.setattr(ssrf, 'validate_url_not_cloud_metadata', lambda *a, **k: None)
+            monkeypatch.setattr(ssrf, 'validated_addresses', lambda *a, **k: ('h', ['192.0.2.1']))
+            monkeypatch.setattr(checks, 'fetch_following_redirects', lambda *a, **k: SimpleNamespace(
+                text=proof, raise_for_status=lambda: None))
+            monkeypatch.setattr(dns_persist, 'get_issuer_domain_names', lambda **k: ['ca.example.test'])
+            monkeypatch.setattr(dns.resolver, 'resolve', lambda *a: [SimpleNamespace(strings=[record.encode()])])
+            monkeypatch.setattr(socket, 'create_connection', lambda *a, **k: _FakeSock())
+            der = _alpn_cert(digest, [x509.DNSName('skew.example.test')])
+            monkeypatch.setattr(ssl.SSLContext, 'wrap_socket', lambda self, sock, **k: _FakeTls(der))
+            monkeypatch.setattr(attestation, 'verify_attestation', lambda *a, **k: SimpleNamespace(
+                spki_sha256='0' * 64, format='apple'))
+            monkeypatch.setattr(issuance, 'authorized_device', lambda _i: object())
+            validate = getattr(service, f"validate_{kind.replace('-01', '01').replace('-', '_')}_challenge")
+            assert validate(challenge, holder, *([None] if 'device' in kind else [])) is True, challenge.error
+            db.session.expire_all()
+            assert challenge.status == 'valid' and challenge.validated > ahead
+            db.session.delete(authz)
+            db.session.commit()
+
+    def test_a_validation_is_dated_now_when_the_clocks_agree(self, app):
+        challenge = AcmeChallenge(created_at=utc_now() - timedelta(minutes=5))
+        challenge.mark_validated()
+        assert abs((challenge.validated - utc_now()).total_seconds()) < 5
+
+
+def test_the_terms_of_a_held_order_tell_the_withdrawal(app, client, auth_client, account, ca, domain):
+    """An approver reads the refusal before deciding, not a certificate that will never be issued."""
+    with approval_policy(app, ca['id'], f'terms {domain[0]}') as policy_id:
+        order = _new_order(client, account, domain[0])
+        assert _finalize(client, account, order, domain[0]).get_json()['status'] == 'processing'
+        (approval_id, _status, _data, _cert), = requests_of(app, policy_id)
+        _untick(auth_client, domain, ca)
+        from models.policy import ApprovalRequest
+        from services.acme import approval as acme_approval
+        with app.app_context():
+            row = db.session.get(ApprovalRequest, approval_id)
+            with pytest.raises(ValueError, match='no longer approved without a challenge'):
+                acme_approval._rehearse(row, json.loads(row.request_data))
+            db.session.rollback()

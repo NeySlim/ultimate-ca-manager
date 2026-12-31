@@ -127,8 +127,7 @@ class ChallengeMixin:
             response.raise_for_status()
             
             if response.text.strip() == key_authz:
-                challenge.status = "valid"
-                challenge.validated = utc_now()
+                challenge.mark_validated()
                 
                 # Update authorization status
                 self._update_authorization_status(auth)
@@ -218,8 +217,7 @@ class ChallengeMixin:
                     matched = (str(rdata).strip('"') == txt_value)
                 
                 if matched:
-                    challenge.status = "valid"
-                    challenge.validated = utc_now()
+                    challenge.mark_validated()
                     
                     # Update authorization status
                     self._update_authorization_status(auth)
@@ -339,8 +337,7 @@ class ChallengeMixin:
                         now_ts=now_ts,
                     )
                     if ok:
-                        challenge.status = 'valid'
-                        challenge.validated = utc_now()
+                        challenge.mark_validated()
                         self._update_authorization_status(auth)
                         db.session.commit()
                         return True
@@ -547,8 +544,7 @@ class ChallengeMixin:
                                     challenge, 'incorrectResponse', san_error)
                                 db.session.commit()
                                 return False
-                            challenge.status = "valid"
-                            challenge.validated = utc_now()
+                            challenge.mark_validated()
                             self._update_authorization_status(auth)
                             db.session.commit()
                             return True
@@ -592,8 +588,7 @@ class ChallengeMixin:
         if error is not None:
             self._invalidate_challenge(challenge, *error)
         else:
-            challenge.status = 'valid'
-            challenge.validated = utc_now()
+            challenge.mark_validated()
             authorization.attested_key_sha256 = key.spki_sha256
             authorization.attestation_format = key.format
             self._update_authorization_status(authorization)
