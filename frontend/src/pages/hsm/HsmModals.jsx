@@ -1,5 +1,5 @@
 /** The dialogs of the HSM page: a provider's connection and a key generated on it. */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormModal, Input, SecretInput, Select, Textarea, ToggleSwitch } from '../../components/atelier/Form'
 import { Icon } from '../../components/atelier'
