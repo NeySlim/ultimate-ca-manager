@@ -18,6 +18,9 @@ class _Ok:
     ok = True
     status_code = 200
 
+    def close(self):
+        pass
+
 
 @pytest.fixture
 def sent(app, monkeypatch):

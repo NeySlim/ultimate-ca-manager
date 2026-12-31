@@ -35,9 +35,9 @@ def _webhook_signature(monkeypatch, secret, body):
     from services.webhook_service import WebhookEndpoint
     sent = {}
 
-    def post(url, data=None, headers=None, timeout=None):
+    def post(url, data=None, headers=None, **_kwargs):
         sent.update(headers)
-        return SimpleNamespace(ok=True, status_code=200)
+        return SimpleNamespace(ok=True, status_code=200, close=lambda: None)
 
     monkeypatch.setattr('utils.ssrf_protection.safe_request_post', post)
     endpoint = WebhookEndpoint(name='vector', url='https://receiver.test/hook', secret=secret,
@@ -62,7 +62,7 @@ def test_a_short_webhook_secret_does_not_sign_in_fips_mode(app, monkeypatch):
     from services.webhook_service import WebhookEndpoint
     sent = []
     monkeypatch.setattr('utils.ssrf_protection.safe_request_post',
-                        lambda *a, **k: sent.append(k) or SimpleNamespace(ok=True, status_code=200))
+                        lambda *a, **k: sent.append(k) or SimpleNamespace(ok=True, status_code=200, close=lambda: None))
     endpoint = WebhookEndpoint(name='short', url='https://receiver.test/hook', secret='Jefe',
                                auth_type='none')
     with app.app_context():

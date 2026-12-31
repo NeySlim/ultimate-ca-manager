@@ -103,16 +103,21 @@ def sshd():
 
 @pytest.fixture
 def slow_api():
-    """An HTTP API that sends one header byte now and then, never the end: no read of it times out."""
+    """An HTTP API that sends one byte now and then, never the end: no read of it times out. It drips its
+    headers, or its body when asked for /body. ``requests``: what it received."""
     listener = socket.socket()
     listener.bind(('127.0.0.1', 0))
     listener.listen(5)
     stop = threading.Event()
+    api = type('Api', (), {'port': listener.getsockname()[1], 'requests': []})()
 
     def drip(conn):
         try:
-            conn.recv(65536)
-            conn.sendall(b'HTTP/1.1 200 OK\r\nX-Slow: ')
+            received = conn.recv(65536)
+            if received:
+                api.requests.append(received)
+            conn.sendall(b'HTTP/1.1 200 OK\r\n' + (b'Content-Length: 9999\r\n\r\n' if b' /body ' in received
+                                                  else b'X-Slow: '))
             while not stop.wait(0.1):
                 conn.sendall(b'a')
         except OSError:
@@ -126,7 +131,7 @@ def slow_api():
                 return
             threading.Thread(target=drip, args=(conn,), daemon=True).start()
     threading.Thread(target=serve, daemon=True).start()
-    yield listener.getsockname()[1]
+    yield api
     stop.set()
     listener.close()
 
@@ -266,11 +271,95 @@ def test_an_api_that_never_ends_its_answer_is_a_failure_that_says_so(slow_api, m
     import utils.ssrf_protection as ssrf
     monkeypatch.setattr(ssrf, '_resolve_and_validate', lambda url, *a, **k: ('api.example.test', ['127.0.0.1']))
     monkeypatch.setattr(deploy_http, 'PUSH_SECONDS', 1)
-    target = DeployTarget(kind='http', url=f'http://api.example.test:{slow_api}/x', body_template='{}', http_method='PUT')
+    target = DeployTarget(kind='http', url=f'http://api.example.test:{slow_api.port}/x', body_template='{}', http_method='PUT')
     started = time.monotonic()
     with pytest.raises(deploy_http.DeployHTTPError, match='did not answer in 1 s'):
         deploy_http.push(target, {})
     assert time.monotonic() - started < 5
+
+
+def _http_target(port):
+    return DeployTarget(kind='http', url=f'http://api.example.test:{port}/x', body_template='{}', http_method='PUT')
+
+
+@pytest.mark.parametrize('timer_late', [0, 60])
+def test_a_name_that_takes_all_the_time_is_a_failure_and_nothing_is_sent(slow_api, monkeypatch, timer_late):
+    """*timer_late*: giving up cuts the connection by itself, even when it comes before the timer."""
+    import utils.ssrf_protection as ssrf
+    deadline = ssrf.SocketDeadline
+    monkeypatch.setattr(ssrf, 'SocketDeadline', lambda seconds: deadline(seconds + timer_late))
+
+    def resolve(url, *a, **k):
+        time.sleep(2.5)
+        return 'api.example.test', ['127.0.0.1']
+    monkeypatch.setattr(ssrf, '_resolve_and_validate', resolve)
+    monkeypatch.setattr(deploy_http, 'PUSH_SECONDS', 0.5)
+    started = time.monotonic()
+    with pytest.raises(deploy_http.DeployHTTPError, match='did not answer in 0.5 s'):
+        deploy_http.push(_http_target(slow_api.port), {})
+    assert time.monotonic() - started < 2.2
+    time.sleep(2)  # the name is resolved by now
+    assert slow_api.requests == []
+
+
+def test_every_address_tried_is_within_the_limit(monkeypatch):
+    import utils.ssrf_protection as ssrf
+    ssrf._ensure_urllib3_patched()
+    tried = []
+
+    def mute(address, *args, **kwargs):
+        tried.append(address[0])
+        time.sleep(0.6)
+        raise socket.timeout('timed out')
+    monkeypatch.setattr(ssrf, '_orig_create_connection', mute)
+    monkeypatch.setattr(ssrf, '_resolve_and_validate', lambda url, *a, **k: (
+        'api.example.test', [f'192.0.2.{i}' for i in range(1, 7)]))
+    monkeypatch.setattr(deploy_http, 'PUSH_SECONDS', 0.9)
+    started = time.monotonic()
+    with pytest.raises(deploy_http.DeployHTTPError, match='did not answer'):
+        deploy_http.push(_http_target(80), {})
+    assert time.monotonic() - started < 2.5 and tried
+
+
+def test_a_target_that_takes_all_the_time_to_connect_is_given_up(own, bind, sshd, monkeypatch):
+    """The name, each address and the handshake: the push does not wait for them past its limit."""
+    app, _made = own
+    real, opened = deploy_ssh.open_client, []
+
+    def slow(*args):
+        time.sleep(2.5)
+        opened.append(real(*args)[0])
+        return opened[0], 'a host key'
+    monkeypatch.setattr(deploy_ssh, 'open_client', slow)
+    monkeypatch.setattr(deploy_ssh, 'PUSH_SECONDS', 0.5)
+    binding_id = bind(sshd.port)
+    _queue(app, binding_id, max_attempts=1)
+    started = time.monotonic()
+    _pass(app)
+    assert time.monotonic() - started < 2.2
+    assert _row(app, binding_id=binding_id)['last_error'] == 'The target took more than 0.5 s to connect'
+    for _ in range(50):
+        if opened and opened[0].get_transport() is None:
+            break
+        time.sleep(0.1)
+    assert opened[0].get_transport() is None  # closed as soon as it was open
+    assert sshd.commands == []
+
+
+def test_the_wait_before_a_retry_starts_at_the_end_of_the_push(own, bind, monkeypatch):
+    app, _made = own
+    ended = []
+
+    def refused(*_args):
+        time.sleep(1.5)
+        ended.append(utc_now())
+        raise deploy_ssh.DeploySSHError('Connection refused')
+    monkeypatch.setattr(deploy_ssh, 'open_client', refused)
+    row_id = _queue(app, bind())
+    _pass(app)
+    with app.app_context():
+        wait = (db.session.get(DeployDelivery, row_id).next_attempt_at - ended[0]).total_seconds()
+    assert DeployService._BACKOFF_BASE_SECONDS - 0.1 < wait < DeployService._BACKOFF_BASE_SECONDS + 5
 
 
 def test_each_delivery_of_a_pass_has_a_whole_lease(own, bind, monkeypatch):

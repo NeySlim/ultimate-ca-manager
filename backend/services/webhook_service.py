@@ -13,7 +13,7 @@ import hmac
 import logging
 
 import fips_mode
-from services.delivery_outcomes import DeliveryOutcomes
+from services.delivery_outcomes import DeliveryOutcomes, clock_from
 from services.scheduler_leader import cluster_utc_now
 from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text
 from utils.sqlite_wait import is_locked
@@ -307,7 +307,9 @@ class WebhookService:
     # How long a delivery POST may take. Named rather than inline so a test
     # can exercise an unreachable endpoint without waiting it out.
     DELIVERY_TIMEOUT_SECONDS = 10
-    _CLAIM_LEASE_SECONDS = 120      # delivery lease; longer than the POST timeout
+    # The whole sending: name, every address, redirects, answer
+    SEND_SECONDS = 30
+    _CLAIM_LEASE_SECONDS = 120      # delivery lease; longer than SEND_SECONDS
                                     # so a crashed claim is reclaimed, not lost (#139)
 
     @staticmethod
@@ -436,11 +438,21 @@ class WebhookService:
             signature = hmac.digest(secret_plain.encode(), body, 'sha256').hex()
             headers['X-UCM-Signature'] = f'sha256={signature}'
 
-        from utils.ssrf_protection import safe_request_post
+        from utils.ssrf_protection import Overdue, safe_request_post, within
+        url = endpoint.url
+
+        def send(limit):
+            response = safe_request_post(url, data=body, headers=headers, stream=True,
+                                         timeout=WebhookService.DELIVERY_TIMEOUT_SECONDS)
+            response.close()  # the status is the answer, the body is not read
+            if limit.fired:  # a connection cut in the headers can read as their end
+                raise Overdue
+            return response
         try:
-            response = safe_request_post(endpoint.url, data=body, headers=headers,
-                                        timeout=WebhookService.DELIVERY_TIMEOUT_SECONDS)
+            response = within(WebhookService.SEND_SECONDS, send)
             return bool(response.ok), response.status_code, (None if response.ok else f"HTTP {response.status_code}")
+        except Overdue:
+            return False, None, f"No answer in {WebhookService.SEND_SECONDS} s"
         except requests.RequestException as e:
             return False, None, str(e)
         except ValueError as e:  # SSRF / DNS rejection from safe_request_post
@@ -483,7 +495,9 @@ class WebhookService:
             # when the scheduler runs in multiple workers. A crashed claim is
             # reclaimed once the lease (next_attempt_at) elapses.
             from sqlalchemy import update as _sa_update
-            lease = now + timedelta(seconds=WebhookService._CLAIM_LEASE_SECONDS)
+            claimed_at = cluster_utc_now()  # not the start of the pass: the ones before took their time
+            ended = clock_from(claimed_at)
+            lease = claimed_at + timedelta(seconds=WebhookService._CLAIM_LEASE_SECONDS)
             claimed = db.session.execute(
                 _sa_update(WebhookDelivery)
                 .where(WebhookDelivery.id == d.id,
@@ -511,7 +525,7 @@ class WebhookService:
             last = d.attempts >= (d.max_attempts or WebhookService.DEFAULT_MAX_ATTEMPTS)
             result['delivered' if ok else 'failed' if last else 'retry'] += 1
             WebhookService._outcomes.settle(d.id, lease, partial(
-                WebhookService._write_outcome, ok=ok, code=code, err=err, last=last, now=now))
+                WebhookService._write_outcome, ok=ok, code=code, err=err, last=last, now=ended()))
         if result['attempted']:
             logger.info(f"Webhook deliveries processed: {result}")
         return result
