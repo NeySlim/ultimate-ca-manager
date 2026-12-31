@@ -1,0 +1,44 @@
+"""UCM's own HTTPS certificate: applied without a complete chain, it is applied and the answer says so."""
+import pytest
+
+from models import AuditLog, SystemConfig, db
+from tests.chain_pki_support import Pki, dn
+from tests.test_https_apply_key_material import https_paths  # noqa: F401  (fixture)
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+
+@pytest.fixture
+def apply(app, auth_client, https_paths, monkeypatch):  # noqa: F811
+    import api.v2.system.https as route
+    monkeypatch.setattr(route, 'restart_to_serve', lambda: ('reloading', ''))
+    with app.app_context():
+        before = {r.key: r.value for r in SystemConfig.query}
+    yield lambda cert_id: auth_client.post('/api/v2/system/https/apply', json={'cert_id': cert_id})
+    with app.app_context():
+        for row in SystemConfig.query:
+            if row.key not in before:
+                db.session.delete(row)
+            elif row.value != before[row.key]:
+                row.value = before[row.key]
+        db.session.commit()
+
+
+@pytest.mark.parametrize('known, missing, position', [
+    ('none', 'inter', 'direct'), ('inter', 'root', 'upper'), ('all', None, None)])
+def test_what_the_chain_lacks_is_told(app, apply, known, missing, position):
+    pki = Pki()
+    with app.app_context():
+        root = pki.hold(pki.root) if known == 'all' else None
+        cert_id = pki.store_leaf(pki.hold(pki.inter, parent=root) if known != 'none' else None)
+    r = apply(cert_id)
+    assert r.status_code == 200, r.data[:300]
+    body = r.get_json()
+    with app.app_context():
+        said = AuditLog.query.filter_by(action='https_apply').order_by(AuditLog.id.desc()).first().details
+    if missing is None:
+        assert body['data']['chain_gap'] is None and 'without the CA' not in said
+        return
+    name = dn(getattr(pki, missing))
+    assert body['data']['chain_gap'] == {'missing_issuer': name, 'position': position}
+    assert name in said and ('incomplete' in body['message']) is (position == 'direct')

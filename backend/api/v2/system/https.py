@@ -81,6 +81,19 @@ def _served_answer(done, extra=None):
 _DEFAULT_LOCAL_NAMES = ('localhost', 'ucm.local', 'ucm.example.com')
 
 
+def _chain_gap_of(full_cert):
+    """What the chain written with the certificate lacks (``chain_gap`` of an export), None when complete."""
+    from cryptography import x509
+    from utils.delivered_chain import chain_gap
+    try:
+        leaf, *above = x509.load_pem_x509_certificates(full_cert.encode())
+        gap = chain_gap(leaf, above)
+    except Exception as exc:  # noqa: BLE001  # told only, never a reason to refuse what is written already
+        current_app.logger.warning(f"HTTPS chain not checked: {type(exc).__name__}")
+        return None
+    return gap.as_data() if gap else None
+
+
 def _name_check(cert):
     """Whether *cert* covers the names this interface is reached by: a warning, never a refusal.
 
@@ -421,6 +434,7 @@ def apply_https_cert():
             name_check = None
         # Leaf, chain and key, written whole or not at all (also how every node writes it at start)
         full_cert = materialize_https_cert(cert)
+        chain = _chain_gap_of(full_cert)
         current_app.logger.info(f"Applied certificate {cert.refid} as HTTPS cert")
 
         # Remember the binding so a renewal re-materializes the files (#303), and so the
@@ -447,11 +461,14 @@ def apply_https_cert():
             resource_name=cert.descr or cert.refid,
             details=f'Applied certificate {cert.refid} as HTTPS certificate'
             + (f"; names not covered: {', '.join(_uncovered(name_check))}"
-               if name_check and _uncovered(name_check) else ''),
+               if name_check and _uncovered(name_check) else '')
+            + (f"; served without the CA {chain['missing_issuer']} above it" if chain else ''),
             success=True
         )
 
-        return _served_answer("Certificate applied", {'name_check': name_check})
+        return _served_answer(
+            'Certificate applied' + (', its chain is incomplete' if chain and chain['position'] == 'direct' else ''),
+            {'name_check': name_check, 'chain_gap': chain})
 
     except Exception as e:
         current_app.logger.error(f"Failed to apply HTTPS cert: {e}")
