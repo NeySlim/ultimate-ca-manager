@@ -9,7 +9,7 @@
  *   initialData — a duplicate's prefill (lib/duplicateCertificate duplicateCA), read once on mount
  *   initialType, initialParentId — 'root' | 'intermediate' and its parent's id, read once on mount
  */
-import { Fragment, cloneElement, isValidElement, useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { Fragment, cloneElement, isValidElement, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApprovalSent } from '../../components/approvals/ApprovalSent'
 import { heldBy } from '../../components/approvals/held'
@@ -313,7 +313,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
   // A duplicate's key usage and EKU stand until the type or the key family changes, even when the
   // source had no KeyUsage (idempotent under StrictMode)
   const kuFor = useRef(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const now = `${createFormType}|${mldsaKey}`
     if (kuFor.current === null && dup) { kuFor.current = now; return }
     if (kuFor.current === now) return
@@ -412,9 +412,9 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
     ? noKeyAllowed
     : createFormHsmKeyMode === 'generate' && hsmAlgorithmOptions.length === 0)
 
-  // A key or digest the policies forbid switches to the first allowed one
+  // A key or digest the policies forbid switches to the first allowed one, before the form is drawn: never shown and not sent
   const dupKeyRefused = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (noKeyAllowed) return
     if (allowedLocalKeys.some(([a, sz]) => a === createFormKeyAlgo && sz === createFormKeySize)) return
     if (dup?.key && dup.key.keyAlgo === createFormKeyAlgo && dup.key.keySize === createFormKeySize) dupKeyRefused.current = true
@@ -427,17 +427,17 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
     if (!dupKeyRefused.current || keyStorage !== 'local' || (dup?.hsm && !hsmFellBack.current)) return
     addDupNote({ key: 'certificates.duplicate.notes.keyReplaced', params: { key: caKeyLabel(dup.key.keyAlgo, dup.key.keySize) } })
   }, [keyStorage, hsmLoaded, createFormKeyAlgo, createFormKeySize]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (createFormDigest !== 'auto' && !allowedDigestChoices.includes(createFormDigest)) {
       setCreateFormDigest('auto')
     }
   }, [allowedDigestChoices, createFormDigest])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (schemeChoices.length && !schemeChoices.includes(createFormSignatureScheme)) {
       setCreateFormSignatureScheme(schemeChoices[0])
     }
   }, [schemeChoices.join(), createFormSignatureScheme]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hsmAlgorithmOptions.length && !hsmAlgorithmOptions.includes(createFormHsmKeyAlgorithm)) {
       // The duplicate's HSM algorithm the provider or the policies refuse: replaced, and said
       if (dup?.hsm?.algorithm && hsmSeeded.current && !hsmFellBack.current && createFormHsmKeyAlgorithm === dup.hsm.algorithm) {
@@ -446,7 +446,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
       setCreateFormHsmKeyAlgorithm(hsmAlgorithmOptions[0])
     }
   }, [hsmAlgorithmOptions, createFormHsmKeyAlgorithm]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (createFormHsmKeyId && !usableHsmKeys.some(k => String(k.id) === createFormHsmKeyId)) {
       setCreateFormHsmKeyId('')
     }

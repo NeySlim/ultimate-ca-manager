@@ -16,7 +16,7 @@ import { lazyWithRetry } from '../navigation/pages'
 import { casService, crlService } from '../services'
 import { dateTimeOf } from './admin/adminDates'
 import CrlPill from './crlocsp/CrlPill'
-import { STATE_ORDER, crlRows, nameOf, ocspText } from './crlocsp/crlRows'
+import { STATE_ORDER, crlNumberText, crlRows, nameOf, ocspText } from './crlocsp/crlRows'
 import { ProtocolStatus, ProtocolStatusWaiting } from './protocols/ProtocolStatus'
 import { crlState } from './protocols/protocolStates'
 import { titleKey } from '../navigation/registry'
@@ -82,7 +82,7 @@ export default function CRLOCSPPage() {
     // The nearest next update first, kept in the address
     sortParam: useSortParam(NEXT_FIRST, SORT_KEYS),
     sorts: {
-      name: nameOf, number: (r) => (r.has_crl ? r.crl_number : null), published: (r) => r.crl_updated && Date.parse(r.crl_updated),
+      name: nameOf, number: (r) => r.crl_number ?? null, published: (r) => r.crl_updated && Date.parse(r.crl_updated),
       next: (r) => r.crl_next_update && Date.parse(r.crl_next_update), ocsp: (r) => (r.ocsp_enabled ? 0 : 1), state: (r) => STATE_ORDER.indexOf(crlState(r)),
     },
   })
@@ -113,7 +113,7 @@ export default function CRLOCSPPage() {
         title={nameOf} status={(r) => <CrlPill ca={r} />} openedId={openId} onOpen={(r) => dock.open(r.id)}
         columns={[
           // The number reads « n° 4 » in the list as in the panel
-          { id: 'number', label: 'CRL', cell: (r) => (r.has_crl ? t('crlOcsp.numberOf', { number: r.crl_number }) : '—'), kind: 'fit', priority: 3, labelled: true, sort: 'number' },
+          { id: 'number', label: 'CRL', cell: (r) => crlNumberText(t, r), kind: 'fit', priority: 3, labelled: true, sort: 'number' },
           { id: 'published', label: t('crlOcsp.columns.published'), cell: (r) => dateTimeOf(r.crl_updated, locale) || '—', kind: 'fit', priority: 3, labelled: true, sort: 'published' },
           { id: 'next', label: t('crlOcsp.columns.nextUpdate'), labelFull: t('crlOcsp.nextUpdate'), cell: (r) => dateTimeOf(r.crl_next_update, locale) || '—', kind: 'fit', priority: 2, labelled: true, sort: 'next' },
           { id: 'ocsp', label: 'OCSP', cell: (r) => ocspText(t, r), kind: 'fit', priority: 3, labelled: true, sort: 'ocsp' },

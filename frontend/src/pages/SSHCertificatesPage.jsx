@@ -21,7 +21,7 @@ import { formatDate, downloadBlob } from '../lib/utils'
 import { SSH_VALIDITY_PRESETS, sshCustomRange, sshLastLocalEnd, sshPresetWithin, sshPresetsFor } from '../lib/sshValidity'
 import { serverMs } from '../lib/serverTime'
 import { sanitizeDownloadName } from '../lib/filename'
-import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
+import { sshKeyOptions, sshKeyTypeFor, useKeyPlatform } from '../lib/policyAlgorithms'
 import { askDeletion } from '../lib/confirmDeletion'
 import { titleKey } from '../navigation/registry'
 
@@ -451,13 +451,10 @@ function IssueCertificateForm({ cas, canListCas = true, onSubmit, onCancel }) {
   const [certType, setCertType] = useState('user')
   const [keyId, setKeyId] = useState('')
   const [publicKey, setPublicKey] = useState('')
-  const [keyAlgorithm, setKeyAlgorithm] = useState('ed25519')
+  const [pickedKey, setPickedKey] = useState('ed25519')
   // FIPS mode on a module without Ed25519: generated keys then default to ECDSA P-256
   const { fips, fipsKeys } = useKeyPlatform()
-  const eddsaRefused = sshEddsaRefused(fips, fipsKeys)
-  useEffect(() => {
-    if (eddsaRefused) setKeyAlgorithm((prev) => (SSH_EDDSA_KEY_TYPES.includes(prev) ? SSH_FIPS_DEFAULT_KEY_TYPE : prev))
-  }, [eddsaRefused])
+  const keyAlgorithm = sshKeyTypeFor(pickedKey, fips, fipsKeys)
   const [principalsText, setPrincipalsText] = useState('')
   const [validityPreset, setValidityPreset] = useState('24h')
   const [customFrom, setCustomFrom] = useState('')
@@ -566,7 +563,7 @@ function IssueCertificateForm({ cas, canListCas = true, onSubmit, onCancel }) {
           <Textarea label={t('sshCertificates.publicKey')} mono value={publicKey} onChange={(e) => setPublicKey(e.target.value)}
             placeholder={t('sshCertificates.modal.publicKeyPlaceholder')} rows={3} required />
         ) : (
-          <Select label={t('common.keyAlgorithm')} value={keyAlgorithm} onChange={setKeyAlgorithm} options={sshKeyOptions(KEY_ALGORITHMS, fips, fipsKeys)} />
+          <Select label={t('common.keyAlgorithm')} value={keyAlgorithm} onChange={setPickedKey} options={sshKeyOptions(KEY_ALGORITHMS, fips, fipsKeys)} />
         )}
 
         <Input label={t('sshCertificates.principals')} value={principalsText} onChange={(e) => setPrincipalsText(e.target.value)}

@@ -3,6 +3,7 @@ CRL (Certificate Revocation List) Model
 RFC 5280 compliant CRL metadata storage
 """
 from datetime import datetime
+from cryptography import x509
 from . import db
 from utils.datetime_utils import utc_now, utc_isoformat
 
@@ -65,14 +66,25 @@ class CRLMetadata(db.Model):
         delta = self.next_update - utc_now()
         return max(0, delta.days)
     
+    @property
+    def carries_number(self) -> bool:
+        """False for an uploaded CRL without CRLNumber (RFC 5280 §5.2.3), whose ``crl_number`` only orders it here."""
+        if not self.is_external:
+            return self.crl_number is not None
+        try:
+            x509.load_der_x509_crl(self.crl_der).extensions.get_extension_for_class(x509.CRLNumber)
+        except (x509.ExtensionNotFound, ValueError, TypeError):
+            return False
+        return True
+
     def to_dict(self, include_crl_data=False):
         """Convert to dictionary for API responses"""
         data = {
             "id": self.id,
             "ca_id": self.ca_id,
             "crl_number": self.crl_number,
-            # A JavaScript number is exact up to 2**53 only: the text always is
-            "crl_number_text": str(self.crl_number) if self.crl_number is not None else None,
+            # A JavaScript number is exact up to 2**53 only: the text always is, and is null when the CRL carries none
+            "crl_number_text": str(self.crl_number) if self.carries_number else None,
             "this_update": utc_isoformat(self.this_update),
             "next_update": utc_isoformat(self.next_update),
             "revoked_count": self.revoked_count,

@@ -37,16 +37,17 @@ afterEach(() => {
 })
 
 const alert = (text) => <p role="alert">{text}</p>
-/** A form whose sending is refused, each time with the next of `texts`; `answer` draws the refusal. */
-function Refused({ answer = alert, texts = ['Refused'] }) {
+/** A form whose sending is refused, each time with the next of `texts`; `answer` draws the refusal, `foot` among the actions. */
+function Refused({ answer = alert, texts = ['Refused'], before = null, foot = null }) {
   const [n, setN] = useState(0)
   const [busy, setBusy] = useState(false)
   return (
     <AtelierDialog title="D" onClose={() => {}}>
       <form onSubmit={(e) => { e.preventDefault(); setBusy(true); Promise.resolve().then(() => { setN((v) => v + 1); setBusy(false) }) }}>
         <input aria-label="name" />
+        {before}
         {n > 0 && answer(texts[Math.min(n, texts.length) - 1])}
-        <div className="modal-actions"><button type="submit" className="btn primary" disabled={busy}>Send</button></div>
+        <div className="modal-actions">{n > 0 && foot?.(texts[0])}<button type="submit" className="btn primary" disabled={busy}>Send</button></div>
       </form>
     </AtelierDialog>
   )
@@ -139,6 +140,92 @@ describe('a refusal in a dialog', () => {
     await settle()
     expect(shown).toEqual([['The token cannot be read', 'nearest']])
   })
+
+  it('leaves the scroll alone when it is drawn among the actions, always in view', async () => {
+    render(<Refused answer={() => null} foot={alert} />)
+    await send()
+    expect(screen.getByRole('alert')).toHaveTextContent('Refused')
+    await resize()
+    expect(shown).toEqual([])
+  })
+
+  /** A form whose policies are read late: their refusal comes when `late()` is called. */
+  function Late({ onReady, first = null }) {
+    const [late, setLate] = useState(false)
+    const [sent, setSent] = useState(false)
+    useEffect(() => { onReady(() => act(() => setLate(true))) }, [onReady])
+    return (
+      <AtelierDialog title="D" onClose={() => {}}>
+        <input aria-label="name" />
+        <button type="button">more</button>
+        {sent && first}
+        {late && alert('No key is allowed')}
+        <div className="modal-actions"><button type="button" className="btn primary" onClick={() => setSent(true)}>Send</button></div>
+      </AtelierDialog>
+    )
+  }
+  const typed = () => fireEvent.input(screen.getByLabelText('name'), { target: { value: 'a' } })
+
+  it.each([['a button', 'more', null], ['a refusal that was read', 'Send', alert('Name taken')]])(
+    'does not take the scroll from a user who types after %s', async (_, button, first) => {
+      let late
+      render(<Late onReady={(f) => { late = f }} first={first} />)
+      fireEvent.click(screen.getByText(button))
+      await settle()
+      shown.length = 0
+      typed()
+      await late()
+      await settle()
+      expect(screen.getByText('No key is allowed')).toBeInTheDocument()
+      expect(shown).toEqual([])
+    })
+
+  it('is still shown to a user who types while the request is answered', async () => {
+    let late
+    render(<Late onReady={(f) => { late = f }} />)
+    fireEvent.click(screen.getByText('Send'))
+    typed()
+    await late()
+    await settle()
+    expect(shown).toEqual([['No key is allowed', 'nearest']])
+  })
+
+  it('is let go by a paste or a dictation, which press no key', async () => {
+    render(<Refused />)
+    await send()
+    shown.length = 0
+    typed()
+    await resize()
+    expect(shown).toEqual([])
+  })
+
+  it('is not a bad notice that stood there before the sending', async () => {
+    render(<Refused before={<p className="notice bad">This deletes everything</p>} answer={() => null} />)
+    await send()
+    expect(shown).toEqual([])
+  })
+
+  it.each([['above', 'Refused above'], ['under', 'Refused under']])(
+    'answered to a dialog drawn above another, is shown once by the one that draws it: %s', async (where, words) => {
+      function Two() {
+        const [bad, setBad] = useState(false)
+        return (
+          <AtelierDialog title="Under" onClose={() => {}}>
+            {bad && where === 'under' && alert(words)}
+            {(!bad || where === 'above') && (
+              <AtelierDialog title="Above" onClose={() => {}}>
+                {bad && alert(words)}
+                <div className="modal-actions"><button type="button" className="btn primary" onClick={() => setBad(true)}>Send</button></div>
+              </AtelierDialog>
+            )}
+          </AtelierDialog>
+        )
+      }
+      render(<Two />)
+      fireEvent.click(screen.getByText('Send'))
+      await settle()
+      expect(shown).toEqual([[words, 'nearest']])
+    })
 })
 
 describe('the dialogs of the console', () => {

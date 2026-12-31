@@ -45,3 +45,21 @@ test('the deployment of a certificate and the card of a target keep their button
     await api.del(`/deploy/targets/${target.id}`)
   }
 })
+
+test('the tree of the authorities keeps its buttons in a window of 320 px', async ({ api, signIn }) => {
+  test.setTimeout(90_000)
+  await createCA(api)
+  const user = await createUser(api, 'admin')
+  const { page } = await signIn(user.username, user.password)
+  await page.setViewportSize({ width: 320, height: 700 })
+  const found: Record<string, string[]> = {}
+  for (const language of LANGUAGES) {
+    await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, language)
+    await page.goto('/cas')
+    await expect(page.locator('.ca-tree-panel .panel-heading .actions button').first()).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
+    const over = await past(page, '.ca-tree-panel .panel-heading .actions', '.panel-heading')
+    if (over.length) found[language] = over
+  }
+  expect(found).toEqual({})
+})

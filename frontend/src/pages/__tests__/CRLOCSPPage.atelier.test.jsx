@@ -145,6 +145,29 @@ describe('a CRL number above 2^53', () => {
   })
 })
 
+describe('an uploaded CRL that carries no number', () => {
+  const show = (dates) => svc.getAll.mockResolvedValue({ data: [
+    { ca_id: 1, crl_number: 1, crl_number_text: null, is_external: true, revoked_count: 3, ...dates },
+    { ca_id: 2, crl_number: 611, crl_number_text: '611', revoked_count: 0, this_update: '2026-11-08T06:00:00Z', next_update: '2026-11-15T06:00:00Z' },
+  ] })
+  const current = { this_update: '2026-11-08T06:00:00Z', next_update: '2026-11-15T06:00:00Z' }
+
+  it.each([['current', current], ['expired', { this_update: '2026-10-01T06:00:00Z', next_update: '2026-11-01T06:00:00Z' }]])(
+    'shows a dash in the list and the panel, whose summary names no number (%s)', async (state, dates) => {
+      show(dates)
+      page()
+      await screen.findByRole('button', { name: 'Services CA' })
+      expect(rowOf('Services CA').children[1]).toHaveTextContent(/^—$/)
+      expect(rowOf('Internal CA').children[1]).toHaveTextContent('611')
+      fireEvent.click(screen.getByRole('button', { name: 'Services CA' }))
+      const summary = await waitFor(() => { const p = document.querySelector('p.summary'); expect(p).not.toBeNull(); return p })
+      expect(screen.getByText('CRL', { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^—$/)
+      expect(summary).not.toHaveTextContent(/summaryRevoked|numberOf/)
+      expect(summary).toHaveTextContent('crlOcsp.revokedCount')
+      if (state === 'expired') expect(summary).toHaveTextContent('crlOcsp.summary.expired')
+    })
+})
+
 describe('the CRL / OCSP list', () => {
   it('draws the mockup columns and a state per CRL from its real dates', async () => {
     const { container } = page()

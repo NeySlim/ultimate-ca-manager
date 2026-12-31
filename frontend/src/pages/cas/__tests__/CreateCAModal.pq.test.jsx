@@ -44,6 +44,7 @@ vi.mock('../../../components', () => ({
 }))
 
 import { CreateCAModal } from '../CreateCAModal'
+import { clickOnceShown } from '../../../test/clickOnceShown'
 
 const PQ_ROWS = KEY_ALGORITHMS.filter(a => a.group === GROUP_PQ)
 const ML_DSA_65 = findAlgorithm('ML-DSA-65')
@@ -271,5 +272,22 @@ describe('CreateCAModal ML-DSA', () => {
     await intermediateUnder(8, 'RSA', { allowed_key_types: null, allowed_digests: [] })
     expect(screen.queryByText('cas.create.noDigestAllowedByPolicy')).toBeNull()
     expect(screen.getByText('common.createCA').closest('button').disabled).toBe(false)
+  })
+
+  it('creates the CA shown, key and key usage, as soon as FIPS mode withdraws ML-DSA', async () => {
+    let answer
+    renderModal({})
+    mocks.getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    fireEvent.change(screen.getByLabelText('common.type'), { target: { value: 'intermediate' } })
+    fireEvent.change(screen.getByLabelText('common.type'), { target: { value: 'root' } })
+    fireEvent.change(screen.getByLabelText('common.keyAlgorithm'), { target: { value: 'ML-DSA' } })
+    fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'Root' } })
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    const clicked = clickOnceShown(() => !optionValues('common.keyAlgorithm').includes('ML-DSA'), () => screen.getByText('common.createCA'))
+    answer({ data: { fips: true } })
+    await clicked
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+    const payload = mocks.create.mock.calls[0][0]
+    expect(payload).toMatchObject({ keyAlgo: 'RSA', hashAlgorithm: 'auto', keyUsage: ['keyCertSign', 'cRLSign'] })
   })
 })

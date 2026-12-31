@@ -155,12 +155,10 @@ export default function CSRsPage() {
   const [genKeyChoice, setGenKeyChoice] = useState(null)
   const platform = useKeyPlatform()
   const serverKey = CSR_LABELS.includes(platform.defaultKeyType) ? findAlgorithm(platform.defaultKeyType).csr : null
-  const genKeyType = genKeyChoice ?? serverKey ?? DEFAULT_CSR_KEY_TYPE
+  const wantedKey = genKeyChoice ?? serverKey ?? DEFAULT_CSR_KEY_TYPE
   const csrKeys = useMemo(() => listAlgorithms({ labels: CSR_LABELS, ...platform }), [platform])
   // Only a key this server refuses (ML-DSA or Brainpool in FIPS mode) gives way to the first offered
-  useEffect(() => {
-    if (!isUsable(KEY_ALGORITHMS.find(k => k.csr === genKeyType), platform)) setGenKeyChoice(csrKeys[0].csr)
-  }, [csrKeys, genKeyType, platform])
+  const genKeyType = isUsable(KEY_ALGORITHMS.find(k => k.csr === wantedKey), platform) ? wantedKey : csrKeys[0].csr
   const [genSans, setGenSans] = useState([{ type: 'DNS', value: '' }])
   const [generating, setGenerating] = useState(false)
   

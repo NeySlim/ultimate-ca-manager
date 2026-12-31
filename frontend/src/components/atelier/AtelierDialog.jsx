@@ -11,11 +11,8 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { AtlScopeContext } from './scope'
-import { useRefusalInView } from './useRefusalInView'
+import { FOOT, useRefusalInView } from './useRefusalInView'
 import { escapeYielded } from '../list/dialogEscape'
-
-// The actions adjust.css keeps at the dialog's foot (sticky): the last of the body, or of its form
-const FOOT = ':scope > .modal-body > .modal-actions:last-child, :scope > .modal-body > form > .modal-actions:last-child'
 
 /** Keeps --modal-foot on the dialog at its sticky actions' height, for scroll-padding-bottom. */
 function useFootHeight(ref) {
