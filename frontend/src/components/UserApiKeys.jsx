@@ -8,7 +8,7 @@ import { Btn, Pill, RecordList, RecordRow } from './atelier'
 import { usersService } from '../services'
 import { useNotification } from '../contexts'
 import { apiKeyScopeLabel } from '../lib/apiKeyScopes'
-import { describePermissions } from '../lib/rbacPermissions'
+import { ApiKeyScopeTip } from './ApiKeyScope'
 import { dateOf, dateTimeOf } from '../pages/admin/adminDates'
 
 function keyStatus(key) {
@@ -61,7 +61,7 @@ export default function UserApiKeys({ user, canRevoke = true }) {
           const usable = key.is_active && !key.is_expired
           return (
             <RecordRow key={key.id} title={key.name}
-              meta={<span title={describePermissions(t, key.permissions)}>
+              meta={<>
                 {key.key_prefix && <><span className="mono">{key.key_prefix}…</span>{' · '}</>}
                 {t('users.apiKeys.meta', {
                   scope: apiKeyScopeLabel(t, key.permissions), created: dateOf(key.created_at, locale) || '—',
@@ -69,7 +69,8 @@ export default function UserApiKeys({ user, canRevoke = true }) {
                   expires: key.expires_at ? dateOf(key.expires_at, locale) : t('common.never'),
                 })}
                 {key.allowed_networks?.length > 0 && <>{' · '}{t('users.apiKeys.allowedFrom', { networks: key.allowed_networks.join(', ') })}</>}
-              </span>}
+                {' '}<ApiKeyScopeTip id={key.id} permissions={key.permissions} />
+              </>}
               badge={<Pill label={t(label)} tone={tone} />}
               action={canRevoke && (
                 <Btn icon={usable ? 'block' : 'trash'} write aria-label={t(usable ? 'common.revoke' : 'common.delete')} onClick={() => handleRemove(key)}>

@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ListView, Toolbar, SearchField, EmptyBlock, NoMatch, Pill, IconBtn, useClientList, useSortParam } from '../../components/atelier'
-import { apiKeyScopeLabel } from '../../lib/apiKeyScopes'
-import { describePermissions } from '../../lib/rbacPermissions'
+import ApiKeyScope from '../../components/ApiKeyScope'
 import { formatDate } from '../../lib/utils'
 
 // The keys in use first, then the expired and the revoked ones: the default order, in the address under this list's scope
@@ -49,7 +48,7 @@ export default function ApiKeyList({ keys, loading, onRevoke, onDelete, onCopy }
       )}
       columns={[
         { id: 'prefix', label: t('account.apiKeyPrefix'), cell: prefix, kind: 'fit', priority: 2, sort: 'prefix' },
-        { id: 'scope', label: t('common.permissions'), cell: (key) => (key.permissions ? <span title={describePermissions(t, key.permissions)}>{apiKeyScopeLabel(t, key.permissions)}</span> : '—'), kind: 'text', priority: 3, grow: true },
+        { id: 'scope', label: t('common.permissions'), cell: (key) => (key.permissions ? <ApiKeyScope id={key.id} permissions={key.permissions} /> : '—'), kind: 'text', priority: 3, grow: true },
         { id: 'networks', label: t('account.apiKeyAllowedFrom'), cell: (key) => (key.allowed_networks?.length
           ? <span className="mono">{key.allowed_networks.join(', ')}</span> : t('account.apiKeyAnyAddress')), kind: 'text', priority: 4 },
         { id: 'created', label: t('common.created'), cell: (key) => formatDate(key.created_at), kind: 'fit', priority: 4, sort: 'created' },

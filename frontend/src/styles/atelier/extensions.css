@@ -611,6 +611,8 @@
 .atl .help-tip-text.open{position:fixed;inset:auto;margin:0;z-index:70;display:block;width:max-content;height:auto;max-width:min(46ch,var(--help-tip-room,calc(100vw - 16px)));overflow:visible;overscroll-behavior:contain;padding:9px 11px;border:1px solid var(--control);border-radius:5px;background:var(--panel);color:var(--text);box-shadow:0 8px 30px color-mix(in srgb,var(--ink) 27%,transparent);font-size:var(--fs-aid);font-weight:400;line-height:1.6;white-space:normal;text-align:left;overflow-wrap:anywhere;cursor:auto}
 .atl .help-tip-text.open::before{content:'';position:absolute;left:0;right:0;height:10px;top:-10px}.atl .help-tip-text.open[data-side=top]::before{top:auto;bottom:-10px}
 .atl .settings-test>.help-tip{align-self:center}
+.atl .key-scope{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.atl .key-scope-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media(forced-colors:active){.atl .help-tip-text.open{border-color:CanvasText}}
 .atl .advanced-head{display:flex;align-items:center;gap:6px}.atl .advanced-head>.advanced-toggle{width:auto;min-width:0}
 .atl .label-row>.field-head{flex:1;min-width:0}

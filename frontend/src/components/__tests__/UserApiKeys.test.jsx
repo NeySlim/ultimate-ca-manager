@@ -46,6 +46,15 @@ describe('UserApiKeys', () => {
     expect(m.getApiKeys).toHaveBeenCalledWith(7)
   })
 
+  it('opens every permission of a key from its « ? »', async () => {
+    const permissions = ['dashboard', 'certificates', 'cas', 'csrs', 'templates'].map((r) => `read:${r}`)
+    m.getApiKeys.mockResolvedValue({ data: [{ ...ACTIVE, permissions }] })
+    render(<UserApiKeys user={USER} />)
+    const button = await screen.findByRole('button', { name: 'common.helpFor' })
+    fireEvent.click(button)
+    expect(document.getElementById(button.getAttribute('aria-controls'))).toHaveClass('open')
+  })
+
   it('revokes an active key after confirmation, then reloads', async () => {
     render(<UserApiKeys user={USER} />)
     fireEvent.click(await screen.findByLabelText('common.revoke'))
