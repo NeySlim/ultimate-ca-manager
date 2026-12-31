@@ -4,7 +4,6 @@ Certificate Import Service - Unified parsing for CA and Certificate imports
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
-import re
 import base64
 from datetime import datetime, timezone
 from services.acme import compromised_keys
@@ -13,8 +12,17 @@ from utils.foreign_algorithms import describe_public_key, spki_der
 from fips_mode import FipsRestricted
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 from utils.key_codec import MalformedKey, load_private_key_any, private_key_to_pem, refuse_eddsa_key
+from utils.pem_blocks import certificate_blocks, private_key_span
 from utils.pkcs12_import import refuse_pkcs12_import
 from services.smart_import.parser import PasswordNotTried, inspected_key, open_pkcs12
+
+
+# As the smart import
+MAX_IMPORT_BYTES = 5 * 1024 * 1024
+
+
+class ImportTooLarge(ValueError):
+    """The file is larger than any import reads."""
 
 
 class KeyPasswordError(ValueError):
@@ -49,6 +57,8 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
     Returns: (cert, private_key, format_detected)
     Raises: ValueError on parse error
     """
+    if len(file_data) > MAX_IMPORT_BYTES:
+        raise ImportTooLarge(f'The file is too large: at most {MAX_IMPORT_BYTES // (1024 * 1024)} MB')
     # Before any parsing: the FIPS provider cannot load an EdDSA key, so the refusal must say so.
     refuse_eddsa_key(file_data, 'the imported file')
     cert = None
@@ -67,11 +77,7 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
     
     if format_type == 'pem':
         # Extract just the PEM block if there's extra text
-        pem_match = re.search(b'-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----', file_data, re.DOTALL)
-        if pem_match:
-            pem_data = pem_match.group(0)
-        else:
-            pem_data = file_data
+        pem_data = next(certificate_blocks(file_data), file_data)
         
         # Check if it's a PKCS7 PEM
         if b'-----BEGIN PKCS7-----' in file_data:
@@ -88,10 +94,10 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
         
         # Try to extract private key
         if import_key and b'PRIVATE KEY' in file_data:
-            key_match = re.search(b'-----BEGIN.*?PRIVATE KEY-----.+?-----END.*?PRIVATE KEY-----', file_data, re.DOTALL)
-            if key_match:
+            key_span = private_key_span(file_data)
+            if key_span:
                 try:
-                    private_key = load_import_private_key(key_match.group(0), password)
+                    private_key = load_import_private_key(key_span, password)
                 except (FipsRestricted, MalformedKey, KeyPasswordError):
                     raise
                 except Exception as e:  # an unreadable key is said, never dropped

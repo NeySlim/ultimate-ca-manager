@@ -7,6 +7,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ---
 
+## [Unreleased]
+
+### Security
+
+- Imports and tools: a crafted PEM file could keep the whole service busy for minutes or hours, even when sent by a read-only account. Reading time now grows with the size of the file, and a certificate or CA import takes 5 MB at most.
+
 ## [2.254.13] - 2026-12-30
 
 ### Security

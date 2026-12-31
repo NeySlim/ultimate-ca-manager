@@ -14,6 +14,7 @@ from models import db, Certificate
 from utils.cert_status import issued_certificates
 from models.msca import MicrosoftCA, MSCARequest
 from utils.datetime_utils import utc_now
+from utils.pem_blocks import certificate_blocks
 from utils.serial_format import serial_to_int
 
 logger = logging.getLogger(__name__)
@@ -262,10 +263,7 @@ class MicrosoftCAInventoryMixin:
             f'certutil {config}-view -restrict "RequestId={int(request_id)}" -out "RawCertificate"'
         )
         out = MicrosoftCAAdminChannelMixin._run_ps(msca, script)
-        m = re.search(
-            r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', out, re.S
-        )
-        return m.group(0) if m else None
+        return next(certificate_blocks(out), None)
 
     @staticmethod
     def _serial_int_variants(serial):

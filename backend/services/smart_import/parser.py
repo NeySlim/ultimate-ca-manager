@@ -353,28 +353,29 @@ class SmartParser:
     from any input format.
     """
     
-    # PEM patterns
+    # PEM patterns. The BEGIN line ends at its first newline: a body that may start with a blank line, tried
+    # again from each of them, is quadratic
     PEM_CERT_PATTERN = re.compile(
-        r'-----BEGIN\s+CERTIFICATE-----\s*\n'
+        r'-----BEGIN\s+CERTIFICATE-----[^\S\n]*\n'
         r'([A-Za-z0-9+/=\s]+)'
         r'-----END\s+CERTIFICATE-----',
         re.MULTILINE
     )
     
     PEM_KEY_PATTERNS = [
-        re.compile(r'-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+(?:RSA\s+)?PRIVATE\s+KEY-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+EC\s+PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+EC\s+PRIVATE\s+KEY-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+ENCRYPTED\s+PRIVATE\s+KEY-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+(?:RSA\s+)?PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+EC\s+PRIVATE\s+KEY-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+EC\s+PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+ENCRYPTED\s+PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+PRIVATE\s+KEY-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+PRIVATE\s+KEY-----', re.MULTILINE),
     ]
     
     PEM_CSR_PATTERNS = [
-        re.compile(r'-----BEGIN\s+CERTIFICATE\s+REQUEST-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+CERTIFICATE\s+REQUEST-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+NEW\s+CERTIFICATE\s+REQUEST-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+NEW\s+CERTIFICATE\s+REQUEST-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+CERTIFICATE\s+REQUEST-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+CERTIFICATE\s+REQUEST-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+NEW\s+CERTIFICATE\s+REQUEST-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+NEW\s+CERTIFICATE\s+REQUEST-----', re.MULTILINE),
     ]
     
     PEM_PKCS7_PATTERN = re.compile(
-        r'-----BEGIN\s+PKCS7-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+PKCS7-----',
+        r'-----BEGIN\s+PKCS7-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+PKCS7-----',
         re.MULTILINE
     )
 
@@ -443,7 +444,7 @@ class SmartParser:
         
         # PKCS12 pattern
         pkcs12_pattern = re.compile(
-            r'-----BEGIN\s+PKCS12-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+PKCS12-----',
+            r'-----BEGIN\s+PKCS12-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+PKCS12-----',
             re.MULTILINE
         )
         for match in pkcs12_pattern.finditer(content):
@@ -459,7 +460,7 @@ class SmartParser:
         
         # DER certificate pattern
         der_cert_pattern = re.compile(
-            r'-----BEGIN\s+DER\s+CERTIFICATE-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+DER\s+CERTIFICATE-----',
+            r'-----BEGIN\s+DER\s+CERTIFICATE-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+DER\s+CERTIFICATE-----',
             re.MULTILINE
         )
         for match in der_cert_pattern.finditer(content):
@@ -474,7 +475,7 @@ class SmartParser:
         
         # DER key pattern
         der_key_pattern = re.compile(
-            r'-----BEGIN\s+DER\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+DER\s+KEY-----',
+            r'-----BEGIN\s+DER\s+KEY-----[^\S\n]*\n([A-Za-z0-9+/=\s]+)-----END\s+DER\s+KEY-----',
             re.MULTILINE
         )
         for match in der_key_pattern.finditer(content):

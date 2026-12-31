@@ -160,6 +160,12 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### 2.254.14: check this before the upgrade
+
+| You use | What changes |
+|---|---|
+| Certificate or CA imports of files over 5 MB | They answer `400`. Split the file; the Smart Import already had this limit. |
+
 ### 2.254.13: check this before the upgrade
 
 - **EST devices that enroll with a manufacturer certificate (IDevID), and gateways that request certificates for others.** A client certificate alone now obtains only its own names: see [EST](#est-a-client-certificate-gives-only-its-own-names).
