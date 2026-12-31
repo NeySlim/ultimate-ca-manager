@@ -157,3 +157,25 @@ test('a refusal in the action bar, sent with Enter: the dialog does not scroll, 
     expect(await dialog.evaluate((d) => d.scrollTop), `after the window changed from ${width}x${height}`).toBe(0)
   }
 })
+
+test('policies answered while the name is typed do not move the dialog', async ({ page, api: _api }) => {
+  let answer = () => {}
+  const held = new Promise<void>((r) => { answer = r })
+  await page.route('**/api/v2/policies/effective**', async (route) => {
+    await held
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { allowed_key_types: [], allowed_digests: [] } }) })
+  })
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.goto('/cas')
+  await page.locator('[data-action=create-ca]').first().click()
+  const dialog = page.getByTestId('create-ca-dialog')
+  await dialog.locator('#ca-type').selectOption('root')
+  await dialog.locator('#ca-cn').click()
+  await page.keyboard.type('Atlan')
+  await dialog.evaluate((d) => { d.scrollTop = 0 })
+  await page.keyboard.type('tique')
+  answer()
+  await expect(dialog.getByRole('alert').first()).toBeAttached()
+  await settled(page)
+  expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0)
+})

@@ -2,7 +2,7 @@
  * A refusal drawn in a dialog is read without scrolling. The actions stay at the dialog's foot, so what
  * answers them may be drawn under that foot or out of the window. Once the user has acted, the refusal
  * that appears is brought into view, and kept there while the content around it settles, until the user
- * scrolls, points or types. One met at the opening, before any act, leaves the first field in view.
+ * scrolls, points or types. One met at the opening, or while the user types, leaves the scroll alone.
  */
 import { useEffect } from 'react'
 
@@ -23,6 +23,7 @@ export function useRefusalInView(ref) {
     if (!dialog) return undefined
     let sent = false
     let acted = false
+    let answered = false
     // Each refusal on screen with its words: one that appears, or says something else, is new
     let known = new Map()
     let held = null
@@ -42,17 +43,21 @@ export function useRefusalInView(ref) {
       known = new Map(now.map((el) => [el, el.textContent]))
       if (!fresh) return
       held = fresh
+      answered = sent
       reveal()
     }
     const act = (sending) => {
       acted = true
       sent = sending
+      answered = false
       // Sent again: a refusal still on screen may be the answer again, word for word
       if (sending) known = new Map()
     }
     const onClick = (e) => { const on = e.target.closest?.(ACT); if (on) act(!!on.closest(SEND)) }
     const onSubmit = () => act(true)
     const onChange = (e) => { if (e.target.matches?.(PICK)) act(false) }
+    // Typing ends the act, unless its sending still waits for an answer
+    const onInput = () => { if (!sent || answered) acted = false }
     const release = () => { held = null }
 
     look()
@@ -63,6 +68,7 @@ export function useRefusalInView(ref) {
     const body = dialog.querySelector(':scope > .modal-body')
     if (body) sizes?.observe(body)
     for (const type of USES) dialog.addEventListener(type, release, { capture: true, passive: true })
+    dialog.addEventListener('input', onInput, true)
     dialog.addEventListener('click', onClick, true)
     dialog.addEventListener('submit', onSubmit, true)
     dialog.addEventListener('change', onChange, true)
@@ -70,6 +76,7 @@ export function useRefusalInView(ref) {
       tree.disconnect()
       sizes?.disconnect()
       for (const type of USES) dialog.removeEventListener(type, release, true)
+      dialog.removeEventListener('input', onInput, true)
       dialog.removeEventListener('click', onClick, true)
       dialog.removeEventListener('submit', onSubmit, true)
       dialog.removeEventListener('change', onChange, true)

@@ -147,6 +147,47 @@ describe('a refusal in a dialog', () => {
     await resize()
     expect(shown).toEqual([])
   })
+
+  /** A form whose policies are read late: their refusal comes when `late()` is called. */
+  function Late({ onReady, first = null }) {
+    const [late, setLate] = useState(false)
+    const [sent, setSent] = useState(false)
+    useEffect(() => { onReady(() => act(() => setLate(true))) }, [onReady])
+    return (
+      <AtelierDialog title="D" onClose={() => {}}>
+        <input aria-label="name" />
+        <button type="button">more</button>
+        {sent && first}
+        {late && alert('No key is allowed')}
+        <div className="modal-actions"><button type="button" className="btn primary" onClick={() => setSent(true)}>Send</button></div>
+      </AtelierDialog>
+    )
+  }
+  const typed = () => fireEvent.input(screen.getByLabelText('name'), { target: { value: 'a' } })
+
+  it.each([['a button', 'more', null], ['a refusal that was read', 'Send', alert('Name taken')]])(
+    'does not take the scroll from a user who types after %s', async (_, button, first) => {
+      let late
+      render(<Late onReady={(f) => { late = f }} first={first} />)
+      fireEvent.click(screen.getByText(button))
+      await settle()
+      shown.length = 0
+      typed()
+      await late()
+      await settle()
+      expect(screen.getByText('No key is allowed')).toBeInTheDocument()
+      expect(shown).toEqual([])
+    })
+
+  it('is still shown to a user who types while the request is answered', async () => {
+    let late
+    render(<Late onReady={(f) => { late = f }} />)
+    fireEvent.click(screen.getByText('Send'))
+    typed()
+    await late()
+    await settle()
+    expect(shown).toEqual([['No key is allowed', 'nearest']])
+  })
 })
 
 describe('the dialogs of the console', () => {
