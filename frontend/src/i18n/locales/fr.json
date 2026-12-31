@@ -7917,8 +7917,8 @@
     "noPrivateKey": "Clé privée absente",
     "noKeyPermissionShort": "Export de la clé non permis",
     "chainGap": {
-      "direct": "UCM ne connaît pas {{name}}, l’AC qui a émis ce certificat : le fichier ne contient pas de chaîne. Pour la compléter, importez cette AC dans {{page}}.",
-      "upper": "La chaîne s’arrête sous {{name}}, une AC qu’UCM ne connaît pas. Un serveur n’en a pas besoin si c’est la racine. Pour l’ajouter, importez cette AC dans {{page}}."
+      "direct": "UCM ne connaît pas {{name}}, l’AC qui a émis ce certificat : le fichier ne contient pas de chaîne. Pour la compléter, importez cette AC depuis la page {{page}}.",
+      "upper": "La chaîne s’arrête sous {{name}}, une AC qu’UCM ne connaît pas. Un serveur n’en a pas besoin si c’est la racine. Pour l’ajouter, importez cette AC depuis la page {{page}}."
     }
   },
   "userCertificates": {

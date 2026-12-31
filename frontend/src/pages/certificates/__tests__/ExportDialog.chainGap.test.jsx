@@ -37,7 +37,7 @@ describe('ExportDialog, incomplete chain', () => {
   it('names the CA that issued the certificate and where to import it, as a warning', async () => {
     status(direct)
     show('certificate')
-    await waitFor(() => expect(notice()).toHaveTextContent('export.chainGap.direct|Example Issuing CA|shell.moduleLabel.operations'))
+    await waitFor(() => expect(notice()).toHaveTextContent('export.chainGap.direct|Example Issuing CA|shell.bar.cas'))
     expect(notice()).toHaveClass('warn')
     expect(within(notice()).getByTitle(direct.missing_issuer)).toBeInTheDocument()
   })

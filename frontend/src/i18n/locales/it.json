@@ -7917,8 +7917,8 @@
     "noPrivateKey": "Chiave privata assente",
     "noKeyPermissionShort": "Esportazione della chiave non consentita",
     "chainGap": {
-      "direct": "UCM does not have {{name}}, the CA that issued this certificate: the file holds no chain. To complete it, import this CA under {{page}}.",
-      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA under {{page}}."
+      "direct": "UCM does not have {{name}}, the CA that issued this certificate: the file holds no chain. To complete it, import this CA from the {{page}} page.",
+      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA from the {{page}} page."
     }
   },
   "userCertificates": {
