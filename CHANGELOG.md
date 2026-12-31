@@ -65,6 +65,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Webhooks: a receiver that answered byte by byte held the queue for as long as it liked. One sending now has 30 seconds in all.
 - Scheduler: a task run every few minutes that meets a SQLite database busy with another write logs a warning and runs again at its next pass. It is an error only when the next pass meets the lock too.
 - HSM: in FIPS mode, the keys of an OpenBao or Vault provider are listed only when their type is approved. XChaCha20-Poly1305 keys, and types UCM does not know, were still listed.
+- Certificates: the refusal of an issuance no longer slips under the buttons of the window when the summary above it grows late.
 
 ## [3.14] - 2026-12-29
 

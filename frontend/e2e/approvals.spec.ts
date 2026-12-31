@@ -90,6 +90,8 @@ test('names under two approval groups are refused with both ways out', async ({ 
   }
   const operator = await createUser(api, 'operator')
   const { page } = await signIn(operator.username, operator.password)
+  // What the authority applies (the Key usage row) arrives after the refusal, and pushes it down
+  await page.route(/\/api\/v2\/(templates|policies\/effective)\?ca_id=/, async (route) => { await new Promise((done) => setTimeout(done, 2500)); await route.continue() })
   await page.goto('/certificates')
   await page.getByRole('button', { name: 'Issue', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
@@ -105,6 +107,7 @@ test('names under two approval groups are refused with both ways out', async ({ 
     const refusal = review.getByTestId('issue-error')
     await expect(refusal).toContainText(`(${names[0]}: www.${zone}; ${names[1]}: ${zone})`)
     await expect(refusal).toContainText('or widen a pattern')
+    await expect(review.getByTestId('issue-review')).toContainText('keyEncipherment')
     // Read whole without scrolling, above the buttons that stay at the foot
     await expect.poll(async () => {
       const [text, foot] = [await refusal.boundingBox(), await review.locator('.modal-actions').boundingBox()]

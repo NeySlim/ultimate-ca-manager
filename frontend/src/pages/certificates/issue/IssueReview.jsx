@@ -12,9 +12,11 @@ export function IssueReview({
   const { title, rows } = describeRequest(request, {
     t, templates, cas, ekuLabel, defaultEkus, appliedUsages, defaults: { cert_type: templateType(template), subject: templateSubject(template) },
   })
-  // A refusal comes below the summary, under the buttons that stay at the foot of the window: brought into view
+  // A refusal comes below the summary, under the buttons that stay at the foot of the window: brought into view,
+  // again when a late answer of the server lengthens the summary above it
   const refused = useRef(null)
-  useEffect(() => { if (submitError) refused.current?.scrollIntoView?.({ block: 'center' }) }, [submitError])
+  const summaryLines = rows.reduce((n, r) => n + r.lines.length, 0)
+  useEffect(() => { if (submitError) refused.current?.scrollIntoView?.({ block: 'center' }) }, [submitError, summaryLines])
   const fields = new Set(rows.flatMap((r) => r.fields))
   const action = request.kind === 'csr' ? `${P}signAction` : `${P}issueAction`
   return (
