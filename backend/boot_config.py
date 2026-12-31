@@ -297,7 +297,7 @@ def _listener_refusal(cert_pem, key_pem):
         digest = restored_pair_digest(cert_pem, key_pem)
         if digest != _told_unjudged:
             _told_unjudged = digest
-            print(f"HTTPS: warning: the certificate is written without being tried first ({type(e).__name__}: {e})",
+            print(f"HTTPS: warning: the certificate is used without being tried first ({type(e).__name__}: {e})",
                   file=sys.stderr)
     finally:
         for fd in opened:
@@ -573,6 +573,22 @@ def materialize_https(data_path, cert_path, key_path):
 def _pair_on_disk_loads(cert_path, key_pem):
     with open(cert_path, encoding='utf-8') as handle:
         return _listener_refusal(handle.read(), key_pem) is None
+
+
+def tell_refused_pair(cert_path, key_path):
+    """At start, one line when the TLS listener cannot load the files it is about to serve, whoever wrote them
+    (the container's UCM_HTTPS_CERT, an operator). They are left as they are and the start goes on."""
+    try:
+        with open(cert_path, encoding='utf-8', errors='replace') as cert, \
+                open(key_path, encoding='utf-8', errors='replace') as key:
+            reason = _listener_refusal(cert.read(), key.read())
+    except FileNotFoundError:
+        return  # a first start: the application makes them
+    except Exception as e:  # noqa: BLE001  # told only
+        reason = f"{type(e).__name__}: {e}"
+    if reason:
+        print(f"ERROR: HTTPS: the TLS listener cannot load {cert_path} with its key {key_path} ({reason}): "
+              "no HTTPS until these files are replaced", file=sys.stderr)
 
 
 def restored_pair_digest(cert_pem, key_pem):

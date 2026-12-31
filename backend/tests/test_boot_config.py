@@ -278,3 +278,48 @@ def test_an_empty_postgres_database_is_read_as_no_settings(tmp_path, monkeypatch
     finally:
         with psycopg.connect(PG_URL, autocommit=True) as connection:
             connection.execute(f'DROP SCHEMA IF EXISTS {schema} CASCADE')
+
+
+def _https_files(tmp_path, cert_text, key_text):
+    files = tmp_path / 'https_cert.pem', tmp_path / 'https_key.pem'
+    for path, text in zip(files, (cert_text, key_text)):
+        path.write_text(text)
+    return files
+
+
+@pytest.mark.parametrize('fault, reason', [('another key', 'mismatch'), ('not PEM', ''), ('sealed key', 'encrypted')])
+def test_a_pair_on_disk_the_listener_refuses_is_said_in_one_line(tmp_path, monkeypatch, capsys, fault, reason):
+    """The files of the container's UCM_HTTPS_CERT and UCM_HTTPS_KEY, or an operator's: said, never rewritten."""
+    from tests.chain_pki_support import key_pem, new_key, pem, sign
+    key = new_key()
+    cert = pem(sign('disk.example.test', key))
+    texts = {'another key': (cert, key_pem(new_key())), 'not PEM': ('/etc/ssl/cert.pem\n', key_pem(key)),
+             'sealed key': (cert, '-----BEGIN ENCRYPTED PRIVATE KEY-----\n')}[fault]
+    files = _https_files(tmp_path, *texts)
+    master = _master_on(tmp_path, monkeypatch)
+    said = [line for line in capsys.readouterr().err.splitlines() if 'HTTPS' in line]
+    assert len(said) == 1 and said[0].startswith('ERROR: HTTPS'), said
+    assert all(str(f) in said[0] for f in files) and reason in said[0]
+    assert tuple(f.read_text() for f in files) == texts and master.certfile == str(files[0])
+
+
+@pytest.mark.parametrize('state', ['sound', 'no file', 'no key'])
+def test_a_start_says_nothing_of_a_sound_or_missing_pair(tmp_path, monkeypatch, capsys, state):
+    from tests.chain_pki_support import key_pem, new_key, pem, sign
+    key = new_key()
+    if state != 'no file':
+        files = _https_files(tmp_path, pem(sign('disk.example.test', key)), key_pem(key))
+        if state == 'no key':
+            files[1].unlink()
+    _master_on(tmp_path, monkeypatch)
+    assert 'HTTPS' not in capsys.readouterr().err
+
+
+def test_a_check_that_fails_never_stops_the_start(tmp_path, monkeypatch, capsys):
+    import gunicorn.sock
+
+    def broken(conf):
+        raise RuntimeError('no context')
+    monkeypatch.setattr(gunicorn.sock, 'ssl_context', broken)
+    _https_files(tmp_path, 'x', 'y')
+    assert _master_on(tmp_path, monkeypatch).certfile

@@ -316,7 +316,7 @@ def test_a_pair_that_cannot_be_judged_is_applied_with_one_warning(
     r = apply(cert_id)
     assert r.status_code == 200, r.data[:300]
     assert x509.load_pem_x509_certificates(https_paths[0].read_bytes()) == [pki.leaf, pki.inter]
-    warned = [line for line in capsys.readouterr().err.splitlines() if 'written without being tried' in line]
+    warned = [line for line in capsys.readouterr().err.splitlines() if 'used without being tried' in line]
     assert len(warned) == 1
 
 
