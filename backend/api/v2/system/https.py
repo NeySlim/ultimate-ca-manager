@@ -85,7 +85,7 @@ _DEFAULT_LOCAL_NAMES = ('localhost', 'ucm.local', 'ucm.example.com')
 def _chain_gap_of(cert, written=None):
     """``(gap, left out)``: what the chain UCM knows above *cert* lacks (``chain_gap`` of an export, None when
     complete), and the names of its CAs that *written*, the text applied, does not hold."""
-    from utils.delivered_chain import chain_gap
+    from utils.delivered_chain import chain_gap, not_built
     from services.https_binding import with_ca_chain
     try:
         leaf, *above = x509.load_pem_x509_certificates(
@@ -94,8 +94,7 @@ def _chain_gap_of(cert, written=None):
         served = x509.load_pem_x509_certificates(written.encode()) if written else above
         left_out = [c.subject.rfc4514_string() for c in above if c not in served]
     except Exception as exc:  # noqa: BLE001  # told only, never a reason to refuse the certificate
-        current_app.logger.warning(f"HTTPS chain not checked: {type(exc).__name__}")
-        return None, []
+        return not_built(cert.issuer, exc, logger).as_data(), []
     return gap.as_data() if gap else None, left_out
 
 
@@ -475,7 +474,8 @@ def apply_https_cert():
             details=f'Applied certificate {cert.refid} as HTTPS certificate'
             + (f"; names not covered: {', '.join(_uncovered(name_check))}"
                if name_check and _uncovered(name_check) else '')
-            + (f"; served without the CA {chain['missing_issuer']} above it" if chain else '')
+            + ('' if not chain else '; its chain could not be checked' if chain['position'] == 'not-built'
+               else f"; served without the CA {chain['missing_issuer']} above it")
             + (f"; the TLS listener refuses {'; '.join(left_out)}, not served" if left_out else ''),
             success=True
         )

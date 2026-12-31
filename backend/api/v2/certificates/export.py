@@ -23,7 +23,7 @@ from utils.dn_parse import most_specific_common_name
 from utils.kept_keys import refuse_kept_key
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
-from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, without_chain
+from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, not_built, without_chain
 import fips_mode
 from fips_mode import FipsRestricted
 
@@ -212,14 +212,16 @@ def chain_and_gap(certificate, cert_pem, include_root=True, variant='auto'):
 
 def gap_of(certificate, variant='auto'):
     """What the chain of a stored certificate lacks, as the details show it before an export; None when
-    complete or when *variant* is not presented."""
+    complete or when *variant* is not presented, position ``not-built`` when it cannot be judged."""
     from utils.ca_chain import ChainVariantError
     if not certificate.crt:
         return None
     try:
         gap = chain_and_gap(certificate, base64.b64decode(certificate.crt), variant=variant)[1]
-    except (ChainVariantError, ValueError):
+    except ChainVariantError:
         return None
+    except Exception as e:  # noqa: BLE001  # the details are still shown
+        gap = not_built(certificate.issuer, e, logger)
     return gap.as_data() if gap else None
 
 

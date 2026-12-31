@@ -93,14 +93,16 @@ def test_a_push_whose_reload_fails_says_it_too(app, push, pki):
     assert status == 502 and detail['chain_incomplete']['missing_issuer'] == dn(pki.inter)
 
 
-def test_a_chain_that_cannot_be_built_is_told(app, push, pki, monkeypatch):
+@pytest.mark.parametrize('error', [RuntimeError, ValueError])
+def test_a_chain_that_cannot_be_built_is_told(app, push, pki, monkeypatch, error):
     from api.v2.certificates import export
     with app.app_context():
         cert_id = pki.store_leaf(pki.hold(pki.inter))
 
     def broken(*_a, **_k):
-        raise RuntimeError('no chain')
+        raise error('no chain')
     monkeypatch.setattr(export, 'chain_and_gap', broken)
-    status, detail, _ = push(cert_id, fullchain_path='/etc/ssl/full.pem')
+    status, detail, audited = push(cert_id, fullchain_path='/etc/ssl/full.pem')
     assert status == 200 and push.sent[0][1].decode().strip() == pem(pki.leaf).strip()
-    assert detail['chain_incomplete'] == {'missing_issuer': dn(pki.inter), 'position': 'direct'}
+    assert detail['chain_incomplete'] == {'missing_issuer': dn(pki.inter), 'position': 'not-built'}
+    assert 'its chain could not be built' in audited
