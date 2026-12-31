@@ -1,5 +1,6 @@
 """Importing another certificate over a stored one keeps the certificate and key it replaces, as a renewal does."""
 import base64
+import threading
 import uuid
 from datetime import timedelta
 
@@ -115,3 +116,30 @@ def test_a_refused_import_keeps_everything_as_it_was(app, auth_client, ca, leaf,
                          data={'pem_content': _pem(cert) + _pkcs8(key).decode()})
     assert r.status_code == 500
     assert _state(app, cid) == before and _kept(app, cid) == []
+
+
+@pytest.mark.postgres
+def test_of_two_imports_at_once_the_second_keeps_the_certificate_of_the_first(app, auth_client, ca, leaf, monkeypatch):  # noqa: F811
+    from api.v2.certificates import cert_import
+    with app.app_context():
+        if db.engine.dialect.name != 'postgresql':
+            pytest.skip('SQLite has no row lock')
+    cid = leaf(f'race-{uuid.uuid4().hex[:8]}.test')
+    first, keys = _state(app, cid), [ec.generate_private_key(ec.SECP256R1()) for _ in range(2)]
+    certs = [_next(app, ca['id'], cid, key) for key in keys]
+    other = app.test_client()
+    assert other.post('/api/v2/auth/login/password', json={'username': 'admin', 'password': 'changeme123'}).status_code == 200
+    commit, answers, second = cert_import.safe_commit, [], []
+
+    def committing(*args, **kwargs):
+        if not second:
+            second.append(threading.Thread(target=lambda: answers.append(_import(other, certs[1], keys[1]))))
+            second[0].start()
+            second[0].join(2)
+            assert not answers, 'the second import waits for the first'
+        return commit(*args, **kwargs)
+    monkeypatch.setattr(cert_import, 'safe_commit', committing)
+    _import(auth_client, certs[0], keys[0])
+    second[0].join(20)
+    assert len(answers) == 1
+    assert [k[1] for k in _kept(app, cid)] == [str(certs[0].serial_number), first['serial']]
