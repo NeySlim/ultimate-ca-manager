@@ -11,6 +11,7 @@ import pytest
 
 from models import db
 from models.sso import SSOProvider
+from tests.test_factor_change_sessions import PG_URL, _drop_session_table_from_metadata, pg_nodes  # noqa: F401 (fixture)
 from tests.test_session_lock_and_info import _password_session, _post
 from tests.test_session_lock_unlock import PASSWORD, _lock, _next_code, _profile
 from tests.test_static_file_session import _login, frontend, store_app  # noqa: F401 (fixtures)
@@ -34,9 +35,8 @@ def _left(application, client):
     return (datetime.fromisoformat(str(expiry)) - datetime.utcnow()).total_seconds()
 
 
-@pytest.fixture
-def provider(store_app):  # noqa: F811
-    with store_app.app_context():
+def _with_provider(application):
+    with application.app_context():
         SSOProvider.query.delete()
         db.session.add(SSOProvider(
             name=f'life-{uuid.uuid4().hex[:6]}', provider_type='oauth2', enabled=True, oauth2_client_id='ucm',
@@ -44,7 +44,12 @@ def provider(store_app):  # noqa: F811
             oauth2_token_url='https://idp.example/token', oauth2_userinfo_url='https://idp.example/userinfo',
             oauth2_issuer='https://idp.example', id_token_verify=True, auto_create_users=True, default_role='viewer'))
         db.session.commit()
-    return store_app
+    return application
+
+
+@pytest.fixture
+def provider(store_app):  # noqa: F811
+    return _with_provider(store_app)
 
 
 def _start(client):
@@ -128,28 +133,24 @@ def test_every_trace_of_a_sign_in_at_the_idp_lives_as_long(app):
     assert f'Max-Age={int(ANONYMOUS)}' in response.headers['Set-Cookie']
 
 
-@pytest.fixture
-def account(store_app):  # noqa: F811
-    """An account of ``store_app`` with a password, and a TOTP or a security key when asked."""
+def _account(application, factor=None):
+    """An account with a password, and a TOTP or a security key when asked."""
     from models import User
     from models.webauthn import WebAuthnCredential
-
-    def _make(factor=None):
-        with store_app.app_context():
-            user = User(username=f'life-{uuid.uuid4().hex[:8]}', email=f'{uuid.uuid4().hex[:8]}@example.test',
-                        role='operator', full_name='Lifetime')
-            user.set_password(PASSWORD)
-            if factor == 'totp':
-                user.totp_secret, user.totp_confirmed = pyotp.random_base32(), True
-            user.webauthn_2fa = factor == 'webauthn'
-            db.session.add(user)
-            db.session.flush()
-            if factor == 'webauthn':
-                db.session.add(WebAuthnCredential(user_id=user.id, credential_id=uuid.uuid4().bytes,
-                                                  public_key=b'probe', sign_count=0, name='probe'))
-            db.session.commit()
-            return {'id': user.id, 'username': user.username, 'secret': user.totp_secret}
-    return _make
+    with application.app_context():
+        user = User(username=f'life-{uuid.uuid4().hex[:8]}', email=f'{uuid.uuid4().hex[:8]}@example.test',
+                    role='operator', full_name='Lifetime')
+        user.set_password(PASSWORD)
+        if factor == 'totp':
+            user.totp_secret, user.totp_confirmed = pyotp.random_base32(), True
+        user.webauthn_2fa = factor == 'webauthn'
+        db.session.add(user)
+        db.session.flush()
+        if factor == 'webauthn':
+            db.session.add(WebAuthnCredential(user_id=user.id, credential_id=uuid.uuid4().bytes,
+                                              public_key=b'probe', sign_count=0, name='probe'))
+        db.session.commit()
+        return {'id': user.id, 'username': user.username, 'secret': user.totp_secret}
 
 
 def _password(application, user):
@@ -167,8 +168,8 @@ def _half_an_hour(application, client):
     return ANONYMOUS - 60 < _left(application, client) <= ANONYMOUS + 1
 
 
-def test_a_sign_in_awaiting_a_code_is_kept_half_an_hour_then_its_session_a_day(store_app, account):  # noqa: F811
-    user = account('totp')
+def test_a_sign_in_awaiting_a_code_is_kept_half_an_hour_then_its_session_a_day(store_app):  # noqa: F811
+    user = _account(store_app, 'totp')
     client, data = _password(store_app, user)
     assert data['requires_2fa'] and _half_an_hour(store_app, client)
     assert _post(client, '/api/v2/auth/login/2fa', {'code': '000000'}).status_code == 401
@@ -177,12 +178,12 @@ def test_a_sign_in_awaiting_a_code_is_kept_half_an_hour_then_its_session_a_day(s
     assert _whole_day(store_app, client) and _profile(client).status_code == 200
 
 
-def test_a_sign_in_awaiting_a_security_key_too(store_app, account, monkeypatch):  # noqa: F811
+def test_a_sign_in_awaiting_a_security_key_too(store_app, monkeypatch):  # noqa: F811
     from models import User
     from services.webauthn_service import WebAuthnService
     monkeypatch.setattr(WebAuthnService, 'verify_authentication', staticmethod(
         lambda user_id, *a, **k: (True, '', db.session.get(User, user_id))))
-    client, data = _password(store_app, account('webauthn'))
+    client, data = _password(store_app, _account(store_app, 'webauthn'))
     assert data['methods'] == ['webauthn'] and _half_an_hour(store_app, client)
     assert _post(client, '/api/v2/auth/login/2fa/webauthn/options').status_code == 200
     assert _half_an_hour(store_app, client)
@@ -190,8 +191,8 @@ def test_a_sign_in_awaiting_a_security_key_too(store_app, account, monkeypatch):
     assert _whole_day(store_app, client) and _profile(client).status_code == 200
 
 
-def test_a_locked_session_keeps_its_day_while_it_awaits_the_second_factor(store_app, account):  # noqa: F811
-    user = account('totp')
+def test_a_locked_session_keeps_its_day_while_it_awaits_the_second_factor(store_app):  # noqa: F811
+    user = _account(store_app, 'totp')
     client = _password_session(store_app, user)
     _lock(client)
     assert _whole_day(store_app, client)
@@ -201,23 +202,23 @@ def test_a_locked_session_keeps_its_day_while_it_awaits_the_second_factor(store_
     assert _whole_day(store_app, client) and _profile(client).status_code == 200
 
 
-def test_a_session_that_must_enroll_a_second_factor_keeps_its_day(store_app, account):  # noqa: F811
+def test_a_session_that_must_enroll_a_second_factor_keeps_its_day(store_app):  # noqa: F811
     from models import SystemConfig
     with store_app.app_context():
         SystemConfig.query.filter_by(key='enforce_2fa').delete()
         db.session.add(SystemConfig(key='enforce_2fa', value='true'))
         db.session.commit()
-    client, data = _password(store_app, account())
+    client, data = _password(store_app, _account(store_app))
     assert data['requires_2fa_enrollment'] and _whole_day(store_app, client)
     secret = _post(client, '/api/v2/account/2fa/enable').get_json()['data']['secret']
     assert _post(client, '/api/v2/account/2fa/confirm', {'code': pyotp.TOTP(secret).now()}).status_code == 200
     assert _whole_day(store_app, client) and _profile(client).status_code == 200
 
 
-def test_a_second_factor_that_comes_too_late_asks_to_sign_in_again(store_app, account, monkeypatch):  # noqa: F811
+def test_a_second_factor_that_comes_too_late_asks_to_sign_in_again(store_app, monkeypatch):  # noqa: F811
     from datetime import timedelta
     from utils import session_store
-    user = account('totp')
+    user = _account(store_app, 'totp')
     monkeypatch.setattr(session_store, 'SIGN_IN_LIFETIME', timedelta(seconds=1))
     client, _data = _password(store_app, user)
     time.sleep(2.1)
@@ -228,3 +229,20 @@ def test_a_second_factor_that_comes_too_late_asks_to_sign_in_again(store_app, ac
                  {'username': user['username'], 'password': PASSWORD}).status_code == 200
     assert _post(client, '/api/v2/auth/login/2fa', {'code': _next_code(user)}).status_code == 200
     assert _whole_day(store_app, client)
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(not PG_URL, reason='no PostgreSQL URL for the two-node test')
+def test_the_two_nodes_of_a_cluster_keep_the_same_lifetimes(app, monkeypatch):
+    with pg_nodes(monkeypatch) as (first, second, _schema):
+        client = _with_provider(first).test_client()
+        _start(client)
+        assert _half_an_hour(second, client)
+        user = _account(first, 'totp')
+        client, _data = _password(first, user)
+        assert _half_an_hour(second, client)
+        other = second.test_client()
+        other.set_cookie('session', client.get_cookie('session').value)
+        code = pyotp.TOTP(user['secret']).now()
+        assert _post(other, '/api/v2/auth/login/2fa', {'code': code}).status_code == 200
+        assert _whole_day(first, other) and _profile(other).status_code == 200
