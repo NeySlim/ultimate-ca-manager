@@ -585,7 +585,6 @@
     "sending": "Надсилання…",
     "validEmailRequired": "Введіть дійсну адресу e-mail.",
     "resetPasswordTitle": "Скидання пароля",
-    "resetPasswordDesc": "Введіть новий пароль.",
     "passwordReset": "Пароль скинуто",
     "passwordResetSuccess": "Ваш пароль успішно змінено. Тепер ви можете увійти з новим паролем.",
     "goToLogin": "Перейти до входу",
@@ -2510,7 +2509,6 @@
     },
     "mtls": {
       "title": "Сертифікати mTLS",
-      "description": "Клієнтські сертифікати для взаємної TLS-автентифікації",
       "noCerts": "Немає сертифікатів mTLS",
       "addCert": "Сертифікат mTLS: {{username}}",
       "generated": "Сертифікат успішно згенеровано",

@@ -583,7 +583,6 @@
     "sending": "Enviando...",
     "validEmailRequired": "Ingrese una dirección de correo válida",
     "resetPasswordTitle": "Restablecer contraseña",
-    "resetPasswordDesc": "Ingrese su nueva contraseña a continuación.",
     "passwordReset": "¡Contraseña restablecida!",
     "passwordResetSuccess": "Su contraseña se cambió correctamente. Ahora puede iniciar sesión con su nueva contraseña.",
     "goToLogin": "Ir al inicio de sesión",
@@ -2416,7 +2415,6 @@
     },
     "mtls": {
       "title": "Certificados mTLS",
-      "description": "Certificados de cliente para autenticación TLS mutua",
       "noCerts": "Sin certificados mTLS",
       "addCert": "Certificado mTLS: {{username}}",
       "generated": "Certificado generado correctamente",

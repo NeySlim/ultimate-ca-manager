@@ -583,7 +583,6 @@
     "sending": "发送中…",
     "validEmailRequired": "请输入有效的邮箱地址。",
     "resetPasswordTitle": "重置密码",
-    "resetPasswordDesc": "请输入新密码。",
     "passwordReset": "密码已重置",
     "passwordResetSuccess": "您的密码已成功更改。现在可以使用新密码登录。",
     "goToLogin": "前往登录",
@@ -2416,7 +2415,6 @@
     },
     "mtls": {
       "title": "mTLS 证书",
-      "description": "用于双向 TLS 认证的客户端证书",
       "noCerts": "无 mTLS 证书",
       "addCert": "mTLS 证书：{{username}}",
       "generated": "证书生成成功",

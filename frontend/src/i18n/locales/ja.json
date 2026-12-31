@@ -583,7 +583,6 @@
     "sending": "送信中...",
     "validEmailRequired": "有効なメールアドレスを入力してください",
     "resetPasswordTitle": "パスワードリセット",
-    "resetPasswordDesc": "新しいパスワードを入力してください。",
     "passwordReset": "パスワードがリセットされました！",
     "passwordResetSuccess": "パスワードが正常に変更されました。新しいパスワードでログインできます。",
     "goToLogin": "ログインへ",
@@ -2416,7 +2415,6 @@
     },
     "mtls": {
       "title": "mTLS証明書",
-      "description": "相互TLS認証用のクライアント証明書",
       "noCerts": "mTLS証明書なし",
       "addCert": "mTLS証明書: {{username}}",
       "generated": "証明書を正常に生成しました",

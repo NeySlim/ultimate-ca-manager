@@ -583,7 +583,6 @@
     "sending": "Enviando...",
     "validEmailRequired": "Digite um endereço de email válido",
     "resetPasswordTitle": "Redefinir senha",
-    "resetPasswordDesc": "Digite sua nova senha abaixo.",
     "passwordReset": "Senha redefinida!",
     "passwordResetSuccess": "Sua senha foi alterada com sucesso. Agora você pode fazer login com sua nova senha.",
     "goToLogin": "Ir para o login",
@@ -2416,7 +2415,6 @@
     },
     "mtls": {
       "title": "Certificados mTLS",
-      "description": "Certificados de cliente para autenticação TLS mútua",
       "noCerts": "Sem certificados mTLS",
       "addCert": "Certificado mTLS: {{username}}",
       "generated": "Certificado gerado com sucesso",
