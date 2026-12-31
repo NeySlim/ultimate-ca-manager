@@ -379,6 +379,39 @@ def test_a_target_that_takes_all_the_time_to_connect_is_given_up(own, bind, sshd
     assert sshd.commands == []
 
 
+@pytest.mark.parametrize('stuck, expected', [
+    ('connect', 'The target took more than 0.5 s to connect'),
+    ('sftp', 'The SFTP session did not finish in'),
+])
+def test_testing_a_target_ends_within_the_limit_of_a_push(own, bind, sshd, monkeypatch, stuck, expected):
+    app, made = own
+    bind(sshd.port)
+    monkeypatch.setattr(deploy_ssh, 'PUSH_SECONDS', 0.5 if stuck == 'connect' else 2)
+    release = threading.Event()
+    real = deploy_ssh.open_client
+
+    def slow(*args):
+        release.wait(6)
+        return real(*args)
+
+    def never(self, *args):
+        release.wait(6)
+        return False
+    if stuck == 'connect':
+        monkeypatch.setattr(deploy_ssh, 'open_client', slow)
+    else:
+        monkeypatch.setattr(_Host, 'check_channel_subsystem_request', never)
+    started = time.monotonic()
+    try:
+        answer = _client(app, _admin_user(app)['username']).post(f'/api/v2/deploy/targets/{made[-1][0]}/test')
+    finally:
+        release.set()
+    assert time.monotonic() - started < 5
+    assert expected in answer.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.get(DeployTarget, made[-1][0]).host_key is None
+
+
 def test_the_wait_before_a_retry_starts_at_the_end_of_the_push(own, bind, monkeypatch):
     app, _made = own
     ended = []

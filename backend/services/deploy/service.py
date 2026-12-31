@@ -782,11 +782,12 @@ class DeployService:
         if target.is_http:
             return deploy_http.probe(target)
         private_key = decrypt_text(target.private_key)
-        client, learned = deploy_ssh.open_client(
+        clock = deploy_ssh.PushClock()  # a test ends when a push would
+        client, learned = clock.connect(
             target.host, target.port, target.username, private_key, target.host_key)
         try:
-            sftp = client.open_sftp()
-            sftp.close()
+            with clock.step(client, 'The SFTP session'):
+                client.open_sftp().close()
         finally:
             client.close()
         if learned:
