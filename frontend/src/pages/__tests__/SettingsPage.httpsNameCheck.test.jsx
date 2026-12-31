@@ -141,6 +141,15 @@ describe('SettingsPage: chain of the HTTPS certificate', { timeout: 20000 }, () 
     expect(notificationSpies.showWarning).not.toHaveBeenCalled()
   })
 
+  it.each(['apply', 'imported'])('names the CAs served without, whatever the check said (%s)', async (way) => {
+    checked({ ...COVERED, chain_gap: null })
+    systemService.applyHttpsCert = vi.fn().mockResolvedValue({ data: { listener_reload: 'reloading', chain_gap: null, chain_left_out: ['CN=Old Root,O=Example'] } })
+    await onHttps()
+    if (way === 'apply') await act(async () => { screen.getByText('pick').click() })
+    await act(async () => { screen.getByText(way).click() })
+    await waitFor(() => expect(notificationSpies.showWarning).toHaveBeenCalledWith(expect.stringContaining('settings.httpsChainLeftOut')))
+  })
+
   it('does not say it twice when the page showed it before', async () => {
     checked({ ...COVERED, chain_gap: GAP }); applied(GAP)
     await onHttps()

@@ -9,6 +9,7 @@ import pytest
 from services import shared_files
 from services.backup.restore_extended import RestoreExtendedMixin
 
+pytestmark = pytest.mark.usefixtures('any_https_pair')
 CERT, KEY = 'RESTORED-CERT\n', 'RESTORED-KEY\n'
 
 

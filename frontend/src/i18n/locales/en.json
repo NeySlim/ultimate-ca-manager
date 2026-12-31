@@ -5172,6 +5172,7 @@
     "httpsNotServedYet": "Renewed, not served yet",
     "httpsNotServedYetDesc": "The HTTPS listener still presents another certificate than this one. Its reload is under way or failed: check the service log, then apply the certificate again.",
     "httpsReloading": "Certificate saved. The HTTPS listener reloads and serves it in a few seconds.",
+    "httpsChainLeftOut": "UCM serves HTTPS without {{names}}: its TLS listener refuses a key or signature this weak. A client that needs this CA must already have it.",
     "httpsReloadFailed": "Certificate saved, but the HTTPS listener was not reloaded: {{error}}",
     "compliancePreflight": {
       "title": "Compliance profiles",

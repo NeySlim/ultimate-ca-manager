@@ -83,19 +83,20 @@ _DEFAULT_LOCAL_NAMES = ('localhost', 'ucm.local', 'ucm.example.com')
 
 
 def _chain_gap_of(cert, written=None):
-    """What the chain *written* with *cert*, or the one an apply would write, lacks (``chain_gap`` of an
-    export); None when complete."""
-    from cryptography import x509
+    """``(gap, left out)``: what the chain UCM knows above *cert* lacks (``chain_gap`` of an export, None when
+    complete), and the names of its CAs that *written*, the text applied, does not hold."""
     from utils.delivered_chain import chain_gap
     from services.https_binding import with_ca_chain
     try:
-        full_cert = written or with_ca_chain(cert, base64.b64decode(cert.crt).decode('utf-8'))
-        leaf, *above = x509.load_pem_x509_certificates(full_cert.encode())
+        leaf, *above = x509.load_pem_x509_certificates(
+            with_ca_chain(cert, base64.b64decode(cert.crt).decode('utf-8')).encode())
         gap = chain_gap(leaf, above)
+        served = x509.load_pem_x509_certificates(written.encode()) if written else above
+        left_out = [c.subject.rfc4514_string() for c in above if c not in served]
     except Exception as exc:  # noqa: BLE001  # told only, never a reason to refuse the certificate
         current_app.logger.warning(f"HTTPS chain not checked: {type(exc).__name__}")
-        return None
-    return gap.as_data() if gap else None
+        return None, []
+    return gap.as_data() if gap else None, left_out
 
 
 def _name_check(cert):
@@ -154,7 +155,7 @@ def https_name_check():
     if not cert.crt:
         return error_response("Certificate has not been issued - cannot use for HTTPS", 400)
     try:
-        return success_response(data={**_name_check(cert), 'chain_gap': _chain_gap_of(cert)})
+        return success_response(data={**_name_check(cert), 'chain_gap': _chain_gap_of(cert)[0]})
     except ValueError as exc:
         logger.warning(f"HTTPS name check: certificate {cert.refid} unreadable: {exc}")
         return error_response("The certificate could not be read", 400)
@@ -423,6 +424,7 @@ def apply_https_cert():
         return error_response("Certificate has expired - cannot use for HTTPS", 400)
 
     try:
+        from boot_config import HttpsNotLoadable
         from services.https_binding import https_key_pem, materialize_https_cert, set_bound_refid
         try:
             https_key_pem(cert)
@@ -438,8 +440,14 @@ def apply_https_cert():
         except ValueError:
             name_check = None
         # Leaf, chain and key, written whole or not at all (also how every node writes it at start)
-        full_cert = materialize_https_cert(cert)
-        chain = _chain_gap_of(cert, full_cert)
+        try:
+            full_cert = materialize_https_cert(cert)
+        except HttpsNotLoadable as exc:
+            logger.error(f"HTTPS apply: certificate {cert.refid} refused: {exc}")
+            return error_response(
+                f"UCM could not serve HTTPS with this certificate: {exc}. "
+                "The certificate and key in use were not replaced", 400)
+        chain, left_out = _chain_gap_of(cert, full_cert)
         current_app.logger.info(f"Applied certificate {cert.refid} as HTTPS cert")
 
         # Remember the binding so a renewal re-materializes the files (#303), and so the
@@ -467,13 +475,14 @@ def apply_https_cert():
             details=f'Applied certificate {cert.refid} as HTTPS certificate'
             + (f"; names not covered: {', '.join(_uncovered(name_check))}"
                if name_check and _uncovered(name_check) else '')
-            + (f"; served without the CA {chain['missing_issuer']} above it" if chain else ''),
+            + (f"; served without the CA {chain['missing_issuer']} above it" if chain else '')
+            + (f"; the TLS listener refuses {'; '.join(left_out)}, not served" if left_out else ''),
             success=True
         )
 
         return _served_answer(
             'Certificate applied' + (', its chain is incomplete' if chain and chain['position'] == 'direct' else ''),
-            {'name_check': name_check, 'chain_gap': chain})
+            {'name_check': name_check, 'chain_gap': chain, 'chain_left_out': left_out})
 
     except Exception as e:
         current_app.logger.error(f"Failed to apply HTTPS cert: {e}")

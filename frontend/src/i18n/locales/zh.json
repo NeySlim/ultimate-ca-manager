@@ -5172,6 +5172,7 @@
     "httpsNotServedYet": "已续期，尚未生效",
     "httpsNotServedYetDesc": "HTTPS 监听器仍在提供另一张证书，而不是这张。其重新加载仍在进行或已失败：请查看服务日志，然后重新应用该证书。",
     "httpsReloading": "证书已保存。HTTPS 监听器正在重新加载，几秒钟后即提供该证书。",
+    "httpsChainLeftOut": "UCM serves HTTPS without {{names}}: its TLS listener refuses a key or signature this weak. A client that needs this CA must already have it.",
     "httpsReloadFailed": "证书已保存，但 HTTPS 监听器未重新加载：{{error}}",
     "compliancePreflight": {
       "title": "合规配置文件",

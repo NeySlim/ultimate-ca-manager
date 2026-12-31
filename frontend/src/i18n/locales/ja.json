@@ -5172,6 +5172,7 @@
     "httpsNotServedYet": "更新済み、まだ提供されていません",
     "httpsNotServedYetDesc": "HTTPS リスナーはまだこの証明書とは別の証明書を提示しています。再読み込みが進行中か失敗しました。サービスのログを確認してから、証明書をもう一度適用してください。",
     "httpsReloading": "証明書を保存しました。HTTPS リスナーが再読み込みされ、数秒後にこの証明書を提供します。",
+    "httpsChainLeftOut": "UCM serves HTTPS without {{names}}: its TLS listener refuses a key or signature this weak. A client that needs this CA must already have it.",
     "httpsReloadFailed": "証明書を保存しましたが、HTTPS リスナーは再読み込みされませんでした: {{error}}",
     "compliancePreflight": {
       "title": "コンプライアンスプロファイル",

@@ -5173,6 +5173,7 @@
     "httpsNotServedYet": "Renovado, aún no servido",
     "httpsNotServedYetDesc": "El oyente HTTPS todavía presenta un certificado distinto de este. Su recarga está en curso o ha fallado: consulte el registro del servicio y vuelva a aplicar el certificado.",
     "httpsReloading": "Certificado guardado. El oyente HTTPS se recarga y lo servirá en unos segundos.",
+    "httpsChainLeftOut": "UCM serves HTTPS without {{names}}: its TLS listener refuses a key or signature this weak. A client that needs this CA must already have it.",
     "httpsReloadFailed": "Certificado guardado, pero el oyente HTTPS no se ha recargado: {{error}}",
     "compliancePreflight": {
       "title": "Perfiles de cumplimiento",

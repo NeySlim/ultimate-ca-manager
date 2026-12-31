@@ -5187,6 +5187,7 @@
     "httpsNotServedYet": "Renouvelé, pas encore servi",
     "httpsNotServedYetDesc": "L’écoute HTTPS présente encore un autre certificat que celui-ci. Son rechargement est en cours ou a échoué : consultez le journal du service, puis appliquez de nouveau le certificat.",
     "httpsReloading": "Certificat enregistré. L’écoute HTTPS se recharge et le sert dans quelques secondes.",
+    "httpsChainLeftOut": "UCM sert HTTPS sans {{names}} : son écouteur TLS refuse une clé ou une signature aussi faible. Un client qui a besoin de cette AC doit déjà la détenir.",
     "httpsReloadFailed": "Certificat enregistré, mais l’écoute HTTPS n’a pas été rechargée : {{error}}",
     "compliancePreflight": {
       "title": "Profils de conformité",

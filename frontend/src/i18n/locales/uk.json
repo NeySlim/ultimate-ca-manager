@@ -5384,6 +5384,7 @@
     "httpsNotServedYet": "Оновлено, ще не віддається",
     "httpsNotServedYetDesc": "Слухач HTTPS досі віддає інший сертифікат, а не цей. Його перезавантаження ще триває або завершилося помилкою: перевірте журнал служби, потім застосуйте сертифікат ще раз.",
     "httpsReloading": "Сертифікат збережено. Слухач HTTPS перезавантажується і почне віддавати його за кілька секунд.",
+    "httpsChainLeftOut": "UCM serves HTTPS without {{names}}: its TLS listener refuses a key or signature this weak. A client that needs this CA must already have it.",
     "httpsReloadFailed": "Сертифікат збережено, але слухач HTTPS не було перезавантажено: {{error}}",
     "compliancePreflight": {
       "title": "Профілі відповідності",

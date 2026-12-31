@@ -422,6 +422,13 @@ def _drop_unreadable_key_material(app):
 
 
 @pytest.fixture
+def any_https_pair(monkeypatch):
+    """The TLS listener loads whatever it is given: for a test that writes placeholder texts as an HTTPS pair."""
+    import boot_config
+    monkeypatch.setattr(boot_config, '_listener_refusal', lambda cert_pem, key_pem: None)
+
+
+@pytest.fixture
 def encryption_enabled(monkeypatch, tmp_path, app):
     """Enable private-key encryption with an isolated ephemeral key."""
     from cryptography.fernet import Fernet
