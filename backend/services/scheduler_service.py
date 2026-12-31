@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 SUPERVISED_ENV = 'UCM_SCHEDULER_SUPERVISED'
 # How often a process waiting for the scheduler lock tries again
 LOCK_RETRY_SECONDS = 5
+# A task run at least this often makes up at its next pass for the one a SQLite lock stopped
+LOCK_CAUGHT_UP_SECONDS = 300
 # How often the loop wakes; a heartbeat is written at most once per wake
 WAKE_INTERVAL_SECONDS = 60
 # How soon the loop sees a "run now" asked by a web worker, and how long that worker waits
@@ -99,6 +101,8 @@ class ScheduledTask:
         self.last_reason: Optional[str] = None
         # One extra run asked by the last one (a lease held elsewhere): a later ask replaces it
         self.retry_at: Optional[datetime] = None
+        # The last run met a SQLite lock: a second one in a row is an error
+        self.met_lock = False
         self._created_at = utc_now()
         # Held for a run: the follower's node thread and the leader loop never run it at once
         self._run_lock = threading.Lock()
@@ -600,6 +604,7 @@ class SchedulerService:
             task.last_error = None
             task.last_status = status
             task.last_reason = reason
+            task.met_lock = False
             task.run_count += 1
             task.last_run = utc_now()
             task.next_run = utc_now() + __import__('datetime').timedelta(seconds=task.interval)
@@ -613,6 +618,16 @@ class SchedulerService:
         except Exception as e:
             duration_ms = (time.time() - start_time) * 1000
             task.last_duration_ms = duration_ms
+            from utils.sqlite_wait import is_locked
+            met_before, task.met_lock = task.met_lock, is_locked(e)
+            if task.met_lock and not met_before and task.interval <= LOCK_CAUGHT_UP_SECONDS:
+                # The next pass is near and does the work: no failure to show, nor to trace
+                task.last_error, task.last_status = None, 'skipped'
+                task.last_reason = 'another operation in progress'
+                task.last_run, task.retry_at = utc_now(), None
+                logger.warning(f"Task '{task.name}' met a database busy with another write: "
+                               f"it runs again in {task.interval} s")
+                return
             error_msg = (str(e) if isinstance(e, TaskReportedFailure)
                          else f"{type(e).__name__}: {str(e)}")
             task.last_error = error_msg

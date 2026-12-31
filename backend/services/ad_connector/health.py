@@ -325,7 +325,8 @@ PROBE_CONNECT_TIMEOUT_SECONDS = 3
 def _probe_one(config):
     """One connector's probe, verdict stored: the scheduler's outcome for it."""
     from services.ad_connector import lookup
-    from utils.db_transaction import safe_commit
+    from models import db
+    from utils.sqlite_wait import is_locked
 
     if not config.enabled or not config.server:
         return {'status': 'skipped', 'reason': 'not configured or disabled'}
@@ -356,11 +357,16 @@ def _probe_one(config):
         return {'status': 'failed', 'reason': 'the probe could not run'}
 
     new = record(config, results)
-    ok, _err = safe_commit(logger, 'Failed to store AD Connector health')
-    if not ok:
-        # safe_commit has already rolled back, so nothing was stored: the
-        # verdict in hand is not the one _connect will read, and reporting
-        # it as this run's result would claim a probe that did not land.
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        if is_locked(e):
+            raise  # no other verdict can be stored either: the scheduler runs the pass again
+        logger.error('Failed to store AD Connector health: %s', e, exc_info=True)
+        # Nothing was stored: the verdict in hand is not the one _connect will
+        # read, and reporting it as this run's result would claim a probe that
+        # did not land.
         return {'status': 'failed', 'reason': 'could not store the health verdict'}
     return {
         'status': 'ok',
@@ -390,8 +396,9 @@ def run_health_probe(budget=PROBE_BUDGET_SECONDS, clock=None):
     count a probe that failed among them. With one connector the outcome is
     that connector's; with several it adds ``probed``, ``failed`` and ``pending``.
 
-    Never raises -- a probe that blows up must not take the scheduler's
-    whole loop with it, and must not leave a stale verdict looking fresh.
+    Raises only while the database is busy with another write, which the
+    scheduler runs again: a probe that blows up is an outcome, and must not
+    leave a stale verdict looking fresh.
     """
     import time
 

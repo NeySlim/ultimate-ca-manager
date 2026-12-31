@@ -3055,7 +3055,7 @@ CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and 
 GET /api/v2/deploy/deliveries?binding_id=1&certificate_id=2&binding_type=certificate
 POST /api/v2/deploy/deliveries/{delivery_id}/retry
 ```
-`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `failed_at` is when UCM gave a delivery up. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`.
+`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `failed_at` is when UCM gave a delivery up. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`. A delivery made while another write holds the database stays `pending` until the next pass records its outcome, without pushing again.
 
 ---
 
@@ -6463,6 +6463,7 @@ For a cross-certificate, `certificate.expiring` and `certificate.expired` carry 
 - A field the event does not carry is empty, or `null` with `|json`; it never stops a delivery.
 - A template that would not always give valid JSON, that names an unknown variable or filter, or that is over a bound, answers `400` with `details.field` `payload_template`.
 - `X-UCM-Signature` covers the bytes sent. The body is built at each attempt, so a retry follows the template as it is then. A template that cannot be rendered fails that delivery with the reason in its history.
+- A delivery sent while another write holds the database stays `pending` until the next pass records its outcome, before anything else is sent. The same event is sent again only when an attempt failed, or when the scheduler process stopped between the sending and its record: a receiver should accept it twice.
 - The template is readable with `read:settings`: keep a key of the receiving service in the authentication of the webhook. The secret, the token and the headers of the webhook are never available to a template.
 
 ### Update Webhook
