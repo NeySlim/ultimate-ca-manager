@@ -1,5 +1,6 @@
 """Every host of a scan has an outcome (#531): written while the scan runs, readable by page, outcome
 and text, exported, kept for the last scans only, whatever ends the scan."""
+import contextlib
 import csv
 import io
 import json
@@ -12,6 +13,7 @@ import pytest
 from models import DiscoveredCertificate, DiscoveryHostResult, ScanProfile, ScanRun, db
 from services.discovery import DiscoveryService, ledger
 from tests.api_contract import assert_contract
+from tests.test_restore_held_database import _on_sqlite, file_database
 
 NOT_AFTER = '2031-01-01T00:00:00+00:00'
 
@@ -136,6 +138,14 @@ def test_another_certificate_behind_the_same_address_has_a_row_of_its_own(app, t
         db.session.commit()
 
 
+@pytest.fixture
+def two_connections(app, tmp_path):
+    """The scan's thread and the test each on a connection, as in the product: on the tests' only one in
+    memory, a rollback of the test undid what the thread was writing."""
+    with file_database(app, str(tmp_path / 'scan.db')) if _on_sqlite(app) else contextlib.nullcontext():
+        yield
+
+
 def _held_scan(app, tag, monkeypatch, hosts, fail=None):
     """A scan in a thread whose last host waits for ``release``: (run id, thread, release)."""
     release = threading.Event()
@@ -168,7 +178,7 @@ def _until(condition):
     return False
 
 
-def test_the_hosts_done_are_read_while_the_scan_runs(app, auth_client, tag, monkeypatch):
+def test_the_hosts_done_are_read_while_the_scan_runs(app, auth_client, two_connections, tag, monkeypatch):
     hosts = [f'{tag}-{n}' for n in range(5)]
     with app.app_context():
         run_id, thread, release = _held_scan(app, tag, monkeypatch, hosts)
@@ -188,7 +198,7 @@ def test_the_hosts_done_are_read_while_the_scan_runs(app, auth_client, tag, monk
         assert db.session.get(ScanRun, run_id).outcomes == {'found': 5}
 
 
-def test_a_scan_cut_short_keeps_what_it_handled(app, auth_client, tag, monkeypatch):
+def test_a_scan_cut_short_keeps_what_it_handled(app, auth_client, two_connections, tag, monkeypatch):
     """The process dies: the recovery marks the run failed, its hosts and certificates stay."""
     from services.discovery_scheduler_task import DiscoverySchedulerTask
     hosts = [f'{tag}-{n}' for n in range(3)]
