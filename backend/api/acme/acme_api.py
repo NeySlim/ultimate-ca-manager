@@ -187,6 +187,8 @@ def require_jose_content_type():
 # and used to forward it unexamined. Re-exported here because this module is
 # where callers and tests have always imported it from.
 from services.acme.identifiers import (  # noqa: E402
+    MAX_ORDER_IDENTIFIERS,
+    TOO_MANY_IDENTIFIERS,
     validate_acme_identifier,
 )
 
@@ -1068,6 +1070,8 @@ def new_order():
         
         if not isinstance(identifiers, list):
             return acme_error('malformed', 'Identifiers must be an array')
+        if len(identifiers) > MAX_ORDER_IDENTIFIERS:
+            return acme_error('malformed', TOO_MANY_IDENTIFIERS)
 
         if account.device_attestation:
             from api.acme.device_api import new_device_order

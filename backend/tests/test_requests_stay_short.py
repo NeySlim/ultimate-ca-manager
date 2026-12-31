@@ -408,3 +408,25 @@ def test_a_certificate_already_stored_is_still_named(auth_client, drop_new_cas_a
     assert first.get_json()['data']['certificates_imported'] == 1 and first.get_json()['data']['cas_imported'] == 1
     warnings = auth_client.post(ANALYZE, json={'content': text}).get_json()['data']['validation']['warnings']
     assert sum('already exists in database' in w for w in warnings) == 2
+
+
+# ---- ACME orders ---------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('proxy', [False, True])
+def test_an_acme_order_takes_a_bounded_number_of_names(client, monkeypatch, proxy):
+    from api.acme import acme_api, acme_proxy_api
+    if proxy:
+        key, _jwk, kid = _proxy_account(client)
+        path, module = '/acme/proxy/new-order', acme_proxy_api
+    else:
+        key, jwk = _key()
+        kid = _post(client, '/acme/new-account', {'termsOfServiceAgreed': True}, key, jwk=jwk).headers['Location']
+        path, module = '/acme/new-order', acme_api
+    judged = []
+    monkeypatch.setattr(module, 'validate_acme_identifier',
+                        lambda i: judged.append(i) or (False, 'rejectedIdentifier', 'judged'))
+    names = [{'type': 'dns', 'value': f'n{i}.example.com'} for i in range(251)]
+    r = _post(client, path, {'identifiers': names}, key, kid=kid)
+    assert r.status_code == 400 and 'at most 250' in r.get_json()['detail'] and judged == []
+    _post(client, path, {'identifiers': names[:250]}, key, kid=kid)
+    assert judged
