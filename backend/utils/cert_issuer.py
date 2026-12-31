@@ -115,6 +115,16 @@ def signature_disproved(cert: x509.Certificate, issuer: x509.Certificate) -> boo
     return False
 
 
+def issued_by(cert: x509.Certificate, issuer: x509.Certificate) -> bool:
+    """Whether *issuer*'s key signed *cert*; where the signature cannot be checked here, the names decide."""
+    try:
+        if certificate_signed_by(cert, issuer):
+            return True
+    except UnsupportedIssuerKey:
+        pass
+    return cert.issuer == issuer.subject and not signature_disproved(cert, issuer)
+
+
 def _signature_family(cert):
     """Key family that makes *cert*'s signature algorithm, None when it is not one of those below."""
     from cryptography.x509.oid import SignatureAlgorithmOID as S

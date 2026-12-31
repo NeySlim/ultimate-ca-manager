@@ -403,7 +403,7 @@ def delete_mtls_certificate(cert_id):
 DOWNLOAD_FORMATS = ('pem', 'pkcs12', 'p12', 'pfx')
 DOWNLOAD_OPTIONS = {
     'format': FORMAT, 'password': PASSWORD, 'include_chain': BOOL, 'include_root': BOOL,
-    'legacy': BOOL,
+    'legacy': BOOL, 'require_chain': BOOL,
 }
 
 
@@ -421,9 +421,8 @@ def download_mtls_certificate(cert_id):
         fmt = 'pkcs12'
     password = opts.get('password', '')
     include_chain = opts.get('include_chain', True)
-    include_root = opts.get('include_root', False)
     legacy = opts.get('legacy', False)  # 3DES/SHA-1 profile (#331)
-    chain_sent = 'include_chain' in opts or 'include_root' in opts
+    chain_sent = 'include_chain' in opts or 'include_root' in opts or opts.get('require_chain', False)
     # A PKCS#12 needs the password only a JSON body carries
     if request.method != 'POST' and fmt == 'pkcs12':
         return error_response('PKCS12 export requires POST with JSON body (format, password)', 400)
@@ -444,6 +443,11 @@ def download_mtls_certificate(cert_id):
         return error_response('Certificate data not available', 404)
 
     cert_pem = base64.b64decode(cert.crt)
+    # A PEM is the leaf alone unless the caller sent a chain option, a PKCS#12 carries the chain
+    from api.v2.certificates.export import _split_pem_certs, certificate_chain
+    chain, chain_err = certificate_chain(cert, opts, include_chain and (chain_sent or fmt == 'pkcs12'))
+    if chain_err:
+        return chain_err
 
     if fmt in ('p12', 'pkcs12'):
         pw_err = validate_export_password(password)
@@ -464,17 +468,11 @@ def download_mtls_certificate(cert_id):
         refuse_unexportable_key(private_key, 'pkcs12', hint=None)  # PEM serves the certificate only
         x509_cert = cx509.load_pem_x509_certificate(cert_pem, default_backend())
 
-        from api.v2.certificates.export import _build_ca_chain
-        ca_certs = (
-            _build_ca_chain(cert, cert_pem, include_root=include_root)
-            if include_chain else []
-        )
-
         p12_bytes = pkcs12.serialize_key_and_certificates(
             name=f'{user.username}-mtls'.encode(),
             key=private_key,
             cert=x509_cert,
-            cas=ca_certs if ca_certs else None,
+            cas=chain.certs or None,
             encryption_algorithm=pkcs12_encryption(password, legacy, caref=cert.caref),
         )
 
@@ -487,22 +485,19 @@ def download_mtls_certificate(cert_id):
             success=True,
         )
 
-        return Response(
+        return chain.tell(Response(
             p12_bytes,
             mimetype='application/x-pkcs12',
             headers={'Content-Disposition': content_disposition(user.username, '-mtls.p12', fallback=f'user-{user.id}')},
-        )
+        ))
 
     # Default: PEM. The leaf alone (a stored import may carry its chain), plus the issuers only when asked
-    from api.v2.certificates.export import _build_ca_chain, _split_pem_certs
-    issuers = (_build_ca_chain(cert, cert_pem, include_root=include_root)
-               if chain_sent and include_chain else [])
     stored = _split_pem_certs(cert_pem)
     if stored:
         cert_pem = stored[0].public_bytes(serialization.Encoding.PEM)
-    if issuers:
+    if chain.certs:
         cert_pem = cert_pem.rstrip(b'\n') + b'\n' + b''.join(
-            c.public_bytes(serialization.Encoding.PEM) for c in issuers)
+            c.public_bytes(serialization.Encoding.PEM) for c in chain.certs)
 
     AuditService.log_action(
         action='mtls_cert_download',
@@ -513,11 +508,11 @@ def download_mtls_certificate(cert_id):
         success=True,
     )
 
-    return Response(
+    return chain.tell(Response(
         cert_pem,
         mimetype='application/x-pem-file',
         headers={'Content-Disposition': content_disposition(user.username, '-mtls.pem', fallback=f'user-{user.id}')},
-    )
+    ))
 
 
 @bp.route('/enroll', methods=['POST'])

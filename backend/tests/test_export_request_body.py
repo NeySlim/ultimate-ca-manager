@@ -27,13 +27,14 @@ KEY_FORMAT = {'certificate': 'key', 'ca': 'key', 'user_certificate': 'key', 'csr
 # The options each route reads, and nothing else
 DECLARED = {
     'certificate': {'format', 'include_key', 'include_chain', 'include_root', 'password',
-                    'legacy', 'chain_variant'},
-    'ca': {'format', 'include_key', 'include_chain', 'password', 'legacy', 'chain_variant'},
+                    'legacy', 'chain_variant', 'require_chain'},
+    'ca': {'format', 'include_key', 'include_chain', 'password', 'legacy', 'chain_variant',
+           'require_chain'},
     'user_certificate': {'format', 'include_key', 'include_chain', 'include_root', 'password',
-                         'legacy', 'chain_variant'},
+                         'legacy', 'chain_variant', 'require_chain'},
     'csr': {'format', 'password'},
-    'mtls': {'format', 'password', 'include_chain', 'include_root', 'legacy'},
-    'key_recovery': {'password', 'legacy'},
+    'mtls': {'format', 'password', 'include_chain', 'include_root', 'legacy', 'require_chain'},
+    'key_recovery': {'password', 'legacy', 'require_chain'},
 }
 
 
@@ -276,7 +277,8 @@ def test_each_route_declares_exactly_its_options(route):
 def test_each_declared_option_is_read(auth_client, route):
     kind, url = route
     values = {'format': KEY_FORMAT[kind] or 'pem', 'include_key': False, 'include_chain': False,
-              'include_root': False, 'password': PASSWORD, 'legacy': False, 'chain_variant': 'auto'}
+              'include_root': False, 'password': PASSWORD, 'legacy': False, 'chain_variant': 'auto',
+              'require_chain': False}
     body = {name: values[name] for name in DECLARED[kind]}
     r = auth_client.post(url, json=body)
     assert r.status_code == 200, r.data[:300]

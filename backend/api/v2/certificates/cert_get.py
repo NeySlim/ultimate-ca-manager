@@ -130,6 +130,7 @@ def certificate_content(parsed):
 
 def _validate_cert_chain(cert):
     """Validate certificate chain and return status info"""
+    from .export import gap_of
 
     chain = []
     variants = []
@@ -216,7 +217,9 @@ def _validate_cert_chain(cert):
         'trust_anchor': trust_anchor,
         'chain': chain,
         'chain_length': len(chain),
-        'variants': variants,
+        # What an export with the chain would lack, judged by the code that builds it
+        'chain_gap': gap_of(cert),
+        'variants': [{**v, 'chain_gap': gap_of(cert, v['id'])} for v in variants],
     }
 
 

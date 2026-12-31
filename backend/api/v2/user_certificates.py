@@ -61,7 +61,7 @@ def _chain_by_default(export_format):
 _EXPORT_FORMATS = ('pem', 'der', 'pkcs7', 'p7b', 'key', 'pkcs12', 'p12', 'pfx', 'jks')
 EXPORT_OPTIONS = {
     'format': FORMAT, 'include_key': BOOL, 'include_chain': BOOL, 'include_root': BOOL,
-    'password': PASSWORD, 'legacy': BOOL, 'chain_variant': TEXT,
+    'password': PASSWORD, 'legacy': BOOL, 'chain_variant': TEXT, 'require_chain': BOOL,
 }
 
 
@@ -298,7 +298,9 @@ def get_user_certificate(cert_id):
     cert = _get_certificate_for_auth_cert(auth_cert)
     owner = db.session.get(User, auth_cert.user_id)
 
-    return success_response(data=_build_cert_response(auth_cert, cert, owner))
+    from api.v2.certificates.export import gap_of
+    return success_response(data={**_build_cert_response(auth_cert, cert, owner),
+                                  'chain_gap': gap_of(cert) if cert else None})
 
 
 @bp.route('/<int:cert_id>/export', methods=['GET', 'POST'])
@@ -330,14 +332,13 @@ def export_user_certificate(cert_id):
     # A GET reads no password, so it serves no key: the certificate alone, or 400
     include_key = opts.get('include_key', False if by_query else _key_by_default(export_format))
     include_chain = opts.get('include_chain', _chain_by_default(export_format))
-    include_root = opts.get('include_root', False)
     legacy = opts.get('legacy', False)  # 3DES/SHA-1 profile (#331)
     if by_query and (include_key or export_format in ('pkcs12', 'p12', 'pfx', 'jks', 'key')):
         return error_response(
             'Password and private key exports must use POST with a JSON body, '
             'not the query string', 400)
 
-    from api.v2.certificates.export import inapplicable_option, requested_chain_variant
+    from api.v2.certificates.export import certificate_chain, inapplicable_option, requested_chain_variant
     option_err = inapplicable_option(export_format, include_key, include_chain)
     if option_err:
         return error_response(option_err, 400)
@@ -366,6 +367,10 @@ def export_user_certificate(cert_id):
         # The raw name goes to content_disposition(), which falls back to the refid.
         raw_name = auth_cert.name or cert.descr or cert.refid
         filename_base = sanitize_filename(raw_name)
+        chain, chain_err = certificate_chain(cert, opts, include_chain, variant,
+                                             carried=export_format not in ('der', 'key'))
+        if chain_err:
+            return chain_err
 
         if export_format == 'key':
             pw_err = validate_export_password(password, allow_empty=True)
@@ -382,19 +387,17 @@ def export_user_certificate(cert_id):
                     details=f'Exported private key only for user cert: {filename_base}',
                     success=True
                 )
+                chain.tell(answer)
             return answer
 
         if export_format in ('der', 'pkcs7', 'p7b'):
-            from api.v2.certificates.export import (
-                _build_ca_chain, _split_pem_certs, der_response, p7b_response)
+            from api.v2.certificates.export import _split_pem_certs, der_response, p7b_response
             if export_format == 'der':
                 answer = der_response(cert_pem, raw_name, cert.refid)
             else:
                 leaf = _split_pem_certs(cert_pem)
                 pems = [leaf[0].public_bytes(serialization.Encoding.PEM) if leaf else cert_pem]
-                if include_chain:
-                    pems += [c.public_bytes(serialization.Encoding.PEM) for c in _build_ca_chain(
-                        cert, cert_pem, include_root=include_root, variant=variant)]
+                pems += [c.public_bytes(serialization.Encoding.PEM) for c in chain.certs]
                 answer = p7b_response(pems, raw_name, cert.refid)
             AuditService.log_action(
                 action='user_certificate_exported',
@@ -404,7 +407,7 @@ def export_user_certificate(cert_id):
                 details=f'Exported {export_format.upper()} for user cert: {filename_base}',
                 success=True
             )
-            return answer
+            return chain.tell(answer)
 
         if export_format in ('pkcs12', 'p12', 'pfx'):
             pw_err = validate_export_password(password)
@@ -418,17 +421,11 @@ def export_user_certificate(cert_id):
             private_key = serialization.load_pem_private_key(key_pem, password=None, backend=default_backend())
             refuse_unexportable_key(private_key, export_format)
 
-            from api.v2.certificates.export import _build_ca_chain
-            ca_certs = (
-                _build_ca_chain(cert, cert_pem, include_root=include_root, variant=variant)
-                if include_chain else []
-            )
-
             p12_bytes = pkcs12.serialize_key_and_certificates(
                 name=filename_base.encode(),
                 key=private_key,
                 cert=x509_cert,
-                cas=ca_certs if ca_certs else None,
+                cas=chain.certs or None,
                 encryption_algorithm=pkcs12_encryption(password, legacy, caref=cert.caref),
             )
 
@@ -441,11 +438,11 @@ def export_user_certificate(cert_id):
                 success=True
             )
 
-            return Response(
+            return chain.tell(Response(
                 p12_bytes,
                 mimetype='application/x-pkcs12',
                 headers={'Content-Disposition': content_disposition(raw_name, '.p12', fallback=cert.refid)}
-            )
+            ))
 
         elif export_format == 'jks':
             pw_err = validate_export_password(password)
@@ -471,14 +468,7 @@ def export_user_certificate(cert_id):
             )
 
             cert_chain = [("X.509", cert_der)]
-            if include_chain:
-                from api.v2.certificates.export import _build_ca_chain
-                for ca_cert_obj in _build_ca_chain(
-                    cert, cert_pem, include_root=include_root, variant=variant
-                ):
-                    cert_chain.append((
-                        "X.509", ca_cert_obj.public_bytes(serialization.Encoding.DER)
-                    ))
+            cert_chain += [("X.509", c.public_bytes(serialization.Encoding.DER)) for c in chain.certs]
 
             ts = int(_time.time() * 1000)
             pke = pyjks.PrivateKeyEntry(
@@ -500,14 +490,14 @@ def export_user_certificate(cert_id):
                 success=True
             )
 
-            return Response(
+            return chain.tell(Response(
                 jks_bytes,
                 mimetype='application/x-java-keystore',
                 headers={'Content-Disposition': content_disposition(raw_name, '.jks', fallback=cert.refid)}
-            )
+            ))
 
         # PEM export (default)
-        from api.v2.certificates.export import _build_ca_chain, _split_pem_certs
+        from api.v2.certificates.export import _split_pem_certs
         stored_certs = _split_pem_certs(cert_pem)
         result = (
             stored_certs[0].public_bytes(serialization.Encoding.PEM)
@@ -526,11 +516,10 @@ def export_user_certificate(cert_id):
             result += key_pem
             suffix = '.pem'
 
-        if include_chain:
-            for ca_cert in _build_ca_chain(cert, cert_pem, include_root=include_root, variant=variant):
-                if not result.endswith(b'\n'):
-                    result += b'\n'
-                result += ca_cert.public_bytes(serialization.Encoding.PEM)
+        for ca_cert in chain.certs:
+            if not result.endswith(b'\n'):
+                result += b'\n'
+            result += ca_cert.public_bytes(serialization.Encoding.PEM)
 
         AuditService.log_action(
             action='user_certificate_exported',
@@ -542,11 +531,11 @@ def export_user_certificate(cert_id):
             success=True
         )
 
-        return Response(
+        return chain.tell(Response(
             result,
             mimetype='application/x-pem-file',
             headers={'Content-Disposition': content_disposition(raw_name, suffix, fallback=cert.refid)}
-        )
+        ))
 
     except FipsRestricted:
         raise  # the app handler answers 400 with the FIPS problem type

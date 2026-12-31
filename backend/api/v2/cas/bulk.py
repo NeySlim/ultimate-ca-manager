@@ -19,6 +19,7 @@ from models import CA, db
 from utils.cert_status import holds_certificate
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
+from utils.delivered_chain import without_chain
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,12 @@ def bulk_export_cas():
     if ids_error:
         return ids_error
     data = request.get_json()
+    try:
+        told, refused = without_chain(data)
+    except ValueError as exc:
+        return error_response(str(exc), 400)
+    if refused:
+        return refused
 
     export_format = data.get('format', 'pem').lower()
     # A CA awaiting its external certificate holds the empty sentinel,
@@ -95,7 +102,7 @@ def bulk_export_cas():
         pems, skipped = readable_pems(((ca.id, ca.crt) for ca in cas), 'CA')
         if not pems:
             return nothing_readable(skipped, 'CA')
-        headers = skipped_headers(skipped, 'CAs')
+        headers = {**skipped_headers(skipped, 'CAs'), **told}
         headers['X-Exported-Count'] = str(len(pems))
         if export_format == 'pem':
             headers['Content-Disposition'] = 'attachment; filename="ca-certificates.pem"'
