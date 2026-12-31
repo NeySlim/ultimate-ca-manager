@@ -1,4 +1,4 @@
-"""The session an SSO sign-in opens before anyone is signed in lasts 15 minutes in each store; the session
+"""The session an SSO sign-in opens before anyone is signed in lasts 30 minutes in each store; the session
 of an account, or of a sign-in awaiting its second factor, keeps the configured lifetime."""
 import pickle
 import struct
@@ -71,10 +71,10 @@ def _back(client, state):
     return client.get('/api/v2/sso/callback/oauth2', query_string={'state': state, 'code': 'c'}).headers['Location']
 
 
-def test_a_sign_in_begun_at_the_idp_is_kept_fifteen_minutes(provider):
+def test_a_sign_in_begun_at_the_idp_is_kept_half_an_hour(provider):
     client = provider.test_client()
     _start(client)
-    assert ANONYMOUS - 60 < _left(provider, client) <= ANONYMOUS + 1
+    assert ANONYMOUS == 1800 and ANONYMOUS - 60 < _left(provider, client) <= ANONYMOUS + 1
     # The return that fails leaves nothing longer behind
     _back(client, 'another')
     assert _left(provider, client) <= ANONYMOUS + 1
@@ -129,3 +129,13 @@ def test_only_a_session_of_nobody_is_shortened(data):
     assert lifetime_of(data, day) == day
     assert lifetime_of({'sso_state': 's'}, day) == ANONYMOUS_LIFETIME
     assert lifetime_of({'sso_state': 's'}, short) == short
+
+
+def test_every_trace_of_a_sign_in_at_the_idp_lives_as_long(app):
+    """The state and nonce of OIDC, the request of SAML with its cookie, and a sign-in test."""
+    from flask import Flask
+    from api.v2.sso import saml_sp, sign_in_tests
+    assert saml_sp.REQUEST_TTL == sign_in_tests.TRANSACTION_TTL == ANONYMOUS_LIFETIME
+    response = Flask('cookie').response_class()
+    saml_sp.set_request_cookie(response, 'x', 'https://ucm.example.test')
+    assert f'Max-Age={int(ANONYMOUS)}' in response.headers['Set-Cookie']

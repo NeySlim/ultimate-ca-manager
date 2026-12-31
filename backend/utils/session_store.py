@@ -121,9 +121,9 @@ def carries_lock(session):
     return is_locked(session)
 
 
-# A sign-in begun at an identity provider, until its return: beyond the 10 minutes a SAML request and an
-# authorization code live (RFC 6749 §4.1.2); OpenID Connect Core sets no bound for the state and the nonce
-ANONYMOUS_LIFETIME = timedelta(minutes=15)
+# A sign-in begun at an identity provider, until its return: Keycloak's default login timeout, which leaves
+# time to enroll a second factor there. OpenID Connect Core sets no bound for the state and the nonce
+ANONYMOUS_LIFETIME = timedelta(minutes=30)
 
 
 def lifetime_of(session, configured):
