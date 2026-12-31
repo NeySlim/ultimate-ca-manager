@@ -663,6 +663,11 @@
 /* A record list in columns: its states and actions line up from row to row; on a phone the actions take a line of their own. */
 @media not all and (max-width:800px){:root .atl .record-list.rl-cols{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:16px}:root .atl .record-list.rl-cols>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center}:root .atl .record-list.rl-cols>li>.rl-action{grid-column:3;justify-content:flex-end}}
 @media(max-width:800px){:root .atl .record-list.rl-cols>li>.rl-action{flex-basis:100%}}
+/* A row of actions longer than its panel, or than a phone's card beside its state, goes to the next line. */
+:root .atl .rl-action{flex-wrap:wrap}
+:root .atl .mobile-record .row-status:has(>.remaining>.object-actions){flex-wrap:wrap}
+:root .atl .mobile-record .row-status>.remaining:has(>.object-actions){margin-left:auto}
+:root .atl .mobile-record .row-status:has(>.remaining>.object-actions)>.row-actions{flex:1 1 min-content;margin-left:0}
 /* A group made of its test alone draws no rule under its legend; a test after its field lines its button up on the field. */
 :root .atl .settings-stack>.settings-test:first-child{border-top:0;padding-top:0}
 :root .atl .settings-test:has(>.field){align-items:flex-end}
