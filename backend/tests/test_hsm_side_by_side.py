@@ -36,6 +36,7 @@ class Service(BaseHsmProvider):
         cls.login = cls.work = 0.0
         cls.refuse_login = cls.refuse_work = cls.silent = None
         cls.logins, cls.works, cls.let_go = [], [], threading.Event()
+        cls.inside = []  # one entry per call that reached the module's work
 
     def connect(self):
         began = time.monotonic()
@@ -49,6 +50,7 @@ class Service(BaseHsmProvider):
         pass
 
     def _worked(self, answer):
+        self.inside.append(1)
         time.sleep(self.work)
         if self.silent:
             self.let_go.wait(20)
@@ -136,12 +138,43 @@ def _sign(stand):
 def _together(stand, count, work=_sign):
     seen = []
     threads = [threading.Thread(target=lambda: seen.append(work(stand))) for _ in range(count)]
-    began = time.monotonic()
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join(30)
-    return seen, time.monotonic() - began
+    return seen
+
+
+def _until(condition):
+    """Waits for a state the threads reach on their own, however slow the machine."""
+    deadline = time.monotonic() + 20
+    while not condition() and time.monotonic() < deadline:
+        time.sleep(0.005)
+    assert condition()
+
+
+def _peak(spans):
+    """How many of the ``(began, ended)`` ran at once: counted, never timed, so a slow machine passes too."""
+    return max(sum(began <= start < ended for began, ended in spans) for start, _ended in spans)
+
+
+def _lane():
+    lane, = module_lane._lanes.values()
+    return lane
+
+
+@pytest.fixture
+def waits(monkeypatch):
+    """One entry per caller that waited for a place in a lane."""
+    seen = []
+
+    class Slot(module_lane._Slot):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            granted, wait = self.granted, self.granted.wait
+            granted.wait = lambda *a: (self in seen or seen.append(self)) or wait(*a)
+    monkeypatch.setattr(module_lane, '_Slot', Slot)
+    return seen
 
 
 def _provider(stand):
@@ -152,20 +185,16 @@ def test_a_remote_service_serves_its_callers_side_by_side(stand):
     Service.login, Service.work = 0.2, 0.2
     assert _sign(stand) == 'signed'
     Service.logins.clear()
-    seen, _took = _together(stand, 30)
-    assert seen == ['signed'] * 30
-    # Counted, not timed: a slow machine takes longer, one login after the other never overlaps
-    peak = max(sum(began <= start < ended for began, ended in Service.logins) for start, _ended in Service.logins)
-    assert peak >= 4, 'the logins wait for one another'
+    assert _together(stand, 30) == ['signed'] * 30
+    assert _peak(Service.logins) >= 4, 'the logins wait for one another'
 
 
 def test_only_the_first_login_of_a_process_is_waited_for(stand):
     Service.login = 0.3
-    seen, took = _together(stand, 12)
-    assert seen == ['signed'] * 12
+    assert _together(stand, 12) == ['signed'] * 12
     first, *others = sorted(Service.logins)
     assert all(began >= first[1] for began, _ended in others)
-    assert took < 1.5
+    assert _peak(others) >= 4, 'the logins that follow wait for one another'
 
 
 def test_another_configuration_is_a_first_login_again(stand):
@@ -186,7 +215,7 @@ def test_a_refusal_met_side_by_side_suspends_once(stand, where):
     _sign(stand)
     Service.login = Service.work = 0.2
     setattr(Service, where, HsmCredentialsRefused('dead'))
-    seen, _took = _together(stand, 8)
+    seen = _together(stand, 8)
     assert set(seen) <= {'credentials_refused', 'suspended'} and 'credentials_refused' in seen
     Service.logins.clear()
     assert _sign(stand) == 'suspended' and Service.logins == []
@@ -196,44 +225,35 @@ def test_a_refusal_met_side_by_side_suspends_once(stand, where):
         assert AuditLog.query.filter_by(action='hsm_provider_suspended', resource_id=str(provider.id)).count() == 1
 
 
+def _held_connections(stand, count):
+    """What the pool has given out while *count* callers are at the module or wait for a place there; then the
+    answers of the callers, let go."""
+    Service.silent = True  # each call stays at the module until it is let go
+    seen = []
+    calling = threading.Thread(target=lambda: seen.extend(_together(stand, count)))
+    calling.start()
+    at_once = min(count, Service.PARALLEL_CALLS)
+    _until(lambda: module_lane._lanes and len(Service.inside) == at_once
+           and len(_lane()._waiting) == count - at_once)
+    with stand[0].app_context():
+        held = db.engine.pool.checkedout()
+        db.session.execute(text('SELECT 1')).scalar()  # a page of UCM still reads the database
+    Service.let_go.set()
+    calling.join(30)
+    return held, seen
+
+
 def test_callers_that_wait_keep_no_connection(stand):
     """Ten times what the pool holds, and the pages of UCM still read the database."""
-    Service.login, Service.work = 0.1, 1.0
     _sign(stand)
-    reads, over = [], []
-
-    def read():
-        while not over:
-            began = time.monotonic()
-            with stand[0].app_context():
-                db.session.execute(text('SELECT 1')).scalar()
-            reads.append(time.monotonic() - began)
-            time.sleep(0.02)
-    reader = threading.Thread(target=read)
-    reader.start()
-    seen, took = _together(stand, POOL * 10)
-    over.append(1)
-    reader.join(10)
-    assert seen == ['signed'] * (POOL * 10)
-    assert took < 4 and max(reads) < 0.8
+    Service.inside.clear()
+    assert _held_connections(stand, POOL * 10) == (0, ['signed'] * (POOL * 10))
 
 
 def test_nor_does_one_whose_place_is_taken(stand, monkeypatch):
     """A module that takes one call at a time: the others wait for their place without a connection."""
     monkeypatch.setattr(Service, 'PARALLEL_CALLS', 1)
-    Service.work = 0.3
-    checked = []
-
-    def look():
-        time.sleep(0.8)
-        with stand[0].app_context():
-            checked.append(db.engine.pool.checkedout())
-    looking = threading.Thread(target=look)
-    looking.start()
-    seen, _took = _together(stand, 8)
-    looking.join(10)
-    assert seen == ['signed'] * 8
-    assert checked == [0]
+    assert _held_connections(stand, 8) == (0, ['signed'] * 8)
 
 
 def test_what_a_caller_has_loaded_and_is_about_to_store_survives(stand):
@@ -268,21 +288,20 @@ def test_a_transaction_that_wrote_is_kept_whole(stand, end, kept):
         assert _provider(stand).certification == kept
 
 
-def test_few_transactions_that_wrote_wait_for_a_place(stand, monkeypatch):
+def test_few_transactions_that_wrote_wait_for_a_place(stand, monkeypatch, waits):
     monkeypatch.setattr(Service, 'PARALLEL_CALLS', 1)
     monkeypatch.setattr(module_lane, 'HOLDING_MAX', 1)
     lane = module_lane.Lane(1, native=False)
     slot = lane.take('m', 5)
     waiting = threading.Thread(target=lambda: lane.give(lane.take('m', 5, holding=True)))
     waiting.start()
-    time.sleep(0.1)
-    began = time.monotonic()
+    _until(lambda: len(waits) == 1)
     with pytest.raises(HsmBusy):
         lane.take('m', 5, holding=True)
-    assert time.monotonic() - began < 1, 'told at once'
+    assert len(waits) == 1, 'told at once'
     free = threading.Thread(target=lambda: lane.give(lane.take('m', 5)))
     free.start()
-    time.sleep(0.1)
+    _until(lambda: len(waits) == 2)
     lane.give(slot)
     for thread in (waiting, free):
         thread.join(5)
@@ -342,10 +361,10 @@ def test_a_test_that_found_the_module_busy_says_nothing_of_it(stand, monkeypatch
     with stand[0].app_context():
         assert HsmService.test_provider(_provider(stand).id)['success']
         tested = _provider(stand).last_tested_at
-    Service.work = 1.5
+    Service.silent = True
     signing = threading.Thread(target=_sign, args=(stand,))
     signing.start()
-    time.sleep(0.5)
+    _until(lambda: Service.inside)
     with stand[0].app_context():
         result = HsmService.test_provider(_provider(stand).id)
         assert result == {'success': False, 'message': result['message'], 'reason': 'busy'}
@@ -353,10 +372,11 @@ def test_a_test_that_found_the_module_busy_says_nothing_of_it(stand, monkeypatch
         provider = _provider(stand)
         assert provider.status == 'connected' and provider.error_message is None
         assert provider.last_tested_at == tested
+    Service.let_go.set()
     signing.join(10)
 
 
-def test_a_corrected_address_owes_nothing_to_the_outage_of_the_old_one(stand, monkeypatch):
+def test_a_corrected_address_owes_nothing_to_the_outage_of_the_old_one(stand, monkeypatch, waits):
     monkeypatch.setattr(Service, 'PARALLEL_CALLS', 1)  # and the call the old one still holds
     Service.silent = True
     with stand[0].app_context():
@@ -364,8 +384,7 @@ def test_a_corrected_address_owes_nothing_to_the_outage_of_the_old_one(stand, mo
         provider.set_config({'url': 'https://old.example.test', 'token': 't', 'call_timeout': 1})
         db.session.commit()
         assert _sign(stand) == 'timeout'
-        began = time.monotonic()
-        assert _sign(stand) == 'timeout' and time.monotonic() - began < 0.5
+        assert _sign(stand) == 'timeout' and waits == [] and len(Service.logins) == 1, 'told at once'
         Service.silent = None
         HsmService.update_provider(provider.id, config={'url': 'https://new.example.test', 'token': '***'})
     assert _sign(stand) == 'signed'
