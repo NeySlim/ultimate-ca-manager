@@ -40,7 +40,8 @@ const CATEGORY_LABELS = [
 ]
 /** Resources the frontend knows how to label. */
 export const PERMISSION_RESOURCES = CATEGORY_LABELS.map(([resource]) => resource)
-const ORDER = new Map(CATEGORY_LABELS.map(([resource], i) => [resource, i]))
+// A wildcard comes first: a text cut short never hides it
+const ORDER = new Map([['*', -1], ...CATEGORY_LABELS.map(([resource], i) => [resource, i])])
 const LABELS = new Map(CATEGORY_LABELS)
 const ACTION_ORDER = ['read', 'write', 'delete']
 

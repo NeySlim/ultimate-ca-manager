@@ -69,7 +69,7 @@ export default function UserApiKeys({ user, canRevoke = true }) {
                   expires: key.expires_at ? dateOf(key.expires_at, locale) : t('common.never'),
                 })}
                 {key.allowed_networks?.length > 0 && <>{' · '}{t('users.apiKeys.allowedFrom', { networks: key.allowed_networks.join(', ') })}</>}
-                {' '}<ApiKeyScopeTip id={key.id} permissions={key.permissions} />
+                {' '}<ApiKeyScopeTip id={key.id} name={key.name} permissions={key.permissions} />
               </>}
               badge={<Pill label={t(label)} tone={tone} />}
               action={canRevoke && (

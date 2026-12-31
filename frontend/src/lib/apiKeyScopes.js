@@ -34,10 +34,15 @@ export function apiKeyScopePermissions(scope, holds = () => true, held = ['*']) 
 
 const SCOPE_LABELS = { full: 'account.scopeFull', read: 'account.scopeReadOnly', readwrite: 'account.scopeReadWrite', certificates: 'account.scopeCertificates', instance: 'account.scopeInstance' }
 
+/** The preset a key was given, by its permissions; undefined for any other list. */
+export function apiKeyPreset(permissions) {
+  const list = Array.isArray(permissions) ? permissions : [permissions].filter(Boolean)
+  return Object.keys(API_KEY_SCOPES).find((k) => API_KEY_SCOPES[k].length === list.length && API_KEY_SCOPES[k].every((p) => list.includes(p)))
+}
+
 /** A key's scope in words: its preset's name, else its permissions by resource, a long list in short. */
 export function apiKeyScopeLabel(t, permissions) {
   const list = Array.isArray(permissions) ? permissions : [permissions].filter(Boolean)
-  const same = (a) => a.length === list.length && a.every((p) => list.includes(p))
-  const preset = Object.keys(API_KEY_SCOPES).find((k) => same(API_KEY_SCOPES[k]))
+  const preset = apiKeyPreset(list)
   return preset ? t(SCOPE_LABELS[preset]) : summarizePermissions(t, list) || describePermissions(t, list)
 }

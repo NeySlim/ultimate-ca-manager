@@ -28,8 +28,24 @@ describe('ApiKeyScope', () => {
     expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it.each([[['read:*']], [['*']], [['read:certificates', 'read:cas']]])('has none for %j, written in full already', (permissions) => {
+  it.each([[['read:*']], [['*']]])('has none for the preset %j, whose name says it all', (permissions) => {
     render(<ApiKeyScope id={7} permissions={permissions} />)
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  // The cell cuts the text: what it hides must open, and a wildcard comes first
+  it.each([
+    [['*', 'write:cas', 'write:csrs', 'write:ssh'], 'rbac.anyResource: rbac.anyAction'],
+    [['write:cas', 'write:csrs', 'write:ssh', 'read:*'], 'rbac.anyResource: groups.actions.read'],
+    [['read:certificates', 'read:cas'], 'rbac.categories.certificates: groups.actions.read'],
+  ])('starts %j with what matters and opens the rest', (permissions, first) => {
+    const { container } = render(<ApiKeyScope id={7} permissions={permissions} />)
+    expect(container.querySelector('.key-scope-text').textContent).toMatch(new RegExp(`^rbac.permissionOf ${first}`))
+    expect(screen.getByRole('button')).toBeInTheDocument()
+  })
+
+  it('names the key its « ? » is about', () => {
+    render(<ApiKeyScope id={7} name="ci-runner" permissions={LONG} />)
+    expect(screen.getByRole('button', { name: /ci-runner/ })).toBeInTheDocument()
   })
 })

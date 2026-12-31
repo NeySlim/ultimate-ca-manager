@@ -1,22 +1,23 @@
 import { useTranslation } from 'react-i18next'
 import { HelpTip } from './atelier/HelpTip'
-import { apiKeyScopeLabel } from '../lib/apiKeyScopes'
+import { apiKeyPreset, apiKeyScopeLabel } from '../lib/apiKeyScopes'
 import { describePermissions, summarizePermissions } from '../lib/rbacPermissions'
 
-/** The « ? » that lists every permission of a key whose list is shown in short; nothing for the others. */
-export function ApiKeyScopeTip({ id, permissions }) {
+/** The « ? » that lists every permission of a key: when its list is shown in short, or `cut` by its place. */
+export function ApiKeyScopeTip({ id, name, permissions, cut = false }) {
   const { t } = useTranslation()
-  if (!summarizePermissions(t, permissions)) return null
-  return <HelpTip id={`key-scope-${id}`} label={t('common.permissions')}>{describePermissions(t, permissions)}</HelpTip>
+  if (!cut && !summarizePermissions(t, permissions)) return null
+  const label = name ? `${t('common.permissions')} (${name})` : t('common.permissions')
+  return <HelpTip id={`key-scope-${id}`} label={label}>{describePermissions(t, permissions)}</HelpTip>
 }
 
 /** What a key may do, for a table cell: the text gives way first, never its « ? ». */
-export default function ApiKeyScope({ id, permissions }) {
+export default function ApiKeyScope({ id, name, permissions }) {
   const { t } = useTranslation()
   return (
     <span className="key-scope">
       <span className="key-scope-text">{apiKeyScopeLabel(t, permissions)}</span>
-      <ApiKeyScopeTip id={id} permissions={permissions} />
+      <ApiKeyScopeTip id={id} name={name} permissions={permissions} cut={!apiKeyPreset(permissions)} />
     </span>
   )
 }
