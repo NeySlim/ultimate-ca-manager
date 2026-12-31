@@ -17,6 +17,8 @@ DEDUP_WINDOW = timedelta(hours=1)
 # After an attempt that told nobody, the same key waits this long, not the window
 RETRY_BACKOFF = timedelta(minutes=5)
 MAX_RECIPIENTS = 50
+# The names an e-mail writes at most
+NAMES_SHOWN = 5
 
 _recent = {}
 _recent_lock = threading.Lock()
@@ -184,11 +186,20 @@ def approval_queued(policy, approval, request_data: dict):
         'ca': _ca_name(data.get('ca_id')),
         'ca_ids': [approval.ca_id] if approval.ca_id is not None else [],
         'requester': requester or _current_requester(),
-        'warnings': approval_terms.warnings_of(approval_terms.stored(approval)),
+        'warnings': approval_terms.warnings_of(approval_terms.stored(approval)) + _unproven(data.get('unproven_names')),
         'reasons': [r for r in (data.get('reason'), approval.requester_comment) if r],
         'approval_id': approval.id,
         'link': _approvals_link(approval.id),
     })
+
+
+def _unproven(names) -> list:
+    """What an approver is told of the names an ACME client was granted without a challenge."""
+    if not names:
+        return []
+    shown = ', '.join(n.removeprefix('DNS:') for n in names[:NAMES_SHOWN])
+    more = f' and {len(names) - NAMES_SHOWN} more' if len(names) > NAMES_SHOWN else ''
+    return [f'Auto-approved domain: the ACME client has not proven that it controls {shown}{more}']
 
 
 def _ca_name(ca_id):

@@ -266,6 +266,13 @@ describe('ApprovalsPage queue', () => {
     expect(await within(await screen.findByRole('dialog')).findByTestId('approval-previous-versions')).toHaveTextContent('1A')
   })
 
+  it('says before the decision which names no challenge proved', async () => {
+    api.getById.mockResolvedValue(withTerms(TERMS, { unproven_names: ['DNS:payments.example.com'] }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approuver CSR à signer : payments.example.com' }))
+    expect(await within(await screen.findByRole('dialog')).findByTestId('approval-unproven-names')).toHaveTextContent('payments.example.com')
+  })
+
   it('warns of each request of a grouped decision, with its names', async () => {
     api.getById.mockImplementation(async (id) => {
       const row = rows.find((r) => r.id === id)

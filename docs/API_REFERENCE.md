@@ -3038,7 +3038,8 @@ POST /api/v2/deploy/bindings/{binding_id}/deploy
 ```
 - `POST` binds a certificate to a target: `target_id` and `certificate_id` (required, `404` when unknown), then for an SSH target `cert_path`, `key_path`, `fullchain_path` (absolute file paths of 512 characters at most; at least one is required and they must differ), `reload_command` (512 at most), `include_root`, `chain_variant` (default `auto`) and `enabled`. `key_path` needs a certificate whose private key UCM holds. On an HTTP target the paths and `reload_command` are refused (`400`) and a template that sends `key_pem` needs the key. The same pair twice answers `409`. A first push is queued on creation.
 - `PATCH` changes the same fields; `DELETE` removes the binding.
-- `deploy` pushes now and waits: `200` with the delivery, or `502` with its `last_error`.
+- `deploy` pushes now and waits: `200` with the delivery, or `502` with its `last_error`. The delivery is recorded as `pending` before the push. If UCM stops during the push, or cannot record its outcome (`502`, which says so), the scheduler pushes again about three minutes after the request. An SSH target gets the same files and runs its reload command again; an HTTP target gets the same request again, so its API should accept the same certificate twice. `409` when the deployment is removed during its push.
+- A push has 150 seconds in all, asked for now or scheduled: connection, files or HTTP request, reload command. Past that UCM closes the connection and the attempt fails, with an error that names the step (`The reload command did not finish in 148 s (a push has 150 s in all)`). The command itself may go on running on the target. A slow service has to be restarted in the background: `systemctl --no-block restart <service>`, or a command whose output is redirected (`nohup <command> >/dev/null 2>&1 &`).
 
 ### CRL Bindings
 ```http
@@ -3048,14 +3049,14 @@ PATCH /api/v2/deploy/crl-bindings/{binding_id}
 DELETE /api/v2/deploy/crl-bindings/{binding_id}
 POST /api/v2/deploy/crl-bindings/{binding_id}/deploy
 ```
-CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and `ca_id` (required), `crl_path` (an absolute file path, required), `format` (`pem` by default, or `der`), `include_parent_crls` (PEM only), `reload_command` and `enabled`; the same pair twice answers `409`. Each list item carries its `last_delivery`. `deploy` pushes now (`200`, or `502` with the error).
+CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and `ca_id` (required), `crl_path` (an absolute file path, required), `format` (`pem` by default, or `der`), `include_parent_crls` (PEM only), `reload_command` and `enabled`; the same pair twice answers `409`. Each list item carries its `last_delivery`. `deploy` pushes now (`200`, or `502` with the error), within the same 150 seconds, and is taken over by the scheduler as for a certificate.
 
 ### Deliveries
 ```http
 GET /api/v2/deploy/deliveries?binding_id=1&certificate_id=2&binding_type=certificate
 POST /api/v2/deploy/deliveries/{delivery_id}/retry
 ```
-`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `failed_at` is when UCM gave a delivery up. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`.
+`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `failed_at` is when UCM gave a delivery up. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`. A delivery made while another write holds the database stays `pending` until the next pass records its outcome, without pushing again, unless the binding was changed meanwhile, the scheduler process stopped or, in HA mode, another node took over the scheduled tasks.
 
 ---
 
@@ -5906,6 +5907,8 @@ DELETE /api/v2/acme/local-domains/{domain_id}
 ```
 Reads need `read:acme`, `POST` and `PUT` `write:acme`, `DELETE` `delete:acme`. `POST` body: `domain` (required, `400` for an invalid name), `issuing_ca_id` (required; `404` unknown, `400` when that CA cannot sign) and optional `auto_approve` (default `false`). `PUT` changes `issuing_ca_id` and `auto_approve`.
 
+`auto_approve`, here and on `/api/v2/acme/domains`, grants an authorization without any challenge, and only while the most specific entry covering the name has it on. Once it is turned off or the entry deleted, such an authorization is `revoked` and its open order `invalid` with an `unauthorized` error, an order held for approval included (RFC 8555 §7.1.6): the client opens a new order and answers a challenge. An authorization proven by a challenge is reused until it expires, whatever the setting.
+
 ---
 
 ## SSO (LDAP/OAuth2/SAML)
@@ -6185,6 +6188,10 @@ POST /api/v2/hsm/providers/{provider_id}/sync
 
 In HA mode, syncing a SoftHSM provider answers `409` with code `ha_mode`: its keys exist on one node only.
 
+In FIPS mode, a sync of an `openbao` provider lists only the Transit keys of an approved type: RSA, ECDSA, AES-GCM, HMAC and
+AES-CMAC. Any other type (ChaCha20-Poly1305, XChaCha20-Poly1305, Ed25519, ML-DSA, a type UCM does not know) is left out, as if the
+engine no longer held it. The keys of the other providers are all listed, and those FIPS mode refuses do not sign.
+
 A key the token no longer lists is removed, except a key an X.509 or SSH CA holds (counted in `missing_kept`) or any key when the listing reported errors (`listing_errors`); the CA keeps its key and its signing fails until the key is back on the token.
 
 On `google-kms`, each version of a key pair that is enabled is a key of its own, and `key_identifier` ends with
@@ -6461,6 +6468,7 @@ For a cross-certificate, `certificate.expiring` and `certificate.expired` carry 
 - A field the event does not carry is empty, or `null` with `|json`; it never stops a delivery.
 - A template that would not always give valid JSON, that names an unknown variable or filter, or that is over a bound, answers `400` with `details.field` `payload_template`.
 - `X-UCM-Signature` covers the bytes sent. The body is built at each attempt, so a retry follows the template as it is then. A template that cannot be rendered fails that delivery with the reason in its history.
+- A delivery sent while another write holds the database stays `pending` until the next pass records its outcome, before anything else is sent. The same event is sent again only when an attempt failed, when the scheduler process stopped between the sending and its record, or, in HA mode, when another node took over the scheduled tasks before that record was written: a receiver should accept it twice.
 - The template is readable with `read:settings`: keep a key of the receiving service in the authentication of the webhook. The secret, the token and the headers of the webhook are never available to a template.
 
 ### Update Webhook
@@ -6680,6 +6688,8 @@ A renewal is not refused for this when the certificate it renews, checked by the
 A revocation is never refused for this, whatever the certificate: it is queued under the strictest of the policies that apply, or, when they do not combine, under the one asking for the most votes, the first by priority when equal. This holds for a certificate, in bulk, for a user certificate, both members of a hybrid pair, a CA and a cross-certificate. When a certificate, its template or a policy cannot be read, the revocation is queued under the most demanding of the policies that may apply; when none may, it is performed. An administrator is never held. ACME `revokeCert` (`unauthorized`) and the removal of an mTLS enrollment (`409`) queue nothing: they name the policy that governs.
 
 `request_summary.posed_names` lists every name of the certificate when UCM sets them itself, for an order of [ACME device attestation](#attested-devices) (`CN=...`, `DNS:...`, `email:...`, and `permanent-identifier` when the serial number or UDID goes in the SAN): the CSR then gives its public key alone. It is empty for any other request, whose names are those of the request.
+
+`request_summary.unproven_names` lists the names of an ACME order granted by the auto-approval of their domain (`DNS:...`): no challenge proved that the client controls them. It is empty when every name was proven, and for any other request; the e-mail sent to the approvers says the same.
 
 ### Approve Request
 ```http

@@ -9,6 +9,7 @@ import { formatDate } from '../../lib/utils'
 import { serialHex } from '../../lib/certificateDetail'
 import { DAY_SECONDS, subDayWords } from '../../lib/duration'
 import { issuedNames, nameLine } from './approvalModel'
+import { UnprovenNames } from './RequestNames'
 import { ISSUE_NOTHING, useRequestTerms } from './useRequestTerms'
 import { oldChoiceText } from '../../lib/previousVersions'
 
@@ -171,7 +172,7 @@ export function DecisionTerms({ req, ca, onRead }) {
   const digest = ready ? read.summary.terms?.digest || '' : null
   useEffect(() => { tell.current(req.id, digest) }, [req.id, digest])
   const summary = { ...req.request_summary, ...read.summary }
-  const names = <><DecisionNames summary={summary} /><EarlierVersions summary={summary} /></>
+  const names = <><DecisionNames summary={summary} /><UnprovenNames names={summary.unproven_names} /><EarlierVersions summary={summary} /></>
   if (ISSUE_NOTHING.includes(req.request_type)) return names
   return (
     <>

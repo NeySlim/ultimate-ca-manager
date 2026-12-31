@@ -12,20 +12,26 @@ import json
 import logging
 import posixpath
 from datetime import timedelta
+from functools import partial
+
+from sqlalchemy import inspect
 
 from models import (
     db, CA, Certificate, CRLMetadata, DeployTarget, DeployBinding,
     CRLDeployBinding, DeployDelivery,
 )
 from security.encryption import encrypt_text, decrypt_text
+from services.delivery_outcomes import DeliveryOutcomes
 # next_attempt_at is due time and claim lease alike: one clock for every node
 from services.scheduler_leader import cluster_utc_now
 from utils.export_options import json_boolean
 from utils.key_codec import load_pem_bytes
 from utils.kept_keys import KEY_KEPT, KeyKeptError, key_kept
+from utils.sqlite_wait import is_locked
 from services.deploy import ssh as deploy_ssh
 from services.deploy import http as deploy_http
 from fips_mode import FipsRestricted
+from services.deploy.limits import LEASE_SECONDS
 from services.deploy.ssh import DeploySSHError
 from services.deploy.http import DeployHTTPError
 
@@ -53,7 +59,7 @@ def _safe_commit(context: str) -> bool:
         return True
     except Exception as e:
         db.session.rollback()
-        logger.error(f"Deploy commit failed ({context}): {e}")
+        logger.log(logging.WARNING if is_locked(e) else logging.ERROR, f"Deploy commit failed ({context}): {e}")
         return False
 
 
@@ -62,7 +68,10 @@ class DeployService:
     DEFAULT_MAX_ATTEMPTS = 5
     _BACKOFF_BASE_SECONDS = 60
     _BACKOFF_CAP_SECONDS = 3600
-    _CLAIM_LEASE_SECONDS = 180  # longer than connect+push+reload worst case
+    _CLAIM_LEASE_SECONDS = LEASE_SECONDS  # a push ends before: limits.PUSH_SECONDS
+    # Pushed, not yet recorded: written before the next pass pushes anything
+    _outcomes = DeliveryOutcomes(DeployDelivery, 'Deploy delivery')
+    _given_up = []  # ids of the deliveries this process recorded as given up, not announced yet
 
     # ---------------------------------------------------------------- files
 
@@ -215,7 +224,7 @@ class DeployService:
     # ------------------------------------------------------------- transport
 
     @staticmethod
-    def execute_delivery(delivery: DeployDelivery) -> bool:
+    def execute_delivery(delivery: DeployDelivery, claimed: bool = False) -> bool:
         """Perform one push+reload. Returns True when the push happened and
         was recorded.
 
@@ -229,8 +238,13 @@ class DeployService:
         returns above mark the delivery failed and hand it back to the caller
         to commit, as they always did: nothing has left this process yet, so
         there is no record that has to outlive the request.
+
+        The row is committed first: its next_attempt_at names this attempt.
+        *claimed*: by the scheduler's pass, whose next one can write an outcome
+        the database does not take now.
         """
         now = cluster_utc_now()
+        lease = delivery.next_attempt_at
         binding_type = delivery.binding_type or DeployDelivery.BINDING_CERTIFICATE
         if binding_type not in (
                 DeployDelivery.BINDING_CERTIFICATE, DeployDelivery.BINDING_CRL):
@@ -263,37 +277,38 @@ class DeployService:
         detail = {}
         if target.is_http:
             if binding_type == DeployDelivery.BINDING_CRL:
-                DeployService._record_failure(
-                    delivery, target, 'CRL deployment requires an SSH target', now, permanent=True)
+                DeployService._settle_failure(
+                    delivery, target, 'CRL deployment requires an SSH target', now, lease, claimed, permanent=True)
                 return False
             try:
                 variables = DeployService.resolve_variables(
                     binding, certificate, event=delivery.event_type or 'manual')
                 detail = deploy_http.push(target, variables)
             except ValueError as e:
-                DeployService._record_failure(delivery, target, str(e), now, permanent=True)
+                DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, permanent=True)
                 return False
             except DeployHTTPError as e:
-                DeployService._record_failure(delivery, target, str(e), now, detail=detail)
+                DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, detail=detail)
                 return False
             except Exception as e:
                 logger.error(f"Deploy delivery {delivery.id} unexpected failure: {e}", exc_info=True)
-                DeployService._record_failure(delivery, target, 'Internal deploy error', now, detail=detail)
+                DeployService._settle_failure(delivery, target, 'Internal deploy error', now, lease, claimed, detail=detail)
                 return False
             if serial:
                 detail['serial_number'] = serial
-            return DeployService._record_success(delivery, target, binding_type, binding,
-                                                 certificate, detail, now)
+            return DeployService._settle_success(delivery, target, binding_type, binding,
+                                                 certificate, detail, now, lease, claimed)
 
         try:
             files = (DeployService.resolve_crl_files(binding)
                      if binding_type == DeployDelivery.BINDING_CRL
                      else DeployService.resolve_files(binding, certificate))
         except ValueError as e:
-            DeployService._record_failure(delivery, target, str(e), now, permanent=True)
+            DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, permanent=True)
             return False
 
         client = None
+        clock = deploy_ssh.PushClock()
         try:
             private_key = decrypt_text(target.private_key)
             client, learned = deploy_ssh.open_client(
@@ -301,32 +316,34 @@ class DeployService:
             if learned:
                 target.host_key = learned
                 logger.info(f"Deploy target '{target.name}': pinned host key on first connect")
-            deploy_ssh.push_files(client, files)
+            with clock.step(client, 'The SFTP transfer'):
+                deploy_ssh.push_files(client, files)
             detail['pushed'] = [path for path, _, _ in files]
             if serial:
                 detail['serial_number'] = serial
             if binding.reload_command:
-                exit_status, stderr_tail = deploy_ssh.run_command(
-                    client, binding.reload_command)
-                detail['reload_exit'] = exit_status
-                if stderr_tail:
-                    detail['reload_stderr'] = stderr_tail[:1024]
-                if exit_status != 0:
-                    raise DeploySSHError(
-                        f"Reload command exited {exit_status}"
-                        + (f": {stderr_tail[:300]}" if stderr_tail else ''))
+                with clock.step(client, 'The reload command'):
+                    exit_status, stderr_tail = deploy_ssh.run_command(
+                        client, binding.reload_command)
+                    detail['reload_exit'] = exit_status  # -1 when the connection was cut
+                    if stderr_tail:
+                        detail['reload_stderr'] = stderr_tail[:1024]
+                    if exit_status != 0:
+                        raise DeploySSHError(
+                            f"Reload command exited {exit_status}"
+                            + (f": {stderr_tail[:300]}" if stderr_tail else ''))
         except deploy_ssh.HostKeyMismatch as e:
-            DeployService._record_failure(delivery, target, str(e), now, detail=detail)
+            DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, detail=detail)
             return False
         except DeploySSHError as e:
-            DeployService._record_failure(delivery, target, str(e), now, detail=detail)
+            DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, detail=detail)
             return False
         except FipsRestricted as e:
-            DeployService._record_failure(delivery, target, str(e), now, permanent=True, detail=detail)
+            DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, permanent=True, detail=detail)
             return False
         except Exception as e:
             logger.error(f"Deploy delivery {delivery.id} unexpected failure: {e}", exc_info=True)
-            DeployService._record_failure(delivery, target, 'Internal deploy error', now, detail=detail)
+            DeployService._settle_failure(delivery, target, 'Internal deploy error', now, lease, claimed, detail=detail)
             return False
         finally:
             if client is not None:
@@ -334,80 +351,89 @@ class DeployService:
                     client.close()
                 except Exception:
                     pass
-        return DeployService._record_success(delivery, target, binding_type, binding,
-                                             certificate, detail, now)
+        return DeployService._settle_success(delivery, target, binding_type, binding,
+                                             certificate, detail, now, lease, claimed)
 
     @staticmethod
-    def _record_success(delivery, target, binding_type, binding, certificate, detail, now) -> bool:
-        delivery.status = DeployDelivery.STATUS_DELIVERED
-        delivery.delivered_at = now
-        delivery.last_error = None
-        delivery.detail = json.dumps(detail)
-        target.last_success_at = now
-        target.failure_count = 0
+    def _record(delivery, target, write, audit, lease, claimed) -> bool:
+        """Commit ``write(row, target)``, then call ``audit(recorded)``: the audit entry commits this session
+        itself, or rolls it back. An attempt whose lease is no longer the row's writes nothing."""
+        target_id = target.id
+        learned = target.host_key if inspect(target).attrs.host_key.history.has_changes() else None
 
-        # The file is already on the remote host and the reload has already
-        # run. Record that before the audit, because the audit commits this
-        # session and rolls all of it back when its own entry cannot be
-        # written: the delivery would read as still pending for something
-        # that was delivered, and the next pass would push it again.
-        recorded = _safe_commit('execute_delivery')
-
-        from services.audit_service import AuditService
-        AuditService.log_action(
-            action='deploy_push',
-            resource_type='deploy_target',
-            resource_id=str(target.id),
-            resource_name=target.name,
-            details=(
-                ((f"Deployed CRL for {binding.ca.descr}" if binding_type == DeployDelivery.BINDING_CRL
-                  else f"Deployed certificate {certificate.descr or certificate.refid}") + ' ')
-                + f"to {target.name} ("
-                + (f"HTTP {detail.get('status')} {detail.get('method')} {detail.get('url')}"
-                   if target.is_http else ', '.join(detail.get('pushed', [])))
-                + ')'
-                + (f", reload exit {detail.get('reload_exit')}" if 'reload_exit' in detail else '')
-                + ('' if recorded else
-                   '; the delivery record could not be saved, so this push '
-                   'will be attempted again')
-            ),
-            username=delivery.triggered_by or 'system',
-            success=recorded,
-        )
-        return recorded
+        def apply(row):
+            current = db.session.get(DeployTarget, target_id)
+            if current is not None and learned and not current.host_key:
+                current.host_key = learned
+            write(row, current)
+        return DeployService._outcomes.settle(delivery.id, lease, apply, audit, keep=claimed)
 
     @staticmethod
-    def _record_failure(delivery, target, error, now, permanent=False, detail=None):
-        delivery.last_error = error
+    def _write_success(row, target, detail, now):
+        row.status, row.delivered_at, row.last_error = DeployDelivery.STATUS_DELIVERED, now, None
+        row.detail = json.dumps(detail)
+        if target is not None:
+            target.last_success_at, target.failure_count = now, 0
+
+    @staticmethod
+    def _write_failure(row, target, error, given_up, detail, now):
+        row.last_error = error
         if detail:
-            delivery.detail = json.dumps(detail)
-        target.last_failure_at = now
-        target.failure_count = (target.failure_count or 0) + 1
-        if permanent or delivery.attempts >= (delivery.max_attempts or DeployService.DEFAULT_MAX_ATTEMPTS):
-            delivery.status, delivery.failed_at = DeployDelivery.STATUS_FAILED, now
+            row.detail = json.dumps(detail)
+        if given_up:
+            row.status, row.failed_at = DeployDelivery.STATUS_FAILED, now
         else:
-            delivery.next_attempt_at = now + timedelta(
-                seconds=DeployService._backoff_seconds(delivery.attempts))
+            row.next_attempt_at = now + timedelta(seconds=DeployService._backoff_seconds(row.attempts))
+        if target is not None:
+            target.last_failure_at, target.failure_count = now, (target.failure_count or 0) + 1
 
-        # Same reason as the success path: the audit commits this session, so
-        # the failure count and the retry schedule ride on whether its entry
-        # can be written. Rolled back, the attempt is forgotten and the same
-        # target is retried without backoff.
-        recorded = _safe_commit('record_failure')
-
+    @staticmethod
+    def _audit_push(recorded, entry, details, lost, pushed):
+        """The entry of one push; *lost* is what follows when its record could not be saved."""
         from services.audit_service import AuditService
-        AuditService.log_action(
-            action='deploy_push',
-            resource_type='deploy_target',
-            resource_id=str(target.id),
-            resource_name=target.name,
-            details=(f"Deploy attempt {delivery.attempts} failed: {error}"
-                     + ('' if recorded else
-                        '; the attempt itself could not be saved, so the '
-                        'backoff will not hold')),
-            username=delivery.triggered_by or 'system',
-            success=False,
+        AuditService.log_action(action='deploy_push', resource_type='deploy_target', **entry,
+                                details=details if recorded else f'{details}; {lost}', success=pushed and recorded)
+
+    @staticmethod
+    def _entry(delivery, target) -> dict:
+        """Read now: the entry may be written at a later pass."""
+        return {'resource_id': str(target.id), 'resource_name': target.name,
+                'username': delivery.triggered_by or 'system'}
+
+    @staticmethod
+    def _settle_success(delivery, target, binding_type, binding, certificate, detail, now, lease, claimed) -> bool:
+        details = (
+            ((f"Deployed CRL for {binding.ca.descr}" if binding_type == DeployDelivery.BINDING_CRL
+              else f"Deployed certificate {certificate.descr or certificate.refid}") + ' ')
+            + f"to {target.name} ("
+            + (f"HTTP {detail.get('status')} {detail.get('method')} {detail.get('url')}"
+               if target.is_http else ', '.join(detail.get('pushed', [])))
+            + ')'
+            + (f", reload exit {detail.get('reload_exit')}" if 'reload_exit' in detail else '')
         )
+        return DeployService._record(
+            delivery, target, partial(DeployService._write_success, detail=detail, now=now),
+            partial(DeployService._audit_push, entry=DeployService._entry(delivery, target), details=details, pushed=True,
+                    lost='the delivery record could not be saved, so this push will be attempted again'), lease, claimed)
+
+    @staticmethod
+    def _settle_failure(delivery, target, error, now, lease, claimed, permanent=False, detail=None):
+        given_up = permanent or delivery.attempts >= (delivery.max_attempts or DeployService.DEFAULT_MAX_ATTEMPTS)
+        DeployService._record(
+            delivery, target,
+            partial(DeployService._write_failure, error=error, given_up=given_up, detail=detail, now=now),
+            partial(DeployService._after_failure, tell=delivery.id if given_up and claimed else None,
+                    audit=partial(DeployService._audit_push, entry=DeployService._entry(delivery, target), pushed=False,
+                                  details=f"Deploy attempt {delivery.attempts} failed: {error}",
+                                  lost='the attempt itself could not be saved, so the backoff will not hold')),
+            lease, claimed)
+
+    @staticmethod
+    def _after_failure(recorded, tell, audit):
+        """*tell*: the delivery to announce as given up, by the process that recorded it and no other."""
+        if recorded and tell is not None:
+            DeployService._given_up.append(tell)
+        audit(recorded)
 
     @staticmethod
     def _backoff_seconds(attempts: int) -> int:
@@ -511,6 +537,7 @@ class DeployService:
                 pending.next_attempt_at = now
                 pending.triggered_by = actor
                 pending.attempts = 0
+                pending.max_attempts = DeployService.DEFAULT_MAX_ATTEMPTS  # a push asked for now has only one
                 pending.last_error = None
                 continue
             db.session.add(DeployDelivery(
@@ -540,10 +567,12 @@ class DeployService:
 
     @staticmethod
     def process_pending_deliveries(limit: int = 20) -> dict:
-        """Scheduler task: run due pending deliveries with backoff."""
+        """Scheduler task: run due pending deliveries with backoff.
+        Raises, nothing pushed, while the database is busy with another write."""
+        from services.deploy.failures import announce
+        DeployService._outcomes.flush()
         now = cluster_utc_now()
         result = {'attempted': 0, 'delivered': 0, 'retry': 0, 'failed': 0}
-        given_up = []
         try:
             due = (DeployDelivery.query
                    .filter(DeployDelivery.status == DeployDelivery.STATUS_PENDING,
@@ -551,11 +580,13 @@ class DeployService:
                    .order_by(DeployDelivery.next_attempt_at.asc())
                    .limit(limit).all())
         except Exception as e:
+            if is_locked(e):
+                raise
             logger.error(f"Deploy delivery query failed: {e}")
             return result
 
         for d in due:
-            # Atomic claim — same exactly-once pattern as webhook deliveries.
+            # Atomic claim, as webhook deliveries: one sender per attempt.
             from sqlalchemy import update as _sa_update
             claimed = db.session.execute(
                 _sa_update(DeployDelivery)
@@ -563,7 +594,7 @@ class DeployService:
                        DeployDelivery.status == DeployDelivery.STATUS_PENDING,
                        DeployDelivery.next_attempt_at <= now)
                 .values(attempts=(DeployDelivery.attempts + 1),
-                        next_attempt_at=now + timedelta(seconds=DeployService._CLAIM_LEASE_SECONDS))
+                        next_attempt_at=DeployService._lease_end())
             ).rowcount
             db.session.commit()
             if not claimed:
@@ -571,7 +602,7 @@ class DeployService:
             db.session.refresh(d)
 
             result['attempted'] += 1
-            ok = DeployService.execute_delivery(d)
+            ok = DeployService.execute_delivery(d, claimed=True)
             if ok:
                 result['delivered'] += 1
             elif d.status == DeployDelivery.STATUS_FAILED:
@@ -579,11 +610,10 @@ class DeployService:
             else:
                 result['retry'] += 1
             _safe_commit('process_pending')
-            if d.status == DeployDelivery.STATUS_FAILED:
-                given_up.append(d.id)
-        if given_up:
-            from services.deploy.failures import announce
-            announce(given_up)
+        # Kept when the pass stops on a busy database: told at the end of the next one
+        if DeployService._given_up:
+            told, DeployService._given_up[:] = list(DeployService._given_up), []
+            announce(told)
         if result['attempted']:
             logger.info(f"Deploy deliveries processed: {result}")
         return result
@@ -944,23 +974,38 @@ class DeployService:
         return delivery
 
     @staticmethod
-    def deploy_binding_update_now(binding, binding_type: str,
-                                  actor: str = 'system'):
-        """Run the first delivery attempt synchronously after an edit.
+    def _lease_end():
+        """The end of a lease that starts now: written on the row, it names the attempt."""
+        return cluster_utc_now() + timedelta(seconds=DeployService._CLAIM_LEASE_SECONDS)
 
-        Transport or reload failures are recorded by ``execute_delivery`` as
-        a pending retry with backoff. This keeps Save deterministic while the
-        scheduler is only responsible for later attempts.
-        """
-        delivery = DeployService.enqueue_binding_update(
-            binding, binding_type, actor=actor)
-        if not delivery:
-            return None
-        # The scheduler increments before executing; this request is itself
-        # the first attempt and therefore records the same counter value.
+    @staticmethod
+    def lease_now(delivery):
+        """Give this request the first attempt of *delivery*. The caller commits, then calls ``push_now``: the
+        push holds no write lock, and the scheduler makes it if this process stops."""
         delivery.attempts = 1
-        DeployService.execute_delivery(delivery)
-        return delivery
+        delivery.next_attempt_at = DeployService._lease_end()
+
+    @staticmethod
+    def push_now(delivery) -> bool:
+        """Make the attempt leased by ``lease_now``. A failure of a delivery with attempts left stays
+        pending: the scheduler makes the next ones."""
+        done = DeployService.execute_delivery(delivery)
+        _safe_commit('push now')
+        return done
+
+    # -------------------------------------------------------------- scheduler
+
+    @staticmethod
+    def register(scheduler) -> None:
+        """The task that drains the queue. In HA a new leader tells nothing of a former leadership of its own:
+        what it had not announced may have been deployed since."""
+        scheduler.register_task(
+            name="deploy_delivery",
+            func=DeployService.process_pending_deliveries,
+            interval=30,  # Drain pending certificate deployments every 30s
+            description="Push queued certificate deployments over SSH with retry/backoff"
+        )
+        scheduler.on_leadership(lambda: DeployService._given_up.clear())
 
 
 def _register_bus_subscriber():

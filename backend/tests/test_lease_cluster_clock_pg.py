@@ -186,7 +186,7 @@ def test_a_webhook_is_queued_due_on_the_database_clock(cluster):
 
 def _deploy(next_attempt_at, monkeypatch):
     run = []
-    monkeypatch.setattr(DeployService, 'execute_delivery', staticmethod(lambda d: run.append(d.id) or True))
+    monkeypatch.setattr(DeployService, 'execute_delivery', staticmethod(lambda d, claimed: run.append(d.id) or True))
     delivery = DeployDelivery(binding_id=1, event_type='certificate.renewed', next_attempt_at=next_attempt_at)
     db.session.add(delivery)
     db.session.commit()

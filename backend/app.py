@@ -1059,12 +1059,7 @@ def create_app(config_name=None):
         # also wires its event-bus subscriber (certificate.issued/renewed).
         try:
             from services.deploy import DeployService
-            scheduler.register_task(
-                name="deploy_delivery",
-                func=DeployService.process_pending_deliveries,
-                interval=30,  # Drain pending certificate deployments every 30s
-                description="Push queued certificate deployments over SSH with retry/backoff"
-            )
+            DeployService.register(scheduler)
             app.logger.info("Registered deploy delivery task (every 30s)")
         except ImportError:
             pass

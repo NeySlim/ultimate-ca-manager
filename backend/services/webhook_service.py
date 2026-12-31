@@ -4,7 +4,8 @@ Sends HTTP notifications for certificate lifecycle events.
 """
 import base64
 from datetime import datetime, timedelta
-from models import db, SystemConfig
+from functools import partial
+from models import db, SystemConfig, WebhookDelivery
 from utils.encryption import SecretUnreadable, decrypt_required
 import requests
 import json
@@ -12,8 +13,10 @@ import hmac
 import logging
 
 import fips_mode
+from services.delivery_outcomes import DeliveryOutcomes
 from services.scheduler_leader import cluster_utc_now
 from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text
+from utils.sqlite_wait import is_locked
 
 logger = logging.getLogger(__name__)
 
@@ -23,15 +26,6 @@ def _json_default(value):
     if isinstance(value, datetime):
         return utc_isoformat(value)
     return str(value)
-
-
-def _safe_commit():
-    """Commit, rolling back (never raising) on failure."""
-    try:
-        db.session.commit()
-    except Exception as e:
-        db.session.rollback()
-        logger.error(f"Webhook delivery commit failed: {e}")
 
 
 # Headers that the operator-supplied custom_headers MUST NOT override
@@ -329,7 +323,6 @@ class WebhookService:
     @staticmethod
     def enqueue_deliveries(event_type: str, payload: dict, ca_refid: str = None, meta: dict = None):
         """Bus subscriber: queue one delivery per matching, enabled endpoint."""
-        from models import WebhookDelivery
         try:
             endpoints = WebhookEndpoint.query.filter_by(enabled=True).all()
         except Exception as e:
@@ -460,10 +453,14 @@ class WebhookService:
         return min(WebhookService._BACKOFF_BASE_SECONDS * (2 ** max(attempts - 1, 0)),
                    WebhookService._BACKOFF_CAP_SECONDS)
 
+    # Sent, not yet recorded: written before the next pass sends anything
+    _outcomes = DeliveryOutcomes(WebhookDelivery, 'Webhook delivery')
+
     @staticmethod
     def process_pending_deliveries(limit: int = 50) -> dict:
-        """Scheduler task: deliver due pending webhook deliveries with backoff."""
-        from models import WebhookDelivery
+        """Scheduler task: deliver due pending webhook deliveries with backoff.
+        Raises, nothing sent, while the database is busy with another write."""
+        WebhookService._outcomes.flush()
         now = cluster_utc_now()
         result = {'attempted': 0, 'delivered': 0, 'retry': 0, 'failed': 0}
         try:
@@ -473,6 +470,8 @@ class WebhookService:
                    .order_by(WebhookDelivery.next_attempt_at.asc())
                    .limit(limit).all())
         except Exception as e:
+            if is_locked(e):
+                raise
             logger.error(f"Webhook delivery query failed: {e}")
             return result
 
@@ -480,17 +479,18 @@ class WebhookService:
             # Atomic claim (#139): only one scheduler/worker may send a row.
             # Bump attempts + push next_attempt_at forward (a lease) in a single
             # conditional UPDATE; if another process already claimed it the
-            # rowcount is 0 and we skip — guarantees exactly-once delivery even
+            # rowcount is 0 and we skip — one sender per attempt even
             # when the scheduler runs in multiple workers. A crashed claim is
             # reclaimed once the lease (next_attempt_at) elapses.
             from sqlalchemy import update as _sa_update
+            lease = now + timedelta(seconds=WebhookService._CLAIM_LEASE_SECONDS)
             claimed = db.session.execute(
                 _sa_update(WebhookDelivery)
                 .where(WebhookDelivery.id == d.id,
                        WebhookDelivery.status == WebhookDelivery.STATUS_PENDING,
                        WebhookDelivery.next_attempt_at <= now)
                 .values(attempts=(WebhookDelivery.attempts + 1),
-                        next_attempt_at=now + timedelta(seconds=WebhookService._CLAIM_LEASE_SECONDS))
+                        next_attempt_at=lease)
             ).rowcount
             db.session.commit()
             if not claimed:
@@ -500,36 +500,40 @@ class WebhookService:
             result['attempted'] += 1
             endpoint = db.session.get(WebhookEndpoint, d.endpoint_id)
             if not endpoint or not endpoint.enabled:
-                d.status = WebhookDelivery.STATUS_FAILED
-                d.last_error = 'Endpoint missing or disabled'
+                def refuse(row):
+                    row.status = WebhookDelivery.STATUS_FAILED
+                    row.last_error = 'Endpoint missing or disabled'
                 result['failed'] += 1
-                _safe_commit()
+                WebhookService._outcomes.settle(d.id, lease, refuse)
                 continue
 
             ok, code, err = WebhookService._deliver(endpoint, d.event_type, json.loads(d.payload), d.event_timestamp)
-            d.last_response_code = code
-            d.last_error = err
-            if ok:
-                d.status = WebhookDelivery.STATUS_DELIVERED
-                d.delivered_at = now
-                endpoint.last_success = now
-                endpoint.failure_count = 0
-                result['delivered'] += 1
-            elif d.attempts >= (d.max_attempts or WebhookService.DEFAULT_MAX_ATTEMPTS):
-                d.status = WebhookDelivery.STATUS_FAILED
-                endpoint.last_failure = now
-                endpoint.failure_count = (endpoint.failure_count or 0) + 1
-                result['failed'] += 1
-            else:
-                d.next_attempt_at = now + timedelta(seconds=WebhookService._backoff_seconds(d.attempts))
-                endpoint.last_failure = now
-                endpoint.failure_count = (endpoint.failure_count or 0) + 1
-                result['retry'] += 1
-            _safe_commit()
+            last = d.attempts >= (d.max_attempts or WebhookService.DEFAULT_MAX_ATTEMPTS)
+            result['delivered' if ok else 'failed' if last else 'retry'] += 1
+            WebhookService._outcomes.settle(d.id, lease, partial(
+                WebhookService._write_outcome, ok=ok, code=code, err=err, last=last, now=now))
         if result['attempted']:
             logger.info(f"Webhook deliveries processed: {result}")
         return result
     
+    @staticmethod
+    def _write_outcome(row, ok, code, err, last, now):
+        """What one attempt leaves on its delivery and on the endpoint."""
+        row.last_response_code, row.last_error = code, err
+        if ok:
+            row.status, row.delivered_at = WebhookDelivery.STATUS_DELIVERED, now
+        elif last:
+            row.status = WebhookDelivery.STATUS_FAILED
+        else:
+            row.next_attempt_at = now + timedelta(seconds=WebhookService._backoff_seconds(row.attempts))
+        endpoint = db.session.get(WebhookEndpoint, row.endpoint_id)
+        if endpoint is None:
+            return
+        if ok:
+            endpoint.last_success, endpoint.failure_count = now, 0
+        else:
+            endpoint.last_failure, endpoint.failure_count = now, (endpoint.failure_count or 0) + 1
+
     @staticmethod
     def test_endpoint(endpoint_id: int) -> tuple:
         """Test webhook endpoint with a test event: (success, message)."""

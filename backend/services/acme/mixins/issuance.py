@@ -137,6 +137,9 @@ class IssuanceMixin:
         refusal = self.order_refusal(order)
         if refusal:
             return self._refuse_order(order, 'rejectedIdentifier', refusal, approval)
+        refusal = self.withdrawn_auto_approval(order)  # since finalize began, or while held for approval
+        if refusal:
+            return self._refuse_order(order, 'unauthorized', refusal, approval)
         if approval is not None and order.device_identifier is not None and self._changed_since_request(order, approval):
             return self._refuse_order(order, 'unauthorized', device_orders.CHANGED_SINCE_REQUEST, approval)
 
@@ -465,6 +468,7 @@ class IssuanceMixin:
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url, **issued.organization,
+                       'unproven_names': self.unproven_names(order),
                        'identifiers': json.loads(order.identifiers)},
                 still_holding=self._renewal_exemption.still_holding, renewed=lambda: held_certificate(order, ca),
                 subject=issued.subject)

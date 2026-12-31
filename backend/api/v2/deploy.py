@@ -313,6 +313,30 @@ def create_binding():
     return created_response(data=result, message=message)
 
 
+def _save_and_push(binding, binding_type, failure, action, details):
+    """Commit the changed *binding*, record it, then make its first push: ``(delivery or None, error answer)``.
+    The entry comes before the push, which may last minutes or outlive this process."""
+    model, binding_id = type(binding), binding.id
+    delivery = DeployService.enqueue_binding_update(binding, binding_type, actor=_actor())
+    if delivery:
+        DeployService.lease_now(delivery)
+    ok, err = safe_commit(logger, failure)
+    if not ok:
+        return None, err
+    AuditService.log_action(
+        action=action, resource_type='deploy_target', resource_id=str(binding.target_id),
+        resource_name=binding.target.name if binding.target else '?', details=details, success=True)
+    if delivery:
+        DeployService.push_now(delivery)
+        if db.session.get(model, binding_id) is None:
+            return None, _removed_meanwhile()
+    return delivery, None
+
+
+def _removed_meanwhile():
+    return error_response('The deployment was removed during its push', 409)
+
+
 @bp.route('/api/v2/deploy/bindings/<int:binding_id>', methods=['PATCH'])
 @require_auth(['write:deploy'])
 def update_binding(binding_id):
@@ -355,18 +379,12 @@ def update_binding(binding_id):
             db.session.rollback()
             return error_response(KEY_KEPT, 403)
 
-    delivery = DeployService.deploy_binding_update_now(
-        binding, DeployDelivery.BINDING_CERTIFICATE, actor=_actor())
-    ok, err = safe_commit(logger, 'Failed to update deploy binding')
-    if not ok:
+    delivery, err = _save_and_push(
+        binding, DeployDelivery.BINDING_CERTIFICATE, 'Failed to update deploy binding', 'deploy_binding_update',
+        f"Updated certificate deploy binding {binding.id}; changed fields: "
+        f"{', '.join(changed_fields) if changed_fields else 'none'}")
+    if err:
         return err
-    AuditService.log_action(
-        action='deploy_binding_update', resource_type='deploy_target',
-        resource_id=str(binding.target_id),
-        resource_name=binding.target.name if binding.target else '?',
-        details=(f"Updated certificate deploy binding {binding.id}; changed fields: "
-                 f"{', '.join(changed_fields) if changed_fields else 'none'}"),
-        success=True)
     if not delivery:
         message = 'Deploy binding updated, no deployment queued'
     elif delivery.status == DeployDelivery.STATUS_DELIVERED:
@@ -403,18 +421,12 @@ def reattach_binding(binding_id):
     previous_id = binding.certificate_id
     binding.certificate_id = successor.id
     clear(binding)
-    delivery = DeployService.deploy_binding_update_now(
-        binding, DeployDelivery.BINDING_CERTIFICATE, actor=_actor())
-    ok, err = safe_commit(logger, 'Failed to reattach deploy binding')
-    if not ok:
+    delivery, err = _save_and_push(
+        binding, DeployDelivery.BINDING_CERTIFICATE, 'Failed to reattach deploy binding', 'deploy_binding_update',
+        f"Reattached deploy binding {binding.id} from certificate {previous_id} "
+        f"to the renewed certificate {successor.id}")
+    if err:
         return err
-    AuditService.log_action(
-        action='deploy_binding_update', resource_type='deploy_target',
-        resource_id=str(binding.target_id),
-        resource_name=binding.target.name if binding.target else '?',
-        details=(f"Reattached deploy binding {binding.id} from certificate {previous_id} "
-                 f"to the renewed certificate {successor.id}"),
-        success=True)
     message = ('Deploy binding reattached and deployed'
                if delivery and delivery.status == DeployDelivery.STATUS_DELIVERED
                else 'Deploy binding reattached')
@@ -450,6 +462,25 @@ def delete_binding(binding_id):
         return error_response('Failed to delete deploy binding', 500)
 
 
+def _push_and_answer(delivery, done, failure):
+    """Commit *delivery*, push it, and answer what its row says: another change may have taken it over."""
+    DeployService.lease_now(delivery)
+    db.session.add(delivery)
+    ok, err = safe_commit(logger, 'Failed to record deploy delivery')
+    if not ok:
+        return err
+    delivery_id = delivery.id
+    DeployService.push_now(delivery)
+    row = db.session.get(DeployDelivery, delivery_id)
+    if row is None:
+        return _removed_meanwhile()
+    if row.status == DeployDelivery.STATUS_DELIVERED:
+        return success_response(data=row.to_dict(), message=done)
+    if row.status == DeployDelivery.STATUS_PENDING:  # its only attempt is made: the outcome was not written
+        return error_response('The outcome of the push could not be recorded: UCM pushes again in a few minutes', 502)
+    return error_response(row.last_error or failure, 502)
+
+
 @bp.route('/api/v2/deploy/bindings/<int:binding_id>/deploy', methods=['POST'])
 @require_auth(['write:deploy'])
 def deploy_now(binding_id):
@@ -463,18 +494,10 @@ def deploy_now(binding_id):
         binding_type=DeployDelivery.BINDING_CERTIFICATE,
         event_type='manual',
         status=DeployDelivery.STATUS_PENDING,
-        attempts=1,
         max_attempts=1,  # manual runs don't retry in the background
         triggered_by=_actor(),
     )
-    db.session.add(delivery)
-    ok = DeployService.execute_delivery(delivery)
-    ok_commit, err = safe_commit(logger, 'Failed to record deploy delivery')
-    if not ok_commit:
-        return err
-    if ok:
-        return success_response(data=delivery.to_dict(), message='Deployed successfully')
-    return error_response(delivery.last_error or 'Deploy failed', 502)
+    return _push_and_answer(delivery, 'Deployed successfully', 'Deploy failed')
 
 
 # =========================================================== CRL bindings
@@ -569,18 +592,12 @@ def update_crl_binding(binding_id):
                       if getattr(binding, key) != value]
     for key, value in fields.items():
         setattr(binding, key, value)
-    delivery = DeployService.deploy_binding_update_now(
-        binding, DeployDelivery.BINDING_CRL, actor=_actor())
-    ok, err = safe_commit(logger, 'Failed to update CRL deploy binding')
-    if not ok:
+    delivery, err = _save_and_push(
+        binding, DeployDelivery.BINDING_CRL, 'Failed to update CRL deploy binding', 'crl_deploy_binding_update',
+        f"Updated CRL deploy binding {binding.id}; changed fields: "
+        f"{', '.join(changed_fields) if changed_fields else 'none'}")
+    if err:
         return err
-    AuditService.log_action(
-        action='crl_deploy_binding_update', resource_type='deploy_target',
-        resource_id=str(binding.target_id),
-        resource_name=binding.target.name if binding.target else '?',
-        details=(f"Updated CRL deploy binding {binding.id}; changed fields: "
-                 f"{', '.join(changed_fields) if changed_fields else 'none'}"),
-        success=True)
     if not delivery:
         message = 'CRL deploy binding updated, no deployment queued'
     elif delivery.status == DeployDelivery.STATUS_DELIVERED:
@@ -630,18 +647,10 @@ def deploy_crl_now(binding_id):
         binding_type=DeployDelivery.BINDING_CRL,
         event_type='manual',
         status=DeployDelivery.STATUS_PENDING,
-        attempts=1,
         max_attempts=1,
         triggered_by=_actor(),
     )
-    db.session.add(delivery)
-    ok = DeployService.execute_delivery(delivery)
-    ok_commit, err = safe_commit(logger, 'Failed to record CRL deploy delivery')
-    if not ok_commit:
-        return err
-    if ok:
-        return success_response(data=delivery.to_dict(), message='CRL deployed successfully')
-    return error_response(delivery.last_error or 'CRL deploy failed', 502)
+    return _push_and_answer(delivery, 'CRL deployed successfully', 'CRL deploy failed')
 
 
 # =============================================================== deliveries

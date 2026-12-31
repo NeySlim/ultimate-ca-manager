@@ -89,7 +89,8 @@ def _rehearse(approval, data):
     if order is None:
         raise ProtocolRequestGone(_GONE)
     service = _service(data)
-    refusal = service.csr_refusal(order, x509.load_pem_x509_csr(data['csr'].encode())) or service.order_refusal(order)
+    refusal = (service.csr_refusal(order, x509.load_pem_x509_csr(data['csr'].encode()))
+               or service.order_refusal(order) or service.withdrawn_auto_approval(order))
     if not refusal and order.device_identifier is not None and service._changed_since_request(order, approval):
         refusal = CHANGED_SINCE_REQUEST
     if not refusal:

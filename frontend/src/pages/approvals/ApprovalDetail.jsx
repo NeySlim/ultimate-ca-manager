@@ -13,7 +13,7 @@ import { formatDate } from '../../lib/utils'
 import { subDayWords } from '../../lib/duration'
 import { serialHex } from '../../lib/certificateDetail'
 import { issuedNames, requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed, approvalsCounted } from './approvalModel'
-import { RequestNames } from './RequestNames'
+import { RequestNames, UnprovenNames } from './RequestNames'
 import { EarlierVersions, TermsSection } from './RequestTerms'
 import { useRequestTerms } from './useRequestTerms'
 import { decidesOn, refusalOf } from '../../lib/caScope'
@@ -46,6 +46,7 @@ function NamesSection({ req, read }) {
         {s.posed_names?.length > 0 && (
           <p className="notice" data-testid="approval-posed-names"><Icon name="help" /><span>{t('approvals.work.detail.posedNamesOnly')}</span></p>
         )}
+        <UnprovenNames names={s.unproven_names} />
       </RequestNames>
       {related && !related.names && (
         <p className="notice" data-testid="approval-related-hidden"><Icon name="help" /><span>{t('approvals.work.detail.relatedHidden')}</span></p>

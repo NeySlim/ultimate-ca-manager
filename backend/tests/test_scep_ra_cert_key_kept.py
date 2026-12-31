@@ -191,7 +191,7 @@ class TestDeploy:
 
     def test_a_binding_cannot_start_sending_it(self, app, auth_client, target_id, ra_id, monkeypatch):
         from services.deploy.service import DeployService
-        monkeypatch.setattr(DeployService, 'deploy_binding_update_now', staticmethod(lambda *a, **k: None))
+        monkeypatch.setattr(DeployService, 'push_now', staticmethod(lambda *a, **k: None))
         r = auth_client.post('/api/v2/deploy/bindings', data=json.dumps({
             'target_id': target_id, 'certificate_id': ra_id, 'cert_path': '/etc/ssl/ra.crt'}),
             content_type=JSON)
@@ -214,7 +214,7 @@ class TestDeploy:
     def test_an_http_binding_whose_template_sends_the_key_is_a_403(self, auth_client, http_target_id,
                                                                    target_id, ra_id, monkeypatch):
         from services.deploy.service import DeployService
-        monkeypatch.setattr(DeployService, 'deploy_binding_update_now', staticmethod(lambda *a, **k: None))
+        monkeypatch.setattr(DeployService, 'push_now', staticmethod(lambda *a, **k: None))
         _refused(auth_client.post('/api/v2/deploy/bindings', data=json.dumps({
             'target_id': http_target_id, 'certificate_id': ra_id}), content_type=JSON))
         # An update re-validates against the template too

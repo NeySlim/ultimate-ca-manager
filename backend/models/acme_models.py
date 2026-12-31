@@ -184,6 +184,20 @@ class AcmeAuthorization(db.Model):
     order = db.relationship('AcmeOrder', back_populates='authorizations')
     challenges = db.relationship('AcmeChallenge', back_populates='authorization', lazy='dynamic', cascade='all, delete-orphan')
 
+    @classmethod
+    def proven(cls):
+        """SQL: a challenge proved this authorization. An auto-approved one lists none, or up to 3.0 every
+        type its name allows, dated valid no later than their creation. A copy of a proof made before 3.15
+        is dated so too, but lists only what the client answered: a wildcard, dns-01 either way, stays in doubt."""
+        def valid(*kinds):
+            return cls.challenges.any(db.and_(AcmeChallenge.status == 'valid', *(
+                AcmeChallenge.type == kind for kind in kinds)))
+        every_type = db.and_(valid('dns-01'), db.or_(cls.wildcard.is_(True),
+                                                     db.and_(valid('http-01'), valid('tls-alpn-01'))))
+        return db.or_(cls.challenges.any(db.and_(AcmeChallenge.status == 'valid',
+                                                 AcmeChallenge.validated > AcmeChallenge.created_at)),
+                      db.and_(valid(), db.not_(every_type)))
+
     @property
     def identifier_obj(self):
         """Return identifier as a dict: {'type': 'dns', 'value': 'example.com'}."""
@@ -247,6 +261,11 @@ class AcmeChallenge(db.Model):
     
     # Relationships
     authorization = db.relationship('AcmeAuthorization', back_populates='challenges')
+
+    def mark_validated(self):
+        """The client proved it now: dated after its creation, which another node's clock may have written."""
+        self.status = 'valid'
+        self.validated = max(utc_now(), self.created_at + timedelta(microseconds=1))
     
     def to_dict(self):
         """Convert to ACME challenge object"""

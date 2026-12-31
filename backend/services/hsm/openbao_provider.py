@@ -55,14 +55,15 @@ TRANSIT_TO_ALGORITHM = {
     'ed25519': 'Ed25519',
     'chacha20-poly1305': 'ChaCha20',
 }
-# Transit key types left out of the inventory in FIPS mode: OpenBao signs them, not the
-# loaded module, so EdDSA and ML-DSA stay out whatever that module approves
-FIPS_UNAPPROVED_TRANSIT = frozenset({'ed25519', 'chacha20-poly1305', 'mldsa-44', 'mldsa-65', 'mldsa-87'})
+# The only Transit key types listed in FIPS mode, a type unknown here being left out: OpenBao signs,
+# not the loaded module, so EdDSA and ML-DSA stay out whatever that module approves
+FIPS_APPROVED_TRANSIT = frozenset({'rsa-2048', 'rsa-3072', 'rsa-4096', 'ecdsa-p256', 'ecdsa-p384', 'ecdsa-p521',
+                                   'aes128-gcm96', 'aes256-gcm96', 'hmac', 'aes128-cmac', 'aes192-cmac', 'aes256-cmac'})
 
 
 def fips_hides_transit(transit_type) -> bool:
     """Whether FIPS mode leaves a Transit key of *transit_type* out of the inventory."""
-    return transit_type in FIPS_UNAPPROVED_TRANSIT and fips_mode.enabled()
+    return transit_type not in FIPS_APPROVED_TRANSIT and fips_mode.enabled()
 # Transit keys that sign the input itself (pure ML-DSA, empty context): no hash_algorithm
 PURE_SIGNING_TRANSIT = frozenset({'mldsa-44', 'mldsa-65', 'mldsa-87'})
 # The CMAC types are those of Vault Enterprise

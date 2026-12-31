@@ -1839,7 +1839,8 @@ def _is_device_certificate(cert) -> bool:
 
 
 def _holds_authorizations_for(account_id: str, cert_obj, device: bool = False) -> bool:
-    """Whether the account holds a valid, unexpired authorization for each identifier."""
+    """Whether the account holds a valid, unexpired authorization for each identifier, each proven by
+    a challenge: an auto-approved name proves no control."""
     wanted = _device_certificate_identifiers(cert_obj) if device else _certificate_identifiers(cert_obj)
     if not wanted:
         return False
@@ -1851,15 +1852,13 @@ def _holds_authorizations_for(account_id: str, cert_obj, device: bool = False) -
         | (AcmeAuthorization.account_id.is_(None) & (AcmeOrder.account_id == account_id)),
         AcmeAuthorization.status == 'valid',
         AcmeAuthorization.expires > utc_now(),
+        AcmeAuthorization.proven(),
     ).all()
     for row in rows:
         ident = row.identifier_obj
         value = str(ident.get('value', ''))
         if ident.get('type') == 'dns':
             value = value.lower().rstrip('.')
-            # An auto-approved name was granted without any challenge: it proves no control
-            if AcmeService._is_domain_auto_approved(value):
-                continue
         held.add((ident.get('type'), value, bool(row.wildcard)))
     return wanted <= held
 
