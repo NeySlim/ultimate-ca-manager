@@ -84,6 +84,5 @@ class EasyDnsDnsProvider(BaseDnsProvider):
         return [
             {'name': 'api_token', 'label': 'API Token', 'type': 'password', 'required': True,
              'help': 'cp.easydns.com > User > API Keys'},
-            {'name': 'api_key', 'label': 'API Key', 'type': 'text', 'required': True,
-             'help': 'EasyDNS API Key'},
+            {'name': 'api_key', 'label': 'API Key', 'type': 'text', 'required': True},
         ]

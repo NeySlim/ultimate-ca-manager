@@ -2549,7 +2549,6 @@
     "noActiveChallenges": "Keine aktiven Challenges",
     "acmeServer": "ACME-Server",
     "enableAcmeServer": "ACME-Server aktivieren",
-    "enableAcmeServerDesc": "Automatische Zertifikatsausstellung via ACME erlauben",
     "defaultIssuingCA": "Standard-Ausstellungs-CA",
     "proxyUsage": "Verwendung mit certbot:",
     "proxyUsageNote": "Voraussetzung: Die Domain (oder eine übergeordnete Domain für Subdomains) muss in ACME Domains mit einem DNS-Provider konfiguriert sein. Der Proxy unterstützt nur dns-01.\n\nJedes externe CA-Konto kann einen eigenen Endpunkt bereitstellen: /acme/proxy/<slug>/directory (unter CA-Konten Über ACME-Proxy bereitstellen aktivieren). Der Standardpfad /acme/proxy/directory folgt dem in den Proxy-Einstellungen gewählten Konto.\n\nUCM erstellt und entfernt TXT-Einträge automatisch über diesen Provider. --manual-auth-hook und --manual-cleanup-hook können No-Ops bleiben (/bin/true), da der Proxy die DNS-Validierung übernimmt.\n\nVermeiden Sie zwei gleichzeitige Anfragen für denselben Namen (Certbot + UCM-UI): der zweite TXT-Eintrag kann den ersten überschreiben. Bei selbstsigniertem UCM-HTTPS-Zertifikat (Lab) --no-verify-ssl zu Certbot hinzufügen.",
@@ -2641,7 +2640,6 @@
     "environmentHelper": "Verwenden Sie Staging zum Testen um Ratenlimits zu vermeiden",
     "contactEmail": "Kontakt-E-Mail",
     "autoRenewal": "Automatische Verlängerung",
-    "autoRenewalDesc": "Zertifikate vor ihrem Ablauf automatisch erneuern",
     "renewalDays": "Tage vor Ablauf",
     "renewalDaysHelper": "So viele Tage vor Ablauf erneuern (1 bis 60), wenn die CA kein Erneuerungsfenster (ARI) vorschlägt. Sind das mehr als zwei Drittel der Laufzeit eines Zertifikats, wird es stattdessen im letzten Drittel seiner Laufzeit erneuert.",
     "renewalFailures": "Fehlgeschlagene Erneuerungen: {{count}}",
@@ -2752,7 +2750,6 @@
     "statusCheckFailed": "Statusprüfung fehlgeschlagen",
     "renew": "Erneuern",
     "keyType": "Zertifikat-Schlüsseltyp",
-    "keyTypeHelper": "Algorithmus und Schlüsselgröße für ausgestellte Zertifikate",
     "keyTypeUnavailable": "Der gespeicherte Schlüsseltyp {{keyType}} ist auf diesem Server nicht verfügbar: Bestellungen schlagen fehl, bis Sie einen anderen wählen.",
     "keySource": "Schlüsselquelle",
     "keySourceHelper": "Neuen Schlüssel erzeugen, bei der Erneuerung wiederverwenden (TLSA/Pinning) oder externe CSR bereitstellen",
@@ -10745,14 +10742,12 @@
         "help": "Öffentliches Präfix der IONOS-API (z. B. abc123)"
       },
       "api_key": {
-        "label": "API-Geheimnis",
-        "help": "Geheimer Schlüssel der IONOS-API"
+        "label": "API-Geheimnis"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Kundennummer",
-        "help": "Netcup-Kundennummer"
+        "label": "Kundennummer"
       },
       "api_key": {
         "label": "API-Schlüssel",
@@ -10765,20 +10760,17 @@
     },
     "inwx": {
       "username": {
-        "label": "Benutzername",
-        "help": "INWX-Benutzername"
+        "label": "Benutzername"
       },
       "password": {
-        "label": "Passwort",
-        "help": "INWX-Passwort"
+        "label": "Passwort"
       },
       "shared_secret": {
         "label": "Gemeinsames 2FA-Geheimnis",
         "help": "Gemeinsames TOTP-Geheimnis für 2FA (optional)"
       },
       "sandbox": {
-        "label": "Sandbox verwenden",
-        "help": "Sandbox-Umgebung zum Testen verwenden"
+        "label": "Sandbox verwenden"
       }
     },
     "bookmyname": {
@@ -10813,12 +10805,10 @@
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "Zugriffsschlüssel-ID",
-        "help": "AWS-IAM-Zugriffsschlüssel-ID"
+        "label": "Zugriffsschlüssel-ID"
       },
       "aws_secret_access_key": {
-        "label": "Geheimer Zugriffsschlüssel",
-        "help": "Geheimer AWS-IAM-Zugriffsschlüssel"
+        "label": "Geheimer Zugriffsschlüssel"
       },
       "aws_region": {
         "label": "Region",
@@ -10827,8 +10817,7 @@
     },
     "gcloud": {
       "project_id": {
-        "label": "Projekt-ID",
-        "help": "Google-Cloud-Projekt-ID"
+        "label": "Projekt-ID"
       },
       "service_account_json": {
         "label": "Dienstkonto-JSON",
@@ -10875,8 +10864,7 @@
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "API-Geheimnis",
-        "help": "GoDaddy-API-Geheimnis"
+        "label": "API-Geheimnis"
       }
     },
     "namecheap": {
@@ -10893,8 +10881,7 @@
         "help": "Ihre freigegebene IP-Adresse"
       },
       "sandbox": {
-        "label": "Sandbox verwenden",
-        "help": "Sandbox-Umgebung zum Testen verwenden"
+        "label": "Sandbox verwenden"
       }
     },
     "desec": {
@@ -10925,8 +10912,7 @@
         "help": "FreeDNS-Benutzername oder -E-Mail von afraid.org"
       },
       "password": {
-        "label": "Passwort",
-        "help": "FreeDNS-Passwort von afraid.org"
+        "label": "Passwort"
       }
     },
     "dynu": {
@@ -10951,8 +10937,7 @@
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Geheimer Schlüssel",
-        "help": "Geheimer HMAC-Schlüssel"
+        "label": "Geheimer Schlüssel"
       }
     },
     "easydns": {
@@ -10961,8 +10946,7 @@
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "API-Schlüssel",
-        "help": "EasyDNS-API-Schlüssel"
+        "label": "API-Schlüssel"
       }
     },
     "dreamhost": {
@@ -10991,8 +10975,7 @@
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "API-Geheimnis",
-        "help": "API-Geheimnis von Domeneshop"
+        "label": "API-Geheimnis"
       }
     },
     "porkbun": {
@@ -11001,8 +10984,7 @@
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Geheimer API-Schlüssel",
-        "help": "Geheimer Porkbun-API-Schlüssel"
+        "label": "Geheimer API-Schlüssel"
       }
     },
     "vercel": {
@@ -11033,12 +11015,10 @@
     },
     "corenetworks": {
       "username": {
-        "label": "Benutzername",
-        "help": "Benutzername des Core-Networks-Kontos"
+        "label": "Benutzername"
       },
       "password": {
-        "label": "Passwort",
-        "help": "Passwort des Core-Networks-Kontos"
+        "label": "Passwort"
       }
     },
     "checkdomain": {

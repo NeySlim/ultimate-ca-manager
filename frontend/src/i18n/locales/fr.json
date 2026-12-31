@@ -173,10 +173,9 @@
     "noActiveChallenges": "Aucun défi actif",
     "acmeServer": "Serveur ACME local",
     "enableAcmeServer": "Activer le serveur ACME local",
-    "enableAcmeServerDesc": "Autoriser l’émission automatique de certificats via votre propre serveur ACME",
     "defaultIssuingCA": "AC émettrice par défaut",
     "proxyUsage": "Utilisation avec certbot :",
-    "proxyUsageNote": "Prérequis : le domaine (ou un parent couvrant les sous-domaines) doit être configuré dans Domaines ACME avec un fournisseur DNS. Le proxy ne prend en charge que dns-01.\n\nChaque compte AC externe peut exposer un point de terminaison dédié : /acme/proxy/<slug>/directory (activez « Exposer via le proxy ACME » dans Comptes d’AC). Le chemin par défaut /acme/proxy/directory suit le compte sélectionné dans les réglages du proxy.\n\nUCM crée et supprime automatiquement les enregistrements TXT via ce fournisseur. Les options --manual-auth-hook et --manual-cleanup-hook peuvent rester des no-op (/bin/true), car la validation DNS est assurée par le proxy.\n\nÉvitez deux demandes simultanées pour le même nom (Certbot + interface UCM) : le second enregistrement TXT peut écraser le premier. Si le certificat HTTPS d’UCM est auto-signé (lab), ajoutez --no-verify-ssl à Certbot.",
+    "proxyUsageNote": "Ajoutez le domaine, ou son parent, aux domaines ACME avec un fournisseur DNS : le proxy ne prend en charge que dns-01.\nUCM crée et supprime les enregistrements TXT : laissez --manual-auth-hook et --manual-cleanup-hook à /bin/true.\nPour une adresse par compte, activez « Exposer via le proxy ACME » dans Comptes d’AC.\nNe demandez pas deux fois le même nom en même temps : le second TXT peut écraser le premier.\nSi le certificat HTTPS d’UCM est auto-signé, ajoutez --no-verify-ssl à Certbot.",
     "proxyRegistered": "Proxy enregistré",
     "registerAccount": "Enregistrer le compte",
     "aboutAcmeDesc": "ACME permet l’émission automatique de certificats.",
@@ -232,9 +231,9 @@
     "pendingChallenge": "Challenge en attente",
     "dnsRecordName": "Nom de l’enregistrement",
     "dnsRecordValue": "Valeur de l’enregistrement",
-    "http01Hint": "UCM sert ce fichier sur son port HTTP (8080 par défaut) : redirigez /.well-known/acme-challenge/ depuis le port 80 du domaine vers ce port, ou publiez vous-même le fichier ci-dessous à l’URL du challenge. Puis cliquez sur Vérifier le challenge.",
+    "http01Hint": "Redirigez /.well-known/acme-challenge/ du port 80 du domaine vers le port HTTP d’UCM (8080 par défaut), ou publiez vous-même le fichier ci-dessous. Puis cliquez sur Vérifier le challenge.",
     "http01NotReadyTitle": "Fichier de challenge inaccessible",
-    "http01NotReadyConfirmDesc": "UCM n’a pas pu récupérer le fichier de challenge pour : {{domains}}. Si vous soumettez maintenant, l’AC échouera probablement et l’ordre devra être recréé. Forcer la vérification ?",
+    "http01NotReadyConfirmDesc": "UCM n’a pas pu récupérer le fichier de challenge pour : {{domains}}. L’AC refusera probablement et la commande devra être recréée. Forcer la vérification ?",
     "http01NotReadyWarning": "Vérification ignorée : faites servir le fichier par l’URL du challenge pour {{domains}}, puis vérifiez à nouveau.",
     "http01Url": "URL du challenge",
     "http01FileContent": "Contenu du fichier",
@@ -247,14 +246,14 @@
     "dnsResolverModeAuto": "Automatique : listés, autoritaires, publics, puis système",
     "dnsResolverModeSystem": "Résolveur système uniquement",
     "dnsResolverModeCustom": "Résolveurs listés uniquement",
-    "dnsResolverModeHelper": "Résolveurs que UCM interroge pour vérifier les enregistrements TXT DNS-01, pour le client, le proxy et le serveur ACME. Choisissez un mode restreint lorsque les résolveurs publics sont injoignables depuis ce réseau.",
+    "dnsResolverModeHelper": "Résolveurs qui vérifient les TXT DNS-01, pour le client, le proxy et le serveur. Restreignez-les si les résolveurs publics sont injoignables.",
     "dnsResolvers": "Résolveurs",
     "dnsResolversHelper": "IP séparées par des virgules, port facultatif : 10.0.0.53, 127.0.0.1:5353, [2001:db8::53]:5300",
     "dnsNotReadyTitle": "Enregistrement DNS non visible",
-    "dnsNotReadyConfirmDesc": "L’enregistrement TXT DNS-01 n’est pas encore visible pour : {{domains}}. L’AC peut échouer si vous soumettez maintenant. Forcer la vérification ?",
+    "dnsNotReadyConfirmDesc": "L’enregistrement TXT DNS-01 n’est pas encore visible pour : {{domains}}. L’AC peut le refuser. Forcer la vérification ?",
     "dnsNotReadyWarning": "Vérification ignorée : ajoutez l’enregistrement TXT pour {{domains}}, attendez la propagation, puis vérifiez à nouveau.",
     "finalize": "Finaliser",
-    "proxyOrderClientDriven": "Commande passée par un client ACME via le proxy : c’est le client qui répond aux challenges, finalise avec sa propre clé et télécharge le certificat. Relancez le client s’il s’est arrêté.",
+    "proxyOrderClientDriven": "Commande d’un client ACME passée par le proxy : il valide, finalise et télécharge lui-même. Relancez ce client s’il s’est arrêté.",
     "defaultEnvironment": "Environnement par défaut",
     "staging": "Test",
     "stagingOption": "Test - Certificats de test (non approuvés)",
@@ -265,31 +264,30 @@
     "environmentHelper": "Utilisez le mode test pour éviter les limites de taux",
     "contactEmail": "E-mail de contact",
     "autoRenewal": "Renouvellement automatique",
-    "autoRenewalDesc": "Renouveler automatiquement les certificats avant leur expiration",
     "renewalDays": "Jours avant expiration",
-    "renewalDaysHelper": "Renouveler ce nombre de jours avant expiration (1 à 60) quand l’AC ne propose pas de fenêtre de renouvellement (ARI). Si cela dépasse les deux tiers de la durée de vie d’un certificat, il est renouvelé dans le dernier tiers de sa durée de vie.",
+    "renewalDaysHelper": "De 1 à 60, quand l’AC ne propose pas de fenêtre (ARI). Au-delà des deux tiers de la durée de vie, le dernier tiers s’applique.",
     "renewalFailures": "Échecs de renouvellement : {{count}}",
     "renewalLastFailure": "Dernier échec : {{date}}",
     "renewalRetryDaily": "Le renouvellement échoue toujours : une tentative par jour désormais",
     "orderAutoRenew": "Renouvellement automatique",
     "orderRenewalUpdated": "Renouvellement automatique mis à jour",
     "dnsPropagationTimeout": "Attente maximale de propagation DNS (s)",
-    "dnsPropagationTimeoutHelper": "Secondes d’attente du TXT DNS-01 avant validation AC (DNS auto). 0 = ignorer l’attente de propagation (auto et vérification manuelle soumettent à l’AC sans polling). Valeur positive : l’auto-poll en arrière-plan attend jusqu’à cette limite ; la vérification manuelle sonde 30 s max puis signale « pas prêt » pour réessayer. Procède dès que chaque serveur de noms autoritaire sert l’enregistrement (ou que le résolveur configuré le confirme) ; les lignes 9.9.9.9 / 8.8.8.8 / 1.1.1.1 sont informatives uniquement.",
+    "dnsPropagationTimeoutHelper": "Secondes d’attente du TXT avant la validation par l’AC ; 0 : sans attente. La vérification manuelle attend 30 au plus.",
     "dnsPropagationDelay": "Attente après propagation DNS (s)",
-    "dnsPropagationDelayHelper": "Secondes d’attente supplémentaires une fois le TXT visible, avant la validation AC. Les fournisseurs DNS avec des serveurs de noms anycast peuvent mettre quelques secondes à mettre à jour chaque nœud. 0 = aucune attente ; la vérification manuelle attend 30 s max.",
+    "dnsPropagationDelayHelper": "Secondes ajoutées une fois le TXT visible, pour les fournisseurs DNS lents à se mettre à jour. La vérification manuelle attend 30 au plus.",
     "debugLogging": "Logs ACME/DNS détaillés",
     "debugLoggingDesc": "Émet les diagnostics de polling DNS en INFO dans les logs UCM. Désactiver après diagnostic.",
     "allowLoopbackUpstream": "Autoriser une AC ACME en boucle locale",
     "allowLoopbackUpstreamDesc": "Autorise le trafic ACME vers 127.0.0.1 (boucle locale) pour un Pebble/step-ca hébergé sur cette machine. Les métadonnées cloud restent bloquées.",
     "revokeOnRenewal": "Révoquer l’ancien certificat après renouvellement",
-    "revokeOnRenewalDesc": "La version précédente est révoquée, avec le motif superseded, quand ses déploiements utilisent la nouvelle, ou aussitôt si aucun ne peut le prouver.",
+    "revokeOnRenewalDesc": "Révoque la version précédente (superseded) quand ses déploiements utilisent la nouvelle, ou aussitôt si aucun ne peut le prouver.",
     "renewalPolicy": "Politique de renouvellement",
     "revokeExistingSuperseded_one": "Révoquer aussi {{count}} certificat déjà remplacé",
     "revokeExistingSuperseded_other": "Révoquer aussi {{count}} certificats déjà remplacés",
     "revokeExistingSupersededDesc": "Révoquer les anciens certificats déjà remplacés par des renouvellements",
     "revokeSupersededConfirmTitle": "Révoquer les certificats remplacés",
-    "revokeSupersededConfirmDesc_one": "Cette action va immédiatement révoquer {{count}} certificat remplacé par une version plus récente. Cette action est irréversible. Les certificats révoqués apparaîtront dans les CRL et seront signalés comme révoqués via OCSP.",
-    "revokeSupersededConfirmDesc_other": "Cette action va immédiatement révoquer {{count}} certificats remplacés par des versions plus récentes. Cette action est irréversible. Les certificats révoqués apparaîtront dans les CRL et seront signalés comme révoqués via OCSP.",
+    "revokeSupersededConfirmDesc_one": "Révoque aussitôt {{count}} certificat remplacé par une version plus récente. C’est irréversible : les CRL et OCSP le signaleront comme révoqué.",
+    "revokeSupersededConfirmDesc_other": "Révoque aussitôt {{count}} certificats remplacés par des versions plus récentes. C’est irréversible : les CRL et OCSP les signaleront comme révoqués.",
     "revokeSupersededConfirmAction_one": "Révoquer {{count}} certificat",
     "revokeSupersededConfirmAction_other": "Révoquer {{count}} certificats",
     "supersededHeld_one": "{{count}} certificat remplacé laissé valide : une politique exige une approbation pour le révoquer",
@@ -341,7 +339,7 @@
     "deleteDomain": "Supprimer le domaine",
     "noDomains": "Aucun domaine enregistré",
     "noDomainsYet": "Aucun domaine enregistré",
-    "noDomainsDesc": "Enregistrez vos domaines pour activer le proxy ACME. Certbot et autres clients ACME pourront demander des certificats pour ces domaines.",
+    "noDomainsDesc": "Ajoutez vos domaines : Certbot et les autres clients ACME pourront demander leurs certificats par le proxy.",
     "domainName": "Nom de domaine",
     "domainNameHelper": "Entrez le domaine racine (ex: example.com). Les sous-domaines hériteront de cette configuration.",
     "localDomains": "Domaines locaux",
@@ -356,7 +354,7 @@
     "autoApproveDesc": "Ignorer la validation des challenges ACME pour ce domaine. Les certificats sont émis immédiatement sans vérifier le contrôle du domaine.",
     "issuingCA": "AC émettrice",
     "useDefaultCA": "Utiliser l’AC par défaut",
-    "issuingCAProxyHelper": "S’applique uniquement lorsque UCM émet le certificat via son propre serveur ACME ; sans effet lorsque le domaine est transféré à Let’s Encrypt (le certificat provient de l’AC en amont).",
+    "issuingCAProxyHelper": "Seulement pour les certificats émis par le serveur ACME d’UCM. Sans effet si le domaine est transféré à une AC en amont.",
     "defaultCA": "Par défaut",
     "testDnsAccess": "Tester l’accès DNS",
     "domainCreatedSuccess": "Domaine enregistré avec succès",
@@ -376,7 +374,6 @@
     "statusCheckFailed": "Échec de la vérification du statut",
     "renew": "Renouveler",
     "keyType": "Type de clé de certificat",
-    "keyTypeHelper": "Algorithme et taille de clé pour les certificats émis",
     "keyTypeUnavailable": "Le type de clé enregistré {{keyType}} n’est pas disponible sur ce serveur : les commandes échouent tant que vous n’en choisissez pas un autre.",
     "keySource": "Source de clé",
     "keySourceHelper": "Générer une nouvelle clé, réutiliser la même clé au renouvellement (TLSA/pinning), ou fournir une CSR externe",
@@ -398,16 +395,16 @@
     "stateCsrRefused": "Demande refusée",
     "csrRefused": "L’AC a refusé la demande de certificat.",
     "csrRefusedKey": "L’AC a refusé la demande de certificat, envoyée avec une clé de type {{key}}.",
-    "csrRefusedChange": "La commande est toujours ouverte auprès de l’AC et ses validations sont conservées. Si la clé est en cause, choisissez-en une autre pour la terminer.",
+    "csrRefusedChange": "La commande reste ouverte et ses validations sont conservées. Si la clé est en cause, choisissez-en une autre pour la terminer.",
     "csrRefusedRenew": "Le certificat en place est conservé. Si la clé est en cause, choisissez-en une autre pour terminer le renouvellement.",
     "csrRefusedDaily": "D’ici là, le renouvellement automatique renvoie la même demande une fois par jour au plus.",
-    "csrRefusedRenewal": "Cette commande a été ouverte par un renouvellement : si la clé est en cause, choisissez-en une autre sur la commande qu’elle renouvelle.",
+    "csrRefusedRenewal": "Cette commande vient d’un renouvellement. Si la clé est en cause, choisissez-en une autre sur la commande qu’elle renouvelle.",
     "csrRefusedOver": "Cette commande est close : demandez un nouveau certificat, avec une autre clé si la clé est en cause.",
     "chooseAnotherKey": "Choisir une autre clé",
     "sendSameRequest": "Renvoyer la même demande",
     "provideAnotherCsr": "Fournir une autre CSR",
-    "changeKeyDesc": "La commande pour {{name}} est renvoyée à l’AC avec cette nouvelle clé. Si les domaines sont toujours validés, aucune nouvelle validation n’est demandée.",
-    "changeKeyReuse": "Cette commande utilise la clé d’un certificat existant : une nouvelle clé la remplace. Mettez à jour ce qui dépend de cette clé, comme les enregistrements TLSA.",
+    "changeKeyDesc": "Renvoie à l’AC la commande pour {{name}} avec cette nouvelle clé. Les domaines encore validés ne le sont pas à nouveau.",
+    "changeKeyReuse": "Une nouvelle clé remplace celle du certificat existant. Mettez à jour ce qui dépend de cette clé, comme les enregistrements TLSA.",
     "changeKeyRenewals": "Les prochains renouvellements utilisent aussi ce type.",
     "sendToCa": "Envoyer à l’AC",
     "preflightTitle": "Prévol / dry run",
@@ -462,7 +459,7 @@
     "eab": {
       "new": "Nouvel EAB",
       "newTitle": "Générer un identifiant EAB",
-      "newDescription": "Génère un kid et une clé HMAC pour lier un client ACME externe (cert-manager, certbot...) à un compte ACME UCM. La clé HMAC n’est affichée qu’une seule fois.",
+      "newDescription": "Crée un kid et une clé HMAC pour lier un client ACME (cert-manager, certbot...) à UCM. La clé n’est affichée qu’une fois.",
       "label": "Libellé",
       "labelPlaceholder": "ex. cluster k3s production",
       "expiresInDays": "Expire dans (jours)",
@@ -512,7 +509,7 @@
       "delete": "Supprimer",
       "deletedSuccess": "Justificatif EAB supprimé",
       "allowedDomains": "Domaines autorisés",
-      "allowedDomainsHelp": "Un motif par ligne ou séparés par des virgules : example.com, *.example.com (sous-domaines uniquement, pas le domaine racine) ou une adresse IP. Une liste vide bloque toutes les requêtes.",
+      "allowedDomainsHelp": "Un motif par ligne ou séparés par des virgules : example.com, *.example.com (sous-domaines seulement) ou une adresse IP. Une liste vide bloque toutes les requêtes.",
       "allDomainsLabel": "Autoriser tous les domaines",
       "allDomains": "Tous les domaines",
       "noDomains": "Aucun (toutes les requêtes sont bloquées)",
@@ -527,7 +524,7 @@
       "limitsSub": "Types de validation, profils ACME et limites d’émission",
       "editLimitsTitle": "Modifier les restrictions et quotas",
       "validationTypes": "Types de validation",
-      "validationTypesHelp": "Les commandes de certificats d’un autre type sont refusées. Le type vient du modèle de certificat lié au profil ACME, sinon du mode CA/Browser Forum de l’AC, sinon de la politique propre de l’AC avec sa CPS quand c’est un OID réservé ; à défaut, Sans type.",
+      "validationTypesHelp": "Les commandes d’un autre type sont refusées. Le type vient du modèle du profil, sinon du mode ou de la politique de l’AC.",
       "allTypes": "Tous les types",
       "typeNone": "Sans type",
       "profiles": "Profils ACME",
@@ -563,7 +560,7 @@
       "search": "Chercher un nom ou un numéro",
       "caption": "Appareils autorisés à obtenir un certificat. Activez un nom pour ouvrir son détail.",
       "empty": "Aucun appareil autorisé",
-      "emptyDesc": "Ajoutez le numéro de série ou l’UDID des appareils Apple qui peuvent obtenir un certificat, ou importez-les depuis un fichier CSV.",
+      "emptyDesc": "Ajoutez le numéro de série ou l’UDID des appareils Apple autorisés, ou importez un fichier CSV.",
       "totalCount_one": "{{count}} appareil",
       "totalCount_other": "{{count}} appareils",
       "identifier": "Numéro de série ou UDID",
@@ -604,7 +601,7 @@
         "keySize": "256 ou 384",
         "subject": "Exigé par Apple ; UCM l’ignore et prend le nom de la liste",
         "san": "À omettre",
-        "trust": "L’appareil doit joindre cette adresse et faire confiance au certificat TLS d’UCM : mettez son AC racine dans le même profil."
+        "trust": "L’appareil doit joindre cette adresse et faire confiance au certificat TLS d’UCM : mettez son AC racine dans le même profil."
       },
       "warning": {
         "acme_disabled": "Le serveur ACME est désactivé : les appareils ne peuvent pas s’enrôler tant qu’il l’est.",
@@ -615,7 +612,7 @@
       "import": "Importer un CSV",
       "importTitle": "Importer des appareils",
       "importFile": "Fichier CSV",
-      "importHint": "La première ligne nomme les colonnes : identifier et name, puis san_email et san_dns au besoin (plusieurs noms séparés par des espaces). Un appareil déjà dans la liste reste tel quel.",
+      "importHint": "Première ligne : identifier et name, puis san_email et san_dns au besoin (noms séparés par des espaces). Les appareils déjà listés ne changent pas.",
       "importPick": "Choisissez d’abord un fichier",
       "importFailed": "Le fichier n’a pas pu être importé",
       "imported_one": "{{count}} appareil importé",
@@ -665,24 +662,24 @@
     "caHttpTimeout": "Timeout HTTP (secondes)",
     "caHttpTimeoutHelper": "Timeout des appels API ACME dont la finalisation (10–120).",
     "preferredChain": "Chaîne préférée (CN ancrage)",
-    "preferredChainHelper": "Optionnel. Sélectionne une chaîne alternate RFC 8555 lorsque le CN sujet ou émetteur du dernier certificat correspond (ex. ISRG Root X1 pour Let’s Encrypt). Laisser vide pour la chaîne par défaut de l’AC.",
+    "preferredChainHelper": "Optionnel. CN sujet ou émetteur du dernier certificat de la chaîne voulue (ex. ISRG Root X1). Vide : celle par défaut de l’AC.",
     "caAccountCreated": "Compte AC ACME créé",
     "caAccountUpdated": "Compte AC ACME mis à jour",
     "caAccountDeleted": "Compte AC ACME supprimé",
     "caAccountDefaultSet": "AC ACME par défaut mise à jour",
     "caAccountRegistered": "Compte AC ACME enregistré",
-    "confirmDeactivateCaAccount": "Désactiver ce compte auprès de l’AC (RFC 8555 §7.3.6) ? C’est définitif : l’AC rejettera toute utilisation future de ce compte, et l’enregistrement local est supprimé en cas de succès.",
+    "confirmDeactivateCaAccount": "Désactiver ce compte auprès de l’AC ? C’est définitif : l’AC refusera toute utilisation future, et UCM supprime son enregistrement.",
     "caAccountDeactivated": "Compte désactivé auprès de l’AC et supprimé",
     "importAccountKey": "Importer une clé de compte existante (optionnel)",
-    "importAccountKeyHelper": "Collez une clé privée RSA ou ECDSA non chiffrée (PEM) pour enregistrer un compte ACME existant. Les formats PKCS#8 (BEGIN PRIVATE KEY), SEC1/X9.62 (BEGIN EC PRIVATE KEY) et PKCS#1 (BEGIN RSA PRIVATE KEY) sont acceptés. L’algorithme est déduit automatiquement.",
+    "importAccountKeyHelper": "Clé privée RSA ou ECDSA non chiffrée d’un compte ACME existant, en PEM (PKCS#8, SEC1 ou PKCS#1).",
     "registrationFailed": "Échec de l’enregistrement",
     "profiles": "Profils de certificat",
-    "profilesDesc": "Politiques d’émission nommées annoncées dans l’annuaire ACME. Les clients peuvent en choisir une lors d’une commande ; laisser vide pour n’en annoncer aucune.",
+    "profilesDesc": "Politiques d’émission qu’un client ACME peut choisir en passant commande. Vide : aucune n’est annoncée.",
     "defaultDigest": "Digest de signature par défaut",
     "defaultDigestDesc": "Utilisé pour les commandes sans profil de certificat ; les profils gardent leur propre digest",
     "defaultProfile": "Profil par défaut",
     "defaultProfileNone": "Aucun (90 jours, digest par défaut)",
-    "defaultProfileDesc": "Appliqué aux commandes dont le client ne demande aucun profil, ce que font la plupart des clients ; sans lui, ces commandes reçoivent 90 jours et le digest par défaut",
+    "defaultProfileDesc": "Pour les clients qui ne demandent aucun profil, soit la plupart. Sans lui, leurs commandes reçoivent 90 jours et le digest par défaut",
     "localOrders": "Commandes locales",
     "localOrdersCount_one": "{{count}} commande",
     "localOrdersCount_other": "{{count}} commandes",
@@ -705,7 +702,7 @@
     "profileDescriptionPlaceholder": "Affiché aux clients ACME",
     "addProfile": "Ajouter un profil",
     "profileTemplate": "Modèle",
-    "profileTemplateHelp": "Les KU/EKU d’un modèle lié gouvernent les certificats émis via ce profil ; la validité et le digest restent ceux du profil. Un modèle avec EKU de signature OCSP, d’horodatage ou universel ne peut pas être lié.",
+    "profileTemplateHelp": "Fixe les usages de clé ; validité et digest restent ceux du profil. Un modèle avec EKU de signature OCSP, d’horodatage ou universel est refusé.",
     "noTemplate": "Sans modèle (défauts certificat serveur)",
     "caaSection": "Vérification CAA (RFC 8659)",
     "caaIdentifiers": "Identifiants d’émetteur CAA",
@@ -715,14 +712,14 @@
     "caaEnforceWarning": "En réseau isolé, toute émission ACME échouera si le resolver ne peut pas répondre aux requêtes CAA.",
     "challengeTargets": "Cibles des défis",
     "allowPrivateIps": "Autoriser les adresses privées et internes",
-    "allowPrivateIpsDesc": "HTTP-01 et TLS-ALPN-01 peuvent joindre les adresses RFC 1918, loopback et lien local. Désactiver pour n’émettre que pour des noms joignables publiquement. Les adresses de métadonnées cloud sont toujours refusées.",
+    "allowPrivateIpsDesc": "HTTP-01 et TLS-ALPN-01 peuvent joindre les adresses privées, loopback et lien local. Les adresses de métadonnées cloud sont toujours refusées.",
     "tlsAlpn01Desc": "validation via TLS sur le port 443 (RFC 8737)",
     "tlsAlpnPort": "Port TLS-ALPN-01",
     "tlsAlpnPortHelper": "Port local d’écoute du répondeur TLS-ALPN-01 pendant la validation (443 par défaut).",
     "dnsPersistSection": "Validation DNS persistante (dns-persist-01)",
     "dnsPersistEnabled": "Proposer le challenge dns-persist-01 (draft-ietf-acme-dns-persist)",
     "dnsPersistEnabledDesc": "Validation via un enregistrement TXT persistant sous _validation-persist.<domaine> lié au compte ACME. Renouvellement sans écriture DNS.",
-    "dnsPersistWarning": "Risque : la compromission de la clé du compte ACME permet d’émettre pour le domaine tant que le TXT existe (draft §7.2). À activer uniquement pour des comptes et zones maîtrisés.",
+    "dnsPersistWarning": "Qui obtient la clé du compte ACME peut émettre pour le domaine tant que le TXT existe. À activer uniquement pour des comptes et zones maîtrisés.",
     "dnsPersistIssuerNote": "Noms d’émetteur pour l’enregistrement TXT : {{domains}} (issus des identifiants CAA, ou du nom d’hôte ACME public sinon).",
     "editEmail": "Modifier l’e-mail",
     "editEmailCaveat": "Selon la RFC 8555 le contact appartient au client ACME : sa prochaine mise à jour de compte peut écraser cette valeur.",
@@ -732,7 +729,7 @@
     "dnsUpdate": {
       "title": "Clés DNS UPDATE (RFC 2136)",
       "manage": "Clés DNS UPDATE (RFC 2136)",
-      "intro": "Les clients dotés d’un solveur rfc2136 standard peuvent utiliser ces clés TSIG pour publier l’enregistrement TXT DNS-01 via UCM. Une clé ne fonctionne que pour ce compte proxy.",
+      "intro": "Les clients rfc2136 standard publient l’enregistrement DNS-01 via UCM avec ces clés TSIG. Chaque clé ne vaut que pour ce compte proxy.",
       "proxyOff": "Le proxy ACME de ce compte est désactivé. Ses clés ne fonctionnent pas. Vous pouvez toujours les révoquer ou les supprimer.",
       "empty": "Aucune clé DNS UPDATE pour ce compte.",
       "create": "Nouvelle clé",
@@ -760,7 +757,7 @@
       "newDescription": "UCM génère un secret TSIG. Le secret n’est affiché qu’une seule fois.",
       "namePlaceholder": "Laisser vide pour générer un nom",
       "nameHelp": "Si vous laissez ce champ vide, UCM génère un nom à partir du chemin du proxy.",
-      "algorithmHelp": "Certains clients ne prennent pas en charge hmac-sha384 : cert-manager ne prend en charge que HMACSHA256 et HMACSHA512, et win-acme calcule sha384 de façon incorrecte. En cas de doute, utilisez hmac-sha256.",
+      "algorithmHelp": "En cas de doute, hmac-sha256 : cert-manager ne prend pas en charge hmac-sha384, et win-acme le calcule mal.",
       "eabNone": "Aucun (sans limite)",
       "eabMissing": "Identifiant EAB manquant",
       "eabMissingHelp": "Cette clé était liée à un identifiant EAB qui n’existe plus. Elle ne correspond à aucune commande. Créez une nouvelle clé.",
@@ -780,8 +777,8 @@
       "secretConfirm": "J’ai enregistré le secret",
       "snippets": "Configuration du client",
       "snippetsHelp": "Remplacez le domaine et l’adresse e-mail d’exemple. Chaque extrait définit l’algorithme, car UCM refuse les valeurs par défaut des clients (md5, sha1).",
-      "notePort": "Les extraits utilisent le port {{port}}, celui du listener UCM. Si le port 53 est redirigé vers lui (Docker, Service Kubernetes, redirection du pare-feu), utilisez le port 53.",
-      "notePortDisabled": "Le listener est désactivé, les extraits utilisent donc le port 53. Définissez d’abord un port de listener, puis redirigez le port 53 vers celui-ci (Docker, Kubernetes ou redirection du pare-feu).",
+      "notePort": "Les extraits utilisent le port {{port}}, celui du listener UCM. Si le port 53 est redirigé vers lui, utilisez le port 53.",
+      "notePortDisabled": "Le listener est désactivé, les extraits utilisent donc le port 53. Définissez un port de listener, puis redirigez le port 53 vers lui.",
       "tabBind": "Fichier de clé BIND",
       "tabAcmesh": "acme.sh",
       "tabCertbot": "certbot",
@@ -790,16 +787,16 @@
       "tabWinAcme": "win-acme",
       "tabPoshAcme": "Posh-ACME",
       "noteBind": "Utilisez ce fichier avec nsupdate -k. acme.sh et les autres clients basés sur nsupdate lisent le même fichier.",
-      "noteAcmesh": "NSUPDATE_KEY pointe vers le fichier de clé. Utilisez --dnssleep si le client ne voit pas la zone publique : cette option remplace la vérification DNS publique.",
-      "noteCertbot": "certbot accepte une adresse IP comme serveur, pas un nom d’hôte. L’algorithme par défaut est HMAC-MD5, que UCM refuse : définissez toujours l’algorithme.",
-      "noteLego": "L’algorithme par défaut de lego est hmac-sha1, que UCM refuse : définissez toujours l’algorithme. Utilisez --dns.propagation-wait si lego ne voit pas la zone publique.",
+      "noteAcmesh": "NSUPDATE_KEY pointe vers le fichier de clé. Si le client ne voit pas la zone publique, --dnssleep remplace la vérification DNS publique.",
+      "noteCertbot": "certbot accepte une adresse IP comme serveur, pas un nom d’hôte. Définissez toujours l’algorithme : UCM refuse celui par défaut, HMAC-MD5.",
+      "noteLego": "Définissez toujours l’algorithme : UCM refuse celui par défaut de lego, hmac-sha1. Si lego ne voit pas la zone publique, utilisez --dns.propagation-wait.",
       "noteCertManagerSha384": "cert-manager ne peut pas utiliser hmac-sha384. Créez une nouvelle clé avec hmac-sha256 ou hmac-sha512.",
-      "noteCertManagerZone": "cert-manager trouve la zone avec ses résolveurs récursifs, pas avec UCM. Définissez --dns01-recursive-nameservers sur un résolveur qui voit la zone publique.",
-      "noteWinAcmePort": "win-acme envoie toujours la mise à jour au port 53 (son option --serverport sert de délai d’attente). Rendez UCM joignable sur le port 53 avec une redirection de port.",
+      "noteCertManagerZone": "cert-manager trouve la zone avec ses propres résolveurs : donnez à --dns01-recursive-nameservers un résolveur qui voit la zone publique.",
+      "noteWinAcmePort": "win-acme envoie toujours au port 53 (son --serverport sert de délai d’attente). Redirigez le port 53 vers UCM.",
       "noteWinAcmeSha384": "win-acme calcule hmac-sha384 comme sha256. N’utilisez pas de clé sha384 avec win-acme.",
-      "notePoshNameserver": "DDNSNameserver est obligatoire. Sans lui, nsupdate envoie la mise à jour au MNAME de la zone sur le port 53. Posh-ACME a besoin du programme nsupdate.",
+      "notePoshNameserver": "DDNSNameserver est obligatoire : sans lui, la mise à jour part au MNAME de la zone, port 53. Posh-ACME a besoin du programme nsupdate.",
       "portLabel": "Port du listener DNS UPDATE",
-      "portHelper": "0 désactive le listener. Valeurs autorisées : 1024 à 65535. À utiliser uniquement sur le réseau interne. Pour utiliser le port 53, redirigez-le vers ce port avec Docker, Kubernetes ou le pare-feu.",
+      "portHelper": "De 1024 à 65535, sur le réseau interne uniquement ; 0 désactive le listener. Pour utiliser le port 53, redirigez-le vers ce port.",
       "portEnvOverride": "La variable UCM_DNS_UPDATE_PORT définit le port {{port}}. Modifiez la variable pour changer le port.",
       "portListening": "À l’écoute",
       "portDisabled": "Désactivé",
@@ -830,7 +827,7 @@
     "deactivationFinal": "Une désactivation ACME est définitive (RFC 8555, §7.3.6) : le client doit enregistrer un nouveau compte.",
     "disableAccount": "Désactiver le compte…",
     "disableTitle": "Désactiver ce compte ACME ?",
-    "disableWarning": "La désactivation est définitive (RFC 8555, §7.3.6) : {{name}} ne pourra plus passer de commande, le client devra enregistrer un nouveau compte.",
+    "disableWarning": "Définitif (RFC 8555, §7.3.6) : {{name}} ne pourra plus passer de commande, et le client devra enregistrer un nouveau compte.",
     "disableConfirm": "Désactiver le compte",
     "challengeTxt": "Enregistrement TXT {{name}}",
     "challengeAlpn": "Négociation TLS sur {{host}}",
@@ -892,7 +889,7 @@
     "proxyWizard": {
       "open": "Configurer le proxy",
       "title": "Configurer le proxy ACME",
-      "unsetHint": "Aucun compte amont ne sert encore le proxy : configurez un fournisseur DNS, ses domaines et un compte d’AC publique dans une seule fenêtre.",
+      "unsetHint": "Aucun compte amont ne sert encore le proxy : configurez ici un fournisseur DNS, ses domaines et un compte d’AC publique.",
       "progress": "Étapes de la configuration",
       "stepDns": "Fournisseur DNS",
       "stepDomains": "Domaines",
@@ -918,7 +915,7 @@
       "zonesRequired": "Ajoutez au moins une zone.",
       "zoneElsewhere": "{{zone}} est déjà servie par {{name}} : le proxy passera par {{name}} pour elle.",
       "wildcard": "Autoriser les certificats wildcard",
-      "singleTxt": "{{name}} ne garde qu’une valeur TXT par nom : un domaine et son wildcard ne peuvent pas être dans la même commande, demandez-les l’un après l’autre.",
+      "singleTxt": "{{name}} ne garde qu’une valeur TXT par nom : demandez un domaine et son wildcard l’un après l’autre, pas ensemble.",
       "accountMode": "Compte amont",
       "accountExisting": "Utiliser un compte existant",
       "accountNew": "Créer un compte",
@@ -927,7 +924,7 @@
       "preset": "Autorité de certification",
       "presetOther": "Autre AC",
       "haricaToken": "Jeton HARICA ou URL du répertoire",
-      "haricaHint": "Le jeton de votre compte ACME dans HARICA CertManager, ou l’URL complète du répertoire collée depuis celui-ci. Le test de connexion ne vérifie pas le jeton : un jeton faux est refusé à l’enregistrement.",
+      "haricaHint": "Jeton de compte ACME de HARICA CertManager, ou l’URL complète du répertoire. Le test de connexion ne le vérifie pas ; l’enregistrement, si.",
       "haricaTokenRequired": "Saisissez le jeton HARICA ou l’URL du répertoire.",
       "directoryUrl": "URL du répertoire",
       "urlRequired": "Saisissez l’URL https:// du répertoire de l’AC.",
@@ -947,7 +944,7 @@
       "tosRequired": "Acceptez les conditions d’utilisation de l’AC.",
       "tosNone": "{{ca}} ne publie pas de conditions d’utilisation : il n’y a rien à accepter.",
       "caUnreachable": "L’AC n’a pas répondu : {{message}}",
-      "defaultPathFallback": "Ce compte servira /acme/proxy/directory : les clients qui utilisaient cette URL par un autre compte (le compte par défaut, un ancien réglage ou le staging) passeront par celui-ci.",
+      "defaultPathFallback": "Ce compte servira /acme/proxy/directory : les clients qui utilisaient cette URL par un autre compte passeront par celui-ci.",
       "ownPath": "{{name}} sert déjà /acme/proxy/directory : ce compte reçoit son propre chemin, le chemin par défaut ne change pas.",
       "slugExhausted": "Aucun chemin de proxy libre n’a été trouvé pour ce libellé : changez le libellé.",
       "settingsReadFailed": "Les réglages du proxy n’ont pas pu être relus : {{message}}. Rien n’a été activé ; réessayez.",
@@ -955,7 +952,7 @@
       "abandonedDeleteConfirm": "Supprimer le compte {{label}} ?",
       "proxyUrl": "URL du répertoire du proxy",
       "trustUcm": "Vos clients doivent faire confiance au certificat HTTPS d’UCM.",
-      "eabUcm": "Le serveur ACME d’UCM exige l’EAB : dans ces configurations, <EAB_KID> et <EAB_HMAC> sont des identifiants de la vue EAB d’UCM, pas ceux de l’AC amont.",
+      "eabUcm": "Le serveur ACME d’UCM exige l’EAB : <EAB_KID> et <EAB_HMAC> viennent de la vue EAB d’UCM, pas de l’AC amont.",
       "eabUcmLink": "Ouvrir la vue EAB",
       "clients": "Configuration des clients"
     },
@@ -963,7 +960,7 @@
     "proxyByHand": "Configurer à la main",
     "proxyAddress": "Adresse du proxy",
     "clientEmptyTitle": "Aucun certificat public pour l’instant",
-    "clientEmptyText": "UCM demande et renouvelle des certificats auprès de Let’s Encrypt ou d’une autre AC publique, et peut relayer les demandes de vos propres clients ACME.",
+    "clientEmptyText": "UCM obtient et renouvelle des certificats auprès de Let’s Encrypt ou d’une autre AC publique, et peut relayer vos clients ACME.",
     "emptyAccountsNeedsCa": "Choisissez l’AC qui signe, puis donnez l’adresse ci-dessus à vos clients ACME (certbot, cert-manager, acme.sh)."
   },
   "audit": {
@@ -10745,14 +10742,12 @@
         "help": "Préfixe public de l’API IONOS (par exemple abc123)"
       },
       "api_key": {
-        "label": "Secret d’API",
-        "help": "Clé secrète de l’API IONOS"
+        "label": "Secret d’API"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Numéro client",
-        "help": "Numéro client Netcup"
+        "label": "Numéro client"
       },
       "api_key": {
         "label": "Clé d’API",
@@ -10765,20 +10760,17 @@
     },
     "inwx": {
       "username": {
-        "label": "Nom d’utilisateur",
-        "help": "Nom d’utilisateur INWX"
+        "label": "Nom d’utilisateur"
       },
       "password": {
-        "label": "Mot de passe",
-        "help": "Mot de passe INWX"
+        "label": "Mot de passe"
       },
       "shared_secret": {
         "label": "Secret partagé 2FA",
         "help": "Secret partagé TOTP pour la 2FA (facultatif)"
       },
       "sandbox": {
-        "label": "Utiliser le bac à sable",
-        "help": "Utiliser l’environnement de bac à sable pour les tests"
+        "label": "Utiliser le bac à sable"
       }
     },
     "bookmyname": {
@@ -10813,12 +10805,10 @@
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "ID de clé d’accès",
-        "help": "ID de clé d’accès AWS IAM"
+        "label": "ID de clé d’accès"
       },
       "aws_secret_access_key": {
-        "label": "Clé d’accès secrète",
-        "help": "Clé d’accès secrète AWS IAM"
+        "label": "Clé d’accès secrète"
       },
       "aws_region": {
         "label": "Région",
@@ -10827,8 +10817,7 @@
     },
     "gcloud": {
       "project_id": {
-        "label": "ID du projet",
-        "help": "ID du projet Google Cloud"
+        "label": "ID du projet"
       },
       "service_account_json": {
         "label": "JSON du compte de service",
@@ -10875,8 +10864,7 @@
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "Secret d’API",
-        "help": "Secret d’API GoDaddy"
+        "label": "Secret d’API"
       }
     },
     "namecheap": {
@@ -10893,8 +10881,7 @@
         "help": "Votre adresse IP autorisée"
       },
       "sandbox": {
-        "label": "Utiliser le bac à sable",
-        "help": "Utiliser l’environnement de bac à sable pour les tests"
+        "label": "Utiliser le bac à sable"
       }
     },
     "desec": {
@@ -10925,8 +10912,7 @@
         "help": "Nom d’utilisateur ou E-mail FreeDNS afraid.org"
       },
       "password": {
-        "label": "Mot de passe",
-        "help": "Mot de passe FreeDNS afraid.org"
+        "label": "Mot de passe"
       }
     },
     "dynu": {
@@ -10951,8 +10937,7 @@
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Clé secrète",
-        "help": "Clé secrète HMAC"
+        "label": "Clé secrète"
       }
     },
     "easydns": {
@@ -10961,8 +10946,7 @@
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "Clé d’API",
-        "help": "Clé d’API EasyDNS"
+        "label": "Clé d’API"
       }
     },
     "dreamhost": {
@@ -10991,8 +10975,7 @@
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "Secret d’API",
-        "help": "Secret d’API de Domeneshop"
+        "label": "Secret d’API"
       }
     },
     "porkbun": {
@@ -11001,8 +10984,7 @@
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Clé d’API secrète",
-        "help": "Clé d’API secrète Porkbun"
+        "label": "Clé d’API secrète"
       }
     },
     "vercel": {
@@ -11033,12 +11015,10 @@
     },
     "corenetworks": {
       "username": {
-        "label": "Nom d’utilisateur",
-        "help": "Nom d’utilisateur du compte Core-Networks"
+        "label": "Nom d’utilisateur"
       },
       "password": {
-        "label": "Mot de passe",
-        "help": "Mot de passe du compte Core-Networks"
+        "label": "Mot de passe"
       }
     },
     "checkdomain": {

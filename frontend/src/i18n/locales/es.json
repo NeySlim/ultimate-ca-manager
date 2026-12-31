@@ -2549,7 +2549,6 @@
     "noActiveChallenges": "Sin desafíos activos",
     "acmeServer": "Servidor ACME local",
     "enableAcmeServer": "Habilitar servidor ACME",
-    "enableAcmeServerDesc": "Permitir emisión automática de certificados via ACME",
     "defaultIssuingCA": "CA emisora predeterminada",
     "proxyUsage": "Uso con certbot:",
     "proxyUsageNote": "Requisito: el dominio (o un padre que cubra subdominios) debe estar configurado en ACME Domains con un proveedor DNS. El proxy solo admite dns-01.\n\nCada cuenta CA externa puede exponer un endpoint dedicado: /acme/proxy/<slug>/directory (active Exponer vía proxy ACME en Cuentas de CA). La ruta predeterminada /acme/proxy/directory sigue la cuenta seleccionada en la configuración del proxy.\n\nUCM crea y elimina automáticamente los registros TXT mediante ese proveedor. Los hooks --manual-auth-hook y --manual-cleanup-hook pueden ser no-ops (/bin/true) porque el proxy realiza la validación DNS.\n\nEvite dos solicitudes simultáneas para el mismo nombre (Certbot + interfaz UCM): el segundo TXT puede sobrescribir el primero. Si el certificado HTTPS de UCM es autofirmado (lab), añada --no-verify-ssl a Certbot.",
@@ -2641,7 +2640,6 @@
     "environmentHelper": "Use staging para pruebas y evitar límites de tasa",
     "contactEmail": "Email de contacto",
     "autoRenewal": "Renovación automática",
-    "autoRenewalDesc": "Renovar automáticamente los certificados antes de que caduquen",
     "renewalDays": "Días antes del vencimiento",
     "renewalDaysHelper": "Renovar con esta antelación en días (1 a 60) cuando la CA no sugiere una ventana de renovación (ARI). Si supera los dos tercios de la vida útil de un certificado, este se renueva en el último tercio de su vida útil.",
     "renewalFailures": "Renovaciones fallidas: {{count}}",
@@ -2752,7 +2750,6 @@
     "statusCheckFailed": "Error al verificar el estado",
     "renew": "Renovar",
     "keyType": "Tipo de clave de certificado",
-    "keyTypeHelper": "Algoritmo y tamaño de clave para certificados emitidos",
     "keyTypeUnavailable": "El tipo de clave guardado {{keyType}} no está disponible en este servidor: los pedidos fallan hasta que elija otro.",
     "keySource": "Origen de clave",
     "keySourceHelper": "Generar clave nueva, reutilizar en renovación (TLSA/pinning) o proporcionar CSR externa",
@@ -10746,14 +10743,12 @@
         "help": "Prefijo público de la API de IONOS (p. ej., abc123)"
       },
       "api_key": {
-        "label": "Secreto de API",
-        "help": "Clave secreta de la API de IONOS"
+        "label": "Secreto de API"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Número de cliente",
-        "help": "Número de cliente de Netcup"
+        "label": "Número de cliente"
       },
       "api_key": {
         "label": "Clave de API",
@@ -10766,20 +10761,17 @@
     },
     "inwx": {
       "username": {
-        "label": "Usuario",
-        "help": "Usuario de INWX"
+        "label": "Usuario"
       },
       "password": {
-        "label": "Contraseña",
-        "help": "Contraseña de INWX"
+        "label": "Contraseña"
       },
       "shared_secret": {
         "label": "Secreto compartido 2FA",
         "help": "Secreto compartido TOTP para 2FA (opcional)"
       },
       "sandbox": {
-        "label": "Usar sandbox",
-        "help": "Usar el entorno sandbox para pruebas"
+        "label": "Usar sandbox"
       }
     },
     "bookmyname": {
@@ -10814,12 +10806,10 @@
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "ID de clave de acceso",
-        "help": "ID de clave de acceso de AWS IAM"
+        "label": "ID de clave de acceso"
       },
       "aws_secret_access_key": {
-        "label": "Clave de acceso secreta",
-        "help": "Clave de acceso secreta de AWS IAM"
+        "label": "Clave de acceso secreta"
       },
       "aws_region": {
         "label": "Región",
@@ -10828,8 +10818,7 @@
     },
     "gcloud": {
       "project_id": {
-        "label": "ID de proyecto",
-        "help": "ID de proyecto de Google Cloud"
+        "label": "ID de proyecto"
       },
       "service_account_json": {
         "label": "JSON de la cuenta de servicio",
@@ -10876,8 +10865,7 @@
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "Secreto de API",
-        "help": "Secreto de API de GoDaddy"
+        "label": "Secreto de API"
       }
     },
     "namecheap": {
@@ -10894,8 +10882,7 @@
         "help": "Su dirección IP en la lista de permitidos"
       },
       "sandbox": {
-        "label": "Usar sandbox",
-        "help": "Usar el entorno sandbox para pruebas"
+        "label": "Usar sandbox"
       }
     },
     "desec": {
@@ -10926,8 +10913,7 @@
         "help": "Usuario o correo electrónico de FreeDNS afraid.org"
       },
       "password": {
-        "label": "Contraseña",
-        "help": "Contraseña de FreeDNS afraid.org"
+        "label": "Contraseña"
       }
     },
     "dynu": {
@@ -10952,8 +10938,7 @@
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Clave secreta",
-        "help": "Clave secreta HMAC"
+        "label": "Clave secreta"
       }
     },
     "easydns": {
@@ -10962,8 +10947,7 @@
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "Clave de API",
-        "help": "Clave de API de EasyDNS"
+        "label": "Clave de API"
       }
     },
     "dreamhost": {
@@ -10992,8 +10976,7 @@
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "Secreto de API",
-        "help": "Secreto de API de Domeneshop"
+        "label": "Secreto de API"
       }
     },
     "porkbun": {
@@ -11002,8 +10985,7 @@
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Clave de API secreta",
-        "help": "Clave de API secreta de Porkbun"
+        "label": "Clave de API secreta"
       }
     },
     "vercel": {
@@ -11034,12 +11016,10 @@
     },
     "corenetworks": {
       "username": {
-        "label": "Usuario",
-        "help": "Usuario de la cuenta de Core-Networks"
+        "label": "Usuario"
       },
       "password": {
-        "label": "Contraseña",
-        "help": "Contraseña de la cuenta de Core-Networks"
+        "label": "Contraseña"
       }
     },
     "checkdomain": {

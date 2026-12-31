@@ -2655,7 +2655,6 @@
     "noActiveChallenges": "Немає активних challenge",
     "acmeServer": "Локальний сервер ACME",
     "enableAcmeServer": "Увімкнути сервер ACME",
-    "enableAcmeServerDesc": "Дозволити автоматичну видачу сертифікатів через ACME",
     "defaultIssuingCA": "ЦВС за замовчуванням",
     "proxyUsage": "Використання з certbot:",
     "proxyUsageNote": "Вимога: домен (або батьківський домен для піддоменів) має бути налаштований у ACME Domains з DNS-провайдером. Проксі підтримує лише dns-01.\n\nКожен зовнішній ЦС-обліковий запис може мати власний endpoint: /acme/proxy/<slug>/directory (увімкніть Надати через ACME-проксі в розділі «Облікові записи ЦС»). Шлях за замовчуванням /acme/proxy/directory відповідає обліковому запису, обраному в налаштуваннях проксі.\n\nUCM автоматично створює та видаляє TXT-записи через цього провайдера. --manual-auth-hook і --manual-cleanup-hook можуть залишатися no-op (/bin/true), бо DNS-валідацію виконує проксі.\n\nУникайте двох одночасних запитів для одного імені (Certbot + інтерфейс UCM): другий TXT може перезаписати перший. Якщо HTTPS-сертифікат UCM самопідписаний (лаб), додайте --no-verify-ssl до Certbot.",
@@ -2747,7 +2746,6 @@
     "environmentHelper": "Використовуйте staging для тестування щоб уникнути обмежень",
     "contactEmail": "Контактна пошта",
     "autoRenewal": "Автоматичне оновлення",
-    "autoRenewalDesc": "Автоматично поновлювати сертифікати до закінчення терміну дії",
     "renewalDays": "Днів до закінчення терміну",
     "renewalDaysHelper": "Поновлювати за стільки днів до закінчення (від 1 до 60), коли ЦС не пропонує вікна поновлення (ARI). Якщо це більше двох третин строку дії сертифіката, його поновлюють в останній третині строку дії.",
     "renewalFailures": "Невдалих поновлень: {{count}}",
@@ -2868,7 +2866,6 @@
     "statusCheckFailed": "Не вдалося перевірити статус",
     "renew": "Оновити",
     "keyType": "Тип ключа сертифіката",
-    "keyTypeHelper": "Алгоритм та розмір ключа для виданих сертифікатів",
     "keyTypeUnavailable": "Збережений тип ключа {{keyType}} недоступний на цьому сервері: замовлення завершуватимуться помилкою, доки ви не оберете інший.",
     "keySource": "Джерело ключа",
     "keySourceHelper": "Створити новий ключ, повторно використати при поновленні (TLSA/pinning) або надати зовнішній CSR",
@@ -11365,14 +11362,12 @@
         "help": "Публічний префікс API IONOS (наприклад, abc123)"
       },
       "api_key": {
-        "label": "Секрет API",
-        "help": "Секретний ключ API IONOS"
+        "label": "Секрет API"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Номер клієнта",
-        "help": "Номер клієнта Netcup"
+        "label": "Номер клієнта"
       },
       "api_key": {
         "label": "API-ключ",
@@ -11385,20 +11380,17 @@
     },
     "inwx": {
       "username": {
-        "label": "Ім’я користувача",
-        "help": "Ім’я користувача INWX"
+        "label": "Ім’я користувача"
       },
       "password": {
-        "label": "Пароль",
-        "help": "Пароль INWX"
+        "label": "Пароль"
       },
       "shared_secret": {
         "label": "Спільний секрет 2FA",
         "help": "Спільний секрет TOTP для 2FA (необов’язково)"
       },
       "sandbox": {
-        "label": "Використовувати пісочницю",
-        "help": "Використовувати середовище пісочниці для тестування"
+        "label": "Використовувати пісочницю"
       }
     },
     "bookmyname": {
@@ -11433,12 +11425,10 @@
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "ID ключа доступу",
-        "help": "ID ключа доступу AWS IAM"
+        "label": "ID ключа доступу"
       },
       "aws_secret_access_key": {
-        "label": "Секретний ключ доступу",
-        "help": "Секретний ключ доступу AWS IAM"
+        "label": "Секретний ключ доступу"
       },
       "aws_region": {
         "label": "Регіон",
@@ -11447,8 +11437,7 @@
     },
     "gcloud": {
       "project_id": {
-        "label": "ID проєкту",
-        "help": "ID проєкту Google Cloud"
+        "label": "ID проєкту"
       },
       "service_account_json": {
         "label": "JSON службового облікового запису",
@@ -11495,8 +11484,7 @@
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "Секрет API",
-        "help": "Секрет API GoDaddy"
+        "label": "Секрет API"
       }
     },
     "namecheap": {
@@ -11513,8 +11501,7 @@
         "help": "Ваша IP-адреса зі списку дозволених"
       },
       "sandbox": {
-        "label": "Використовувати пісочницю",
-        "help": "Використовувати середовище пісочниці для тестування"
+        "label": "Використовувати пісочницю"
       }
     },
     "desec": {
@@ -11545,8 +11532,7 @@
         "help": "Ім’я користувача або e-mail FreeDNS afraid.org"
       },
       "password": {
-        "label": "Пароль",
-        "help": "Пароль FreeDNS afraid.org"
+        "label": "Пароль"
       }
     },
     "dynu": {
@@ -11571,8 +11557,7 @@
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Секретний ключ",
-        "help": "Секретний ключ HMAC"
+        "label": "Секретний ключ"
       }
     },
     "easydns": {
@@ -11581,8 +11566,7 @@
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "API-ключ",
-        "help": "API-ключ EasyDNS"
+        "label": "API-ключ"
       }
     },
     "dreamhost": {
@@ -11611,8 +11595,7 @@
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "Секрет API",
-        "help": "Секрет API з Domeneshop"
+        "label": "Секрет API"
       }
     },
     "porkbun": {
@@ -11621,8 +11604,7 @@
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Секретний API-ключ",
-        "help": "Секретний API-ключ Porkbun"
+        "label": "Секретний API-ключ"
       }
     },
     "vercel": {
@@ -11653,12 +11635,10 @@
     },
     "corenetworks": {
       "username": {
-        "label": "Ім’я користувача",
-        "help": "Ім’я користувача облікового запису Core-Networks"
+        "label": "Ім’я користувача"
       },
       "password": {
-        "label": "Пароль",
-        "help": "Пароль облікового запису Core-Networks"
+        "label": "Пароль"
       }
     },
     "checkdomain": {

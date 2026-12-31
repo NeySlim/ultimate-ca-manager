@@ -2549,7 +2549,6 @@
     "noActiveChallenges": "无活动挑战",
     "acmeServer": "本地 ACME 服务器",
     "enableAcmeServer": "启用 ACME 服务器",
-    "enableAcmeServerDesc": "允许通过您自己的 ACME 服务器自动签发证书",
     "defaultIssuingCA": "默认签发 CA",
     "proxyUsage": "certbot 使用方法：",
     "proxyUsageNote": "前提：域名（或覆盖子域的父域）须在 ACME 域名中配置 DNS 提供商。代理仅支持 dns-01。\n\n每个外部 CA 账户可暴露专用端点：/acme/proxy/<slug>/directory（在“CA 账户”中启用“通过 ACME 代理暴露”）。默认路径 /acme/proxy/directory 遵循代理设置中所选账户。\n\nUCM 通过该提供商自动创建和删除 TXT 记录。--manual-auth-hook 与 --manual-cleanup-hook 可保持为 no-op（/bin/true），DNS 校验由代理完成。\n\n避免对同一名称并发发起两次请求（Certbot + UCM 界面）：第二条 TXT 记录可能覆盖第一条。若 UCM HTTPS 证书为自签名（实验环境），请为 Certbot 添加 --no-verify-ssl。",
@@ -2641,7 +2640,6 @@
     "environmentHelper": "用暂存环境测试，以免触发速率限制",
     "contactEmail": "联系邮箱",
     "autoRenewal": "自动续期",
-    "autoRenewalDesc": "在证书到期前自动续期",
     "renewalDays": "到期前天数",
     "renewalDaysHelper": "当 CA 未建议续期窗口 (ARI) 时，在到期前这么多天续期 (1 到 60)。若该天数超过证书有效期的三分之二，则改为在有效期的最后三分之一内续期。",
     "renewalFailures": "续期失败：{{count}} 次",
@@ -2752,7 +2750,6 @@
     "statusCheckFailed": "检查状态失败",
     "renew": "续期",
     "keyType": "证书密钥类型",
-    "keyTypeHelper": "签发证书的算法和密钥大小",
     "keyTypeUnavailable": "已保存的密钥类型 {{keyType}} 在此服务器上不可用：在您选择其他类型之前，订单将失败。",
     "keySource": "密钥来源",
     "keySourceHelper": "生成新密钥、续期时复用（TLSA/固定）或提供外部 CSR",
@@ -10745,14 +10742,12 @@
         "help": "IONOS API 公共前缀（例如 abc123）"
       },
       "api_key": {
-        "label": "API Secret",
-        "help": "IONOS API 密钥（Secret Key）"
+        "label": "API Secret"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "客户编号",
-        "help": "Netcup 客户编号"
+        "label": "客户编号"
       },
       "api_key": {
         "label": "API 密钥",
@@ -10765,20 +10760,17 @@
     },
     "inwx": {
       "username": {
-        "label": "用户名",
-        "help": "INWX 用户名"
+        "label": "用户名"
       },
       "password": {
-        "label": "密码",
-        "help": "INWX 密码"
+        "label": "密码"
       },
       "shared_secret": {
         "label": "2FA 共享密钥",
         "help": "用于 2FA 的 TOTP 共享密钥（可选）"
       },
       "sandbox": {
-        "label": "使用沙盒",
-        "help": "使用沙盒环境进行测试"
+        "label": "使用沙盒"
       }
     },
     "bookmyname": {
@@ -10813,12 +10805,10 @@
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "访问密钥 ID",
-        "help": "AWS IAM 访问密钥 ID"
+        "label": "访问密钥 ID"
       },
       "aws_secret_access_key": {
-        "label": "秘密访问密钥",
-        "help": "AWS IAM 秘密访问密钥"
+        "label": "秘密访问密钥"
       },
       "aws_region": {
         "label": "区域",
@@ -10827,8 +10817,7 @@
     },
     "gcloud": {
       "project_id": {
-        "label": "项目 ID",
-        "help": "Google Cloud 项目 ID"
+        "label": "项目 ID"
       },
       "service_account_json": {
         "label": "服务账号 JSON",
@@ -10875,8 +10864,7 @@
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "GoDaddy API Secret"
+        "label": "API Secret"
       }
     },
     "namecheap": {
@@ -10893,8 +10881,7 @@
         "help": "已加入白名单的 IP 地址"
       },
       "sandbox": {
-        "label": "使用沙盒",
-        "help": "使用沙盒环境进行测试"
+        "label": "使用沙盒"
       }
     },
     "desec": {
@@ -10925,8 +10912,7 @@
         "help": "FreeDNS afraid.org 用户名或电子邮件"
       },
       "password": {
-        "label": "密码",
-        "help": "FreeDNS afraid.org 密码"
+        "label": "密码"
       }
     },
     "dynu": {
@@ -10951,8 +10937,7 @@
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Secret Key",
-        "help": "HMAC 密钥"
+        "label": "Secret Key"
       }
     },
     "easydns": {
@@ -10961,8 +10946,7 @@
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "API 密钥",
-        "help": "EasyDNS API 密钥"
+        "label": "API 密钥"
       }
     },
     "dreamhost": {
@@ -10991,8 +10975,7 @@
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "来自 Domeneshop 的 API Secret"
+        "label": "API Secret"
       }
     },
     "porkbun": {
@@ -11001,8 +10984,7 @@
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Secret API 密钥",
-        "help": "Porkbun Secret API 密钥"
+        "label": "Secret API 密钥"
       }
     },
     "vercel": {
@@ -11033,12 +11015,10 @@
     },
     "corenetworks": {
       "username": {
-        "label": "用户名",
-        "help": "Core-Networks 账号用户名"
+        "label": "用户名"
       },
       "password": {
-        "label": "密码",
-        "help": "Core-Networks 账号密码"
+        "label": "密码"
       }
     },
     "checkdomain": {
