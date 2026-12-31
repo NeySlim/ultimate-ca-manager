@@ -32,10 +32,11 @@ SKEW = 15 * 60
 
 
 def _assert_issued_for(cert, seconds):
-    """notAfter - now is the duration to 3 s, notBefore is now less the 15 min of backdating."""
-    now = datetime.now(timezone.utc)
-    assert abs((cert.not_valid_after_utc - now).total_seconds() - seconds) <= 3, cert.not_valid_after_utc
-    assert abs((now - cert.not_valid_before_utc).total_seconds() - SKEW) <= 3, cert.not_valid_before_utc
+    """notAfter is the duration after the issuance, to 3 s; notBefore is the issuance less the 15 min of
+    backdating. The issuance is a moment ago, however slow the machine."""
+    issued = cert.not_valid_before_utc + timedelta(seconds=SKEW)
+    assert abs((cert.not_valid_after_utc - issued).total_seconds() - seconds) <= 3, cert.not_valid_after_utc
+    assert -3 <= (datetime.now(timezone.utc) - issued).total_seconds() <= 60, cert.not_valid_before_utc
 
 
 def _rsa_csr(cn):
