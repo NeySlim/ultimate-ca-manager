@@ -14,13 +14,16 @@ from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
-from sqlalchemy import or_ as db_or
 
 from .parser import ParsedObject, ObjectType
 from .chain_builder import ChainInfo, find_ca_by_ski
+from utils.cert_issuer import verify_certificate_signature
 from utils.cooperative import give_turn
 from utils.csr_diagnostics import weak_csr_hash_error
 from utils.key_type import unsignable_csr_key
+
+# Bound parameters of one IN list, under SQLite's limit
+SERIALS_PER_QUERY = 500
 
 
 def _trusted_dict(row) -> Dict:
@@ -142,6 +145,8 @@ class ImportValidator:
             ValidationResult with errors and warnings
         """
         result = ValidationResult()
+        self._issuers, self._anchors, self._unnamed = {}, {}, None
+        self._same_serial = self._stored_by_serial(objects) if check_duplicates else {}
         
         for obj in objects:
             give_turn()
@@ -273,12 +278,12 @@ class ImportValidator:
                     issuer = chain.intermediates[-1].issuer
                     top_cert = chain.intermediates[-1]
                 
-                # 1. Look for issuer in managed CAs (by AKI→SKI first, then subject)
-                existing_ca = None
-                if top_cert.aki:
-                    existing_ca = find_ca_by_ski(top_cert.aki)
-                if not existing_ca:
-                    existing_ca = CA.query.filter(CA.subject == issuer).first()
+                # 1. Look for issuer in managed CAs (by AKI→SKI first, then subject), once per issuer
+                wanted = (top_cert.aki, issuer)
+                if wanted not in self._issuers:
+                    self._issuers[wanted] = (find_ca_by_ski(top_cert.aki) if top_cert.aki else None) \
+                        or CA.query.filter(CA.subject == issuer).first()
+                existing_ca = self._issuers[wanted]
                 
                 if existing_ca:
                     result.add_info(
@@ -310,46 +315,55 @@ class ImportValidator:
             for error in chain.errors:
                 result.add_error(error)
     
-    def _find_in_trust_store(self, cert) -> Optional[Dict]:
-        """Look for the issuer of a certificate in the Trust Store, through the application's
-        database (SQLite or PostgreSQL); a candidate counts only if its SKI or key matches."""
-        from cryptography import x509 as x509_mod
+    def _trust_anchors(self, issuer: Optional[str]) -> list:
+        """(row, certificate) of each Trust Store certificate whose subject is *issuer*, read once per issuer."""
         from models.truststore import TrustedCertificate
-        from services.smart_import.chain_builder import ChainBuilder
 
-        rows = TrustedCertificate.query.filter(TrustedCertificate.subject == cert.issuer) \
-            .order_by(TrustedCertificate.id).all() if cert.issuer else []
-        if not rows:
-            cn = self._get_cn(cert, issuer=True)
-            rows = TrustedCertificate.query.filter(db_or(
-                TrustedCertificate.name.contains(cn, autoescape=True),
-                TrustedCertificate.subject.contains(cn, autoescape=True),
-            )).order_by(TrustedCertificate.id).all()
-        try:
-            child_cert = (x509_mod.load_pem_x509_certificate(cert.raw_pem.encode(), default_backend())
-                          if cert.raw_pem else None)
-        except ValueError:
-            child_cert = None
+        def certificates(rows):
+            for row in rows.order_by(TrustedCertificate.id):
+                try:
+                    yield row, x509.load_pem_x509_certificate(row.certificate_blocks.encode(), default_backend())
+                except Exception:  # noqa: BLE001  # an unreadable row anchors nothing
+                    continue
 
-        for row in rows:
-            try:
-                trusted_cert = x509_mod.load_pem_x509_certificate(
-                    row.certificate_blocks.encode(), default_backend())
-                if cert.aki:
-                    try:
-                        ski = trusted_cert.extensions.get_extension_for_class(
-                            x509_mod.SubjectKeyIdentifier).value.digest.hex()
-                        if ski == cert.aki:
-                            return _trusted_dict(row)
-                    except x509_mod.ExtensionNotFound:
-                        pass
-                # Else the signature: raises when the trusted key did not sign the certificate
-                if child_cert is not None:
-                    ChainBuilder()._verify_signature(child_cert, trusted_cert.public_key())
-                    return _trusted_dict(row)
-            except Exception:
+        if self._unnamed is None:  # rows without a recorded subject: their certificate names it
+            self._unnamed = {}
+            for row, cert in certificates(TrustedCertificate.query.filter(TrustedCertificate.subject.is_(None))):
+                self._unnamed.setdefault(cert.subject.rfc4514_string(), []).append((row, cert))
+        if issuer not in self._anchors:
+            named = TrustedCertificate.query.filter(TrustedCertificate.subject == issuer)
+            self._anchors[issuer] = [*certificates(named), *self._unnamed.get(issuer, [])] if issuer else []
+        return self._anchors[issuer]
+
+    def _find_in_trust_store(self, cert) -> Optional[Dict]:
+        """The Trust Store certificate that issued *cert*: its subject is the issuer's name and
+        its key verifies the signature."""
+        anchors = self._trust_anchors(cert.issuer)
+        if not anchors or not cert.raw_pem:
+            return None
+        child_cert = x509.load_pem_x509_certificate(cert.raw_pem.encode(), default_backend())
+        for row, trusted_cert in anchors:
+            try:  # raises when the trusted key did not sign the certificate
+                verify_certificate_signature(child_cert, trusted_cert.public_key())
+                return _trusted_dict(row)
+            except Exception:  # noqa: BLE001
                 continue
         return None
+
+    @staticmethod
+    def _stored_by_serial(objects: List[ParsedObject]) -> Dict:
+        """{(model, serial): its stored rows} for the serials of *objects*, read in batches."""
+        from models import CA, Certificate
+        from utils.serial_format import canonical_serial
+        serials = {o.serial_number for o in objects if o.type == ObjectType.CERTIFICATE and o.serial_number}
+        found: Dict = {}
+        for model, wanted in ((Certificate, {canonical_serial(s) for s in serials}), (CA, serials)):
+            wanted = sorted(wanted)
+            for start in range(0, len(wanted), SERIALS_PER_QUERY):
+                give_turn()
+                for row in model.query.filter(model.serial_number.in_(wanted[start:start + SERIALS_PER_QUERY])):
+                    found.setdefault((model, row.serial_number), []).append(row)
+        return found
 
     def _check_duplicate_cert(self, obj: ParsedObject) -> Optional[int]:
         """Check if certificate already exists in database (issue #85).
@@ -358,15 +372,19 @@ class ImportValidator:
         confirmation to avoid false positives across different issuers.
         """
         from models import Certificate, CA
+        from utils.serial_format import canonical_serial
 
+        if not obj.serial_number:
+            return None
         existing = find_existing_cert_by_identity(
-            Certificate, obj.serial_number, obj.issuer, obj.raw_pem
+            Certificate, obj.serial_number, obj.issuer, obj.raw_pem,
+            self._same_serial.get((Certificate, canonical_serial(obj.serial_number)), [])
         )
         if existing:
             return existing.id
 
         existing_ca = find_existing_cert_by_identity(
-            CA, obj.serial_number, obj.issuer, obj.raw_pem
+            CA, obj.serial_number, obj.issuer, obj.raw_pem, self._same_serial.get((CA, obj.serial_number), [])
         )
         if existing_ca:
             return existing_ca.id

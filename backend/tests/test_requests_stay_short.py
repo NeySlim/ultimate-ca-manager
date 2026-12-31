@@ -283,3 +283,128 @@ def test_the_tools_read_one_megabyte(auth_client, path, field):
     body[field] = body.get(field, '') + '\n' + 'x' * 1024 * 1024
     r = auth_client.post(path, json=body)
     assert r.status_code == 413 and '1024 KB' in r.get_json()['message']
+
+
+# ---- chains, issuers, duplicates ------------------------------------------------------------
+
+class _Counted(ParsedObject):
+    """A certificate that counts how often its serial number is read."""
+    reads = 0
+
+    def __getattribute__(self, name):
+        if name == 'serial_number':
+            _Counted.reads += 1
+        return super().__getattribute__(name)
+
+
+def _parsed(serial, subject, issuer, **fields):
+    return _Counted(type=ObjectType.CERTIFICATE, serial_number=serial, subject=subject, issuer=issuer, **fields)
+
+
+@pytest.mark.parametrize('same_serial', [False, True])
+def test_the_certificates_of_one_name_are_not_all_read_for_each_chain(same_serial):
+    cas = [_parsed('ca' if same_serial else f'ca{i}', 'CN=same', 'CN=same', is_ca=True) for i in range(300)]
+    leaves = [_parsed('ca' if same_serial else f'l{i}', f'CN=l{i}', 'CN=same') for i in range(300)]
+    _Counted.reads = 0
+    assert len(ChainBuilder().build_chains(cas + leaves)) == 300
+    assert _Counted.reads < 200 * 600  # each pair of the 300 x 300, over ten steps, would be 900 000
+
+
+def test_the_issuer_kept_among_certificates_of_one_name_is_the_self_signed_ca():
+    many = [_parsed(f'x{i}', 'CN=same', 'CN=up', is_ca=True) for i in range(50)]
+    root = _parsed('root', 'CN=same', 'CN=same', is_ca=True, is_self_signed=True)
+    [chain] = ChainBuilder().build_chains([*many, root, _parsed('leaf', 'CN=leaf', 'CN=same')])
+    assert chain.root is root and chain.is_complete
+
+
+def test_a_link_shared_by_several_chains_is_verified_once(monkeypatch):
+    root_key, sub_key = new_key(), new_key()
+    root = sign('root', root_key, ca=True)
+    sub = sign('sub', sub_key, root, root_key, ca=True)
+    leaves = [sign(f'l{i}', new_key(), sub, sub_key) for i in range(10)]
+    verified, real = [], chain_builder.verify_certificate_signature
+    monkeypatch.setattr(chain_builder, 'verify_certificate_signature',
+                        lambda cert, key: (verified.append(cert), real(cert, key)))
+    chains = ChainBuilder().build_chains(SmartParser().parse(''.join(map(pem, [root, sub, *leaves]))))
+    assert len(verified) == 11
+    assert all(c.is_valid and c.is_complete and not c.errors for c in chains) and len(chains) == 10
+
+
+def test_a_bad_link_shared_by_several_chains_is_said_in_each():
+    root_key, sub_key = new_key(), new_key()
+    root, sub = sign('root', root_key, ca=True), sign('sub', sub_key, sign('root', root_key, ca=True), new_key(), ca=True)
+    leaves = [sign(f'l{i}', new_key(), sub, sub_key) for i in range(3)]
+    chains = ChainBuilder().build_chains(SmartParser().parse(''.join(map(pem, [root, sub, *leaves]))))
+    assert [len(c.errors) for c in chains] == [1, 1, 1] and not any(c.is_valid for c in chains)
+
+
+def test_chains_too_large_to_answer_are_refused(auth_client, monkeypatch):
+    root_key = new_key()
+    root = sign('root', root_key, ca=True)
+    text = ''.join(map(pem, [root, *(sign(f'l{i}', new_key(), root, root_key) for i in range(5))]))
+    objects = SmartParser().parse(text)
+    size = sum(len(o.raw_pem) for o in objects) + 4 * len(objects[0].raw_pem)  # the root, in each of the five chains
+    monkeypatch.setattr(chain_builder, 'MAX_CHAINS_SIZE', size)
+    assert auth_client.post(ANALYZE, json={'content': text}).status_code == 200
+    monkeypatch.setattr(chain_builder, 'MAX_CHAINS_SIZE', size - 1)
+    assert auth_client.post(ANALYZE, json={'content': text}).status_code == 413
+
+
+@pytest.fixture
+def statements(app):
+    seen = []
+
+    def saw(_conn, _cursor, statement, *_):
+        if 'certificate' in statement or 'trusted' in statement:
+            seen.append(statement)
+    with app.app_context():
+        event.listen(db.engine, 'before_cursor_execute', saw)
+        yield seen
+        event.remove(db.engine, 'before_cursor_execute', saw)
+
+
+def test_one_issuer_is_searched_once_whatever_the_certificates(auth_client, statements):
+    absent, counts = new_key(), []
+    issuer = sign('absent issuer', absent, ca=True)
+    for size in (2, 40):
+        text = ''.join(pem(sign(f'l{i}', KEY, issuer, absent)) for i in range(size))
+        statements.clear()
+        r = auth_client.post(ANALYZE, json={'content': text})
+        assert sum('issuing CA not found' in w for w in r.get_json()['data']['validation']['warnings']) == size
+        counts.append(len(statements))
+    assert counts[0] == counts[1]
+
+
+def test_only_a_trusted_certificate_of_the_issuer_name_is_verified(app, monkeypatch):
+    signer, verified = new_key(), []
+    real = validator.verify_certificate_signature
+    monkeypatch.setattr(validator, 'verify_certificate_signature',
+                        lambda cert, key: (verified.append(cert), real(cert, key)))
+    issuer = sign('Short Root', signer, ca=True)
+    trusted = [sign(f'Short Root {i}', new_key(), ca=True) for i in range(5)] + [issuer]
+    text = ''.join(pem(sign(f'l{i}', KEY, issuer, signer)) for i in range(3))
+    with app.app_context():
+        rows = [TrustedCertificate(name=f'zz short {i}', certificate_pem=pem(c), purpose='root_ca',
+                                   subject=c.subject.rfc4514_string(), fingerprint_sha256=c.fingerprint(hashes.SHA256()).hex())
+                for i, c in enumerate(trusted)]
+        db.session.add_all(rows)
+        db.session.commit()
+        try:
+            objects = SmartParser().parse(text)
+            chains = ChainBuilder().build_chains(objects)
+            validator.ImportValidator().validate_all(objects, chains)
+            assert [c.trust_anchor for c in chains] == ['zz short 5'] * 3 and len(verified) == 3
+        finally:
+            for row in rows:
+                db.session.delete(row)
+            db.session.commit()
+
+
+def test_a_certificate_already_stored_is_still_named(auth_client, drop_new_cas_and_certificates):
+    ca_key = new_key()
+    ca = sign('Stored short CA', ca_key, ca=True)
+    text = pem(sign('stored-short.example.test', KEY, ca, ca_key)) + pem(ca)
+    first = auth_client.post(EXECUTE, json={'content': text})
+    assert first.get_json()['data']['certificates_imported'] == 1 and first.get_json()['data']['cas_imported'] == 1
+    warnings = auth_client.post(ANALYZE, json={'content': text}).get_json()['data']['validation']['warnings']
+    assert sum('already exists in database' in w for w in warnings) == 2
