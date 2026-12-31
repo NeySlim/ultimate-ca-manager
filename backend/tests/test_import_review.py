@@ -281,16 +281,14 @@ class TestRevocationFollowsTheCertificate:
         assert _row(app, Certificate, cert_id, 'revoked', 'revoke_reason', 'serial_number') == (False, None, str(new.serial_number))
         with app.app_context():
             assert RevokedSerial.query.filter_by(caref=caref, serial_number=str(old.serial_number)).first() is not None
-        # The very same revoked certificate imported again stays revoked
-        cert_id2 = _store_cert(app, old, key, caref=caref, revoked=True, revoked_at=now, revoke_reason='keyCompromise',
-                               subject='CN=revoked-same.example.com')
-        with app.app_context():
-            from models import db
-            row = db.session.get(Certificate, cert_id2); row.subject = _info(old)['subject']; db.session.commit()
+        # The very same revoked certificate imported again lands on the version kept of it, and stays revoked
         r = _import(auth_client, f'{BASE}/import', old)
-        assert r.status_code in (200, 409), r.data   # same certificate: lands on one of the records or refused
-        if r.status_code == 200:
-            assert _row(app, Certificate, json.loads(r.data)['data']['id'], 'revoked')[0] is True
+        assert r.status_code == 200, r.data
+        version_id = json.loads(r.data)['data']['id']
+        assert version_id != cert_id
+        assert _row(app, Certificate, version_id, 'revoked', 'revoke_reason', 'version_of_id', 'serial_number') == (
+            True, 'keyCompromise', cert_id, str(old.serial_number))
+        assert _row(app, Certificate, cert_id, 'revoked', 'serial_number') == (False, str(new.serial_number))
 
     def test_renewed_sub_ca_on_a_revoked_record_is_not_revoked(self, app, auth_client, create_ca):
         from models import CA
