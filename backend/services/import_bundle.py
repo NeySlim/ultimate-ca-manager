@@ -200,7 +200,7 @@ def read_bundle(file_data, filename, password=None, import_key=True):
     if contents.format == 'pem' and (import_key or len(certs) > 1):
         keys, error, blocks = _pem_keys(file_data, password)
     matched = [c for c in certs if any(private_key_matches(k, c) for k in keys)]
-    cert = _retained(matched or certs, certs) if len(certs) > 1 else certs[0]
+    cert = _retained(matched or certs, certs, keyed=bool(matched)) if len(certs) > 1 else certs[0]
     key = next((k for k in keys if private_key_matches(k, cert)), None)
     if import_key and key is None:
         if error is not None:
@@ -222,13 +222,21 @@ def read_bundle(file_data, filename, password=None, import_key=True):
                   contents.unreadable, max(blocks - 1, 0) if import_key else 0)
 
 
-def _retained(candidates, certs):
-    """The one of *candidates* that issued no other certificate of the file, before any CA."""
+def _retained(candidates, certs, keyed):
+    """The one of *candidates* that issued no other certificate of the file, before any CA. *keyed*: they are
+    those the private keys of the file match."""
     issuers = [signer for c in certs for signer in _above(c, certs)]
     finals = [c for c in candidates if c not in issuers] or candidates
     ends = [c for c in finals if not _is_ca(c)] or finals
     if len(ends) == 1:
         return ends[0]
+    if keyed:
+        shown = '; '.join(f'{c.subject.rfc4514_string()} (serial {c.serial_number:x}, until {c.not_valid_after_utc:%Y-%m-%d})'
+                          for c in ends[:_NAMED]) + (f' and {len(ends) - _NAMED} more' if len(ends) > _NAMED else '')
+        raise SeveralCertificates(
+            f'The private keys of the file match several certificates: {shown}. Send only the one to import, with its '
+            'key and its chain, or import them all with the Smart Import',
+            [c.subject.rfc4514_string() for c in ends[:MAX_CERTIFICATES]])
     raise SeveralCertificates(
         f'The file holds several certificates that issued no other: {_names(ends)}. Send one of them with its '
         'chain, or its private key, or import them all with the Smart Import',
