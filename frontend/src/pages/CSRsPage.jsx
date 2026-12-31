@@ -851,7 +851,7 @@ export default function CSRsPage() {
 
       {/* Generate CSR: the name, the key, the subject folded, the alternative names */}
       {modals.generate && (
-        <AtelierDialog title={t('csrs.generateCSR')} size="wide" onClose={closeGenerate} testId="csr-generate-dialog">
+        <AtelierDialog title={t('csrs.generateCSR')} subtitle={t('csrs.generateDescription')} size="wide" onClose={closeGenerate} testId="csr-generate-dialog">
           <form noValidate onSubmit={(e) => { e.preventDefault(); handleGenerate() }}>
             <div className="form-fields">
               <Input id="csr-gen-cn" label={`${dnLabel(t, 'commonName')} *`} value={genCN} onChange={(e) => setGenCN(e.target.value)} placeholder="example.com" required data-autofocus="" />

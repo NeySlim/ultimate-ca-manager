@@ -194,7 +194,7 @@ describe('ReportDock', () => {
       const form = await openEdit()
       fireEvent.change(within(form).getByLabelText('Heure d’envoi'), { target: { value: '00:30' } })
       fireEvent.click(within(form).getByRole('button', { name: 'Planifier' }))
-      expect(await within(form).findByText(/En UTC, ce rapport partirait un autre jour du mois/)).toBeInTheDocument()
+      expect(await within(form).findByText(/un autre jour du mois en UTC/)).toBeInTheDocument()
       expect(api.updateSchedule).not.toHaveBeenCalled()
     })
   })

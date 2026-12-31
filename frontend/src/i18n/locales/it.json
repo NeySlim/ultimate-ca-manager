@@ -583,6 +583,7 @@
     "sending": "Invio...",
     "validEmailRequired": "Inserisci un indirizzo email valido",
     "resetPasswordTitle": "Reimposta password",
+    "resetPasswordDesc": "Inserisci la tua nuova password qui sotto.",
     "passwordReset": "Password reimpostata!",
     "passwordResetSuccess": "La tua password è stata cambiata con successo. Ora puoi accedere con la nuova password.",
     "goToLogin": "Vai al login",
@@ -2042,6 +2043,7 @@
     "keyUploadFailed": "Caricamento chiave privata fallito",
     "downloadFailed": "Download fallito",
     "generateCSR": "Genera CSR",
+    "generateDescription": "Genera una nuova richiesta di firma del certificato",
     "departmentPlaceholder": "Dipartimento IT",
     "sansList": "Nomi alternativi soggetto",
     "sanFqdnUseDns": "{{value}} è un hostname, non un IP: usare tipo DNS",
@@ -2414,6 +2416,7 @@
     },
     "mtls": {
       "title": "Certificati mTLS",
+      "description": "Certificati client per autenticazione TLS reciproca",
       "noCerts": "Nessun certificato mTLS",
       "addCert": "Certificato mTLS: {{username}}",
       "generated": "Certificato generato con successo",
@@ -2546,6 +2549,7 @@
     "noActiveChallenges": "Nessuna challenge attiva",
     "acmeServer": "Server ACME locale",
     "enableAcmeServer": "Abilita server ACME",
+    "enableAcmeServerDesc": "Consenti l'emissione automatica di certificati via ACME",
     "defaultIssuingCA": "CA emittente predefinita",
     "proxyUsage": "Utilizzo con certbot:",
     "proxyUsageNote": "Prerequisito: il dominio (o un genitore che copra i sottodomini) deve essere configurato in Domini ACME con un provider DNS. Il proxy supporta solo dns-01.\n\nOgni account CA esterno può esporre un endpoint dedicato: /acme/proxy/<slug>/directory (attivare Esporre tramite proxy ACME in Account CA). Il percorso predefinito /acme/proxy/directory segue l'account selezionato nelle impostazioni proxy.\n\nUCM crea e rimuove automaticamente i record TXT tramite quel provider. I flag --manual-auth-hook e --manual-cleanup-hook possono restare no-op (/bin/true) perché il proxy esegue la validazione DNS.\n\nEvitare due richieste simultanee per lo stesso nome (Certbot + interfaccia UCM): il secondo record TXT può sovrascrivere il primo. Se il certificato HTTPS di UCM è autofirmato (lab), aggiungere --no-verify-ssl a Certbot.",
@@ -2637,6 +2641,7 @@
     "environmentHelper": "Usa staging per i test per evitare limiti di frequenza",
     "contactEmail": "Email di contatto",
     "autoRenewal": "Rinnovo automatico",
+    "autoRenewalDesc": "Rinnova automaticamente i certificati prima della scadenza",
     "renewalDays": "Giorni prima della scadenza",
     "renewalDaysHelper": "Rinnova con questo anticipo in giorni (da 1 a 60) quando la CA non suggerisce una finestra di rinnovo (ARI). Se supera i due terzi della durata di un certificato, questo viene rinnovato nell'ultimo terzo della sua durata.",
     "renewalFailures": "Rinnovi non riusciti: {{count}}",
@@ -2747,6 +2752,7 @@
     "statusCheckFailed": "Verifica dello stato fallita",
     "renew": "Rinnova",
     "keyType": "Tipo di chiave del certificato",
+    "keyTypeHelper": "Algoritmo e dimensione della chiave per i certificati emessi",
     "keyTypeUnavailable": "Il tipo di chiave salvato {{keyType}} non è disponibile su questo server: gli ordini falliscono finché non ne scegli un altro.",
     "keySource": "Origine chiave",
     "keySourceHelper": "Genera nuova chiave, riutilizza al rinnovo (TLSA/pinning) o fornisci CSR esterna",
@@ -3351,6 +3357,7 @@
     "enableScep": "Abilita server SCEP",
     "serverSettings": "Impostazioni Server",
     "autoApprove": "Auto-approva richieste",
+    "autoApproveDesc": "Approva automaticamente richieste SCEP valide",
     "autoApproveWarning": "Auto-approvazione abilitata. Assicurati che le password di sfida siano distribuite in modo sicuro.",
     "challengeValidity": "Validità password challenge",
     "challengeValidityHelp": "Ore prima della scadenza delle password di challenge ({{min}}-{{max}})",
@@ -4092,6 +4099,7 @@
     },
     "export": {
       "allCertsTitle": "Esporta tutti i certificati",
+      "allCertsDesc": "Scarica tutti i certificati in un singolo file",
       "allCAsTitle": "Esporta Tutte le CA",
       "allCAsDesc": "Scarica tutti i certificati CA ({{count}} totali)",
       "pemBundle": "Bundle PEM",
@@ -7946,7 +7954,8 @@
       "privateKey": "Chiave privata memorizzata"
     },
     "empty": {
-      "title": "Nessun certificato utente"
+      "title": "Nessun certificato utente",
+      "description": "Nessun certificato client è stato ancora emesso"
     },
     "exportSuccess": "Certificato esportato con successo",
     "exportFailed": "Esportazione certificato fallita",
@@ -8130,6 +8139,9 @@
     "timeout": "Timeout",
     "title": "Scoperta certificati",
     "unmanaged": "Non gestito",
+    "helpScanProfiles": "I profili di scansione consentono di salvare configurazioni target per analisi ricorrenti. Imposta target, porte e numero di worker, poi esegui su richiesta o programma.",
+    "helpFilters": "Usa i filtri di stato per affinare i risultati: Gestito (noto a UCM), Non gestito (non nell'inventario), Errore (fallimenti scansione), Scaduto o In scadenza.",
+    "helpErrors": "Gli errori di scansione includono connessione rifiutata, errori DNS, problemi handshake TLS e timeout. Controlla la colonna errore per suggerimenti e riprova i singoli target.",
     "quickScanAsk": "Scansione rapida…",
     "views": {
       "profiles": "Analisi",
@@ -10733,12 +10745,14 @@
         "help": "Prefisso pubblico dell'API IONOS (ad es. abc123)"
       },
       "api_key": {
-        "label": "Segreto API"
+        "label": "Segreto API",
+        "help": "Chiave segreta dell'API IONOS"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Numero cliente"
+        "label": "Numero cliente",
+        "help": "Numero cliente Netcup"
       },
       "api_key": {
         "label": "Chiave API",
@@ -10751,17 +10765,20 @@
     },
     "inwx": {
       "username": {
-        "label": "Nome utente"
+        "label": "Nome utente",
+        "help": "Nome utente INWX"
       },
       "password": {
-        "label": "Password"
+        "label": "Password",
+        "help": "Password INWX"
       },
       "shared_secret": {
         "label": "Segreto condiviso 2FA",
         "help": "Segreto condiviso TOTP per la 2FA (facoltativo)"
       },
       "sandbox": {
-        "label": "Usa la sandbox"
+        "label": "Usa la sandbox",
+        "help": "Usa l'ambiente sandbox per i test"
       }
     },
     "bookmyname": {
@@ -10796,10 +10813,12 @@
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "ID chiave di accesso"
+        "label": "ID chiave di accesso",
+        "help": "ID chiave di accesso AWS IAM"
       },
       "aws_secret_access_key": {
-        "label": "Chiave di accesso segreta"
+        "label": "Chiave di accesso segreta",
+        "help": "Chiave di accesso segreta AWS IAM"
       },
       "aws_region": {
         "label": "Regione",
@@ -10808,7 +10827,8 @@
     },
     "gcloud": {
       "project_id": {
-        "label": "ID progetto"
+        "label": "ID progetto",
+        "help": "ID del progetto Google Cloud"
       },
       "service_account_json": {
         "label": "JSON dell'account di servizio",
@@ -10855,7 +10875,8 @@
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "Segreto API"
+        "label": "Segreto API",
+        "help": "Segreto API GoDaddy"
       }
     },
     "namecheap": {
@@ -10872,7 +10893,8 @@
         "help": "Il tuo indirizzo IP in whitelist"
       },
       "sandbox": {
-        "label": "Usa la sandbox"
+        "label": "Usa la sandbox",
+        "help": "Usa l'ambiente sandbox per i test"
       }
     },
     "desec": {
@@ -10903,7 +10925,8 @@
         "help": "Nome utente o email FreeDNS afraid.org"
       },
       "password": {
-        "label": "Password"
+        "label": "Password",
+        "help": "Password FreeDNS afraid.org"
       }
     },
     "dynu": {
@@ -10928,7 +10951,8 @@
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Chiave segreta"
+        "label": "Chiave segreta",
+        "help": "Chiave segreta HMAC"
       }
     },
     "easydns": {
@@ -10937,7 +10961,8 @@
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "Chiave API"
+        "label": "Chiave API",
+        "help": "Chiave API EasyDNS"
       }
     },
     "dreamhost": {
@@ -10966,7 +10991,8 @@
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "Segreto API"
+        "label": "Segreto API",
+        "help": "Segreto API di Domeneshop"
       }
     },
     "porkbun": {
@@ -10975,7 +11001,8 @@
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Chiave API segreta"
+        "label": "Chiave API segreta",
+        "help": "Chiave API segreta Porkbun"
       }
     },
     "vercel": {
@@ -11006,10 +11033,12 @@
     },
     "corenetworks": {
       "username": {
-        "label": "Nome utente"
+        "label": "Nome utente",
+        "help": "Nome utente dell'account Core-Networks"
       },
       "password": {
-        "label": "Password"
+        "label": "Password",
+        "help": "Password dell'account Core-Networks"
       }
     },
     "checkdomain": {

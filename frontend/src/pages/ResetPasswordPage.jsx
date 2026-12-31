@@ -92,7 +92,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <AuthFrame ref={titleRef} title={t('auth.resetPasswordTitle')}>
+    <AuthFrame ref={titleRef} title={t('auth.resetPasswordTitle')} lead={t('auth.resetPasswordDesc')}>
       <form className="auth-form" id="reset-form" onSubmit={handleSubmit} noValidate aria-busy={loading || undefined}>
         <AuthField id="reset-new" label={t('common.newPassword')} error={fieldErrors.password}>
           <input

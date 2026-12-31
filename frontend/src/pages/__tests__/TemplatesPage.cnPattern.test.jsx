@@ -44,8 +44,8 @@ const patternInput = () => screen.getByPlaceholderText('{hostname}-WiFi')
 describe('TemplateForm common name pattern', () => {
   it('shows literal braces in its help, not i18next variables', () => {
     render(<TemplateForm template={template({})} onSubmit={vi.fn()} onCancel={() => {}} />)
-    const help = screen.getByText(/\{\{ or \}\} for a brace/)
-    expect(help.textContent).toContain('as in {hostname}-WiFi')
+    const help = screen.getByText(/Write \{\{ or \}\} for a literal brace/)
+    expect(help.textContent).toContain('for example {hostname}-WiFi')
   })
 
   it('lists the variables of a computer template', () => {
@@ -67,7 +67,7 @@ describe('TemplateForm common name pattern', () => {
     fireEvent.change(patternInput(), { target: { value: '{displayName} ({username})' } })
     expect(screen.getByTestId('cn-pattern-non-unique').textContent).toBe(
       '{displayName} may be shared by several accounts: once a certificate of the CA carries a name, '
-      + 'a second account with the same name is refused.')
+      + 'a second account whose pattern gives the same name is refused at issuance.')
   })
 
   it('sends the pattern trimmed and the path option, null once cleared', async () => {

@@ -325,6 +325,7 @@ class GoogleCloudDnsProvider(BaseDnsProvider):
                 'label': 'Project ID',
                 'type': 'text',
                 'required': True,
+                'help': 'Google Cloud project ID',
             },
             {
                 'name': 'service_account_json',

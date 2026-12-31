@@ -237,5 +237,6 @@ class NamecheapDnsProvider(BaseDnsProvider):
              'help': 'namecheap.com > Profile > Tools > API Access'},
             {'name': 'client_ip', 'label': 'Client IP', 'type': 'text', 'required': True,
              'help': 'Your whitelisted IP address'},
-            {'name': 'sandbox', 'label': 'Use Sandbox', 'type': 'checkbox', 'required': False},
+            {'name': 'sandbox', 'label': 'Use Sandbox', 'type': 'checkbox', 'required': False,
+             'help': 'Use sandbox environment for testing'},
         ]

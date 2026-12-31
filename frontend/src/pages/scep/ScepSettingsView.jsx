@@ -135,7 +135,7 @@ export default function ScepSettingsView({ data, cas }) {
       groups: [{
         legend: t('common.securitySettings'),
         fields: [
-          box('auto_approve', 'scep.autoApprove'),
+          box('auto_approve', 'scep.autoApprove', 'scep.autoApproveDesc'),
           {
             key: 'challenge_validity', label: `${t('scep.challengeValidity')} (${t('scep.hours')})`, numeric: true, short: true, disabled: idle,
             hint: range ? t('scep.challengeValidityHelp', { min: range[0], max: range[1] }) : undefined,

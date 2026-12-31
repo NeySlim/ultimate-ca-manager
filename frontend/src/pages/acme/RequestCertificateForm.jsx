@@ -219,7 +219,7 @@ export default function RequestCertificateForm({
         ) : (
           <Select id="acme-request-key" label={t('acme.keyType')} value={formData.key_type || ''}
             onChange={(val) => setFormData(prev => ({ ...prev, key_type: val }))}
-            options={groupedOptions(keyOptions, t)}
+            options={groupedOptions(keyOptions, t)} helperText={t('acme.keyTypeHelper')}
             after={<><PublicCaKeyNotice label={formData.key_type} /><BrainpoolNotice atelier label={formData.key_type} /></>} />
         )}
         <fieldset className="field full" {...preflightHead.props}>

@@ -259,5 +259,6 @@ class FreeDnsDnsProvider(BaseDnsProvider):
         return [
             {'name': 'username', 'label': 'Username/Email', 'type': 'text', 'required': True,
              'help': 'FreeDNS afraid.org username or email'},
-            {'name': 'password', 'label': 'Password', 'type': 'password', 'required': True},
+            {'name': 'password', 'label': 'Password', 'type': 'password', 'required': True,
+             'help': 'FreeDNS afraid.org password'},
         ]

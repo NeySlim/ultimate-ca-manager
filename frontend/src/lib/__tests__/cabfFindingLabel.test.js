@@ -33,7 +33,7 @@ describe('findingLabel: a code of UCM in the language of the interface', () => {
   it('shows the diagnosis the server gave beside the translated sentence', () => {
     const detail = 'sha256_modulus_2048.csv has SHA-256 x, not y'
     expect(findingLabel({ code: 'cabf.weak_key_list_unavailable', message: detail,
-      params: { variant: 'detail', detail } }, t)).toMatch(/^Les listes de clés faibles Debian .*Cause\s: sha256_modulus/)
+      params: { variant: 'detail', detail } }, t)).toMatch(/^Les listes de clés faibles Debian .*Cause : sha256_modulus/)
     expect(findingLabel({ code: 'cabf.weak_key_list_unavailable', message: 'the lists cannot be read' }, t))
       .toMatch(/^Les listes de clés faibles Debian .*administration\)$/)
     expect(findingLabel({ code: 'cabf.lint_failed', message: 'the certificate could not be linted: boom',

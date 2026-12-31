@@ -24,7 +24,7 @@ export default function ClientSettingsView({ settings, onSaved }) {
         { key: 'environment', label: t('acme.defaultEnvironment'), hint: t('acme.environmentHelper'), disabled: off,
           options: [['staging', t('acme.environmentStagingOption')], ['production', t('acme.environmentProductionOption')]] },
         { key: 'email', label: t('acme.contactEmail'), hint: t('acme.contactEmailHelper'), type: 'email', disabled: off },
-        { key: 'renewal_enabled', label: t('acme.autoRenewal'), checkbox: true, disabled: off },
+        { key: 'renewal_enabled', label: t('acme.autoRenewal'), hint: t('acme.autoRenewalDesc'), checkbox: true, disabled: off },
         { key: 'renewal_days', label: t('acme.renewalDays'), hint: t('acme.renewalDaysHelper'), numeric: true, short: true, disabled: off || !draft.renewal_enabled },
         { key: 'verify_ssl', label: t('sso.verifySsl'), checkbox: true, disabled: off },
       ] }],
@@ -43,7 +43,7 @@ export default function ClientSettingsView({ settings, onSaved }) {
     {
       id: 'keys', label: t('acme.keysAndTransport'), icon: 'key',
       groups: [{ legend: t('acme.keysAndTransport'), fields: [
-        { key: 'key_type', label: t('acme.keyType'), disabled: off,
+        { key: 'key_type', label: t('acme.keyType'), hint: t('acme.keyTypeHelper'), disabled: off,
           options: groupedOptions(keys, t).map((o) => [o.value, o.label, o.group]) },
         { key: 'account_key_type', label: t('acme.accountKeyType'), hint: t('acme.accountKeyTypeHelper'), disabled: off,
           options: [['ES256', 'ECDSA P-256 (ES256)'], ['ES384', 'ECDSA P-384 (ES384)'], ['RS256', 'RSA 2048 (RS256)']] },
