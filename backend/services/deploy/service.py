@@ -11,7 +11,7 @@ import base64
 import json
 import logging
 import posixpath
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import partial
 
 from sqlalchemy import inspect
@@ -22,6 +22,7 @@ from models import (
 )
 from security.encryption import encrypt_text, decrypt_text
 from services.delivery_outcomes import DeliveryOutcomes, clock_from
+from services.events import kept as kept_events
 # next_attempt_at is due time and claim lease alike: one clock for every node
 from services.scheduler_leader import cluster_utc_now
 from utils.export_options import json_boolean
@@ -451,44 +452,41 @@ class DeployService:
         cert_id = ((payload or {}).get('certificate') or {}).get('id')
         if not cert_id:
             return
-        try:
-            bindings = (DeployBinding.query
-                        .filter_by(certificate_id=cert_id, enabled=True)
-                        .join(DeployTarget)
-                        .filter(DeployTarget.enabled == True)  # noqa: E712
-                        .all())
-        except Exception as e:
-            logger.error(f"Deploy enqueue skipped ({event_type}): {e}")
-            return
-        if not bindings:
-            return
+        kept_events.queue(DeployService._QUEUE, DeployService._write_deliveries, {
+            'event_type': event_type, 'certificate_id': cert_id,
+            'actor': (meta or {}).get('actor') or 'system', 'at': cluster_utc_now().isoformat()})
 
-        now = cluster_utc_now()
-        actor = (meta or {}).get('actor')
+    _QUEUE = 'deploy'
+
+    @staticmethod
+    def _write_deliveries(event, again):
+        """The pending rows of *event*; the caller commits. *again*: an earlier try may have left them."""
+        if event['event_type'] == CRL_DEPLOY_EVENT:
+            # A row still pending takes the event, so a second try adds none
+            return DeployService._write_crl_deliveries(event)
+        now = datetime.fromisoformat(event['at'])
+        bindings = (DeployBinding.query
+                    .filter_by(certificate_id=event['certificate_id'], enabled=True)
+                    .join(DeployTarget)
+                    .filter(DeployTarget.enabled == True)  # noqa: E712
+                    .all())
+        queued = 0
         for binding in bindings:
+            told = {'binding_id': binding.id, 'binding_type': DeployDelivery.BINDING_CERTIFICATE,
+                    'event_type': event['event_type'], 'created_at': now}
+            if again and DeployDelivery.query.filter_by(**told).first():
+                continue
             db.session.add(DeployDelivery(
-                binding_id=binding.id,
-                binding_type=DeployDelivery.BINDING_CERTIFICATE,
-                event_type=event_type,
+                **told,
                 status=DeployDelivery.STATUS_PENDING,
                 next_attempt_at=now,
                 max_attempts=DeployService.DEFAULT_MAX_ATTEMPTS,
-                triggered_by=actor or 'system',
+                triggered_by=event['actor'],
             ))
-        # Same rule as the webhook subscriber: this runs synchronously inside
-        # the originating request — committing must not expire the caller's
-        # ORM instances.
-        session = db.session()
-        prev_expire = session.expire_on_commit
-        try:
-            session.expire_on_commit = False
-            db.session.commit()
-            logger.info(f"Deploy: queued {len(bindings)} delivery(ies) for cert {cert_id} ({event_type})")
-        except Exception as e:
-            db.session.rollback()
-            logger.error(f"Failed to queue deploy deliveries for {event_type}: {e}")
-        finally:
-            session.expire_on_commit = prev_expire
+            queued += 1
+        if queued:
+            logger.info(f"Deploy: {queued} delivery(ies) for cert {event['certificate_id']} ({event['event_type']})")
+        return queued
 
     @staticmethod
     def _ca_chain_contains(ca: CA, ancestor_id: int) -> bool:
@@ -508,24 +506,25 @@ class DeployService:
         ca_id = ((payload or {}).get('crl') or {}).get('ca_id')
         if not ca_id:
             return
-        try:
-            candidates = (CRLDeployBinding.query
-                          .filter_by(enabled=True)
-                          .join(DeployTarget)
-                          .filter(DeployTarget.enabled == True)  # noqa: E712
-                          .all())
-            bindings = [
-                b for b in candidates
-                if b.ca_id == ca_id or (
-                    b.include_parent_crls and b.ca
-                    and DeployService._ca_chain_contains(b.ca, ca_id))
-            ]
-        except Exception as e:
-            logger.error(f"CRL deploy enqueue skipped: {e}")
-            return
+        kept_events.queue(DeployService._QUEUE, DeployService._write_deliveries, {
+            'event_type': event_type, 'ca_id': ca_id,
+            'actor': (meta or {}).get('actor') or 'system'})
 
+    @staticmethod
+    def _write_crl_deliveries(event):
+        ca_id, actor = event['ca_id'], event['actor']
+        candidates = (CRLDeployBinding.query
+                      .filter_by(enabled=True)
+                      .join(DeployTarget)
+                      .filter(DeployTarget.enabled == True)  # noqa: E712
+                      .all())
+        bindings = [
+            b for b in candidates
+            if b.ca_id == ca_id or (
+                b.include_parent_crls and b.ca
+                and DeployService._ca_chain_contains(b.ca, ca_id))
+        ]
         now = cluster_utc_now()
-        actor = (meta or {}).get('actor') or 'system'
         queued = 0
         for binding in bindings:
             pending = DeployDelivery.query.filter_by(
@@ -534,7 +533,7 @@ class DeployService:
                 status=DeployDelivery.STATUS_PENDING,
             ).first()
             if pending:
-                pending.event_type = event_type
+                pending.event_type = CRL_DEPLOY_EVENT
                 pending.next_attempt_at = now
                 pending.triggered_by = actor
                 pending.attempts = 0
@@ -544,27 +543,16 @@ class DeployService:
             db.session.add(DeployDelivery(
                 binding_id=binding.id,
                 binding_type=DeployDelivery.BINDING_CRL,
-                event_type=event_type,
+                event_type=CRL_DEPLOY_EVENT,
                 status=DeployDelivery.STATUS_PENDING,
                 next_attempt_at=now,
                 max_attempts=DeployService.DEFAULT_MAX_ATTEMPTS,
                 triggered_by=actor,
             ))
             queued += 1
-        if not bindings:
-            return
-        session = db.session()
-        prev_expire = session.expire_on_commit
-        try:
-            session.expire_on_commit = False
-            db.session.commit()
-            logger.info(
-                f"Deploy: queued {queued} CRL delivery(ies) after CA {ca_id} update")
-        except Exception as e:
-            db.session.rollback()
-            logger.error(f"Failed to queue CRL deploy deliveries: {e}")
-        finally:
-            session.expire_on_commit = prev_expire
+        if bindings:
+            logger.info(f"Deploy: {queued} CRL delivery(ies) after CA {ca_id} update")
+        return len(bindings)
 
     @staticmethod
     def process_pending_deliveries(limit: int = 20) -> dict:
@@ -572,6 +560,7 @@ class DeployService:
         Raises, nothing pushed, while the database is busy with another write."""
         from services.deploy.failures import announce
         DeployService._outcomes.flush()
+        kept_events.replay(DeployService._QUEUE, DeployService._write_deliveries)
         now = cluster_utc_now()
         result = {'attempted': 0, 'delivered': 0, 'retry': 0, 'failed': 0}
         try:
