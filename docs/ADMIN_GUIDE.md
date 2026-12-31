@@ -122,6 +122,8 @@ sudo systemctl reload ucm
 
 There is no per-user session limit.
 
+A sign-in begun at an OIDC or SAML provider has 15 minutes to come back; after that UCM asks to start it again.
+
 A value out of bounds is refused when it is saved, from the screen or the API ([the bounds](API_REFERENCE.md#general-settings)). One already stored, by an older version or straight into the database, never locks anybody out: UCM reads it as the default, or as the nearest accepted value, and the system log names the setting (`Setting session_timeout holds ...`).
 
 #### Session store
