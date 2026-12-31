@@ -70,6 +70,28 @@ def test_a_number_a_browser_rounds_is_also_sent_as_text(auth_client, keyless, nu
         assert crl['base_crl_number'] is None and crl['base_crl_number_text'] is None
 
 
+def test_an_uploaded_crl_without_a_number_shows_none(app, auth_client, keyless):
+    """`openssl ca -gencrl` may write no CRLNumber: UCM's own count orders the CRL and is not its number."""
+    key, cert, ca_id = keyless
+    for count in (1, 2):
+        answer = _upload_pem(auth_client, ca_id, _build_crl(key, cert, with_number=False))
+        assert answer.status_code == 200, answer.data[:300]
+        listed = next(c for c in get_json(auth_client.get('/api/v2/crl'))['data'] if c['ca_id'] == ca_id)
+        read = get_json(auth_client.get(f'/api/v2/crl/{ca_id}'))['data']
+        for crl in (get_json(answer)['data'], listed, read):
+            assert crl['crl_number_text'] is None
+            assert crl['crl_number'] == count
+    assert _written(app, ca_id) == ([1, 2], 2, 0)
+
+
+def test_a_crl_signed_by_ucm_shows_its_number(app, auth_client, keyless):
+    key, _, ca_id = keyless
+    _give_key_back(app, ca_id, key, cdp_enabled=True)
+    assert auth_client.post(f'/api/v2/crl/{ca_id}/regenerate', data=json.dumps({}), content_type='application/json').status_code == 200
+    crl = get_json(auth_client.get(f'/api/v2/crl/{ca_id}'))['data']
+    assert crl['crl_number_text'] == str(crl['crl_number'])
+
+
 def test_a_delta_crl_sends_both_its_numbers_as_text():
     from datetime import datetime
     from models.crl import CRLMetadata

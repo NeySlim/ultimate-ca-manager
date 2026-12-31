@@ -15,7 +15,7 @@ import OcspTab from './OcspTab'
 import PublicationTab from './PublicationTab'
 import UnlistedNotice from './UnlistedNotice'
 import CrlPill from './CrlPill'
-import { nameOf, ocspState, withKey } from './crlRows'
+import { crlNumberText, nameOf, ocspState, withKey } from './crlRows'
 
 /** `onPatch(id, values)`: what the server answered of the authority; `reload` reads the list again. */
 export default function CrlDock({ ca: open, section, onSection, onClose, stats, onPatch, reload }) {
@@ -80,9 +80,12 @@ export default function CrlDock({ ca: open, section, onSection, onClose, stats, 
 
   const name = nameOf(open)
   const pill = <CrlPill ca={open} />
-  const number = open.has_crl ? t('crlOcsp.numberOf', { number: open.crl_number }) : t('crlOcsp.noCRL')
+  const number = open.has_crl ? crlNumberText(t, open) : t('crlOcsp.noCRL')
+  const numbered = open.crl_number != null
   const state = crlState(open)
-  const revoked = open.has_crl && t('crlOcsp.summaryRevoked', { count: open.revoked_count || 0, number: open.crl_number })
+  const count = open.revoked_count || 0
+  const revoked = numbered ? t('crlOcsp.summaryRevoked', { count, number: open.crl_number })
+    : `${t('table.filterChip', { label: t('crlOcsp.revokedCount'), value: count })}.`
   const summary = state === 'none' ? t('crlOcsp.summaryNone') : state === 'current' ? revoked : `${revoked} ${t(`crlOcsp.summary.${state}`)}`
   // Another authority starts its forms afresh
   const tab = { key: open.id, ca: open, act, write }
@@ -107,7 +110,7 @@ export default function CrlDock({ ca: open, section, onSection, onClose, stats, 
             {state === 'incomplete' && <UnlistedNotice ca={open} reload={reload} />}
             <Section title={t('atelier.properties')}>
               <Facts items={[
-                open.has_crl ? ['CRL', number] : { label: 'CRL', absent: number },
+                numbered ? ['CRL', number] : { label: 'CRL', absent: number },
                 fact(t('crlOcsp.columns.published'), dateTimeOf(open.crl_updated, locale)), fact(t('crlOcsp.nextUpdate'), dateTimeOf(open.crl_next_update, locale)),
                 { label: 'OCSP', state: ocspState(t, open) }, [t('atelier.state'), pill],
                 fact(t('crlOcsp.revokedCount'), open.has_crl ? String(open.revoked_count || 0) : null),

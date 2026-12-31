@@ -3188,6 +3188,7 @@ until a complete CRL issued after its expiry has listed it (RFC 5280 §3.3).
 
 `crl_number` and `base_crl_number` are JSON numbers, which a JavaScript client rounds above 2^53 (a number made of
 the date and time passes it). `crl_number_text` and `base_crl_number_text` carry the same values as text, always exact.
+For an uploaded CRL without a CRL number, `crl_number_text` is `null` and `crl_number` is only the rank UCM gives it.
 
 ### Regenerate CRL
 ```http

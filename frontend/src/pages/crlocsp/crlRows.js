@@ -1,8 +1,13 @@
 /** An authority as the CRL / OCSP page shows it: with its CRL, its state in words. */
 export const STATE_ORDER = ['current', 'soon', 'incomplete', 'expired', 'none']
 
-/** The number of a CRL (or `base_crl_number`) as sent in text: past 2^53 the browser rounds the JSON number. */
-export const crlNumberOf = (crl, field = 'crl_number') => crl?.[`${field}_text`] ?? crl?.[field]
+/**
+ * The number of a CRL (or `base_crl_number`) as sent in text: past 2^53 the browser rounds the JSON number.
+ * A null text is a CRL that carries no number; a node not upgraded yet sends no text at all.
+ */
+export const crlNumberOf = (crl, field = 'crl_number') => (crl?.[`${field}_text`] === undefined ? crl?.[field] : crl[`${field}_text`])
+/** Its number in words, '—' for a CRL that carries none. */
+export const crlNumberText = (t, ca) => (ca.crl_number == null ? '—' : t('crlOcsp.numberOf', { number: ca.crl_number }))
 
 /** Each authority with the CRL it published, if any. */
 export const crlRows = (cas, crls) => cas.map((ca) => {
