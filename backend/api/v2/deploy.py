@@ -450,6 +450,13 @@ def delete_binding(binding_id):
         return error_response('Failed to delete deploy binding', 500)
 
 
+def _push_error(delivery):
+    """Why a push asked for now is not recorded as done; one is only pending when its record was not written."""
+    if delivery.status == DeployDelivery.STATUS_PENDING:
+        return 'The outcome of the push could not be recorded: UCM pushes again in a few minutes'
+    return delivery.last_error
+
+
 @bp.route('/api/v2/deploy/bindings/<int:binding_id>/deploy', methods=['POST'])
 @require_auth(['write:deploy'])
 def deploy_now(binding_id):
@@ -463,18 +470,17 @@ def deploy_now(binding_id):
         binding_type=DeployDelivery.BINDING_CERTIFICATE,
         event_type='manual',
         status=DeployDelivery.STATUS_PENDING,
-        attempts=1,
         max_attempts=1,  # manual runs don't retry in the background
         triggered_by=_actor(),
     )
     db.session.add(delivery)
-    ok = DeployService.execute_delivery(delivery)
+    ok = DeployService.push_now(delivery)
     ok_commit, err = safe_commit(logger, 'Failed to record deploy delivery')
     if not ok_commit:
         return err
     if ok:
         return success_response(data=delivery.to_dict(), message='Deployed successfully')
-    return error_response(delivery.last_error or 'Deploy failed', 502)
+    return error_response(_push_error(delivery) or 'Deploy failed', 502)
 
 
 # =========================================================== CRL bindings
@@ -630,18 +636,17 @@ def deploy_crl_now(binding_id):
         binding_type=DeployDelivery.BINDING_CRL,
         event_type='manual',
         status=DeployDelivery.STATUS_PENDING,
-        attempts=1,
         max_attempts=1,
         triggered_by=_actor(),
     )
     db.session.add(delivery)
-    ok = DeployService.execute_delivery(delivery)
+    ok = DeployService.push_now(delivery)
     ok_commit, err = safe_commit(logger, 'Failed to record CRL deploy delivery')
     if not ok_commit:
         return err
     if ok:
         return success_response(data=delivery.to_dict(), message='CRL deployed successfully')
-    return error_response(delivery.last_error or 'CRL deploy failed', 502)
+    return error_response(_push_error(delivery) or 'CRL deploy failed', 502)
 
 
 # =============================================================== deliveries

@@ -483,13 +483,14 @@ class WebhookService:
             # when the scheduler runs in multiple workers. A crashed claim is
             # reclaimed once the lease (next_attempt_at) elapses.
             from sqlalchemy import update as _sa_update
+            lease = now + timedelta(seconds=WebhookService._CLAIM_LEASE_SECONDS)
             claimed = db.session.execute(
                 _sa_update(WebhookDelivery)
                 .where(WebhookDelivery.id == d.id,
                        WebhookDelivery.status == WebhookDelivery.STATUS_PENDING,
                        WebhookDelivery.next_attempt_at <= now)
                 .values(attempts=(WebhookDelivery.attempts + 1),
-                        next_attempt_at=now + timedelta(seconds=WebhookService._CLAIM_LEASE_SECONDS))
+                        next_attempt_at=lease)
             ).rowcount
             db.session.commit()
             if not claimed:
@@ -503,13 +504,13 @@ class WebhookService:
                     row.status = WebhookDelivery.STATUS_FAILED
                     row.last_error = 'Endpoint missing or disabled'
                 result['failed'] += 1
-                WebhookService._outcomes.settle(d, refuse)
+                WebhookService._outcomes.settle(d.id, lease, refuse)
                 continue
 
             ok, code, err = WebhookService._deliver(endpoint, d.event_type, json.loads(d.payload), d.event_timestamp)
             last = d.attempts >= (d.max_attempts or WebhookService.DEFAULT_MAX_ATTEMPTS)
             result['delivered' if ok else 'failed' if last else 'retry'] += 1
-            WebhookService._outcomes.settle(d, partial(
+            WebhookService._outcomes.settle(d.id, lease, partial(
                 WebhookService._write_outcome, ok=ok, code=code, err=err, last=last, now=now))
         if result['attempted']:
             logger.info(f"Webhook deliveries processed: {result}")

@@ -6,6 +6,7 @@ kept in the process that sent it, which writes it before it sends anything else.
 """
 import logging
 
+from sqlalchemy import update
 from sqlalchemy.exc import InterfaceError, OperationalError
 
 from models import db
@@ -17,48 +18,56 @@ UNAVAILABLE = (OperationalError, InterfaceError)
 
 
 class DeliveryOutcomes:
-    """The outcomes of one queue, whose rows have an id, a status and a count of attempts."""
+    """The outcomes of one queue, whose rows have an id, a status and the lease of their claim: the
+    ``next_attempt_at`` it wrote, which names the attempt. Whoever takes the row over writes another."""
 
     def __init__(self, model, label):
         self.model, self.label = model, label
         self._kept = {}
 
-    def settle(self, delivery, write, then=lambda recorded: None) -> bool:
-        """Commit ``write(row)`` for the attempt just made on *delivery*, then call ``then(recorded)``.
-        False when it is not written: kept for ``flush`` if the database is unavailable, else given up."""
-        delivery_id = delivery.id
-        self._kept[delivery_id] = (delivery.attempts, write, then)
+    def settle(self, delivery_id, lease, write, then=lambda recorded: None, keep=True) -> bool:
+        """Commit ``write(row)`` for the attempt made under *lease*, then call ``then(recorded)``. False when
+        it is not written: kept for ``flush`` if the database is unavailable and *keep*, else given up."""
         try:
-            return self._write(delivery_id)
+            return self._write(delivery_id, lease, write, then)
         except UNAVAILABLE as e:
-            logger.warning(f'{self.label} {delivery_id} was sent, its outcome is written at the next pass: {e.orig}')
+            if keep:
+                self._kept[delivery_id] = (lease, write, then)
+                logger.warning(f'{self.label} {delivery_id} was sent, its outcome is written at the next pass: {e.orig}')
+            else:
+                logger.warning(f'{self.label} {delivery_id} was sent, its outcome is not recorded: {e.orig}')
+                then(False)
             return False
 
     def flush(self, each=lambda row: None):
         """Write the outcomes kept, ``each(row)`` after each one. Raises while the database is
         unavailable: nothing may be sent before they are written."""
         for delivery_id in list(self._kept):
-            self._write(delivery_id)
+            self._write(delivery_id, *self._kept[delivery_id])
+            del self._kept[delivery_id]
             row = db.session.get(self.model, delivery_id)
             if row is not None:
                 each(row)
 
-    def _write(self, delivery_id) -> bool:
-        attempts, write, then = self._kept[delivery_id]
+    def _write(self, delivery_id, lease, write, then) -> bool:
         recorded = False
+        model = self.model
         try:
-            row = db.session.get(self.model, delivery_id)
-            # Claimed again elsewhere since, or gone: this attempt is no longer the row's
-            if row is not None and row.status == self.model.STATUS_PENDING and row.attempts == attempts:
-                write(row)
-                db.session.commit()
+            # Changes nothing, and locks the row if this attempt is still its last: taken over since, it is not
+            held = db.session.execute(
+                update(model).where(model.id == delivery_id, model.status == model.STATUS_PENDING,
+                                    model.next_attempt_at == lease)
+                .values(status=model.STATUS_PENDING).execution_options(synchronize_session=False)).rowcount
+            if held:
+                write(db.session.get(model, delivery_id))
                 recorded = True
+            db.session.commit()
         except UNAVAILABLE:
             db.session.rollback()
             raise
         except Exception as e:
             db.session.rollback()
+            recorded = False
             logger.error(f'{self.label} {delivery_id}: its outcome could not be written: {e}')
-        del self._kept[delivery_id]
         then(recorded)
         return recorded

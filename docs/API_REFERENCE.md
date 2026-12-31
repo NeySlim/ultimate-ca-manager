@@ -3038,7 +3038,7 @@ POST /api/v2/deploy/bindings/{binding_id}/deploy
 ```
 - `POST` binds a certificate to a target: `target_id` and `certificate_id` (required, `404` when unknown), then for an SSH target `cert_path`, `key_path`, `fullchain_path` (absolute file paths of 512 characters at most; at least one is required and they must differ), `reload_command` (512 at most), `include_root`, `chain_variant` (default `auto`) and `enabled`. `key_path` needs a certificate whose private key UCM holds. On an HTTP target the paths and `reload_command` are refused (`400`) and a template that sends `key_pem` needs the key. The same pair twice answers `409`. A first push is queued on creation.
 - `PATCH` changes the same fields; `DELETE` removes the binding.
-- `deploy` pushes now and waits: `200` with the delivery, or `502` with its `last_error`.
+- `deploy` pushes now and waits: `200` with the delivery, or `502` with its `last_error`. The delivery is recorded as `pending` before the push. If UCM stops during the push, or cannot record its outcome (`502`, which says so), the scheduler pushes again about three minutes after the request. An SSH target gets the same files and runs its reload command again; an HTTP target gets the same request again, so its API should accept the same certificate twice.
 
 ### CRL Bindings
 ```http
@@ -3048,14 +3048,14 @@ PATCH /api/v2/deploy/crl-bindings/{binding_id}
 DELETE /api/v2/deploy/crl-bindings/{binding_id}
 POST /api/v2/deploy/crl-bindings/{binding_id}/deploy
 ```
-CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and `ca_id` (required), `crl_path` (an absolute file path, required), `format` (`pem` by default, or `der`), `include_parent_crls` (PEM only), `reload_command` and `enabled`; the same pair twice answers `409`. Each list item carries its `last_delivery`. `deploy` pushes now (`200`, or `502` with the error).
+CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and `ca_id` (required), `crl_path` (an absolute file path, required), `format` (`pem` by default, or `der`), `include_parent_crls` (PEM only), `reload_command` and `enabled`; the same pair twice answers `409`. Each list item carries its `last_delivery`. `deploy` pushes now (`200`, or `502` with the error), and is taken over by the scheduler as for a certificate.
 
 ### Deliveries
 ```http
 GET /api/v2/deploy/deliveries?binding_id=1&certificate_id=2&binding_type=certificate
 POST /api/v2/deploy/deliveries/{delivery_id}/retry
 ```
-`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `failed_at` is when UCM gave a delivery up. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`. A delivery made while another write holds the database stays `pending` until the next pass records its outcome, without pushing again.
+`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `failed_at` is when UCM gave a delivery up. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`. A delivery made while another write holds the database stays `pending` until the next pass records its outcome, without pushing again, unless the binding was changed meanwhile, the scheduler process stopped or, in HA mode, another node took over the scheduled tasks.
 
 ---
 
@@ -6467,7 +6467,7 @@ For a cross-certificate, `certificate.expiring` and `certificate.expired` carry 
 - A field the event does not carry is empty, or `null` with `|json`; it never stops a delivery.
 - A template that would not always give valid JSON, that names an unknown variable or filter, or that is over a bound, answers `400` with `details.field` `payload_template`.
 - `X-UCM-Signature` covers the bytes sent. The body is built at each attempt, so a retry follows the template as it is then. A template that cannot be rendered fails that delivery with the reason in its history.
-- A delivery sent while another write holds the database stays `pending` until the next pass records its outcome, before anything else is sent. The same event is sent again only when an attempt failed, or when the scheduler process stopped between the sending and its record: a receiver should accept it twice.
+- A delivery sent while another write holds the database stays `pending` until the next pass records its outcome, before anything else is sent. The same event is sent again only when an attempt failed, when the scheduler process stopped between the sending and its record, or, in HA mode, when another node took over the scheduled tasks before that record was written: a receiver should accept it twice.
 - The template is readable with `read:settings`: keep a key of the receiving service in the authentication of the webhook. The secret, the token and the headers of the webhook are never available to a template.
 
 ### Update Webhook

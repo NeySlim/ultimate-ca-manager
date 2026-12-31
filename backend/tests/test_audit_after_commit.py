@@ -101,11 +101,11 @@ DELIBERATE = set()
 # in the importer, `_audit_acme` in the ACME server. A scan that only knew
 # `X.log_action(...)` looked straight past all of them, which is how the
 # refusal that persisted what it refused stayed invisible to its own guard.
-# name -> whether the wrapper commits before it records. `_record_failure`
-# in the deployment service writes the failure down and then records it, so a
-# change staged before the call is settled by the time the entry is written;
-# `_audit` in the Microsoft CA routes only records. Reading both as a bare
-# audit reported the first for something it had just made safe.
+# name -> whether the wrapper commits before it records. One that writes its
+# change down and then records it settles what was staged before the call;
+# `_audit` in the Microsoft CA routes only records. The deployment service
+# hands its entry over as a callback, which no scan follows: its order is held
+# by behaviour, in tests/test_sent_once_on_a_busy_database.py.
 # Keyed by (module, name): a homonym in another module is another function, which neither
 # becomes an audit nor lends its commit (a `_audit` that only formats a line is no audit).
 AUDIT_WRAPPERS = {}
