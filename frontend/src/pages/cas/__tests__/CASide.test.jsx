@@ -106,6 +106,14 @@ describe('CASide: the mockup caSide()', () => {
     expect(api.certs).toHaveBeenCalledWith({ ca_id: 2, status: 'revoked', per_page: 1 })
   })
 
+  it('shows whole a CRL number the browser rounds (above 2^53)', async () => {
+    const crl = JSON.parse('{"crl_number":20261231130455123,"crl_number_text":"20261231130455123","revoked_count":2}')
+    expect(String(crl.crl_number)).not.toBe(crl.crl_number_text)
+    api.getForCA.mockResolvedValue({ data: { ...crl, this_update: '2026-11-08T06:00:00Z', next_update: LATER } })
+    renderSide(2)
+    await waitFor(() => expect(row('cas.side.crlNumber')).toHaveTextContent('20261231130455123'))
+  })
+
   it('takes a CRL for a CA that holds its key only when the one uploaded cannot be read', async () => {
     const { unmount } = renderSide(2)
     await waitFor(() => expect(row('cas.side.crlNumber')).toHaveTextContent('1842'))

@@ -35,6 +35,7 @@ import { PublicationNotice } from '../../components/PublicationNotice'
 import { CASideDetails } from './CASideDetails'
 import { tagsOf } from '../../lib/caTags'
 import { TrustRootLink } from './TrustRootLink'
+import { crlNumberOf } from '../crlocsp/crlRows'
 import { CAStatePill, CAMarks } from './CAState'
 import { nameOfCA, issueBlockReason } from './caTree'
 
@@ -301,7 +302,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
                 crl === undefined ? [t('cas.side.crlPublished'), '…']
                   : crl ? [t('cas.side.crlPublished'), formatDate(crl.this_update)] : { label: t('cas.side.crlPublished'), absent: t('cas.crlNone'), long: true },
                 [t('cas.side.crlNext'), crl?.next_update ? formatDate(crl.next_update) : '—'],
-                [t('cas.side.crlNumber'), crl?.crl_number ?? '—'],
+                [t('cas.side.crlNumber'), crlNumberOf(crl) ?? '—'],
                 { label: t('cas.side.ocsp'), state: ocspActive ? ['good', t('cas.side.ocspActive')] : ['muted', t('cas.side.ocspInactive')] },
                 crl && { label: t('cas.crlEntries'), value: <>{crl.revoked_count ?? 0}{crl.is_external && <span className="muted"> · {t('cas.crlExternal')}</span>}</>, product: true },
                 ca.cdp_enabled && ca.cdp_url && { label: t('cas.side.cdp'), value: ca.cdp_url, kind: 'url', long: true, wide: true, product: true },

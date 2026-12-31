@@ -8,7 +8,7 @@ import { findAlgorithm } from '../../lib/keyAlgorithms'
 import { crlService } from '../../services'
 import { dateTimeOf } from '../admin/adminDates'
 import { CheckLine, Field, Notice } from '../protocols/atelierParts'
-import { withKey } from './crlRows'
+import { crlNumberOf, withKey } from './crlRows'
 
 const VALIDITY = [1, 2, 3, 7, 14, 30, 90, 180, 365, 1095, 1825]
 const PUBLISH = [6, 12, 24, 48, 72]
@@ -93,7 +93,7 @@ export default function PublicationTab({ ca, act, write, hasCrl }) {
         <Section title={t('crlOcsp.deltaCrlTitle')}>
           {ca.delta_crl && (
             <Facts items={[
-              [t('crlOcsp.deltaCrlNumber'), `#${ca.delta_crl.crl_number}`], [t('crlOcsp.baseCrlNumber'), `#${ca.delta_crl.base_crl_number}`],
+              [t('crlOcsp.deltaCrlNumber'), `#${crlNumberOf(ca.delta_crl)}`], [t('crlOcsp.baseCrlNumber'), `#${crlNumberOf(ca.delta_crl, 'base_crl_number')}`],
               [t('crlOcsp.deltaEntries'), String(ca.delta_crl.revoked_count ?? 0)],
               fact(t('crlOcsp.deltaNextUpdate'), dateTimeOf(ca.delta_crl.next_update, locale)),
             ]} />
