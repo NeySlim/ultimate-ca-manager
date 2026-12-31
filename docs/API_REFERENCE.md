@@ -5025,7 +5025,7 @@ Without `ca_id`, the certificate is linked to the stored CA whose key verifies i
 
 **`import_chain=true`** adds the CAs of the chain by the rules of the Smart Import: one UCM has is not added twice, a cross-certificate is attached to its CA, a CA waiting for its certificate receives it. A CA the trust store holds stays there. No private key of a CA is ever read from the file into it, and certificates outside the chain are not added. The certificate and its CAs are stored together or not at all, and each CA is audited as `import_ca`. Without `write:cas` the answer is `403` before anything is read; a value other than `true` or `false` is `400`.
 
-A certificate with its chain, then a PFX for IIS that is refused if its chain is not whole (PowerShell 7):
+A certificate with its chain, then a PFX for IIS that is refused if its chain is not whole. It needs PowerShell 6.1 or later (`-Form`), so it does not run in Windows PowerShell 5.1:
 
 ```powershell
 $ucm = 'https://ucm.example.com:8443/api/v2'
@@ -5039,6 +5039,8 @@ $body = @{ format = 'pkcs12'; password = $env:PFX_PASSWORD; include_chain = $tru
 Invoke-WebRequest "$ucm/certificates/$($import.data.id)/export" -Method Post -Headers $auth `
     -ContentType 'application/json' -Body $body -OutFile .\www.pfx
 ```
+
+A PEM can also be sent as text, without `-Form`: `-Body @{ pem_content = Get-Content -Raw .\www-with-chain.pem; import_chain = 'true' }`.
 
 **Features:**
 - Auto-detects format: PEM, DER, PKCS12, PKCS7
