@@ -490,7 +490,7 @@
 /* Three levels in a panel a little short of them (1440 px, the menu whole): the connectors give up to 16 of their 44 px, then
    the cards up to 12 of their 244. Wider, nothing changes; narrower, the tree scrolls at its full size. */
 :root .atl .ca-tree-scroll{container-type:inline-size}
-@media(min-width:801px){@container (min-width:752px) and (max-width:819.98px){
+@media not all and (max-width:800px){@container (min-width:752px) and (max-width:819.98px){
   :root .atl .ca-forest{--link:max(28px,calc((100cqw - 732px)/2))}
   :root .atl .ca-card{width:min(244px,calc((100cqw - 56px)/3))}
   :root .atl .ca-group{padding-left:var(--link)}
