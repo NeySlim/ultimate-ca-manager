@@ -254,11 +254,16 @@ describe('CSRsPage Generate CSR starts on the server default key', () => {
       await openGenerate()
       fireEvent.change(document.getElementById('csr-gen-cn'), { target: { value: 'pq.example.test' } })
       fireEvent.change(screen.getByLabelText('common.keyType'), { target: { value: 'ML-DSA-65' } })
-      const clicked = clickOnceShown(() => !offeredKeys().includes('ML-DSA-65'), () => screen.getAllByText('csrs.generateCSR').at(-1))
+      let shown
+      const clicked = clickOnceShown(() => !offeredKeys().includes('ML-DSA-65'), () => {
+        shown = screen.getByLabelText('common.keyType').value
+        return screen.getAllByText('csrs.generateCSR').at(-1)
+      })
       answer({ data: { fips: true } })
       await clicked
       await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
-      expect(mocks.create.mock.calls[0][0].key_type).toBe(offeredKeys()[0])
+      expect(shown).not.toBe('ML-DSA-65')
+      expect(mocks.create.mock.calls[0][0].key_type).toBe(shown)
     } finally {
       policiesService.getEffective.mockImplementation(() => Promise.resolve({ data: mocks.effective }))
     }
