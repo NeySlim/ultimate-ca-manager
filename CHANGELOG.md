@@ -61,7 +61,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME client: a refusal met with **Finalize** is now written on the order, with the problem type and the key type sent, and listed among the failures of the overview. An order the CA accepts to finalize and then makes invalid shows the reason the CA gave (#534).
 - Webhooks and deployments: on SQLite, a delivery made while another write held the database could be sent a second time. Its outcome is now kept and recorded at the next pass, before anything else is sent.
 - Deployments: **Deploy now**, and saving a deployment, held the SQLite database for the whole push, so other writes could fail meanwhile. The push now holds nothing, and the scheduler makes it again if UCM stops before its end.
-- Deployments: a push whose reload command never ended kept the scheduler waiting for ever, and could be made twice. A push, asked for now or scheduled, now has 150 seconds in all, and one that takes longer fails with an error that names the step.
+- Deployments: a push whose reload command never ended kept the scheduler waiting for ever, and could be made twice. A push, asked for now or scheduled, now has 150 seconds in all, and one that takes longer fails with an error that names the step. The wait before the next attempt starts at the end of the push.
+- Webhooks: a receiver that answered byte by byte held the queue for as long as it liked. One sending now has 30 seconds in all.
 - Scheduler: a task run every few minutes that meets a SQLite database busy with another write logs a warning and runs again at its next pass. It is an error only when the next pass meets the lock too.
 - HSM: in FIPS mode, the keys of an OpenBao or Vault provider are listed only when their type is approved. XChaCha20-Poly1305 keys, and types UCM does not know, were still listed.
 

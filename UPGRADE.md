@@ -225,10 +225,11 @@ One change applies without a CA on an HSM: deleting an HSM key needs file locks 
 - Clearing **Auto-Approve** on a local domain, or removing the domain, now ends the authorizations it had granted, and the orders not yet finalized that use them become invalid. The client opens a new order and answers a challenge. A request already held for approval is refused when it is approved. Authorizations proven by a challenge stay valid until they expire. After an upgrade from 2.254 or 3.0, the auto-approvals of the last 7 days follow the same rule.
 - After an upgrade from 3.1 to 3.14, a client may have to answer a new challenge for a wildcard name, when its order reused an authorization whose own order was deleted. Such an authorization cannot be told from an auto-approval of an earlier release. It concerns only authorizations up to 7 days old.
 
-#### Deployments: a push has 150 seconds
+#### Deployments and webhooks: a time limit for each sending
 
 - A push asked with **Deploy now** and interrupted by a restart of UCM is made again about three minutes after the request. An SSH target gets the same files and runs its reload command again; an HTTP target gets the same request again, so its API should accept the same certificate twice.
-- A push now has 150 seconds in all: connection, files or HTTP request, reload command. A reload command that lasts longer worked before and now fails (`The reload command did not finish in ... s`), and the scheduler tries again. Before the upgrade, check the commands that restart a slow service and start it in the background: `systemctl --no-block restart <service>`, or `nohup <command> >/dev/null 2>&1 &`. UCM then no longer knows whether the restart succeeded.
+- A push now has 150 seconds in all: name and connection, files or HTTP request, reload command. A reload command that lasts longer worked before and now fails (`The reload command did not finish in ... s`), and the scheduler tries again. Before the upgrade, check the commands that restart a slow service and start it in the background: `systemctl --no-block restart <service>`, or `nohup <command> >/dev/null 2>&1 &`. UCM then no longer knows whether the restart succeeded.
+- A webhook sending now has 30 seconds in all: name, addresses, redirects and answer. The HTTP status alone decides: the body of the answer is not read. A receiver whose name has several addresses that do not answer may now fail where it ended by going through.
 
 #### HSM in FIPS mode
 
