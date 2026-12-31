@@ -204,6 +204,28 @@ describe('a refusal in a dialog', () => {
     await send()
     expect(shown).toEqual([])
   })
+
+  it.each([['above', 'Refused above'], ['under', 'Refused under']])(
+    'answered to a dialog drawn above another, is shown once by the one that draws it: %s', async (where, words) => {
+      function Two() {
+        const [bad, setBad] = useState(false)
+        return (
+          <AtelierDialog title="Under" onClose={() => {}}>
+            {bad && where === 'under' && alert(words)}
+            {(!bad || where === 'above') && (
+              <AtelierDialog title="Above" onClose={() => {}}>
+                {bad && alert(words)}
+                <div className="modal-actions"><button type="button" className="btn primary" onClick={() => setBad(true)}>Send</button></div>
+              </AtelierDialog>
+            )}
+          </AtelierDialog>
+        )
+      }
+      render(<Two />)
+      fireEvent.click(screen.getByText('Send'))
+      await settle()
+      expect(shown).toEqual([[words, 'nearest']])
+    })
 })
 
 describe('the dialogs of the console', () => {

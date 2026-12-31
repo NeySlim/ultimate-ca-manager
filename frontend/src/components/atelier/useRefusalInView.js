@@ -38,8 +38,9 @@ export function useRefusalInView(ref) {
       held.scrollIntoView?.({ block: room > 0 && held.getBoundingClientRect().height > room ? 'start' : 'nearest' })
     }
     const look = () => {
+      // A dialog drawn in this one, above it, keeps its own refusals
       const now = [...dialog.querySelectorAll(ANSWER)].filter((el) => !el.parentElement.closest(ANSWER)
-        && !el.closest('[hidden], .sr-only') && el.textContent.trim())
+        && el.closest('dialog') === dialog && !el.closest('[hidden], .sr-only') && el.textContent.trim())
       const fresh = acted && now.find((el) => known.get(el) !== el.textContent && (sent || el.matches(REFUSAL)))
       known = new Map(now.map((el) => [el, el.textContent]))
       if (!fresh) return

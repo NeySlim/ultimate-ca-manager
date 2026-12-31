@@ -179,3 +179,48 @@ test('policies answered while the name is typed do not move the dialog', async (
   await settled(page)
   expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0)
 })
+
+test.describe('with reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+  test('the refusal is in view at once, without a scroll that moves', async ({ page, api }) => {
+    const ca = await createCA(api)
+    await page.route(`**/api/v2/cas/${ca.id}`, (route) => (route.request().method() === 'GET' ? route.fallback() : route.fulfill(plain())))
+    await page.goto(`/cas?authority=${ca.id}`)
+    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true)
+    await page.locator('aside.ca-side').getByRole('button', { name: 'Edit', exact: true }).click()
+    const dialog = page.locator('dialog[open]')
+    await page.setViewportSize({ width: 1280, height: 420 })
+    await dialog.evaluate((d) => {
+      const at: number[] = []
+      ;(window as any).__scrolls = at
+      d.addEventListener('scroll', () => at.push(d.scrollTop))
+    })
+    await dialog.locator('.modal-actions .btn').last().click()
+    await whole(dialog.getByRole('alert'), 'the refusal')
+    await settled(page)
+    // A jump or two, where a smooth scroll takes a position per frame
+    const positions = await page.evaluate(() => (window as any).__scrolls as number[])
+    expect(positions.length).toBeGreaterThan(0)
+    expect(positions.length).toBeLessThan(5)
+  })
+})
+
+test('a question asked above the dialog, then its request refused: the refusal is read under it', async ({ page, api }) => {
+  const ca = await createCA(api)
+  const taken = { status: 409, detail: 'E2E: this subject is taken', message: 'E2E: this subject is taken', details: { override_field: 'override_unique_subject', subject: 'CN=e2e', serial_number: '0A' } }
+  await page.route('**/api/v2/certificates', (route) => (route.request().method() !== 'POST' ? route.fallback()
+    : route.fulfill(route.request().postDataJSON().override_unique_subject ? plain() : { ...plain(), body: JSON.stringify(taken) })))
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.goto('/certificates')
+  await page.getByRole('button', { name: 'Issue', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
+  await dialog.getByLabel('Authority').selectOption(String(ca.id))
+  await dialog.getByLabel('Common name').fill('e2e.example.com')
+  await dialog.getByRole('button', { name: 'Review the request' }).click()
+  const review = page.getByRole('dialog', { name: 'Review the request' })
+  await review.locator('h3').evaluate((title) => title.scrollIntoView())
+  await review.getByRole('button', { name: 'Issue the certificate' }).click()
+  await page.getByRole('dialog', { name: 'Subject already in use' }).getByRole('button', { name: 'Issue to the same entity' }).click()
+  await whole(review.getByTestId('issue-error'), 'the refusal of the dialog under the question')
+})
