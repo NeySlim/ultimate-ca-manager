@@ -3371,6 +3371,10 @@ Content-Type: application/json
 DELETE /api/v2/acme/domains/{domain_id}
 ```
 
+`auto_approve`, here and on the local domains, grants an authorization without a challenge only while it is on: once it
+is off, or the entry is deleted, an order still open on it becomes `invalid`. An authorization proven by a challenge is
+reused until it expires.
+
 ### Resolve Domain
 ```http
 GET /api/v2/acme/domains/resolve?domain=example.com
@@ -3623,6 +3627,9 @@ GET /api/v2/hsm/keys/{key_id}
 DELETE /api/v2/hsm/keys/{key_id}
 ```
 
+The answer is `409`, and nothing is erased, when the module would delete the key of a CA with it or when UCM cannot
+tell the two keys apart: another provider on the same module, another version of the same name.
+
 ### Get Public Key
 ```http
 GET /api/v2/hsm/keys/{key_id}/public
@@ -3641,6 +3648,8 @@ Content-Type: application/json
 
 The key of a CA signs through that CA only: the answer is `409` with the name of the CA, also for another entry
 that names the same key of the token.
+A signature that does not verify with the public key UCM holds for the key is not given out either (`409`): sync the
+keys of the provider after a rotation in the HSM.
 
 ### List Provider Types
 ```http
