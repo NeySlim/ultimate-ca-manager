@@ -2747,7 +2747,7 @@
     "statusCheckFailed": "检查状态失败",
     "renew": "续期",
     "keyType": "证书密钥类型",
-    "keyTypeUnavailable": "已保存的密钥类型 {{keyType}} 在此服务器上不可用：在您选择其他类型之前，订单将失败。",
+    "keyTypeUnavailable": "密钥类型 {{keyType}} 在此服务器上不可用：在您选择其他类型之前，订单将失败。",
     "keySource": "密钥来源",
     "keySourceHelper": "生成新密钥、续期时复用（TLSA/固定）或提供外部 CSR",
     "keySourceGenerate": "生成新密钥",

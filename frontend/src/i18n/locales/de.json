@@ -2747,7 +2747,7 @@
     "statusCheckFailed": "Statusprüfung fehlgeschlagen",
     "renew": "Erneuern",
     "keyType": "Zertifikat-Schlüsseltyp",
-    "keyTypeUnavailable": "Der gespeicherte Schlüsseltyp {{keyType}} ist auf diesem Server nicht verfügbar: Bestellungen schlagen fehl, bis Sie einen anderen wählen.",
+    "keyTypeUnavailable": "Der Schlüsseltyp {{keyType}} ist auf diesem Server nicht verfügbar: Bestellungen schlagen fehl, bis Sie einen anderen wählen.",
     "keySource": "Schlüsselquelle",
     "keySourceHelper": "Neuen Schlüssel erzeugen, bei der Erneuerung wiederverwenden (TLSA/Pinning) oder externe CSR bereitstellen",
     "keySourceGenerate": "Neuen Schlüssel erzeugen",

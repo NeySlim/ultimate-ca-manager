@@ -2747,7 +2747,7 @@
     "statusCheckFailed": "Error al verificar el estado",
     "renew": "Renovar",
     "keyType": "Tipo de clave de certificado",
-    "keyTypeUnavailable": "El tipo de clave guardado {{keyType}} no está disponible en este servidor: los pedidos fallan hasta que elija otro.",
+    "keyTypeUnavailable": "El tipo de clave {{keyType}} no está disponible en este servidor: los pedidos fallan hasta que elija otro.",
     "keySource": "Origen de clave",
     "keySourceHelper": "Generar clave nueva, reutilizar en renovación (TLSA/pinning) o proporcionar CSR externa",
     "keySourceGenerate": "Generar clave nueva",

@@ -2747,7 +2747,7 @@
     "statusCheckFailed": "ステータス確認に失敗しました",
     "renew": "更新",
     "keyType": "証明書キータイプ",
-    "keyTypeUnavailable": "保存済みのキータイプ {{keyType}} はこのサーバーでは利用できません: 別のキータイプを選択するまで注文は失敗します。",
+    "keyTypeUnavailable": "キータイプ {{keyType}} はこのサーバーでは利用できません: 別のキータイプを選択するまで注文は失敗します。",
     "keySource": "鍵のソース",
     "keySourceHelper": "新規鍵を生成、更新時に再利用（TLSA/ピン留め）、または外部CSRを提供",
     "keySourceGenerate": "新規鍵を生成",
@@ -8719,7 +8719,7 @@
         "pulse": "自動登録をすぐに開始します。",
         "getCertificate": "GPO を使わない直接の要求。最初に提供される自動登録テンプレートを使います。"
       },
-      "stationErrors": "0x803d0005: 鍵が一致しません（古い keytab、別の realm、SPN なし）。UCM は監査に記録しません。\n0x803d0013: サーバーが要求を拒否しました。理由は監査ログにあります。\n0x80090022（NTE_SILENT_CONTEXT）: 自動登録で UCM が拒否しました。イベント ビューアー > Windows ログ > アプリケーションで、CertificateServicesClient-AutoEnrollment（イベント 6）と CertificateServicesClient-CertEnroll（イベント 13 と 82）を確認してください。",
+      "stationErrors": "0x803d0005: 鍵が一致しません（古い keytab、別の realm、SPN なし）。UCM は監査に記録しません。\n0x803d0013: サーバーが要求を拒否しました。理由は監査ログにあります。\n0x80090022 (NTE_SILENT_CONTEXT): 自動登録で UCM が拒否しました。イベント ビューアー > Windows ログ > アプリケーションで、CertificateServicesClient-AutoEnrollment（イベント 6）と CertificateServicesClient-CertEnroll（イベント 13 と 82）を確認してください。",
       "auditLink": "監査ログで拒否を見る"
     },
     "withdraw": {

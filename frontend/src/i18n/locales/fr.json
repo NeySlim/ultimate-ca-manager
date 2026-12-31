@@ -374,7 +374,7 @@
     "statusCheckFailed": "Échec de la vérification du statut",
     "renew": "Renouveler",
     "keyType": "Type de clé de certificat",
-    "keyTypeUnavailable": "Le type de clé enregistré {{keyType}} n’est pas disponible sur ce serveur : les commandes échouent tant que vous n’en choisissez pas un autre.",
+    "keyTypeUnavailable": "Le type de clé {{keyType}} n’est pas disponible sur ce serveur : les commandes échouent tant que vous n’en choisissez pas un autre.",
     "keySource": "Source de clé",
     "keySourceHelper": "Générer une nouvelle clé, réutiliser la même clé au renouvellement (TLSA/pinning), ou fournir une CSR externe",
     "keySourceGenerate": "Générer une nouvelle clé",

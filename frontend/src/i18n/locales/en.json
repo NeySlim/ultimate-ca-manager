@@ -2747,7 +2747,7 @@
     "statusCheckFailed": "Failed to check order status",
     "renew": "Renew",
     "keyType": "Certificate Key Type",
-    "keyTypeUnavailable": "The saved key type {{keyType}} is not available on this server: orders fail until you choose another one.",
+    "keyTypeUnavailable": "The key type {{keyType}} is not available on this server: orders fail until you choose another one.",
     "keySource": "Key Source",
     "keySourceHelper": "Generate a new key, reuse the same key on renewal (TLSA/pinning), or provide an external CSR",
     "keySourceGenerate": "Generate new key",

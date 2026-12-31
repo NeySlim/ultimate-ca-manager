@@ -2747,7 +2747,7 @@
     "statusCheckFailed": "Verifica dello stato fallita",
     "renew": "Rinnova",
     "keyType": "Tipo di chiave del certificato",
-    "keyTypeUnavailable": "Il tipo di chiave salvato {{keyType}} non è disponibile su questo server: gli ordini falliscono finché non ne scegli un altro.",
+    "keyTypeUnavailable": "Il tipo di chiave {{keyType}} non è disponibile su questo server: gli ordini falliscono finché non ne scegli un altro.",
     "keySource": "Origine chiave",
     "keySourceHelper": "Genera nuova chiave, riutilizza al rinnovo (TLSA/pinning) o fornisci CSR esterna",
     "keySourceGenerate": "Genera nuova chiave",
