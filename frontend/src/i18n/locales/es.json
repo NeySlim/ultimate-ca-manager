@@ -5649,6 +5649,7 @@
     "confirmWithCode": "Introduzca el código de su aplicación de autenticación para confirmar este cambio",
     "confirmEmailChange": "Introduzca su contraseña para cambiar el correo electrónico: los enlaces de restablecimiento de contraseña se envían a él",
     "scopeInstance": "Gestión de instancia (consola de flota)",
+    "scopeHoldsNothing": "Su cuenta no posee ninguno de estos permisos.",
     "allowedNetworks": "Direcciones de origen permitidas",
     "allowedNetworksHint": "Direcciones IP o redes CIDR desde las que se usa la clave, separadas por comas o líneas. Vacío: cualquier dirección.",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",

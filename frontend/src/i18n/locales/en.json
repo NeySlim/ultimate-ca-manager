@@ -5648,6 +5648,7 @@
     "confirmWithCode": "Enter the code of your authenticator app to confirm this change",
     "confirmEmailChange": "Enter your password to change the email: password reset links are sent to it",
     "scopeInstance": "Instance management (fleet console)",
+    "scopeHoldsNothing": "Your account holds none of these permissions.",
     "allowedNetworks": "Allowed source addresses",
     "allowedNetworksHint": "IP addresses or CIDR networks the key is used from, separated by commas or lines. Empty: any address.",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",

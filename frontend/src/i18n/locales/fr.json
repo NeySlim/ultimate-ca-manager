@@ -147,6 +147,7 @@
     "confirmWithCode": "Saisissez le code de votre application d’authentification pour confirmer cette modification",
     "confirmEmailChange": "Saisissez votre mot de passe pour changer l’adresse e-mail : les liens de réinitialisation du mot de passe y sont envoyés",
     "scopeInstance": "Gestion d’instance (console de parc)",
+    "scopeHoldsNothing": "Votre compte ne détient aucune de ces permissions.",
     "allowedNetworks": "Adresses sources autorisées",
     "allowedNetworksHint": "Adresses IP ou réseaux CIDR depuis lesquels la clé est utilisée, séparés par des virgules ou des lignes. Vide : toute adresse.",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",

@@ -5648,6 +5648,7 @@
     "confirmWithCode": "Digite o código do seu aplicativo autenticador para confirmar esta alteração",
     "confirmEmailChange": "Digite sua senha para alterar o email: os links de redefinição de senha são enviados para ele",
     "scopeInstance": "Gestão da instância (consola de frota)",
+    "scopeHoldsNothing": "A sua conta não tem nenhuma destas permissões.",
     "allowedNetworks": "Endereços de origem permitidos",
     "allowedNetworksHint": "Endereços IP ou redes CIDR a partir dos quais a chave é usada, separados por vírgulas ou linhas. Vazio: qualquer endereço.",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",

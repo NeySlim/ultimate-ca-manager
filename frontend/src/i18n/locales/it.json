@@ -5648,6 +5648,7 @@
     "confirmWithCode": "Inserisci il codice dell’app di autenticazione per confermare questa modifica",
     "confirmEmailChange": "Inserisci la password per cambiare l’email: i link di reimpostazione della password vengono inviati a questo indirizzo",
     "scopeInstance": "Gestione dell’istanza (console di flotta)",
+    "scopeHoldsNothing": "Il tuo account non possiede nessuno di questi permessi.",
     "allowedNetworks": "Indirizzi di origine consentiti",
     "allowedNetworksHint": "Indirizzi IP o reti CIDR da cui si usa la chiave, separati da virgole o righe. Vuoto: qualsiasi indirizzo.",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",

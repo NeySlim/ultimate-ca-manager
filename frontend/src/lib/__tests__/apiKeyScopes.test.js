@@ -50,4 +50,12 @@ describe('a key\'s scope in words', () => {
     expect(apiKeyScopeLabel(t, ['read:cas', 'delete:cas'])).toBe(
       'rbac.permissionOf {"resource":"rbac.categories.certificateAuthorities","actions":"groups.actions.read, groups.actions.delete"}')
   })
+
+  it('starts a long list with its actions, so a full key does not read as a read-only one', () => {
+    const reads = ['dashboard', 'certificates', 'cas', 'csrs', 'templates'].map((r) => `read:${r}`)
+    const first = 'shell.bar.dashboard, rbac.categories.certificates, rbac.categories.certificateAuthorities, +2'
+    expect(apiKeyScopeLabel(t, reads)).toBe(`groups.actions.read · ${first}`)
+    expect(apiKeyScopeLabel(t, [...reads, 'delete:csrs', 'write:cas']))
+      .toBe(`groups.actions.read, groups.actions.write, groups.actions.delete · ${first}`)
+  })
 })

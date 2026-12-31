@@ -2,7 +2,7 @@
  * Scope presets offered when creating an API key. "Certificates Only" issues
  * X.509 and SSH certificates and reads the CAs, but creates or edits no CA.
  */
-import { describePermissions } from './rbacPermissions'
+import { describePermissions, summarizePermissions } from './rbacPermissions'
 
 export const API_KEY_SCOPES = {
   full: ['*'],
@@ -34,10 +34,10 @@ export function apiKeyScopePermissions(scope, holds = () => true, held = ['*']) 
 
 const SCOPE_LABELS = { full: 'account.scopeFull', read: 'account.scopeReadOnly', readwrite: 'account.scopeReadWrite', certificates: 'account.scopeCertificates', instance: 'account.scopeInstance' }
 
-/** A key's scope in words: its preset's name, else the permissions it holds by resource and action. */
+/** A key's scope in words: its preset's name, else its permissions by resource, a long list in short. */
 export function apiKeyScopeLabel(t, permissions) {
   const list = Array.isArray(permissions) ? permissions : [permissions].filter(Boolean)
   const same = (a) => a.length === list.length && a.every((p) => list.includes(p))
   const preset = Object.keys(API_KEY_SCOPES).find((k) => same(API_KEY_SCOPES[k]))
-  return preset ? t(SCOPE_LABELS[preset]) : describePermissions(t, list)
+  return preset ? t(SCOPE_LABELS[preset]) : summarizePermissions(t, list) || describePermissions(t, list)
 }

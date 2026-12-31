@@ -101,6 +101,17 @@ export function permissionActions(permissions = []) {
 
 const actionName = (t, action) => (action === '*' ? t('rbac.anyAction') : ACTION_LABEL_KEYS[action] ? t(ACTION_LABEL_KEYS[action]) : action)
 
+/** A long list in short: its actions, its first resources and how many more; '' for a short one. */
+export function summarizePermissions(t, permissions = [], shown = 3) {
+  const list = (Array.isArray(permissions) ? permissions : [permissions]).filter(Boolean)
+  const groups = groupPermissions(list)
+  if (groups.length <= shown + 1) return ''
+  const actions = [...new Set(groups.flatMap((g) => g.permissions).map((p) => p.split(':')[0]))]
+    .sort((a, b) => (ACTION_ORDER.indexOf(a) + 1 || 9) - (ACTION_ORDER.indexOf(b) + 1 || 9))
+  const names = groups.slice(0, shown).map((g) => (g.labelKey ? t(g.labelKey) : g.label))
+  return `${actions.map((a) => actionName(t, a)).join(', ')} · ${names.join(', ')}, +${groups.length - shown}`
+}
+
 /** Permissions in words, one resource after another: never an `action:resource` scope on screen. */
 export function describePermissions(t, permissions = []) {
   const list = (Array.isArray(permissions) ? permissions : [permissions]).filter(Boolean).map((p) => (p === '*' ? '*:*' : p))

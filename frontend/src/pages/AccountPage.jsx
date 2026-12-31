@@ -5,13 +5,14 @@
  */
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { accountService, casService, userCertificatesService } from '../services'
+import { accountService, authService, casService, userCertificatesService } from '../services'
 import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas, withLevels } from '../lib/caSelection'
 import { HiddenCasToggle } from '../components/cas/HiddenCasToggle'
 import { useAuth, useNotification, useInspector } from '../contexts'
 import { holdSignOut } from '../services/apiClient'
 import { loginUrl } from '../navigation/safeNext'
 import { useClipboard, usePermission } from '../hooks'
+import { permits } from '../hooks/usePermission'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { canExportPrivateKey } from '../lib/exportPermissions'
 import { downloadExport } from '../lib/exportDownload'
@@ -44,6 +45,10 @@ import { titleKey } from '../navigation/registry'
 // Profile edit left pending, kept for the tab (lib/draftMemory)
 const PROFILE_DRAFT = 'account:profile'
 const SECTION_IDS = ['profile', 'security', 'api-keys']
+/** What an account holds on every CA, then on some CAs only. */
+const heldAnywhere = (permissions, caScopes) => [
+  ...(permissions || []), ...Object.entries(caScopes || {}).filter(([, ids]) => ids?.length).map(([perm]) => perm),
+]
 const NO_KEY_FORM = { name: '', expires_days: '', scope: 'full', allowed_networks: '' }
 // Addresses or CIDR networks typed one per line or comma-separated; the server validates them
 const networkList = (text) => String(text || '').split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean)
@@ -54,10 +59,12 @@ export default function AccountPage() {
   const { showSuccess, showError, showWarning, showConfirm, showPrompt } = useNotification()
   const askProof = useAccountProof()
   const { copy } = useClipboard()
-  const { hasPermission, canAny } = usePermission()
-  // A key may name what the account holds on at least one CA: the server limits it to those CAs
-  const keyHolds = canAny || hasPermission
-  const heldPermissions = [...(granted || []), ...Object.keys(caScopes || {}).filter((p) => keyHolds(p))]
+  const { hasPermission } = usePermission()
+  // A key may name what the account holds on at least one CA: the server limits it to those CAs.
+  // Read again when the dialog opens: a role can change while the page stays open.
+  const [freshAccess, setFreshAccess] = useState(null)
+  const heldPermissions = heldAnywhere(freshAccess?.permissions || granted, freshAccess?.ca_scopes || caScopes)
+  const keyHolds = (required) => permits(heldPermissions, required)
   const { closeOnNav, toggleCloseOnNav } = useInspector()
 
   const [loading, setLoading] = useState(true)
@@ -640,6 +647,16 @@ export default function AccountPage() {
     if (profileChanged && !saving) handleSaveProfile()
   }
   const changeLanguage = (code) => chooseLanguage(i18n, code)
+  const openKeyModal = async () => {
+    setShowApiKeyModal(true)
+    try {
+      const answer = await authService.getCurrentUser()
+      const access = answer?.data || answer
+      setFreshAccess(Array.isArray(access?.permissions) ? access : null)
+    } catch {
+      setFreshAccess(null) // what the session gave at sign-in
+    }
+  }
   const closeKeyModal = () => { setShowApiKeyModal(false); setApiKeyForm(NO_KEY_FORM) }
   const close2FA = () => {
     setShow2FAModal(false); setQrData(null); setConfirmCode('')
@@ -784,7 +801,7 @@ export default function AccountPage() {
 
   const bodies = { profile, security, 'api-keys': keys }
   const asides = {
-    'api-keys': <Btn tone="primary" icon="plus" id="account-new-key" onClick={() => setShowApiKeyModal(true)}>{t('account.createKey')}</Btn>,
+    'api-keys': <Btn tone="primary" icon="plus" id="account-new-key" onClick={openKeyModal}>{t('account.createKey')}</Btn>,
   }
   const scopePermissions = apiKeyScopePermissions(apiKeyForm.scope, keyHolds, heldPermissions)
   const expiresBad = apiKeyForm.expires_days !== '' && !/^\d+$/.test(String(apiKeyForm.expires_days).trim())
@@ -801,11 +818,12 @@ export default function AccountPage() {
 
       {showApiKeyModal && (
         <AtelierDialog title={t('account.createAPIKey')} size="narrow" onClose={closeKeyModal}>
-          <form onSubmit={(e) => { e.preventDefault(); if (!expiresBad) handleCreateApiKey(e) }} noValidate>
+          <form onSubmit={(e) => { e.preventDefault(); if (!expiresBad && scopePermissions.length) handleCreateApiKey(e) }} noValidate>
             <div className="form-fields">
               <Input id="key-name" full label={t('account.apiKeyName')} value={apiKeyForm.name} placeholder={t('account.keyNameExample')} required data-autofocus
                 onChange={(e) => setApiKeyForm((f) => ({ ...f, name: e.target.value }))} />
-              <Select id="key-scope" full label={t('account.permissionScope')} value={apiKeyForm.scope} hint={describePermissions(t, scopePermissions)}
+              <Select id="key-scope" full label={t('account.permissionScope')} value={apiKeyForm.scope} hint={describePermissions(t, scopePermissions) || undefined}
+                error={scopePermissions.length ? undefined : t('account.scopeHoldsNothing')}
                 onChange={(val) => setApiKeyForm((f) => ({ ...f, scope: val }))}
                 options={[
                   { value: 'full', label: t('account.scopeFull') },
@@ -823,7 +841,7 @@ export default function AccountPage() {
             </div>
             <div className="modal-actions">
               <button type="button" className="btn" data-action="close-modal" onClick={closeKeyModal}>{t('common.cancel')}</button>
-              <Btn type="submit" tone="primary" icon="key" disabled={creatingKey || undefined} aria-busy={creatingKey || undefined}>{t('account.createKey')}</Btn>
+              <Btn type="submit" tone="primary" icon="key" disabled={creatingKey || !scopePermissions.length || undefined} aria-busy={creatingKey || undefined}>{t('account.createKey')}</Btn>
             </div>
           </form>
         </AtelierDialog>

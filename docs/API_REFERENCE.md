@@ -479,7 +479,7 @@ DELETE /api/v2/account/apikeys/{key_id}
 
 **CA scope.** A key may name a permission its owner holds on some CAs only, and holds it on those CAs alone, as they are at each request: a CA taken out of the owner's role is out of the key at the next call. `*` and `read:*` stand for these permissions too. A listing and `GET .../{key_id}` give each key's `ca_scopes`, `{permission: [CA id, ...]}`.
 
-**Wildcards.** Only an administrator creates a key with `*`, `read:*` or another wildcard: any other account names each permission, among those it holds (`403` with `Cannot grant permission you do not have` otherwise). `GET /api/v2/auth/verify` lists them in `permissions` and `ca_scopes`.
+**Wildcards.** Only an administrator creates a key with `*`, `read:*` or another wildcard: any other account names each permission, among those it holds (`403` otherwise: `Only admins can create wildcard API keys` for `*`, `Cannot grant permission you do not have` for the rest). `GET /api/v2/auth/verify` lists them in `permissions` and `ca_scopes`.
 
 A key outlives a password change, so creating or regenerating one from a session needs the caller's `password` in the body, or `code`, the authenticator code, for an account without a local password (`403` with `details.reauth` otherwise). A call authenticated by an API key needs neither: the key it creates holds at most its scopes and expires with it.
 
@@ -7139,6 +7139,7 @@ Requests from private (RFC 1918), loopback and link-local addresses are exempt f
 | `write:users` | Create/update users |
 | `delete:users` | Delete users |
 | `read:audit` | View audit logs |
+| `export:audit` | Export the audit log and reports, with `read:audit` |
 | `delete:audit` | Cleanup audit logs |
 | `admin:system` | System administration |
 

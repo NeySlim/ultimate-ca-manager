@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vite
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-const m = vi.hoisted(() => ({ createApiKey: vi.fn() }))
+const m = vi.hoisted(() => ({ createApiKey: vi.fn(), getCurrentUser: vi.fn() }))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { language: 'en', changeLanguage: vi.fn(), on: vi.fn(), off: vi.fn() } }),
@@ -22,6 +22,7 @@ vi.mock('../../services', () => ({
     getMTLSCertificates: vi.fn().mockResolvedValue({ data: [] }),
     createApiKey: m.createApiKey,
   },
+  authService: { getCurrentUser: m.getCurrentUser },
   casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
   userCertificatesService: {},
 }))
@@ -64,6 +65,12 @@ vi.mock('../../components', async (orig) => ({
   Input: ({ label, helperText: _helperText, ...props }) => <input aria-label={label} {...props} />,
 }))
 
+const described = vi.hoisted(() => [])
+vi.mock('../../lib/rbacPermissions', async (orig) => {
+  const real = await orig()
+  return { ...real, describePermissions: (t, perms) => { described.push([...perms]); return real.describePermissions(t, perms) } }
+})
+
 import AccountPage from '../AccountPage'
 
 beforeAll(() => {
@@ -99,6 +106,35 @@ describe('AccountPage: the wildcard presets (#536)', () => {
     ['full', ['read:certificates', 'read:cas', 'export:audit', 'read:private_keys', 'write:certificates']],
   ])('%s names what the account holds, on every CA or on some', async (scope, expected) => {
     expect(await createKeyOf(scope)).toEqual(expected)
+  })
+
+  it('names what the account holds now, not at sign-in: its role can change meanwhile', async () => {
+    m.getCurrentUser.mockResolvedValueOnce({ data: { permissions: ['read:certificates'], ca_scopes: { 'write:csrs': [4], 'read:csrs': [] } } })
+    expect(await createKeyOf('full')).toEqual(['read:certificates', 'write:csrs'])
+  })
+
+  it('says which permissions the key gets, never everything', async () => {
+    render(<MemoryRouter><AccountPage /></MemoryRouter>)
+    fireEvent.click((await screen.findAllByText('account.apiKeys'))[0])
+    fireEvent.click((await screen.findAllByText('account.createKey'))[0])
+    await screen.findByLabelText('account.permissionScope')
+    expect(described.at(-1)).toEqual(['read:certificates', 'read:cas', 'export:audit', 'read:private_keys', 'write:certificates'])
+  })
+
+  it('creates nothing when the account holds none of them, and says so', async () => {
+    auth.permissions = ['write:certificates']
+    auth.caScopes = {}
+    render(<MemoryRouter><AccountPage /></MemoryRouter>)
+    fireEvent.click((await screen.findAllByText('account.apiKeys'))[0])
+    fireEvent.click((await screen.findAllByText('account.createKey'))[0])
+    fireEvent.change(await screen.findByLabelText('account.apiKeyName'), { target: { value: 'ci' } })
+    fireEvent.change(screen.getByLabelText('account.permissionScope'), { target: { value: 'read' } })
+    expect(await screen.findByText('account.scopeHoldsNothing')).toBeInTheDocument()
+    const form = screen.getByLabelText('account.apiKeyName').closest('form')
+    expect(form.querySelector('button[type="submit"]')).toBeDisabled()
+    fireEvent.submit(form)
+    await new Promise((resolve) => { setTimeout(resolve, 50) })
+    expect(notify.showPrompt).not.toHaveBeenCalled()
   })
 
   it('an administrator still gets the wildcard', async () => {

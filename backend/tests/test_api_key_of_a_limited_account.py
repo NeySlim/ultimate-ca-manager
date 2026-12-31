@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from auth.permissions import CUSTOM_ROLE_GRANTABLE_PERMISSIONS, ROLE_PERMISSIONS
+from auth.permissions import CUSTOM_ROLE_GRANTABLE_PERMISSIONS, ROLE_PERMISSIONS, ROLE_SCOPABLE_PERMISSIONS
 
 PASSWORD = 'Str0ng!Passw0rd#9x'
 
@@ -14,12 +14,12 @@ def account(app, auth_client, create_user):
     """Signs in an account of a built-in role, with a custom role of ``permissions`` when given."""
     roles, people = [], []
 
-    def make(role, permissions=None):
+    def make(role, permissions=None, limits=None):
         name = f'key-{uuid.uuid4().hex[:8]}'
         user = create_user(username=name, password=PASSWORD, role=role)
         people.append(user['id'])
         if permissions:
-            made = auth_client.post('/api/v2/rbac/roles', json={'name': name, 'permissions': permissions})
+            made = auth_client.post('/api/v2/rbac/roles', json={'name': name, 'permissions': permissions, **(limits or {})})
             assert made.status_code in (200, 201), made.data
             roles.append(made.get_json()['data']['id'])
             r = auth_client.put(f"/api/v2/users/{user['id']}", json={'custom_role_id': roles[-1]})
@@ -53,6 +53,15 @@ def test_a_key_takes_everything_its_owner_is_told_it_holds(account, role, extra)
     r = _create(client, held)
     assert r.status_code == 201, r.data
     assert set(r.get_json()['data']['permissions']) == set(held)
+
+
+def test_a_key_takes_what_its_owner_holds_on_some_cas(auth_client, account, create_ca):
+    ca_id = create_ca(cn=f'Key scope {uuid.uuid4().hex[:6]}')['id']
+    client, _ = account('none', ['read:dashboard'], {'ca_ids': [ca_id], 'scoped_permissions': ROLE_SCOPABLE_PERMISSIONS})
+    told = client.get('/api/v2/auth/verify').get_json()['data']
+    assert set(told['ca_scopes']) == set(ROLE_SCOPABLE_PERMISSIONS)
+    r = _create(client, told['permissions'] + list(told['ca_scopes']))
+    assert r.status_code == 201, r.data
 
 
 @pytest.mark.parametrize('wildcard', ['*', 'read:*', 'export:*'])

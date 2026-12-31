@@ -5648,6 +5648,7 @@
     "confirmWithCode": "Geben Sie den Code Ihrer Authenticator-App ein, um diese Änderung zu bestätigen",
     "confirmEmailChange": "Geben Sie Ihr Passwort ein, um die E-Mail-Adresse zu ändern: An sie werden Links zum Zurücksetzen des Passworts gesendet",
     "scopeInstance": "Instanzverwaltung (Flottenkonsole)",
+    "scopeHoldsNothing": "Ihr Konto hat keine dieser Berechtigungen.",
     "allowedNetworks": "Erlaubte Quelladressen",
     "allowedNetworksHint": "IP-Adressen oder CIDR-Netze, von denen aus der Schlüssel verwendet wird, durch Kommas oder Zeilen getrennt. Leer: jede Adresse.",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",

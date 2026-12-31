@@ -6,6 +6,28 @@ import { useAuth } from '../contexts/AuthContext'
 // A permission held whenever the other one is (backend auth.unified.IMPLIED_BY)
 const IMPLIED_BY = { 'read:cas': 'write:cas' }
 
+/** Whether a list of permissions gives `required`: *, read:* and an implied permission included. */
+export function permits(permissions, required) {
+  if (!required) return true
+  if (!permissions || permissions.length === 0) return false
+
+  // Full admin access
+  if (permissions.includes('*')) return true
+
+  // Exact match
+  if (permissions.includes(required)) return true
+
+  // Check category wildcard (read:* matches read:cas)
+  if (required.includes(':')) {
+    const [category] = required.split(':')
+    if (permissions.includes(`${category}:*`)) return true
+  }
+
+  // write:cas is held on every CA, so it reads every CA too (#504), as the server answers
+  const impliedBy = IMPLIED_BY[required]
+  return impliedBy ? permits(permissions, impliedBy) : false
+}
+
 export function usePermission() {
   const { permissions, user, caScopes } = useAuth()
 
@@ -13,26 +35,7 @@ export function usePermission() {
    * Check if user has a specific permission
    * Supports wildcards: *, read:*, write:*
    */
-  const hasPermission = (required) => {
-    if (!required) return true
-    if (!permissions || permissions.length === 0) return false
-
-    // Full admin access
-    if (permissions.includes('*')) return true
-
-    // Exact match
-    if (permissions.includes(required)) return true
-
-    // Check category wildcard (read:* matches read:cas)
-    if (required.includes(':')) {
-      const [category] = required.split(':')
-      if (permissions.includes(`${category}:*`)) return true
-    }
-
-    // write:cas is held on every CA, so it reads every CA too (#504), as the server answers
-    const impliedBy = IMPLIED_BY[required]
-    return impliedBy ? hasPermission(impliedBy) : false
-  }
+  const hasPermission = (required) => permits(permissions, required)
 
   /**
    * Convenience methods for common permission checks
