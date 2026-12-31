@@ -1,7 +1,9 @@
 """UCM's own HTTPS certificate: applied without a complete chain, it is applied and the answer says so."""
 import pytest
+from cryptography import x509
 
 from models import AuditLog, SystemConfig, db
+from models.truststore import TrustedCertificate
 from tests.chain_pki_support import Pki, dn
 from tests.test_https_apply_key_material import https_paths  # noqa: F401  (fixture)
 
@@ -42,3 +44,21 @@ def test_what_the_chain_lacks_is_told(app, apply, known, missing, position):
     name = dn(getattr(pki, missing))
     assert body['data']['chain_gap'] == {'missing_issuer': name, 'position': position}
     assert name in said and ('incomplete' in body['message']) is (position == 'direct')
+
+
+@pytest.mark.parametrize('trusted', ['root', 'inter and root'])
+def test_the_trust_store_completes_the_chain_served(app, apply, https_paths, trusted):  # noqa: F811
+    pki = Pki()
+    with app.app_context():
+        rows = [pki.trust(pki.root)] + ([pki.trust(pki.inter)] if 'inter' in trusted else [])
+        cert_id = pki.store_leaf(None if 'inter' in trusted else pki.hold(pki.inter))
+    try:
+        r = apply(cert_id)
+        assert r.status_code == 200, r.data[:300]
+        assert r.get_json()['data']['chain_gap'] is None
+        served = x509.load_pem_x509_certificates(https_paths[0].read_bytes())
+        assert served == [pki.leaf, pki.inter, pki.root]
+    finally:
+        with app.app_context():
+            TrustedCertificate.query.filter(TrustedCertificate.id.in_(rows)).delete()
+            db.session.commit()
