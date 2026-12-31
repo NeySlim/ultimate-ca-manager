@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Security
 
 - Imports and tools: a crafted PEM file could keep the whole service busy for minutes or hours, even when sent by a read-only account. Reading time now grows with the size of the file, and a certificate or CA import takes 5 MB at most.
+- HSM: `POST /api/v2/hsm/keys/<id>/sign` gives out a signature only after checking it with the public key UCM holds for that key, so a key entry that is out of date can no longer sign with the key of a CA.
 
 ## [2.254.13] - 2026-12-30
 

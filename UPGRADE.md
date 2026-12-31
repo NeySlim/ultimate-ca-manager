@@ -165,6 +165,7 @@ Database migrations run automatically at startup.
 | You use | What changes |
 |---|---|
 | Certificate or CA imports of files over 5 MB | They answer `400`. Split the file; the Smart Import already had this limit. |
+| `POST /api/v2/hsm/keys/<id>/sign` with a key rotated in the HSM itself | It answers `409` until you sync the keys of the provider. |
 
 ### 2.254.13: check this before the upgrade
 
