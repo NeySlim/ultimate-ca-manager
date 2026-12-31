@@ -20,7 +20,7 @@ from services.acme.order_lease import OrderLease
 from tests.acme_fake_ca import key_pem, problem
 from tests.ca_scope_b2_support import scoped  # noqa: F401 (fixture)
 from tests.test_acme_client_order_lifecycle import _compromised_twin, _csr
-from tests.test_acme_old_orders_never_delay import _elapse
+from tests.test_renewal_old_orders_never_delay import _elapse
 from tests.test_acme_renewal_in_place import Bench, _restore_config, _set_config, _stored_key
 from tests.test_ca_expiry_alerts import mails  # noqa: F401 (fixture)
 from tests.test_email_refused_recipients import relay  # noqa: F401 (fixture)

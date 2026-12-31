@@ -119,10 +119,10 @@ def test_an_order_the_ca_may_still_complete_is_kept(app, orders, status):
     def _finalize(order, **_kwargs):
         order.status = status
         db.session.commit()
-        return False, 'Certificate not ready after polling', None
+        return False, 'The CA is still working on the certificate request.', None
 
     with app.app_context():
-        with pytest.raises(Exception, match='Certificate not ready'):
+        with pytest.raises(Exception, match='still working on the certificate request'):
             _renew(parent_id, _client(child_id, finalize=_finalize))
         kept = db.session.get(AcmeClientOrder, child_id)
         assert kept is not None and kept.status == status

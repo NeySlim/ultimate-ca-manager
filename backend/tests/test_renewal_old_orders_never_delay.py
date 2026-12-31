@@ -313,7 +313,7 @@ def test_one_request_only_is_sent_in_a_pass_when_the_ca_takes_it(bench):
     _passes(bench, 1)
     assert len(asked) == 1
     bench.client.create_order.assert_not_called()
-    assert 'not ready after polling' in _read_order(bench.parent_id).error_message
+    assert 'still working on the certificate request' in _read_order(bench.parent_id).error_message
     assert {_read_order(first).status, _read_order(second).status} != {'processing'}
 
 
@@ -832,7 +832,7 @@ def test_a_renewal_asked_for_sends_no_second_request_once_the_ca_took_one(bench,
     _left(bench, 'ready')
     asked = _answer(bench, TAKEN, 'processing')
     answer = click()
-    assert answer.status_code == 422 and 'not ready after polling' in answer.get_json()['message']
+    assert answer.status_code == 422 and 'still working on the certificate request' in answer.get_json()['message']
     assert len(asked) == 1
     bench.client.create_order.assert_not_called()
 
