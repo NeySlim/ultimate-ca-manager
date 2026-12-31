@@ -48,7 +48,9 @@ test('the deployment of a certificate and the card of a target keep their button
 
 test('the tree of the authorities keeps its buttons in a window of 320 px', async ({ api, signIn }) => {
   test.setTimeout(90_000)
-  await createCA(api)
+  // The button folds a CA that has one under it: without such a CA there is none
+  const root = await createCA(api)
+  await createCA(api, { parentCAId: root.id })
   const user = await createUser(api, 'admin')
   const { page } = await signIn(user.username, user.password)
   await page.setViewportSize({ width: 320, height: 700 })

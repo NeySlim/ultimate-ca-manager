@@ -95,11 +95,12 @@ for (const width of [1600, 3440]) {
       // The steps' text node as a whole (the box a reader of overlaps compares) and line by line
       const measure = async () => ({
         l: await link.boundingBox() as Box,
-        steps: await notice.locator('.pre-line').evaluate((el) => {
+        steps: await notice.locator('.text-lines').evaluate((el) => {
           const r = document.createRange()
           r.selectNodeContents(el)
           const all = r.getBoundingClientRect()
-          return { bottom: all.bottom, left: all.left, right: all.right, lines: [...r.getClientRects()].map((c) => ({ top: c.top, bottom: c.bottom, left: c.left, right: c.right })) }
+          // The numbers stand in the margin of the list: its box, not its text, is aligned with the link
+          return { bottom: all.bottom, left: el.getBoundingClientRect().left, right: all.right, lines: [...r.getClientRects()].map((c) => ({ top: c.top, bottom: c.bottom, left: c.left, right: c.right })) }
         }),
       })
       // Measured once the layout settles: two readings a frame apart agree
