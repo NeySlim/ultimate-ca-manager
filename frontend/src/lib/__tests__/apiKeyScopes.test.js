@@ -51,6 +51,12 @@ describe('a key\'s scope in words', () => {
       'rbac.permissionOf {"resource":"rbac.categories.certificateAuthorities","actions":"groups.actions.read, groups.actions.delete"}')
   })
 
+  it('never hides a wildcard in a long list', () => {
+    const writes = ['cas', 'csrs', 'templates', 'ssh', 'truststore'].map((r) => `write:${r}`)
+    expect(apiKeyScopeLabel(t, ['*', ...writes])).toContain('"resource":"rbac.anyResource","actions":"rbac.anyAction"')
+    expect(apiKeyScopeLabel(t, ['read:*', ...writes])).toContain('"resource":"rbac.anyResource","actions":"groups.actions.read"')
+  })
+
   it('starts a long list with its actions, so a full key does not read as a read-only one', () => {
     const reads = ['dashboard', 'certificates', 'cas', 'csrs', 'templates'].map((r) => `read:${r}`)
     const first = 'shell.bar.dashboard, rbac.categories.certificates, rbac.categories.certificateAuthorities, +2'

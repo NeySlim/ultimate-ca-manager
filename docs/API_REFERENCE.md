@@ -7139,7 +7139,7 @@ Requests from private (RFC 1918), loopback and link-local addresses are exempt f
 | `write:users` | Create/update users |
 | `delete:users` | Delete users |
 | `read:audit` | View audit logs |
-| `export:audit` | Export the audit log and reports, with `read:audit` |
+| `export:audit` | Generate and download reports, with `read:audit` |
 | `delete:audit` | Cleanup audit logs |
 | `admin:system` | System administration |
 

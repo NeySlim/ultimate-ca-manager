@@ -104,6 +104,7 @@ const actionName = (t, action) => (action === '*' ? t('rbac.anyAction') : ACTION
 /** A long list in short: its actions, its first resources and how many more; '' for a short one. */
 export function summarizePermissions(t, permissions = [], shown = 3) {
   const list = (Array.isArray(permissions) ? permissions : [permissions]).filter(Boolean)
+  if (list.some((p) => String(p).includes('*'))) return '' // a wildcard is never left out
   const groups = groupPermissions(list)
   if (groups.length <= shown + 1) return ''
   const actions = [...new Set(groups.flatMap((g) => g.permissions).map((p) => p.split(':')[0]))]
