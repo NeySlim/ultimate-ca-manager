@@ -13,7 +13,9 @@ test('the deployment assistant from the Deployment page: verdict, picker above i
     const wizard = page.getByTestId('deploy-wizard')
     const title = wizard.locator('#deploy-wizard-step-title')
     await expect(title).toHaveText('Target')
+    // The targets are read first: with some, one is proposed beside the choice of a new one
     const create = wizard.getByLabel('Create a target')
+    await expect(create.or(wizard.locator('#deploy-wizard-name')).first()).toBeVisible()
     if (await create.count()) await create.check()
 
     // A port nothing listens on: the test answers unreachable
