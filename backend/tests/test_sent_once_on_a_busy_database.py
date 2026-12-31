@@ -399,10 +399,12 @@ def _ask(app, binding_id, how):
         binding = db.session.get(DeployBinding, binding_id)
         if how == 'save':
             binding.include_root = True
-            delivery = DeployService.deploy_binding_update_now(binding, 'certificate')
-            return delivery.status == 'delivered'
-        delivery = DeployDelivery(binding_id=binding.id, event_type='manual', max_attempts=1)
-        db.session.add(delivery)
+            delivery = DeployService.enqueue_binding_update(binding, 'certificate')
+        else:
+            delivery = DeployDelivery(binding_id=binding.id, event_type='manual', max_attempts=1)
+            db.session.add(delivery)
+        DeployService.lease_now(delivery)
+        db.session.commit()
         return DeployService.push_now(delivery)
 
 

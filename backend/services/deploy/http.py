@@ -13,6 +13,7 @@ import tempfile
 from urllib.parse import urlsplit
 
 from security.encryption import decrypt_text, encrypt_text
+from services.deploy.limits import PUSH_SECONDS
 from utils import placeholders
 from utils.placeholders import MAX_TEMPLATE_CHARS
 
@@ -300,9 +301,9 @@ def redact_pem(text: str) -> str:
 
 def _request(target, method: str, url: str, headers: dict, body):
     """One request through the SSRF-vetted client, redirects refused, the
-    target's own CA bundle when it has one. Returns (status, tail)."""
+    target's own CA bundle when it has one, over in PUSH_SECONDS. Returns (status, tail)."""
     import requests
-    from utils.ssrf_protection import safe_request
+    from utils.ssrf_protection import SocketDeadline, safe_request, watch_sockets
 
     ca_file = None
     verify = True
@@ -312,15 +313,23 @@ def _request(target, method: str, url: str, headers: dict, body):
             with os.fdopen(fd, 'w') as handle:
                 handle.write(target.tls_ca_pem)
             verify = ca_file
-        try:
-            response = safe_request(method, url, headers=headers, data=body,
-                                    timeout=TIMEOUT_SECONDS, allow_redirects=False,
-                                    verify=verify, stream=True)
-        except requests.RequestException as e:
-            raise DeployHTTPError(f"Request failed: {e}")
-        except ValueError as e:
-            raise DeployHTTPError(f"URL rejected: {e}")
-        return response.status_code, _response_tail(response)
+        # TIMEOUT_SECONDS bounds each wait, not an answer that comes byte by byte
+        with SocketDeadline(PUSH_SECONDS) as limit, watch_sockets(limit.watch):
+            try:
+                response = safe_request(method, url, headers=headers, data=body,
+                                        timeout=TIMEOUT_SECONDS, allow_redirects=False,
+                                        verify=verify, stream=True)
+                failed = None
+            except requests.RequestException as e:
+                failed = f"Request failed: {e}"
+            except ValueError as e:
+                failed = f"URL rejected: {e}"
+            # A connection cut in the headers can read as their end
+            if limit.fired:
+                raise DeployHTTPError(f"The target did not answer in {PUSH_SECONDS} s")
+            if failed:
+                raise DeployHTTPError(failed)
+            return response.status_code, _response_tail(response)
     finally:
         if ca_file:
             try:

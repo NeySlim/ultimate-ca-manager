@@ -39,15 +39,12 @@ class DeliveryOutcomes:
                 then(False)
             return False
 
-    def flush(self, each=lambda row: None):
-        """Write the outcomes kept, ``each(row)`` after each one. Raises while the database is
-        unavailable: nothing may be sent before they are written."""
+    def flush(self):
+        """Write the outcomes kept. Raises while the database is unavailable: nothing may be sent
+        before they are written."""
         for delivery_id in list(self._kept):
             self._write(delivery_id, *self._kept[delivery_id])
             del self._kept[delivery_id]
-            row = db.session.get(self.model, delivery_id)
-            if row is not None:
-                each(row)
 
     def _write(self, delivery_id, lease, write, then) -> bool:
         recorded = False

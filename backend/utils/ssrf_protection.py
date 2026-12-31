@@ -553,6 +553,51 @@ def watch_sockets(callback):
         _pinned_resolution.socket_watch = prev
 
 
+class SocketDeadline:
+    """Shuts down every socket it watches after *delay* seconds, so a blocked read (headers,
+    chunk line, body) fails at once; the fds are dups, closed only after the timer ended."""
+
+    def __init__(self, delay: float):
+        self._lock = threading.Lock()
+        self._socks = []
+        self.fired = False
+        self._timer = threading.Timer(max(0.0, delay), self._fire)
+        self._timer.daemon = True
+
+    def watch(self, sock):
+        dup = sock.dup()
+        with self._lock:
+            self._socks.append(dup)
+            fired = self.fired
+        if fired:
+            _shutdown(dup)
+
+    def _fire(self):
+        with self._lock:
+            self.fired = True
+            socks = list(self._socks)
+        for sock in socks:
+            _shutdown(sock)
+
+    def __enter__(self):
+        self._timer.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._timer.cancel()
+        self._timer.join()
+        for sock in self._socks:
+            sock.close()
+        return False
+
+
+def _shutdown(sock):
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
 @contextmanager
 def pin_host(host: str, ip):
     """Within this block, all urllib3 connections to `host` go to `ip` —

@@ -11,9 +11,13 @@ exact match and fails closed on any change.
 import io
 import logging
 import socket
+import threading
+import time
+from contextlib import contextmanager
 from typing import Optional, Tuple
 
 import fips_mode
+from services.deploy.limits import PUSH_SECONDS
 from utils.key_codec import refuse_eddsa_key
 
 logger = logging.getLogger(__name__)
@@ -185,6 +189,38 @@ def open_client(host: str, port: int, username: str, private_key_text: str,
         client.close()
         raise DeploySSHError(f"SSH connection failed: {e}")
     return client, policy.learned
+
+
+class PushClock:
+    """The time one push has, started before its connection."""
+
+    def __init__(self):
+        self.seconds = PUSH_SECONDS
+        self._ends = time.monotonic() + self.seconds
+
+    @contextmanager
+    def step(self, client, what: str):
+        """One step on *client*, whose connection is closed when the time is up: that ends any wait in it,
+        and nothing more reaches the target."""
+        left = self._ends - time.monotonic()
+        if left <= 0:
+            raise DeploySSHError(f'The target took more than {self.seconds} s to connect')
+        up = threading.Event()
+
+        def cut():
+            up.set()
+            client.close()
+        timer = threading.Timer(left, cut)
+        timer.daemon = True
+        timer.start()
+        try:
+            yield
+        except Exception as e:
+            if up.is_set():
+                raise DeploySSHError(f'{what} did not finish in {left:.0f} s (a push has {self.seconds} s in all)') from e
+            raise
+        finally:
+            timer.cancel()
 
 
 def push_files(client, files):

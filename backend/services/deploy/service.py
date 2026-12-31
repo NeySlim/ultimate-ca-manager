@@ -31,6 +31,7 @@ from utils.sqlite_wait import is_locked
 from services.deploy import ssh as deploy_ssh
 from services.deploy import http as deploy_http
 from fips_mode import FipsRestricted
+from services.deploy.limits import LEASE_SECONDS
 from services.deploy.ssh import DeploySSHError
 from services.deploy.http import DeployHTTPError
 
@@ -67,10 +68,10 @@ class DeployService:
     DEFAULT_MAX_ATTEMPTS = 5
     _BACKOFF_BASE_SECONDS = 60
     _BACKOFF_CAP_SECONDS = 3600
-    _CLAIM_LEASE_SECONDS = 180  # longer than connect+push+reload worst case
+    _CLAIM_LEASE_SECONDS = LEASE_SECONDS  # a push ends before: limits.PUSH_SECONDS
     # Pushed, not yet recorded: written before the next pass pushes anything
     _outcomes = DeliveryOutcomes(DeployDelivery, 'Deploy delivery')
-    _given_up = []  # ids of the deliveries given up, not announced yet
+    _given_up = []  # ids of the deliveries this process recorded as given up, not announced yet
 
     # ---------------------------------------------------------------- files
 
@@ -307,6 +308,7 @@ class DeployService:
             return False
 
         client = None
+        clock = deploy_ssh.PushClock()
         try:
             private_key = decrypt_text(target.private_key)
             client, learned = deploy_ssh.open_client(
@@ -314,20 +316,22 @@ class DeployService:
             if learned:
                 target.host_key = learned
                 logger.info(f"Deploy target '{target.name}': pinned host key on first connect")
-            deploy_ssh.push_files(client, files)
+            with clock.step(client, 'The SFTP transfer'):
+                deploy_ssh.push_files(client, files)
             detail['pushed'] = [path for path, _, _ in files]
             if serial:
                 detail['serial_number'] = serial
             if binding.reload_command:
-                exit_status, stderr_tail = deploy_ssh.run_command(
-                    client, binding.reload_command)
-                detail['reload_exit'] = exit_status
-                if stderr_tail:
-                    detail['reload_stderr'] = stderr_tail[:1024]
-                if exit_status != 0:
-                    raise DeploySSHError(
-                        f"Reload command exited {exit_status}"
-                        + (f": {stderr_tail[:300]}" if stderr_tail else ''))
+                with clock.step(client, 'The reload command'):
+                    exit_status, stderr_tail = deploy_ssh.run_command(
+                        client, binding.reload_command)
+                    detail['reload_exit'] = exit_status  # -1 when the connection was cut
+                    if stderr_tail:
+                        detail['reload_stderr'] = stderr_tail[:1024]
+                    if exit_status != 0:
+                        raise DeploySSHError(
+                            f"Reload command exited {exit_status}"
+                            + (f": {stderr_tail[:300]}" if stderr_tail else ''))
         except deploy_ssh.HostKeyMismatch as e:
             DeployService._settle_failure(delivery, target, str(e), now, lease, claimed, detail=detail)
             return False
@@ -418,9 +422,18 @@ class DeployService:
         DeployService._record(
             delivery, target,
             partial(DeployService._write_failure, error=error, given_up=given_up, detail=detail, now=now),
-            partial(DeployService._audit_push, entry=DeployService._entry(delivery, target), pushed=False,
-                    details=f"Deploy attempt {delivery.attempts} failed: {error}",
-                    lost='the attempt itself could not be saved, so the backoff will not hold'), lease, claimed)
+            partial(DeployService._after_failure, tell=delivery.id if given_up and claimed else None,
+                    audit=partial(DeployService._audit_push, entry=DeployService._entry(delivery, target), pushed=False,
+                                  details=f"Deploy attempt {delivery.attempts} failed: {error}",
+                                  lost='the attempt itself could not be saved, so the backoff will not hold')),
+            lease, claimed)
+
+    @staticmethod
+    def _after_failure(recorded, tell, audit):
+        """*tell*: the delivery to announce as given up, by the process that recorded it and no other."""
+        if recorded and tell is not None:
+            DeployService._given_up.append(tell)
+        audit(recorded)
 
     @staticmethod
     def _backoff_seconds(attempts: int) -> int:
@@ -524,6 +537,7 @@ class DeployService:
                 pending.next_attempt_at = now
                 pending.triggered_by = actor
                 pending.attempts = 0
+                pending.max_attempts = DeployService.DEFAULT_MAX_ATTEMPTS  # a push asked for now has only one
                 pending.last_error = None
                 continue
             db.session.add(DeployDelivery(
@@ -556,10 +570,7 @@ class DeployService:
         """Scheduler task: run due pending deliveries with backoff.
         Raises, nothing pushed, while the database is busy with another write."""
         from services.deploy.failures import announce
-        # Kept when the pass stops on a busy database: told at the end of the next one
-        given_up = DeployService._given_up
-        DeployService._outcomes.flush(
-            lambda row: given_up.append(row.id) if row.status == DeployDelivery.STATUS_FAILED else None)
+        DeployService._outcomes.flush()
         now = cluster_utc_now()
         result = {'attempted': 0, 'delivered': 0, 'retry': 0, 'failed': 0}
         try:
@@ -583,7 +594,7 @@ class DeployService:
                        DeployDelivery.status == DeployDelivery.STATUS_PENDING,
                        DeployDelivery.next_attempt_at <= now)
                 .values(attempts=(DeployDelivery.attempts + 1),
-                        next_attempt_at=now + timedelta(seconds=DeployService._CLAIM_LEASE_SECONDS))
+                        next_attempt_at=DeployService._lease_end())
             ).rowcount
             db.session.commit()
             if not claimed:
@@ -599,10 +610,9 @@ class DeployService:
             else:
                 result['retry'] += 1
             _safe_commit('process_pending')
-            if d.status == DeployDelivery.STATUS_FAILED:
-                given_up.append(d.id)
-        if given_up:
-            told, given_up[:] = list(given_up), []
+        # Kept when the pass stops on a busy database: told at the end of the next one
+        if DeployService._given_up:
+            told, DeployService._given_up[:] = list(DeployService._given_up), []
             announce(told)
         if result['attempted']:
             logger.info(f"Deploy deliveries processed: {result}")
@@ -964,33 +974,38 @@ class DeployService:
         return delivery
 
     @staticmethod
-    def deploy_binding_update_now(binding, binding_type: str,
-                                  actor: str = 'system'):
-        """Run the first delivery attempt synchronously after an edit, committed with it.
+    def _lease_end():
+        """The end of a lease that starts now: written on the row, it names the attempt."""
+        return cluster_utc_now() + timedelta(seconds=DeployService._CLAIM_LEASE_SECONDS)
 
-        Transport or reload failures are recorded by ``execute_delivery`` as
-        a pending retry with backoff. This keeps Save deterministic while the
-        scheduler is only responsible for later attempts.
-        """
-        delivery = DeployService.enqueue_binding_update(
-            binding, binding_type, actor=actor)
-        if not delivery:
-            return None
-        DeployService.push_now(delivery)
-        return delivery
+    @staticmethod
+    def lease_now(delivery):
+        """Give this request the first attempt of *delivery*. The caller commits, then calls ``push_now``: the
+        push holds no write lock, and the scheduler makes it if this process stops."""
+        delivery.attempts = 1
+        delivery.next_attempt_at = DeployService._lease_end()
 
     @staticmethod
     def push_now(delivery) -> bool:
-        """The first attempt of *delivery*, made by this request. Committed before it under a lease, with what
-        the session holds: the push keeps no write lock, and the scheduler makes it if this process stops."""
-        delivery.attempts = 1
-        delivery.next_attempt_at = cluster_utc_now() + timedelta(seconds=DeployService._CLAIM_LEASE_SECONDS)
-        try:
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            raise
-        return DeployService.execute_delivery(delivery)
+        """Make the attempt leased by ``lease_now``. A failure of a delivery with attempts left stays
+        pending: the scheduler makes the next ones."""
+        done = DeployService.execute_delivery(delivery)
+        _safe_commit('push now')
+        return done
+
+    # -------------------------------------------------------------- scheduler
+
+    @staticmethod
+    def register(scheduler) -> None:
+        """The task that drains the queue. In HA a new leader tells nothing of a former leadership of its own:
+        what it had not announced may have been deployed since."""
+        scheduler.register_task(
+            name="deploy_delivery",
+            func=DeployService.process_pending_deliveries,
+            interval=30,  # Drain pending certificate deployments every 30s
+            description="Push queued certificate deployments over SSH with retry/backoff"
+        )
+        scheduler.on_leadership(lambda: DeployService._given_up.clear())
 
 
 def _register_bus_subscriber():

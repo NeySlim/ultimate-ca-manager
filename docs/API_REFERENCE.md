@@ -3038,7 +3038,8 @@ POST /api/v2/deploy/bindings/{binding_id}/deploy
 ```
 - `POST` binds a certificate to a target: `target_id` and `certificate_id` (required, `404` when unknown), then for an SSH target `cert_path`, `key_path`, `fullchain_path` (absolute file paths of 512 characters at most; at least one is required and they must differ), `reload_command` (512 at most), `include_root`, `chain_variant` (default `auto`) and `enabled`. `key_path` needs a certificate whose private key UCM holds. On an HTTP target the paths and `reload_command` are refused (`400`) and a template that sends `key_pem` needs the key. The same pair twice answers `409`. A first push is queued on creation.
 - `PATCH` changes the same fields; `DELETE` removes the binding.
-- `deploy` pushes now and waits: `200` with the delivery, or `502` with its `last_error`. The delivery is recorded as `pending` before the push. If UCM stops during the push, or cannot record its outcome (`502`, which says so), the scheduler pushes again about three minutes after the request. An SSH target gets the same files and runs its reload command again; an HTTP target gets the same request again, so its API should accept the same certificate twice.
+- `deploy` pushes now and waits: `200` with the delivery, or `502` with its `last_error`. The delivery is recorded as `pending` before the push. If UCM stops during the push, or cannot record its outcome (`502`, which says so), the scheduler pushes again about three minutes after the request. An SSH target gets the same files and runs its reload command again; an HTTP target gets the same request again, so its API should accept the same certificate twice. `409` when the deployment is removed during its push.
+- A push has 150 seconds in all, asked for now or scheduled: connection, files or HTTP request, reload command. Past that UCM closes the connection and the attempt fails, with an error that names the step (`The reload command did not finish in 148 s (a push has 150 s in all)`). The command itself may go on running on the target. A slow service has to be restarted in the background: `systemctl --no-block restart <service>`, or a command whose output is redirected (`nohup <command> >/dev/null 2>&1 &`).
 
 ### CRL Bindings
 ```http
@@ -3048,7 +3049,7 @@ PATCH /api/v2/deploy/crl-bindings/{binding_id}
 DELETE /api/v2/deploy/crl-bindings/{binding_id}
 POST /api/v2/deploy/crl-bindings/{binding_id}/deploy
 ```
-CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and `ca_id` (required), `crl_path` (an absolute file path, required), `format` (`pem` by default, or `der`), `include_parent_crls` (PEM only), `reload_command` and `enabled`; the same pair twice answers `409`. Each list item carries its `last_delivery`. `deploy` pushes now (`200`, or `502` with the error), and is taken over by the scheduler as for a certificate.
+CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and `ca_id` (required), `crl_path` (an absolute file path, required), `format` (`pem` by default, or `der`), `include_parent_crls` (PEM only), `reload_command` and `enabled`; the same pair twice answers `409`. Each list item carries its `last_delivery`. `deploy` pushes now (`200`, or `502` with the error), within the same 150 seconds, and is taken over by the scheduler as for a certificate.
 
 ### Deliveries
 ```http
