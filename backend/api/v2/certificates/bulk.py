@@ -14,6 +14,7 @@ from models import db, Certificate
 from utils.cert_status import issued_certificates
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
+from utils.delivered_chain import without_chain
 from services.cert_service import CertificateService
 from services.cert import same_key, versions
 from services.cert.renewal import (
@@ -349,6 +350,12 @@ def bulk_export_certificates():
     if ids_error:
         return ids_error
     data = request.get_json()
+    try:
+        told, refused = without_chain(data)
+    except ValueError as exc:
+        return error_response(str(exc), 400)
+    if refused:
+        return refused
 
     export_format = data.get('format', 'pem').lower()
     # An id outside the caller's CAs is absent, as an id that names nothing
@@ -365,7 +372,7 @@ def bulk_export_certificates():
         pems, skipped = readable_pems((c.id, c.crt) for c in certs)
         if not pems:
             return nothing_readable(skipped)
-        headers = skipped_headers(skipped)
+        headers = {**skipped_headers(skipped), **told}
         headers['X-Exported-Count'] = str(len(pems))
         if export_format == 'pem':
             headers['Content-Disposition'] = 'attachment; filename="certificates.pem"'

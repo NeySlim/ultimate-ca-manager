@@ -168,6 +168,27 @@ class DeployService:
             c.public_bytes(serialization.Encoding.PEM).decode() for c in chain)
 
     @staticmethod
+    def _chain_told(binding, certificate) -> dict:
+        """``{'chain_incomplete': ...}`` when the chain this push delivers lacks an issuer, else {}."""
+        from api.v2.certificates import export
+        from utils.ca_chain import ChainVariantError
+        from utils.delivered_chain import DIRECT, ChainGap
+        if certificate is None or not certificate.crt:
+            return {}
+        try:
+            delivered = ({'chain_pem', 'fullchain_pem'} & deploy_http.template_names(binding.target)
+                         if binding.target.is_http else binding.fullchain_path)
+            if not delivered:
+                return {}
+            variant = DeployService.push_chain_variant(certificate, binding.chain_variant or 'auto', quiet=True)
+            gap = export.chain_and_gap(certificate, base64.b64decode(certificate.crt), variant=variant)[1]
+        except (ChainVariantError, ValueError):
+            return {}  # the push fails on it and says why
+        except Exception:  # noqa: BLE001  # _chain_pem pushes the certificate alone then
+            gap = ChainGap(certificate.issuer or 'unknown', DIRECT)
+        return {'chain_incomplete': gap.as_data()} if gap else {}
+
+    @staticmethod
     def _latest_complete_crl(ca_id: int) -> CRLMetadata:
         crl = (CRLMetadata.query
                .filter_by(ca_id=ca_id, is_delta=False)
@@ -275,7 +296,7 @@ class DeployService:
 
         # Read before the push: the certificate this delivery carries, whatever a renewal writes meanwhile
         serial = certificate.serial_number if certificate is not None else None
-        detail = {}
+        detail = DeployService._chain_told(binding, certificate)
         if target.is_http:
             if binding_type == DeployDelivery.BINDING_CRL:
                 DeployService._settle_failure(
@@ -284,7 +305,7 @@ class DeployService:
             try:
                 variables = DeployService.resolve_variables(
                     binding, certificate, event=delivery.event_type or 'manual')
-                detail = deploy_http.push(target, variables)
+                detail.update(deploy_http.push(target, variables))
             except ValueError as e:
                 DeployService._settle_failure(delivery, target, str(e), ended(), lease, claimed, permanent=True)
                 return False
@@ -411,6 +432,8 @@ class DeployService:
                if target.is_http else ', '.join(detail.get('pushed', [])))
             + ')'
             + (f", reload exit {detail.get('reload_exit')}" if 'reload_exit' in detail else '')
+            + (f", chain incomplete: issuer {detail['chain_incomplete']['missing_issuer']} not in UCM"
+               if 'chain_incomplete' in detail else '')
         )
         return DeployService._record(
             delivery, target, partial(DeployService._write_success, detail=detail, now=now),

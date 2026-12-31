@@ -10,7 +10,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, opts) => (opts?.algorithm ? `${key}:${opts.algorithm}` : key), i18n: { language: 'en' } }),
 }))
 vi.mock('../../../services', () => ({ certificatesService: { getById: (...a) => mocks.getById(...a) } }))
-vi.mock('../../../lib/crossCertificates', () => ({ fetchChainVariants: (...a) => mocks.variants(...a) }))
+vi.mock('../../../lib/crossCertificates', () => ({ fetchExportChain: (...a) => mocks.variants(...a).then((variants) => ({ gap: null, variants })) }))
 vi.mock('../../../lib/exportPassword', () => ({
   exportPasswordPolicy: () => ({ min_length: 8, max_length: 64 }),
   loadExportPasswordPolicy: () => Promise.resolve({ min_length: 8, max_length: 64 }),

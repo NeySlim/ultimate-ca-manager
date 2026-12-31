@@ -54,12 +54,16 @@ def list_cross_certificates(ca_id):
 @bp.route('/api/v2/cas/<int:ca_id>/chain-variants', methods=['GET'])
 @require_auth(['read:cas'], ca_scoped=True)
 def chain_variants_of_ca(ca_id):
-    """The chains this CA can present on export (``default`` is what a plain export returns): ``primary`` and one per cross-certificate on its path."""
+    """The chains this CA can present on export (``default`` is what a plain export returns): ``primary`` and one per cross-certificate on its path.
+    ``chain_gap``: what the chain exported with that variant lacks, null when complete."""
+    from api.v2.cas.export import gap_of
     from utils.ca_chain import chain_variants
     ca, _, err = _ca_and_row(ca_id, readable=True)
     if err:
         return err
-    return success_response(data=chain_variants(ca, substitute_start=False))
+    variants = chain_variants(ca, substitute_start=False)
+    return success_response(data=[
+        {**v, 'chain_gap': gap_of(ca, 'auto' if v['default'] else v['id'])} for v in variants])
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/chain-usage', methods=['GET'])

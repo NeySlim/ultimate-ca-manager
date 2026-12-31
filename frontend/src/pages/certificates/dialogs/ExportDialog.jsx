@@ -8,10 +8,11 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon } from '../../../components/atelier'
+import { ChainGapNotice } from '../../../components/ChainGapNotice'
 import { variantLabel } from '../../../components/ChainVariantSelect'
 import { extractData } from '../../../lib/utils'
 import { certificatesService } from '../../../services'
-import { fetchChainVariants } from '../../../lib/crossCertificates'
+import { fetchExportChain } from '../../../lib/crossCertificates'
 import { exportPasswordPolicy, isExportPasswordValid, loadExportPasswordPolicy } from '../../../lib/exportPassword'
 import { isExportFormatAllowed } from '../../../lib/keyAlgorithms'
 
@@ -49,7 +50,7 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
   const [password, setPassword] = useState('')
   const [legacy, setLegacy] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [variants, setVariants] = useState([])
+  const [chain, setChain] = useState({ gap: null, variants: [] })
   const [variant, setVariant] = useState('auto')
   const [relatedHasKey, setRelatedHasKey] = useState(null)
   const [policy, setPolicy] = useState(exportPasswordPolicy())
@@ -71,10 +72,13 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
   useEffect(() => {
     if (!chainVariantsFor?.id) return undefined
     let cancelled = false
-    fetchChainVariants(chainVariantsFor).then((v) => { if (!cancelled) setVariants(Array.isArray(v) ? v : []) }).catch(() => {})
+    fetchExportChain(chainVariantsFor).then((found) => { if (!cancelled) setChain(found) }).catch(() => {})
     return () => { cancelled = true }
   }, [chainVariantsFor?.type, chainVariantsFor?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const { variants } = chain
+  // What the chain chosen lacks, said before the file leaves
+  const gap = variant === 'auto' ? chain.gap : variants.find((v) => v.id === variant)?.chain_gap
   const withKey = format === 'pkcs12' || format === 'jks'
   const keyOnly = format === 'key'
   const bundle = format === 'hybrid-bundle'
@@ -97,8 +101,8 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
   const lines = [
     entityName || null,
     bundle ? `  ${t('export.previewRelated')}` : null,
-    includeChain && carriesChain ? `  ${t('export.previewChain')}` : null,
-    includeChain && carriesChain && includeRoot && entityType === 'certificate' ? `  ${t('export.previewRoot')}` : null,
+    includeChain && carriesChain && gap?.position !== 'direct' ? `  ${t('export.previewChain')}` : null,
+    includeChain && carriesChain && !gap && includeRoot && entityType === 'certificate' ? `  ${t('export.previewRoot')}` : null,
     effectiveKey ? `  ${t(withKey ? 'export.previewKeyEncrypted' : 'export.previewKey')}` : null,
   ].filter(Boolean)
   const valid = !withKey || isExportPasswordValid(password, policy)
@@ -150,6 +154,7 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
             <small>{t('chainVariant.exportHint')}</small>
           </label>
         )}
+        {carriesChain && includeChain && <ChainGapNotice id="export-chain-gap" gap={gap} />}
         {carriesChain && includeChain && entityType === 'certificate' && check('export-root', includeRoot, setIncludeRoot, t('export.includeRoot'), t('export.includeRootDesc'))}
         {keyOffered && carriesKey && !withKey && !keyOnly && check('export-key', includeKey, setIncludeKey, t('export.includeKey'))}
         {format === 'pkcs12' && check('export-legacy', legacy, setLegacy, t('export.legacyPkcs12'), t('export.legacyPkcs12Desc'))}

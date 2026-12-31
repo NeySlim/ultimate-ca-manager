@@ -4,11 +4,12 @@ import base64
 import uuid
 import json
 import traceback
-from flask import request, g
+from flask import make_response, request, g
 from auth.ca_scope import (ALL, OutOfScope, ca_for, covers_certificate, request_in_scope, scope_of,
                            with_readable_related)
 from auth.unified import has_permission, require_auth
 from fips_mode import FipsRestricted
+from utils.export_options import query_boolean
 from utils.db_transaction import DEADLOCK_RETRY, is_deadlock, safe_commit
 from utils.key_codec import MalformedKey
 from utils.response import success_response, error_response, created_response, ALREADY_STORED, LATER_CERTIFICATE_HELD
@@ -19,7 +20,7 @@ from services.audit_service import AuditService
 from utils.cert_issuer import ca_signature_verdict, ca_signed, private_key_matches, signing_ca_for, stored_private_key_matches
 from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
-    KeyPasswordError, UnreadableCertificate, parse_certificate_file, is_ca_certificate, extract_cert_info,
+    KeyPasswordError, UnreadableCertificate, is_ca_certificate, extract_cert_info,
     resolve_ca_import_target, cross_mode_from, finish_cross_attach,
     find_existing_certificate, find_pending_csr_for_certificate,
     keyless_duplicate_warnings, ca_awaits_certificate, holds_certificate, holds_later_certificate,
@@ -27,6 +28,9 @@ from services.import_service import (
     AmbiguousImportTarget, CrossCertificateImport, ImportConflict, CertificateAlreadyHeld, refuse_compromised_ca_key, import_audit_prefix, update_ca_from_import, install_on_pending_ca, stored_certificate_serial,
     serialize_cert_to_pem, serialize_key_to_pem, relink_parent_caref
 )
+from services.import_bundle import FileReport, SeveralCertificates, read_bundle
+from services.smart_import.chain_import import ChainImport, read_hsm_keys_first
+from services.smart_import.importer import ChainRefused
 from services.cert_service import CertificateService
 from services.cert.issued_lookup import apply_persisted_revocation, record_serial_clause
 from services.ca_service import CAService
@@ -89,6 +93,8 @@ def import_certificate():
     Supports: PEM, DER, PKCS12, PKCS7
     Auto-detects CA certificates and stores them in CA table
     Auto-updates existing cert/CA if duplicate found
+    Keeps one certificate, whatever the order of the file: that of the private key, else the one that issued
+    no other (400 when several do). ``data.file_cas`` lists the CAs of the file, ``warnings`` what was left out
 
     Form data:
         file: Certificate file (optional if pem_content provided)
@@ -98,12 +104,57 @@ def import_certificate():
         description: Optional free text for a CA certificate (at most 1000 characters)
         tag: Optional tag for a CA certificate (at most 64 characters), it only sorts CAs in lists
         ca_id: Optional CA ID to link to
+        import_chain: Whether to add the CAs of the certificate's chain that the file holds, without any key,
+            by the rules of the Smart Import (true or false, default: false; needs write:cas)
         import_key: Whether to import private key (default: true)
         update_existing: Whether to update if duplicate found (default: true)
         replace_key: Whether a CA certificate of another key may replace the key of the existing CA
             (default: false, 409); needs delete:cas when that CA has its key here or issued certificates
     """
 
+    try:
+        import_chain = query_boolean(request.form, 'import_chain', False)
+    except ValueError as e:
+        return error_response(str(e), 400)
+    if import_chain and not has_permission('write:cas', g.permissions):
+        return error_response('write:cas permission required to import the CAs of the file', 403)
+    said = []
+    try:
+        return _with_the_file(_import_file(said, import_chain), said)
+    except (FipsRestricted, OutOfScope):
+        raise
+    except Exception as e:
+        return _refused(e)
+    finally:
+        if said and said[0].chain:
+            said[0].chain.close()
+
+
+def _username():
+    return getattr(getattr(g, 'current_user', None), 'username', None) or 'system'
+
+
+def _with_the_file(answer, said):
+    """*answer* with what the file held besides; the CAs staged with it are stored, or dropped with a refusal."""
+    answer = make_response(answer)
+    if not said:
+        return answer
+    report, chain = said[0], said[0].chain
+    if answer.status_code >= 400:
+        if chain:
+            db.session.rollback()
+        return answer
+    if chain:
+        failed = chain.settle()
+        if failed:
+            return failed
+        report.imported = chain.stored()
+    answer.set_data(json.dumps(report.tell(answer.get_json())))
+    return answer
+
+
+def _import_file(said, import_chain):
+    """The import itself; *said* receives the FileReport of the file once it is read."""
     # Get file data from either file upload or pasted PEM content
     file_data = None
     filename = 'pasted.pem'
@@ -133,15 +184,15 @@ def import_certificate():
         return error_response('cross_mode must be auto, attach, replace or refuse', 400)
 
     try:
-        # Parse certificate using shared service
-        cert, private_key, format_detected = parse_certificate_file(
-            file_data, filename, password, import_key
-        )
+        bundle = read_bundle(file_data, filename, password, import_key)
+        cert, private_key = bundle.cert, bundle.private_key
 
         # A key that is not this certificate's must not be stored next to it:
         # it would sign nothing anyone can verify (#347 review)
         if private_key is not None and not private_key_matches(private_key, cert):
             return error_response('Private key does not match the certificate', 400)
+
+        said.append(FileReport(bundle, scope_of('read:cas'), has_permission('read:truststore', g.permissions)))
 
         # Extract certificate info
         cert_info = extract_cert_info(cert)
@@ -155,6 +206,12 @@ def import_certificate():
             encrypt_private_key(base64.b64encode(key_pem).decode('utf-8'))
             if key_pem else None
         )
+
+        if import_chain and said[0].to_import():
+            if is_ca_certificate(cert):
+                read_hsm_keys_first(cert)
+            said[0].chain = ChainImport(said[0].to_import(), _username())
+            said[0].chain.stage()
 
         # Check if this is a CA certificate - auto-route to CA table
         if is_ca_certificate(cert):
@@ -567,23 +624,26 @@ def import_certificate():
     except (FipsRestricted, OutOfScope):
         db.session.rollback()
         raise  # the app handlers answer with their own status and problem type
-    except ImportConflict as e:
-        db.session.rollback()
+    except Exception as e:
+        return _refused(e)
+
+
+def _refused(e):
+    """The answer to an import that raised *e*, rolled back."""
+    db.session.rollback()
+    if isinstance(e, ImportConflict):
         return error_response(str(e), 409, e.details, problem_type=e.problem_type)
-    except (MalformedKey, KeyPasswordError, UnreadableCertificate) as e:
-        db.session.rollback()
+    if isinstance(e, SeveralCertificates):
+        return error_response(str(e), 400, e.details)
+    if isinstance(e, (MalformedKey, KeyPasswordError, UnreadableCertificate, ChainRefused)):
         return error_response(str(e), 400)
-    except ParentGone:
-        db.session.rollback()
+    if isinstance(e, ParentGone):
         return error_response(PARENT_GONE, 409)
-    except ValueError as e:
-        db.session.rollback()
+    if isinstance(e, ValueError):
         logger.error(f"Certificate import validation error: {e}")
         return error_response('Invalid input', 400)
-    except Exception as e:
-        db.session.rollback()
-        if is_deadlock(e):
-            return error_response(DEADLOCK_RETRY, 409)
-        logger.error(f"Certificate Import Error: {e}")
-        logger.error(traceback.format_exc())
-        return error_response('Import failed', 500)
+    if is_deadlock(e):
+        return error_response(DEADLOCK_RETRY, 409)
+    logger.error(f"Certificate Import Error: {e}")
+    logger.error(''.join(traceback.format_exception(e)))
+    return error_response('Import failed', 500)

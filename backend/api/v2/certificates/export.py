@@ -23,6 +23,7 @@ from utils.dn_parse import most_specific_common_name
 from utils.kept_keys import refuse_kept_key
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
+from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, without_chain
 import fips_mode
 from fips_mode import FipsRestricted
 
@@ -38,7 +39,7 @@ from utils.cert_issuer import (
     authority_key_identifier_hex, certificate_signed_by, is_self_signed,
 )
 from utils.export_options import (
-    BOOL, FORMAT, PASSWORD, TEXT, json_boolean, query_boolean, read_export_options)
+    BOOL, FORMAT, PASSWORD, TEXT, json_boolean, read_export_options)
 from services.key_export_audit import audit_key_export, encrypt_key_pem
 from services.cert.related_pair import row_certificate
 from utils import related_cert
@@ -157,11 +158,16 @@ def _resolve_issuer_cert(cert):
 
 
 def _build_ca_chain(certificate, cert_pem, include_root=True, variant='auto'):
-    """Build the issuing CA chain, preserving the historical full-chain default.
+    """The certificates of ``chain_and_gap``, for a caller that has nowhere to tell the gap."""
+    return chain_and_gap(certificate, cert_pem, include_root, variant)[0]
+
+
+def chain_and_gap(certificate, cert_pem, include_root=True, variant='auto'):
+    """``(issuing CA chain, its ChainGap or None)``, preserving the historical full-chain default.
 
     Order of preference:
-      1. The chain already stored inline with the certificate (ACME / imported
-         full-chain certs store leaf + intermediates in `crt`).
+      1. The chain already stored inline with the certificate (ACME certificates and
+         mTLS enrolments store leaf + intermediates in `crt`; an import stores the leaf alone).
       2. The managed CA chain walked via `certificate.caref`.
       3. If the chain is still missing or incomplete, reconstruct it from locally
          known issuers (managed CAs + Trust Store) by walking issuer DNs up to a
@@ -183,22 +189,9 @@ def _build_ca_chain(certificate, cert_pem, include_root=True, variant='auto'):
 
     # 3. Extend/complete the chain using locally known issuers until we reach a
     #    self-signed root (or can no longer resolve the next issuer).
-    seen = {c.fingerprint(hashes.SHA256()) for c in chain}
-    top = chain[-1] if chain else leaf
-    guard = 0
-    while top is not None and guard < 10:
-        guard += 1
-        if is_self_signed(top):
-            break  # self-signed root reached
-        nxt = _resolve_issuer_cert(top)
-        if nxt is None:
-            break
-        fp = nxt.fingerprint(hashes.SHA256())
-        if fp in seen:
-            break  # cycle / already present
-        seen.add(fp)
-        chain.append(nxt)
-        top = nxt
+    complete_chain(chain, leaf, _resolve_issuer_cert)
+    # Judged with the root, before it is left out below
+    gap = chain_gap(leaf, chain, issuer=certificate.issuer if leaf is None else None)
 
     # TLS servers normally send the leaf plus intermediate CA certificates.
     # The self-signed trust anchor belongs in the client's trust store and is
@@ -208,7 +201,28 @@ def _build_ca_chain(certificate, cert_pem, include_root=True, variant='auto'):
         if is_self_signed(top):
             chain.pop()
 
-    return chain
+    return chain, gap
+
+
+def gap_of(certificate, variant='auto'):
+    """What the chain of a stored certificate lacks, as the details show it before an export; None when
+    complete or when *variant* is not presented."""
+    from utils.ca_chain import ChainVariantError
+    if not certificate.crt:
+        return None
+    try:
+        gap = chain_and_gap(certificate, base64.b64decode(certificate.crt), variant=variant)[1]
+    except (ChainVariantError, ValueError):
+        return None
+    return gap.as_data() if gap else None
+
+
+def certificate_chain(certificate, opts, include_chain, variant='auto', carried=True):
+    """The ``deliver_chain`` answer of a route exporting *certificate* with the options *opts*."""
+    return deliver_chain(
+        lambda: chain_and_gap(certificate, base64.b64decode(certificate.crt),
+                              include_root=opts.get('include_root', False), variant=variant),
+        include_chain, required=opts.get('require_chain', False), carried=carried)
 
 
 def requested_chain_variant(source, certificate):
@@ -295,7 +309,7 @@ def export_all_certificates():
         data = request.get_json()
         export_format = data.get('format', 'pem').lower()
         try:
-            include_chain = json_boolean(data, 'include_chain', False)
+            told, refused = without_chain(data)
             legacy_value = json_boolean(data, 'legacy', False)
         except ValueError as exc:
             return error_response(str(exc), 400)
@@ -304,11 +318,13 @@ def export_all_certificates():
     else:
         export_format = request.args.get('format', 'pem').lower()
         try:
-            include_chain = query_boolean(request.args, 'include_chain', False)
+            told, refused = without_chain(request.args)
         except ValueError as exc:
             return error_response(str(exc), 400)
         password = request.args.get('password')
         legacy = False
+    if refused:
+        return refused
 
     certificates = issued_certificates(scope=scope_of('read:certificates')).all()
     if not certificates:
@@ -319,7 +335,7 @@ def export_all_certificates():
             pems, skipped = readable_pems(((c.id, c.crt) for c in certificates))
             if not pems:
                 return nothing_readable(skipped)
-            headers = skipped_headers(skipped)
+            headers = {**skipped_headers(skipped), **told}
             if export_format == 'pem':
                 headers['Content-Disposition'] = 'attachment; filename="certificates.pem"'
                 return Response(b''.join(pem if pem.endswith(b'\n') else pem + b'\n' for pem in pems),
@@ -339,7 +355,7 @@ EXPORT_FORMATS = ('pem', 'der', 'pkcs7', 'p7b', 'key', 'pkcs12', 'pfx', 'jks', '
 KEY_FORMATS = ('pkcs12', 'pfx', 'jks', 'key')
 EXPORT_OPTIONS = {
     'format': FORMAT, 'include_key': BOOL, 'include_chain': BOOL, 'include_root': BOOL,
-    'password': PASSWORD, 'legacy': BOOL, 'chain_variant': TEXT,
+    'password': PASSWORD, 'legacy': BOOL, 'chain_variant': TEXT, 'require_chain': BOOL,
 }
 
 
@@ -352,7 +368,8 @@ def export_certificate(cert_id):
     Query params:
         format: pem (default), der, pkcs12, jks, hybrid-bundle (zip of a related pair)
         include_key: bool - Include private key (PEM and hybrid-bundle)
-        include_chain: bool - Include CA chain (PEM only)
+        include_chain: bool - Include CA chain (PEM, PKCS#7, PKCS#12, JKS); X-Chain-Incomplete tells what it lacks
+        require_chain: bool - 409 instead of an incomplete chain
         include_root: bool - Include self-signed Root CA (default: false)
         password: string - Required for PKCS12 and JKS
     """
@@ -368,7 +385,6 @@ def export_certificate(cert_id):
     export_format = opts.get('format', 'pem')
     include_key = opts.get('include_key', False)
     include_chain = opts.get('include_chain', False)
-    include_root = opts.get('include_root', False)
     password = opts.get('password')
     # PKCS#12 compatibility profile (3DES/SHA-1) for importers that
     # reject the AES-256/SHA-256 default (#331)
@@ -423,13 +439,20 @@ def export_certificate(cert_id):
             if stored_certs else cert_pem
         )
 
+        chain, chain_err = certificate_chain(certificate, opts, include_chain, variant,
+                                             carried=export_format not in ('der', 'key', 'hybrid-bundle'))
+        if chain_err:
+            return chain_err
+
         if export_format == 'hybrid-bundle':
-            return _hybrid_bundle(certificate, include_key, password)
+            answer = _hybrid_bundle(certificate, include_key, password)
+            return chain.tell(answer) if isinstance(answer, Response) else answer
 
         # Private key only export
         if export_format == 'key':
-            return key_only_response(certificate, password, 'certificate', certificate.descr or certificate.refid,
-                                     certificate.descr or certificate.refid)
+            answer = key_only_response(certificate, password, 'certificate', certificate.descr or certificate.refid,
+                                       certificate.descr or certificate.refid)
+            return chain.tell(answer) if isinstance(answer, Response) else answer
 
         if export_format == 'pem':
             # A stored certificate may already contain an inline full chain.
@@ -449,9 +472,7 @@ def export_certificate(cert_id):
 
             # Include CA chain if requested
             if include_chain:
-                for ca_cert in _build_ca_chain(
-                    certificate, cert_pem, include_root=include_root, variant=variant
-                ):
+                for ca_cert in chain.certs:
                     if not result.endswith(b'\n'):
                         result += b'\n'
                     result += ca_cert.public_bytes(serialization.Encoding.PEM)
@@ -463,11 +484,11 @@ def export_certificate(cert_id):
             if include_key and certificate.prv:
                 audit_key_export('certificate', certificate.id, certificate.descr or certificate.refid,
                                  export_format, password)
-            return Response(
+            return chain.tell(Response(
                 result,
                 mimetype=content_type,
                 headers={'Content-Disposition': content_disposition(certificate.descr or certificate.refid, suffix, fallback=certificate.refid)}
-            )
+            ))
 
         elif export_format == 'der':
             return der_response(cert_pem, certificate.descr or certificate.refid, certificate.refid)
@@ -483,34 +504,25 @@ def export_certificate(cert_id):
             private_key = serialization.load_pem_private_key(key_pem, password=None, backend=default_backend())
             refuse_unexportable_key(private_key, export_format)
 
-            # Build CA chain if requested (inline stored chain or managed CA)
-            ca_certs = (
-                _build_ca_chain(certificate, cert_pem, include_root=include_root, variant=variant)
-                if include_chain else []
-            )
-
             p12_bytes = pkcs12.serialize_key_and_certificates(
                 name=(certificate.descr or certificate.refid).encode(),
                 key=private_key,
                 cert=cert,
-                cas=_named_cas(ca_certs),
+                cas=_named_cas(chain.certs),
                 encryption_algorithm=pkcs12_encryption(password, legacy, caref=certificate.caref),
             )
 
             audit_key_export('certificate', certificate.id, certificate.descr or certificate.refid,
                              export_format, password)
-            return Response(
+            return chain.tell(Response(
                 p12_bytes,
                 mimetype='application/x-pkcs12',
                 headers={'Content-Disposition': content_disposition(certificate.descr or certificate.refid, '.p12', fallback=certificate.refid)}
-            )
+            ))
 
         elif export_format == 'pkcs7' or export_format == 'p7b':
-            pems = [leaf_pem]
-            if include_chain:
-                pems += [ca_cert.public_bytes(serialization.Encoding.PEM) for ca_cert in _build_ca_chain(
-                    certificate, cert_pem, include_root=include_root, variant=variant)]
-            return p7b_response(pems, certificate.descr or certificate.refid, certificate.refid)
+            pems = [leaf_pem, *(ca_cert.public_bytes(serialization.Encoding.PEM) for ca_cert in chain.certs)]
+            return chain.tell(p7b_response(pems, certificate.descr or certificate.refid, certificate.refid))
 
         elif export_format == 'pfx':
             # PFX is same as PKCS12
@@ -524,27 +536,21 @@ def export_certificate(cert_id):
             private_key = serialization.load_pem_private_key(key_pem, password=None, backend=default_backend())
             refuse_unexportable_key(private_key, export_format)
 
-            # Build CA chain if requested (inline stored chain or managed CA)
-            ca_certs = (
-                _build_ca_chain(certificate, cert_pem, include_root=include_root, variant=variant)
-                if include_chain else []
-            )
-
             p12_bytes = pkcs12.serialize_key_and_certificates(
                 name=(certificate.descr or certificate.refid).encode(),
                 key=private_key,
                 cert=cert,
-                cas=_named_cas(ca_certs),
+                cas=_named_cas(chain.certs),
                 encryption_algorithm=pkcs12_encryption(password, legacy, caref=certificate.caref),
             )
 
             audit_key_export('certificate', certificate.id, certificate.descr or certificate.refid,
                              export_format, password)
-            return Response(
+            return chain.tell(Response(
                 p12_bytes,
                 mimetype='application/x-pkcs12',
                 headers={'Content-Disposition': content_disposition(certificate.descr or certificate.refid, '.pfx', fallback=certificate.refid)}
-            )
+            ))
 
         elif export_format == 'jks':
             if not password:
@@ -569,12 +575,7 @@ def export_certificate(cert_id):
             )
 
             cert_chain = [("X.509", cert_der)]
-
-            if include_chain:
-                for ca_cert in _build_ca_chain(
-                    certificate, cert_pem, include_root=include_root, variant=variant
-                ):
-                    cert_chain.append(("X.509", ca_cert.public_bytes(serialization.Encoding.DER)))
+            cert_chain += [("X.509", c.public_bytes(serialization.Encoding.DER)) for c in chain.certs]
 
             ts = int(time.time() * 1000)
             pke = pyjks.PrivateKeyEntry(
@@ -589,11 +590,11 @@ def export_certificate(cert_id):
 
             audit_key_export('certificate', certificate.id, certificate.descr or certificate.refid,
                              export_format, password)
-            return Response(
+            return chain.tell(Response(
                 jks_bytes,
                 mimetype='application/x-java-keystore',
                 headers={'Content-Disposition': content_disposition(certificate.descr or certificate.refid, '.jks', fallback=certificate.refid)}
-            )
+            ))
 
         else:
             return error_response(f'Unsupported format: {export_format}', 400)

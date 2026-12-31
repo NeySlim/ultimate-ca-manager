@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from utils.pkcs12_export import pkcs12_encryption
 from utils.algorithm_refusal import refuse_unexportable_key
 from utils.p7b import p7b_from_pems
+from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, without_chain
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
 import fips_mode
 from fips_mode import FipsRestricted
@@ -32,16 +33,38 @@ from services.key_export_audit import audit_key_export, encrypt_key_pem
 logger = logging.getLogger(__name__)
 
 
-def _export_chain(ca, include_chain, variant, explicit=False):
-    """``(own certificate PEM, parent PEMs)``.
-
-    *ca*'s own certificate becomes its cross-certificate only when the caller named a variant;
-    the CAs above it follow the served rule either way."""
+def _own_certificate(ca, variant, explicit):
+    """*ca*'s certificate PEM: its cross-certificate only when the caller named a variant."""
     from utils.ca_chain import issuer_chain
-    if not include_chain and not explicit:
-        return base64.b64decode(ca.crt), []
-    links = issuer_chain(ca, variant, substitute_start=explicit)
-    return links[0].pem, ([link.pem for link in links[1:]] if include_chain else [])
+    return issuer_chain(ca, variant)[0].pem if explicit else base64.b64decode(ca.crt)
+
+
+def chain_and_gap(ca, variant='auto', explicit=False):
+    """``(certificates above *ca*, their ChainGap or None)``, the root included. The CAs above follow the
+    served rule, then the known issuers complete them as they do for a certificate."""
+    from api.v2.certificates.export import _resolve_issuer_cert
+    from utils.ca_chain import issuer_chain
+
+    def load(pem):
+        try:
+            return x509.load_pem_x509_certificate(pem, default_backend())
+        except Exception:
+            return None
+    own, *above = [load(link.pem) for link in issuer_chain(ca, variant, substitute_start=explicit)]
+    chain = complete_chain([c for c in above if c is not None], own, _resolve_issuer_cert)
+    return chain, chain_gap(own, chain, issuer=ca.issuer, is_ca=True)
+
+
+def gap_of(ca, variant):
+    """What the export of *ca* with *variant* lacks, as its variants show it; None when complete."""
+    from utils.ca_chain import ChainVariantError
+    if not ca.crt:
+        return None
+    try:
+        gap = chain_and_gap(ca, variant, explicit=variant != 'auto')[1]
+    except ChainVariantError:
+        return None
+    return gap.as_data() if gap else None
 
 
 def _requested_variant(source, ca):
@@ -110,6 +133,12 @@ def export_all_cas():
     else:
         export_format = request.args.get('format', 'pem').lower()
         variant_option = request.args.get('chain_variant')
+    try:
+        told, refused = without_chain(data if request.method == 'POST' and request.is_json else request.args)
+    except ValueError as exc:
+        return error_response(str(exc), 400)
+    if refused:
+        return refused
 
     cas = CA.query.filter(CA.crt.isnot(None), CA.crt != '', ca_scope.ca_filter('read:cas')).all()
     if not cas:
@@ -124,7 +153,7 @@ def export_all_cas():
         return error_response(str(exc), 400)
     if not pems:
         return nothing_readable(skipped, 'CA')
-    headers = skipped_headers(skipped, 'CAs')
+    headers = {**skipped_headers(skipped, 'CAs'), **told}
 
     try:
         if export_format == 'pem':
@@ -154,7 +183,7 @@ def export_all_cas():
 EXPORT_FORMATS = ('pem', 'der', 'pkcs7', 'p7b', 'key', 'pkcs12', 'pfx', 'jks')
 EXPORT_OPTIONS = {
     'format': FORMAT, 'include_key': BOOL, 'include_chain': BOOL,
-    'password': PASSWORD, 'legacy': BOOL, 'chain_variant': TEXT,
+    'password': PASSWORD, 'legacy': BOOL, 'chain_variant': TEXT, 'require_chain': BOOL,
 }
 
 
@@ -167,7 +196,8 @@ def export_ca(ca_id):
     Params (query or POST body):
         format: pem (default), der, pkcs12
         include_key: bool - Include private key
-        include_chain: bool - Include parent CA chain
+        include_chain: bool - Include parent CA chain; X-Chain-Incomplete tells what it lacks
+        require_chain: bool - 409 instead of an incomplete chain
         password: string - Required for PKCS12
     """
 
@@ -224,7 +254,13 @@ def export_ca(ca_id):
 
     try:
         explicit = opts.get('chain_variant') not in (None, '', 'auto')
-        cert_pem, parent_pems = _export_chain(ca, include_chain, variant, explicit)
+        cert_pem = _own_certificate(ca, variant, explicit)
+        chain, chain_err = deliver_chain(
+            lambda: chain_and_gap(ca, variant, explicit), include_chain,
+            required=opts.get('require_chain', False), carried=export_format not in ('der', 'key'))
+        if chain_err:
+            return chain_err
+        parent_pems = [c.public_bytes(serialization.Encoding.PEM) for c in chain.certs]
 
         # Private key only export
         if export_format == 'key':
@@ -236,7 +272,7 @@ def export_ca(ca_id):
             return Response(
                 key_pem,
                 mimetype='application/x-pem-file',
-                headers={'Content-Disposition': content_disposition(ca.descr or ca.refid, '.key', fallback=ca.refid)}
+                headers={**chain.headers, 'Content-Disposition': content_disposition(ca.descr or ca.refid, '.key', fallback=ca.refid)}
             )
 
         if export_format == 'pem':
@@ -269,7 +305,7 @@ def export_ca(ca_id):
             return Response(
                 result,
                 mimetype=content_type,
-                headers={'Content-Disposition': content_disposition(ca.descr or ca.refid, suffix, fallback=ca.refid)}
+                headers={**chain.headers, 'Content-Disposition': content_disposition(ca.descr or ca.refid, suffix, fallback=ca.refid)}
             )
 
         elif export_format == 'der':
@@ -280,7 +316,7 @@ def export_ca(ca_id):
             return Response(
                 der_bytes,
                 mimetype='application/x-x509-ca-cert',
-                headers={'Content-Disposition': content_disposition(ca.descr or ca.refid, '.der', fallback=ca.refid)}
+                headers={**chain.headers, 'Content-Disposition': content_disposition(ca.descr or ca.refid, '.der', fallback=ca.refid)}
             )
 
         elif export_format == 'pkcs12':
@@ -294,15 +330,11 @@ def export_ca(ca_id):
             private_key = serialization.load_pem_private_key(key_pem, password=None, backend=default_backend())
             refuse_unexportable_key(private_key, 'pkcs12')
 
-            # Build parent CA chain if available and requested
-            ca_certs = [x509.load_pem_x509_certificate(parent_pem, default_backend())
-                        for parent_pem in parent_pems]
-
             p12_bytes = pkcs12.serialize_key_and_certificates(
                 name=(ca.descr or ca.refid).encode(),
                 key=private_key,
                 cert=cert,
-                cas=ca_certs if ca_certs else None,
+                cas=chain.certs or None,
                 encryption_algorithm=pkcs12_encryption(password, legacy, ca_id=ca.id)
             )
 
@@ -310,7 +342,7 @@ def export_ca(ca_id):
             return Response(
                 p12_bytes,
                 mimetype='application/x-pkcs12',
-                headers={'Content-Disposition': content_disposition(ca.descr or ca.refid, '.p12', fallback=ca.refid)}
+                headers={**chain.headers, 'Content-Disposition': content_disposition(ca.descr or ca.refid, '.p12', fallback=ca.refid)}
             )
 
         elif export_format == 'pkcs7' or export_format == 'p7b':
@@ -318,7 +350,7 @@ def export_ca(ca_id):
             return Response(
                 p7b_from_pems([cert_pem, *parent_pems]),
                 mimetype='application/x-pkcs7-certificates',
-                headers={'Content-Disposition': content_disposition(ca.descr or ca.refid, '.p7b', fallback=ca.refid)}
+                headers={**chain.headers, 'Content-Disposition': content_disposition(ca.descr or ca.refid, '.p7b', fallback=ca.refid)}
             )
 
         elif export_format == 'pfx':
@@ -333,15 +365,11 @@ def export_ca(ca_id):
             private_key = serialization.load_pem_private_key(key_pem_data, password=None, backend=default_backend())
             refuse_unexportable_key(private_key, 'pfx')
 
-            # Build parent CA chain if available and requested
-            ca_certs = [x509.load_pem_x509_certificate(parent_pem, default_backend())
-                        for parent_pem in parent_pems]
-
             p12_bytes = pkcs12.serialize_key_and_certificates(
                 name=(ca.descr or ca.refid).encode(),
                 key=private_key,
                 cert=cert,
-                cas=ca_certs if ca_certs else None,
+                cas=chain.certs or None,
                 encryption_algorithm=pkcs12_encryption(password, legacy, ca_id=ca.id)
             )
 
@@ -349,7 +377,7 @@ def export_ca(ca_id):
             return Response(
                 p12_bytes,
                 mimetype='application/x-pkcs12',
-                headers={'Content-Disposition': content_disposition(ca.descr or ca.refid, '.pfx', fallback=ca.refid)}
+                headers={**chain.headers, 'Content-Disposition': content_disposition(ca.descr or ca.refid, '.pfx', fallback=ca.refid)}
             )
 
         elif export_format == 'jks':
@@ -375,10 +403,7 @@ def export_ca(ca_id):
             )
 
             cert_chain = [("X.509", cert_der)]
-
-            for parent_pem in parent_pems:
-                parent_cert = x509.load_pem_x509_certificate(parent_pem, default_backend())
-                cert_chain.append(("X.509", parent_cert.public_bytes(serialization.Encoding.DER)))
+            cert_chain += [("X.509", c.public_bytes(serialization.Encoding.DER)) for c in chain.certs]
 
             ts = int(time.time() * 1000)
             pke = pyjks.PrivateKeyEntry(
@@ -395,7 +420,7 @@ def export_ca(ca_id):
             return Response(
                 jks_bytes,
                 mimetype='application/x-java-keystore',
-                headers={'Content-Disposition': content_disposition(ca.descr or ca.refid, '.jks', fallback=ca.refid)}
+                headers={**chain.headers, 'Content-Disposition': content_disposition(ca.descr or ca.refid, '.jks', fallback=ca.refid)}
             )
 
         else:

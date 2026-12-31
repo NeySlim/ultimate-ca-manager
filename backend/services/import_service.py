@@ -11,14 +11,12 @@ from utils.dn_parse import most_specific_common_name
 from utils.cert_issuer import cas_by_ski, is_self_signed
 from utils.foreign_algorithms import describe_public_key, spki_der
 from fips_mode import FipsRestricted
-from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 from utils import key_algorithms
 from utils.key_codec import MalformedKey, load_private_key_any, private_key_to_pem, refuse_eddsa_key
-from utils.pkcs12_import import refuse_pkcs12_import
-from utils.certificate_readability import (UnreadableCertificate, load_certificate, raise_if_not_der,  # noqa: F401  # re-exported for the routes
+from utils.certificate_readability import (UnreadableCertificate,  # noqa: F401  # re-exported for the routes
                                             require_readable_extensions)
 from services import compromised_keys
-from services.smart_import.parser import PasswordNotTried, inspected_key, open_pkcs12
+from services.smart_import.parser import PasswordNotTried, inspected_key
 
 
 class KeyPasswordError(ValueError):
@@ -47,101 +45,39 @@ def load_import_private_key(key_pem, password=None):
         raise
 
 
+def refuse_unapproved_keys(objects):
+    """FIPS: refuse an ML-DSA certificate or key the provider does not approve."""
+    key_algorithms.refuse_unapproved_mldsa(objects, 'the imported file')
+
+
 def parse_certificate_file(file_data, filename, password=None, import_key=True):
     """
-    Parse certificate from various formats.
+    Parse the first certificate of a file, in any of the supported formats.
     Returns: (cert, private_key, format_detected)
     Raises: ValueError on parse error
     """
+    from services.import_bundle import file_contents
     # Before any parsing: the FIPS provider cannot load an EdDSA key, so the refusal must say so.
     refuse_eddsa_key(file_data, 'the imported file')
-    cert = None
-    private_key = None
-    format_type = 'auto'
-    
-    # Auto-detect format
-    if b'-----BEGIN' in file_data:
-        format_type = 'pem'
-    elif filename.endswith('.p12') or filename.endswith('.pfx'):
-        format_type = 'pkcs12'
-    elif filename.endswith('.p7b') or filename.endswith('.p7c'):
-        format_type = 'pkcs7'
-    else:
-        format_type = 'der'
-    
-    if format_type == 'pem':
-        # Extract just the PEM block if there's extra text
-        pem_match = re.search(b'-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----', file_data, re.DOTALL)
-        if pem_match:
-            pem_data = pem_match.group(0)
-        else:
-            pem_data = file_data
-        
-        # Check if it's a PKCS7 PEM
-        if b'-----BEGIN PKCS7-----' in file_data:
+    contents = file_contents(file_data, filename, password)
+    format_type, private_key = contents.format, contents.key
+    cert = contents.named if format_type == 'pkcs12' else next(iter(contents.certs), None)
+
+    if format_type == 'pem' and import_key and b'PRIVATE KEY' in file_data:
+        key_match = re.search(b'-----BEGIN.*?PRIVATE KEY-----.+?-----END.*?PRIVATE KEY-----', file_data, re.DOTALL)
+        if key_match:
             try:
-                from cryptography.hazmat.primitives.serialization import pkcs7
-                certs = pkcs7.load_pem_pkcs7_certificates(file_data)
-                if certs:
-                    cert = certs[0]
-            except Exception:
-                pass
-        
-        if not cert:
-            cert = load_certificate(pem_data)
-        
-        # Try to extract private key
-        if import_key and b'PRIVATE KEY' in file_data:
-            key_match = re.search(b'-----BEGIN.*?PRIVATE KEY-----.+?-----END.*?PRIVATE KEY-----', file_data, re.DOTALL)
-            if key_match:
-                try:
-                    private_key = load_import_private_key(key_match.group(0), password)
-                except (FipsRestricted, MalformedKey, KeyPasswordError):
-                    raise
-                except Exception as e:  # an unreadable key is said, never dropped
-                    raise MalformedKey('The private key in the file could not be read') from e
-                
-    elif format_type == 'der':
-        try:
-            cert = x509.load_der_x509_certificate(file_data, default_backend())
-        except Exception as der_err:
-            # Maybe it's a PKCS7 DER
-            try:
-                from cryptography.hazmat.primitives.serialization import pkcs7
-                certs = pkcs7.load_der_pkcs7_certificates(file_data)
-                if certs:
-                    cert = certs[0]
-            except Exception:
-                raise_if_not_der(der_err, labelled=False)
-                raise der_err
-        
-    elif format_type == 'pkcs12':
-        refuse_pkcs12_import()
-        try:
-            private_key, cert, chain = open_pkcs12(file_data, password.encode() if password else None)
-        except PasswordNotTried as e:
-            raise KeyPasswordError(str(e)) from e
-        except UnsupportedForKeyAlgorithm:
-            raise
-        except Exception as e:
-            if 'password' in str(e).lower() or 'mac' in str(e).lower():
-                raise KeyPasswordError('Invalid password for PKCS12 file')
-            raise
-    
-    elif format_type == 'pkcs7':
-        from cryptography.hazmat.primitives.serialization import pkcs7
-        try:
-            certs = pkcs7.load_der_pkcs7_certificates(file_data)
-        except Exception:
-            certs = pkcs7.load_pem_pkcs7_certificates(file_data)
-        if certs:
-            cert = certs[0]
-    
+                private_key = load_import_private_key(key_match.group(0), password)
+            except (FipsRestricted, MalformedKey, KeyPasswordError):
+                raise
+            except Exception as e:  # an unreadable key is said, never dropped
+                raise MalformedKey('The private key in the file could not be read') from e
+
     if not cert:
         raise ValueError('Could not parse certificate. Supported formats: PEM, DER, PKCS12 (.p12, .pfx), PKCS7 (.p7b)')
     require_readable_extensions(cert)
-    key_algorithms.refuse_unapproved_mldsa((cert, private_key), 'the imported file')
-    
+    refuse_unapproved_keys((cert, private_key))
+
     return cert, private_key, format_type
 
 

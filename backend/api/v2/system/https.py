@@ -3,6 +3,7 @@ System HTTPS Operations
 """
 
 from . import bp
+import base64
 from flask import request, current_app, Response
 from auth.unified import require_auth
 from utils.ha import ha_enabled
@@ -81,6 +82,22 @@ def _served_answer(done, extra=None):
 _DEFAULT_LOCAL_NAMES = ('localhost', 'ucm.local', 'ucm.example.com')
 
 
+def _chain_gap_of(cert, written=None):
+    """What the chain *written* with *cert*, or the one an apply would write, lacks (``chain_gap`` of an
+    export); None when complete."""
+    from cryptography import x509
+    from utils.delivered_chain import chain_gap
+    from services.https_binding import with_ca_chain
+    try:
+        full_cert = written or with_ca_chain(cert, base64.b64decode(cert.crt).decode('utf-8'))
+        leaf, *above = x509.load_pem_x509_certificates(full_cert.encode())
+        gap = chain_gap(leaf, above)
+    except Exception as exc:  # noqa: BLE001  # told only, never a reason to refuse the certificate
+        current_app.logger.warning(f"HTTPS chain not checked: {type(exc).__name__}")
+        return None
+    return gap.as_data() if gap else None
+
+
 def _name_check(cert):
     """Whether *cert* covers the names this interface is reached by: a warning, never a refusal.
 
@@ -126,7 +143,8 @@ def _uncovered(check):
 @bp.route('/api/v2/system/https/name-check', methods=['GET'])
 @require_auth(['admin:system'])
 def https_name_check():
-    """Whether a managed certificate covers the names this interface is reached by (read only)."""
+    """Whether a managed certificate covers the names this interface is reached by, and what the chain
+    served with it would lack (read only)."""
     cert_id = request.args.get('cert_id', type=int)
     if not cert_id:
         return error_response("Certificate ID required", 400)
@@ -136,7 +154,7 @@ def https_name_check():
     if not cert.crt:
         return error_response("Certificate has not been issued - cannot use for HTTPS", 400)
     try:
-        return success_response(data=_name_check(cert))
+        return success_response(data={**_name_check(cert), 'chain_gap': _chain_gap_of(cert)})
     except ValueError as exc:
         logger.warning(f"HTTPS name check: certificate {cert.refid} unreadable: {exc}")
         return error_response("The certificate could not be read", 400)
@@ -421,6 +439,7 @@ def apply_https_cert():
             name_check = None
         # Leaf, chain and key, written whole or not at all (also how every node writes it at start)
         full_cert = materialize_https_cert(cert)
+        chain = _chain_gap_of(cert, full_cert)
         current_app.logger.info(f"Applied certificate {cert.refid} as HTTPS cert")
 
         # Remember the binding so a renewal re-materializes the files (#303), and so the
@@ -447,11 +466,14 @@ def apply_https_cert():
             resource_name=cert.descr or cert.refid,
             details=f'Applied certificate {cert.refid} as HTTPS certificate'
             + (f"; names not covered: {', '.join(_uncovered(name_check))}"
-               if name_check and _uncovered(name_check) else ''),
+               if name_check and _uncovered(name_check) else '')
+            + (f"; served without the CA {chain['missing_issuer']} above it" if chain else ''),
             success=True
         )
 
-        return _served_answer("Certificate applied", {'name_check': name_check})
+        return _served_answer(
+            'Certificate applied' + (', its chain is incomplete' if chain and chain['position'] == 'direct' else ''),
+            {'name_check': name_check, 'chain_gap': chain})
 
     except Exception as e:
         current_app.logger.error(f"Failed to apply HTTPS cert: {e}")

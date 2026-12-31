@@ -319,6 +319,14 @@ describe('CASide: actions', () => {
     await waitFor(() => expect(api.exportCA).toHaveBeenCalled())
     expect(api.exportCA).toHaveBeenCalledWith(2, 'pem', { includeChain: true })
     await waitFor(() => expect(downloadExport).toHaveBeenCalledWith('blob', { format: 'pem', name: 'Issuing-chain' }))
+    expect(notify.showWarning).not.toHaveBeenCalled()
+  })
+
+  it('says after the download that the chain stops below a CA UCM does not have', async () => {
+    downloadExport.mockResolvedValueOnce({ chainGap: { position: 'upper', missing_issuer: 'CN=Example Root' } })
+    renderSide(2)
+    fireEvent.click(openMenu().querySelector('[data-action]'))
+    await waitFor(() => expect(notify.showWarning).toHaveBeenCalledWith('export.chainGap.upper Example Root'))
   })
 
   const menu = openMenu

@@ -11,7 +11,7 @@ configure({ asyncUtilTimeout: 5000 })
 
 const stable = vi.hoisted(() => ({
   i18n: null,
-  notify: { showSuccess: () => {}, showError: () => {}, showInfo: () => {}, showWarning: () => {} },
+  notify: { showSuccess: () => {}, showError: () => {}, showInfo: () => {}, showWarning: vi.fn() },
   perms: [], username: 'bob',
   // The server names the requester by account id
   ids: { alice: 11, bob: 12, carol: 13 },
@@ -226,6 +226,18 @@ describe('KeyRecoveryPage queue', () => {
     fireEvent.change(within(dialog).getByLabelText(/Mot de passe/), { target: { value: 'Recover-pass-123' } })
     fireEvent.click(within(dialog).getByRole('button', { name: /Télécharger/ }))
     await waitFor(() => expect(api.recover).toHaveBeenCalledWith(2, 'Recover-pass-123', false))
+    expect(stable.notify.showWarning).not.toHaveBeenCalled()
+  })
+
+  it('says which CA the chain of the recovered file lacks', async () => {
+    api.recover.mockResolvedValue(Object.assign(new Blob(['p12']), { chainGap: { position: 'upper', missing_issuer: 'CN=Racine Exemple' } }))
+    URL.createObjectURL = vi.fn(() => 'blob:x'); URL.revokeObjectURL = vi.fn()
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Récupérer la clé de cn-two' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Mot de passe/), { target: { value: 'Recover-pass-123' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Télécharger/ }))
+    await waitFor(() => expect(stable.notify.showWarning).toHaveBeenCalledWith(expect.stringMatching(/Racine Exemple.*Autorités/)))
   })
 
   it('rejects several requests in turn and says which failed and why', async () => {

@@ -314,6 +314,7 @@ export default function UserCertificatesPage() {
         canExportKey={canExportPrivateKey('user_certificate', { hasPermission, canWrite })}
         keyAlgorithm={exportCert?.key_algorithm}
         onExport={handleExport}
+        chainVariantsFor={exportCert ? { type: 'user_certificate', id: exportCert.id } : undefined}
       />
       <RevokeDialog
         allowHold={!isOnHold(revokingCert)}

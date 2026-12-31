@@ -11,6 +11,7 @@ import { AtelierDialog, Btn, Icon } from '../../components/atelier'
 import { BulkOutcome, runEach } from '../../components/work'
 import { keyRecoveryService } from '../../services'
 import { useNotification } from '../../contexts'
+import { warnChainGap } from '../../lib/chainGap'
 import { downloadBlob } from '../../lib/utils'
 import { REASON_MIN, REASON_MAX } from '../approvals/useApprovalDecision'
 
@@ -20,7 +21,7 @@ const nameOf = (req) => req.cert_cn || req.cert_refid || `#${req.cert_id}`
 /** onDone reloads after an action; refocus places the focus once the dialog is gone (else it goes back where it was). */
 export function useRecoveryActions({ onDone, refocus } = {}) {
   const { t } = useTranslation()
-  const { showSuccess, showError } = useNotification()
+  const { showSuccess, showError, showWarning } = useNotification()
   const [ask, setAsk] = useState(null) // { kind: 'approve'|'reject'|'recover', requests }
   const [note, setNote] = useState('')
   const [password, setPassword] = useState('')
@@ -94,6 +95,7 @@ export function useRecoveryActions({ onDone, refocus } = {}) {
       const blob = await keyRecoveryService.recover(req.id, password, legacy)
       downloadBlob(blob, `${req.cert_cn || req.cert_refid || 'recovered'}.p12`)
       showSuccess(t('keyRecovery.recovered'))
+      warnChainGap(blob, t, showWarning)
       close()
     } catch (e) {
       // The dialog stays open on the failure, the focus with it; on a 409 the approval is over (expired,

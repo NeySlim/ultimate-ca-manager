@@ -36,19 +36,36 @@ def _decode(value):
 
 
 def with_ca_chain(cert, cert_text: str) -> str:
-    """*cert_text* followed by the chain of the CA that issued *cert* (root included), as the CA serves it."""
+    """*cert_text* followed by the chain of the CA that issued *cert* (root included), as the CA serves it,
+    and completed as an export is by the CAs and the trust store certificates UCM knows."""
     from models import CA
     from services.ca_service import CAService
 
     ca = CA.query.filter_by(refid=cert.caref).first() if cert.caref else None
-    if ca is None:
-        return cert_text
-    for chain_cert in CAService.get_ca_chain(ca.id):
+    for chain_cert in CAService.get_ca_chain(ca.id) if ca else []:
         chain_str = chain_cert.decode('utf-8') if isinstance(chain_cert, bytes) else chain_cert
         if not cert_text.endswith('\n'):
             cert_text += '\n'
         cert_text += chain_str
-    return cert_text
+    above = _known_above(cert_text)
+    if above and not cert_text.endswith('\n'):
+        cert_text += '\n'
+    return cert_text + above
+
+
+def _known_above(cert_text: str) -> str:
+    """The PEM of the issuers UCM knows past the last certificate of *cert_text*; empty when it cannot tell."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import Encoding
+    from api.v2.certificates.export import _resolve_issuer_cert
+    from utils.delivered_chain import complete_chain
+    try:
+        leaf, *chain = x509.load_pem_x509_certificates(cert_text.encode())
+        more = complete_chain(list(chain), leaf, _resolve_issuer_cert)[len(chain):]
+        return ''.join(c.public_bytes(Encoding.PEM).decode() for c in more)
+    except Exception as exc:  # noqa: BLE001  # the certificate is served with the chain it has
+        logger.warning(f"HTTPS certificate chain not completed: {type(exc).__name__}")
+        return ''
 
 
 def https_key_pem(cert) -> str:

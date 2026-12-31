@@ -114,6 +114,10 @@ class _ItemRefused(Exception):
     """An object of the bundle that refuses the whole import, with the message naming it."""
 
 
+class ChainRefused(ValueError):
+    """A CA of ``stage_cas`` that refuses the import it came with; the message is for the caller."""
+
+
 def _is_ca_import_target(obj: ParsedObject) -> bool:
     """True when a certificate belongs in the CA import path (permission-sensitive).
 
@@ -405,9 +409,7 @@ class SmartImporter:
             if import_csrs:
                 self._import_csrs(objects, matching, result, desc_prefix, username)
 
-            for deferred in self._deferred:
-                self._pending_audit.extend(dict(entry, username=username, success=True)
-                                           for entry in deferred.audits)
+            self._note_deferred_audits(username)
             self._stage_audit()
             # Snapshotted before the commit expires the rows, announced once it holds
             submitted = [self._rows[id(o)].to_dict() for o in objects if o.type == ObjectType.CSR] \
@@ -434,6 +436,32 @@ class SmartImporter:
         if committed:
             self._after_commit(result, submitted, username)
         return result
+
+    def stage_cas(self, content: str, username: str) -> ImportResult:
+        """Import the CA certificates of *content* (PEM) as ``execute`` does, audit entries included, in the
+        caller's transaction. No commit: the caller calls ``announce_cas`` once its own holds."""
+        result = ImportResult()
+        self._pending_audit, self._attached_cross, self._deferred, self._completed = [], [], [], []
+        objects = self._parse_fresh(content, None)
+        result.warnings.extend(message for _kind, message in self.parser.problems)
+        chains, matching = self.chain_builder.build_chains(objects), self.matcher.match_all(objects)
+        self._prepare(objects, matching, username, True, False, False)
+        try:
+            self._import_cas(objects, chains, matching, result, '', username, True)
+        except _ItemRefused as e:
+            raise ChainRefused(str(e)) from e
+        self._note_deferred_audits(username)
+        self._stage_audit()
+        return result
+
+    def announce_cas(self, result: ImportResult, username: str):
+        """Sessions, webhooks and announcements of ``stage_cas``, after the caller's commit."""
+        self._after_commit(result, [], username)
+
+    def _note_deferred_audits(self, username):
+        for deferred in self._deferred:
+            self._pending_audit.extend(dict(entry, username=username, success=True)
+                                       for entry in deferred.audits)
 
     def _after_commit(self, result: ImportResult, submitted, username):
         """Sessions, announcements and webhooks once the import holds: each step, one per object

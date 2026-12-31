@@ -569,7 +569,7 @@ Content-Type: application/json
 
 { "format": "pkcs12", "password": "at-least-8-chars", "include_chain": true, "include_root": false, "legacy": false }
 ```
-Session only. `format` is `pem` (default) or `pkcs12` (also spelled `p12` or `pfx`, in any case); any other value answers `400`. A PEM download is the certificate alone; it adds the issuing chain (and the root with `include_root=true`) only when `include_chain` or `include_root` is sent in the request, and `include_chain=false` keeps the certificate alone. PKCS12 is refused on the query-string form with `400` (the password must travel in a POST JSON body); it also needs a stored private key. Options are read as described under Export Certificate (where the options go). Options of this route: `format`, `include_chain`, `include_root` and, in a POST body, `password` and `legacy`. `legacy` selects the 3DES/SHA-1 profile. Returns the file as a download. `404` when the enrollment is not the caller's (admins may download any).
+Session only. `format` is `pem` (default) or `pkcs12` (also spelled `p12` or `pfx`, in any case); any other value answers `400`. A PEM download is the certificate alone; it adds the issuing chain (and the root with `include_root=true`) only when `include_chain` or `include_root` is sent in the request, and `include_chain=false` keeps the certificate alone. A PKCS12 carries the chain unless `include_chain` is `false`. An incomplete chain is told, and refused with `require_chain`, as under Export Certificate. PKCS12 is refused on the query-string form with `400` (the password must travel in a POST JSON body); it also needs a stored private key. Options are read as described under Export Certificate (where the options go). Options of this route: `format`, `include_chain`, `include_root`, `require_chain` (which asks for the chain in a PEM too) and, in a POST body, `password` and `legacy`. `legacy` selects the 3DES/SHA-1 profile. Returns the file as a download. `404` when the enrollment is not the caller's (admins may download any).
 
 ```http
 POST /api/v2/mtls/enroll
@@ -1079,7 +1079,7 @@ GET /api/v2/cas/{ca_id}/export?format=pem&include_chain=true&chain_variant=cross
 `POST` takes `format`, `include_key`, `include_chain`, `password` (required for the PKCS12, PFX and JKS formats; with `format=pem` and `include_key` or with `key`, it encrypts the key as PKCS#8) and `legacy` in a JSON body. `chain_variant` is `auto` (default: the chain UCM serves), `primary` (the self-signed root)
 or `cross:<id>`; any other value, or one that is not part of the chain of this CA, answers 400.
 
-Options are read as described under Export Certificate (where the options go). Options of this route: `format` (`pem` by default, `der`, `pkcs7`, `p7b`, `key`, `pkcs12`, `pfx`, `jks`), `include_key`, `include_chain`, `password`, `legacy`, `chain_variant`. A GET that asks for a private key (`include_key=true`, `format=key`, `pkcs12`, `pfx`, `jks`) answers `400`.
+Options are read as described under Export Certificate (where the options go). Options of this route: `format` (`pem` by default, `der`, `pkcs7`, `p7b`, `key`, `pkcs12`, `pfx`, `jks`), `include_key`, `include_chain`, `require_chain`, `password`, `legacy`, `chain_variant`. The chain goes on with the CAs and the trust store certificates UCM knows; what it lacks is told as described there (an incomplete chain is told), always as `upper`. A GET that asks for a private key (`include_key=true`, `format=key`, `pkcs12`, `pfx`, `jks`) answers `400`.
 
 `include_key` with a format that carries no key (`der`, `p7b`, `pkcs7`) answers `400`. A `password` that is not a string, or outside the rule (8 to 256 characters, at most 1023 bytes in UTF-8), answers `400` whatever the format; a valid one is ignored when the output carries no private key (`der`, `p7b`, `pkcs7`, `pem` without `include_key`). The key of an offline CA kept under its offline password is exported as stored, already encrypted under that password, by its `pem` (with `include_key`) or `key` export without a `password`; with a `password`, or as `pkcs12`, `pfx` or `jks`, it answers `409`, as does any key export of an HSM-backed CA, once the password has passed the rule. A key export is audited as `private_key_exported`, `password-protected` (an offline CA's key included) or `unencrypted`. `legacy` applies to `pkcs12` and `pfx` only and is ignored for the other formats: a JKS keeps its own format, the Sun key protector for the key entry and a SHA-1 integrity digest, whatever `legacy` says.
 
@@ -1178,7 +1178,7 @@ revoked, and one attached afterwards arrives revoked.
 
 **Chain variants** (`GET .../chain-variants`): the chains the CA can present, `primary` and one per
 cross-certificate on its path. Each entry has `id` (`primary` or `cross:<id>`), `ca_id`, `ca_name`,
-`cross_certificate_id`, `issuer`, `valid_to`, `served`, `servable` and `default` (what a plain export of this CA returns).
+`cross_certificate_id`, `issuer`, `valid_to`, `served`, `servable`, `default` (what a plain export of this CA returns) and `chain_gap` (what the chain of that variant lacks, `null` when complete: see Export Certificate).
 
 **Chain usage** (`GET .../chain-usage`, needs `read:cas` and `read:certificates`): what still chains to the CA, to tell when
 it can be retired. A chain depends on the CA when one of its links is a CA of its subtree (records of the same key included), or a
@@ -1526,9 +1526,20 @@ JSON booleans in POST bodies; strings such as `"false"` are rejected.
 `include_key` with `der`, `pkcs7` or `p7b`, and `include_chain` with `der`, answer `400`
 naming the field: those formats carry no key, and DER a single certificate.
 
+**An incomplete chain is told.** A chain asked for is complete when it goes from the certificate to a self-signed root UCM holds, among its CAs or in the trust store, whether or not the root is in the file. Otherwise the file is delivered with these response headers, on every route that delivers a chain (this one, Export CA, Export User Certificate, the mTLS download and the key recovery download):
+
+| Header | Value |
+|--------|-------|
+| `X-Chain-Incomplete` | `direct`: the CA that issued the certificate is missing, so a server sending this file fails with most clients. `upper`: the chain stops at a CA whose own issuer is missing. When that issuer is the root, a TLS server does not need it: it "MAY be omitted from the chain" (RFC 5246 section 7.4.2, RFC 8446 section 4.4.2). `not-included`: a chain was asked for from a format or a route that carries none (`key`, `hybrid-bundle`, an export of several objects) |
+| `X-Chain-Missing-Issuer` | With `direct` and `upper`, the subject of the missing CA: its first 256 characters, percent-encoded outside printable ASCII (`%` included) |
+
+A complete chain, and an export that asked for none, carry neither. `chain_gap` in `chain_status` of `GET /api/v2/certificates/{cert_id}` and in each of its `variants`, in each entry of `GET /api/v2/cas/{ca_id}/chain-variants` and in `GET /api/v2/user-certificates/{id}` tells the same before the export: `{missing_issuer, position}` with `position` `direct` or `upper`, `null` when complete.
+
+`require_chain` (boolean, default `false`) refuses an incomplete chain instead: `409` with `details` `{"code": "chain_incomplete", "missing_issuer": "CN=...", "position": "direct" | "upper"}`, and nothing is exported nor audited as exported. It needs a chain to be asked for, in a format that carries one, else `400`.
+
 **Where the options go.** The exports that can return a private key (this route, Export CA, Export User Certificate, the CSR export, the mTLS download and the key recovery download) read only the options their section lists, spelled exactly: from the query string of a `GET`, which carries no body, or from the JSON object body (`Content-Type: application/json`) of a `POST`, whose query string stays empty. Anything else answers `400`: a body on a GET (chunked included), a POST body that is a form, `text/plain` or a JSON value that is not an object, a POST without a body, an option in the query string of a POST, a name the route does not list (named in the message, its value never repeated), an option given twice (in the query string, or as a name repeated in any object of the JSON body), a body that is not valid UTF-8 JSON, a value of another type and a format the route does not know. Booleans are JSON booleans in a body and `true` or `false` in a query string; `format`, `chain_variant` and `password` are strings (a `null` password reads as none). `password` and `legacy` are read from a POST body only. A HEAD is read like a GET and never returns a key.
 
-Options of this route: `format` (`pem` by default, `der`, `pkcs7`, `p7b`, `key`, `pkcs12`, `pfx`, `jks`, `hybrid-bundle`), `include_key`, `include_chain`, `include_root`, `password`, `legacy`, `chain_variant`. A private key leaves it only through a POST: a GET that asks for one (`include_key=true`, `format=key`, `pkcs12`, `pfx`, `jks`) answers `400`.
+Options of this route: `format` (`pem` by default, `der`, `pkcs7`, `p7b`, `key`, `pkcs12`, `pfx`, `jks`, `hybrid-bundle`), `include_key`, `include_chain`, `include_root`, `require_chain`, `password`, `legacy`, `chain_variant`. A private key leaves it only through a POST: a GET that asks for one (`include_key=true`, `format=key`, `pkcs12`, `pfx`, `jks`) answers `400`.
 
 The `password` encrypts every private key the response carries: required for `pkcs12`, `pfx` and `jks`; optional for `key`, `hybrid-bundle` and `pem` with `include_key`, where the key is PKCS#8 encrypted when one is given and written in clear when not. A `password` that is not a string, or outside the rule (8 to 256 characters and at most 1023 bytes in UTF-8, valid Unicode), answers `400` whatever the format, `der` and `pkcs7` included; a valid one is ignored when the output carries no private key (`der`, `pkcs7`/`p7b`, `pem` without `include_key`). The `private_key_exported` audit entry says `password-protected` or `unencrypted` accordingly. `legacy` applies to PKCS#12/PFX only: the JKS format keeps its own protection (Sun key protector and SHA-1 integrity digest) whatever `legacy` says.
 
@@ -1758,7 +1769,7 @@ POST /api/v2/certificates/import
 Content-Type: multipart/form-data
 ```
 
-Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `replace_key` (default `false`), `description` and `tag`, as `POST /api/v2/cas/import` does. A JSON body is not read: it answers `400` (`No file or PEM content provided`).
+Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `replace_key` (default `false`), `description` and `tag`, as `POST /api/v2/cas/import` does. `import_chain` (`true` or `false`, default `false`) also adds the CAs of the file: see [Certificate Import](#certificate-import-file-upload). A JSON body is not read: it answers `400` (`No file or PEM content provided`).
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http
@@ -1906,7 +1917,7 @@ POST /api/v2/certificates/export
 ```
 - Reads need `read:certificates`. `lint` checks one stored certificate against `profile` (`rfc5280` by default, `cabf` or `etsi`; `400` for another); `422` when the certificate cannot be linted. `lint/status` reports which linters are available and the accepted `profiles`. `compliance` returns `average_score`, the grade `distribution` (`A+` to `F`) and `total` over the active certificates, named in `population` as on `/dashboard/compliance`, scored in SQL from the stored key, signature hash, SANs and dates.
 - `submit-ct` (`write:certificates`) submits the certificate to the configured Certificate Transparency logs and returns the `logs` that accepted it with their `timestamp`. `400` when CT is not enabled in the [settings](#certificate-transparency), no valid log is configured, the certificate has no PEM, or no log accepted it.
-- `POST /certificates/export` is the body form of `GET /certificates/export`: `format` (`pem` or `p7b`, else `400`), `password` and `include_chain`; `404` when there is nothing to export. The bulk export carries public certificates only, so `password` and `legacy` are ignored there, and `include_chain` is checked as a boolean (`400` otherwise) but adds nothing.
+- `POST /certificates/export` is the body form of `GET /certificates/export`: `format` (`pem` or `p7b`, else `400`), `password` and `include_chain`; `404` when there is nothing to export. The bulk export carries public certificates only, so `password` and `legacy` are ignored there, and `include_chain` is checked as a boolean (`400` otherwise) but adds nothing: the answer then carries `X-Chain-Incomplete: not-included`, and `require_chain` answers `400`. The exports of all or several CAs and `POST /certificates/bulk/export` do the same.
 
 ### Catalogs
 ```http
@@ -2012,6 +2023,7 @@ Options are read as described under Export Certificate (where the options go). O
 | include_key | bool | Include private key (default: true in a POST, false for `der`, `pkcs7`, `p7b`, and false for a GET; `true` in a GET or with those formats is `400`) |
 | include_chain | bool | Include CA chain (default: true, false for `der` and `key`; `true` with `der` is `400`) |
 | include_root | bool | Include the final self-signed Root CA when the chain is included (default: false) |
+| require_chain | bool | `409` instead of an incomplete chain, told in the response headers otherwise, as under Export Certificate (default: false) |
 | password | string | POST only. PKCS12 and JKS password (required, min 8 chars); optional for `key`, where it encrypts the key as PKCS#8 |
 | legacy | bool | POST only. PKCS12 compatibility profile, 3DES/SHA-1 instead of AES-256/SHA-256 (default: false) |
 
@@ -3041,6 +3053,7 @@ POST /api/v2/deploy/bindings/{binding_id}/deploy
 - `POST` binds a certificate to a target: `target_id` and `certificate_id` (required, `404` when unknown), then for an SSH target `cert_path`, `key_path`, `fullchain_path` (absolute file paths of 512 characters at most; at least one is required and they must differ), `reload_command` (512 at most), `include_root`, `chain_variant` (default `auto`) and `enabled`. `key_path` needs a certificate whose private key UCM holds. On an HTTP target the paths and `reload_command` are refused (`400`) and a template that sends `key_pem` needs the key. The same pair twice answers `409`. A first push is queued on creation.
 - `PATCH` changes the same fields; `DELETE` removes the binding.
 - `deploy` pushes now and waits: `200` with the delivery, or `502` with its `last_error`. The delivery is recorded as `pending` before the push. If UCM stops during the push, or cannot record its outcome (`502`, which says so), the scheduler pushes again about three minutes after the request. An SSH target gets the same files and runs its reload command again; an HTTP target gets the same request again, so its API should accept the same certificate twice. `409` when the deployment is removed during its push.
+- A push that delivers a chain (`fullchain_path`, or a template that names `chain_pem` or `fullchain_pem`) UCM cannot complete is made all the same: the `detail` of the delivery carries `chain_incomplete` (`{missing_issuer, position}`, see Export Certificate), and the audit entry names the missing issuer.
 - A push has 150 seconds in all, asked for now or scheduled: name and connection, files or HTTP request, reload command. Past that UCM closes the connection and the attempt fails, with an error that names the step (`The reload command did not finish in 148 s (a push has 150 s in all)`). The command itself may go on running on the target. The wait before the next attempt starts at the end of the push. A slow service has to be restarted in the background: `systemctl --no-block restart <service>`, or a command whose output is redirected (`nohup <command> >/dev/null 2>&1 &`).
 
 ### CRL Bindings
@@ -3150,7 +3163,7 @@ Content-Type: application/json
 
 { "password": "at-least-8-chars", "legacy": false }
 ```
-Returns the key and certificate as a PKCS#12 download, once, after approval. `password` is required (`400` when it does not meet the export password rules); `legacy` selects the 3DES/SHA-1 profile. These are the only options, in a JSON object body, read as described under Export Certificate (where the options go). `409` when the request is not approved, a concurrent download included: the first one claims the request and the others get `409`; a download that fails before the bundle is returned leaves it approved, with the same deadline. An expired approval answers `409` to everyone, administrators included, and the refusal is audited (`key_recovery.recover_denied`, reason `approval_expired`). `403` unless the caller is the requester's account (by id: a later account with the same name is not) or holds `admin:key_recovery`, `410` when the certificate or key is gone.
+Returns the key and certificate as a PKCS#12 download, once, after approval. `password` is required (`400` when it does not meet the export password rules); `legacy` selects the 3DES/SHA-1 profile. The bundle carries the whole chain UCM knows, the root included; an incomplete one is told in the headers, as under Export Certificate, and `require_chain` answers `409` instead, which leaves the approval as it was. These are the only options, in a JSON object body, read as described under Export Certificate (where the options go). `409` when the request is not approved, a concurrent download included: the first one claims the request and the others get `409`; a download that fails before the bundle is returned leaves it approved, with the same deadline. An expired approval answers `409` to everyone, administrators included, and the refusal is audited (`key_recovery.recover_denied`, reason `approval_expired`). `403` unless the caller is the requester's account (by id: a later account with the same name is not) or holds `admin:key_recovery`, `410` when the certificate or key is gone.
 
 ---
 
@@ -4342,7 +4355,7 @@ Content-Type: application/json
 }
 ```
 
-`name-check` answers `names` (the `dNSName` and `iPAddress` entries of the certificate's subject alternative name; the CN is never read), `references` (each `host`, its `source`: `request` for the host of the request, `base_url`, or `fqdn` for `UCM_FQDN` and `FQDN`, each unless it is `localhost`, `ucm.local` or `ucm.example.com`, and `covered`), `covered` (every reference covered), `hsts` (an HSTS header is sent) and `skipped`. Matching follows RFC 9525: no case, no final dot, internationalized names in A-labels, a wildcard only as the whole left-most label for exactly one label, and an address only against an equal `iPAddress` entry. Behind a trusted proxy (`UCM_BEHIND_PROXY` or `UCM_TRUSTED_PROXY_HOPS`) the browser sees the proxy's certificate: `skipped` is `behind_proxy`, `references` is empty and `covered` is `null`. `400` without `cert_id` or for a certificate not issued, `404` for an unknown one. `apply` never refuses a certificate for its names: its answer carries the same object as `name_check`, and the audit entry lists the hosts not covered.
+`name-check` answers `names` (the `dNSName` and `iPAddress` entries of the certificate's subject alternative name; the CN is never read), `references` (each `host`, its `source`: `request` for the host of the request, `base_url`, or `fqdn` for `UCM_FQDN` and `FQDN`, each unless it is `localhost`, `ucm.local` or `ucm.example.com`, and `covered`), `covered` (every reference covered), `hsts` (an HSTS header is sent) and `skipped`. Matching follows RFC 9525: no case, no final dot, internationalized names in A-labels, a wildcard only as the whole left-most label for exactly one label, and an address only against an equal `iPAddress` entry. Behind a trusted proxy (`UCM_BEHIND_PROXY` or `UCM_TRUSTED_PROXY_HOPS`) the browser sees the proxy's certificate: `skipped` is `behind_proxy`, `references` is empty and `covered` is `null`. `chain_gap` says what the chain served with the certificate would lack, `null` when complete (see Export Certificate). `400` without `cert_id` or for a certificate not issued, `404` for an unknown one. `apply` never refuses a certificate for its names: its answer carries the same object as `name_check`, and the audit entry lists the hosts not covered. Nor does it refuse one whose chain is incomplete: its answer carries `chain_gap` for the chain written, and the audit entry names the missing CA. That chain goes on with the CAs and the trust store certificates UCM knows, up to the root.
 
 ### Backup Operations
 ```http
@@ -4970,6 +4983,7 @@ description: "Partner root"       # Optional: a CA certificate's free text, at m
 password: "pkcs12password"        # Optional: for PKCS12 files
 ca_id: 1                          # Optional: link to this CA, which must have signed it (400 otherwise)
 import_key: true                  # Optional: import private key (default: true)
+import_chain: false               # Optional: also add the CAs of its chain found in the file (default: false; needs write:cas)
 cross_mode: auto                  # Optional: auto | attach | replace | refuse (default: auto)
 replace_key: false                # Optional: a CA certificate may replace the key of the CA of its name (default: false)
 
@@ -4982,8 +4996,14 @@ replace_key: false                # Optional: a CA certificate may replace the k
     "subject": "CN=example.com",
     "issuer": "CN=My CA",
     ...
+    "file_cas": [
+      {"subject": "CN=My CA", "fingerprint_sha256": "9f3c...", "in_chain": true, "known": true, "imported": false},
+      {"subject": "CN=My Root", "fingerprint_sha256": "41d0...", "in_chain": true, "known": false, "imported": false}
+    ],
+    "warnings": ["The file holds CA certificates UCM does not have, and they were not imported: CN=My Root"],
+    "warning_details": [{"code": "file_cas_not_imported", "message": "The file holds ...", "subjects": ["CN=My Root"]}]
   },
-  "message": "Certificate \"My Certificate\" imported successfully"
+  "message": "Certificate \"My Certificate\" imported successfully; The file holds CA certificates UCM does not have, and they were not imported: CN=My Root"
 }
 
 # If CA certificate detected (CA:TRUE basic constraint):
@@ -4998,6 +5018,29 @@ A CA certificate takes `name`, `description` and `tag` under the rules of `POST 
 sent, and the `ca_updated` audit entry names the old and the new value of each label that changes.
 
 Without `ca_id`, the certificate is linked to the stored CA whose key verifies its signature (AKI, then issuer name, are only used to find candidates); with none it is stored as a third-party certificate.
+
+**Which certificate of the file.** One is imported, whatever the order of the file: the certificate of the private key when the file holds one, else the certificate that issued no other of the file, a CA only when nothing else is left. When that leaves several, the answer is `400` with `details` `{"code": "several_certificates", "subjects": [...]}` and nothing is imported: send one with its chain, or its key, or use the Smart Import (`POST /api/v2/import/execute`), which imports them all. A file of more than 100 certificates or 10 private keys answers the same `400`.
+
+**The CAs of the file.** `file_cas` lists the other CA certificates of the file: `subject`, `fingerprint_sha256`, `in_chain` (it belongs to the chain of the certificate imported), `known` (before this import, UCM had a CA or a trust store certificate of that name and key) and `imported` (added by this request). `known` is `null` for a CA the account cannot see (its `read:cas` is limited to some CAs, or it lacks `read:truststore`), whether UCM has it or not. `warnings` and `warning_details` say what was left out, by `code`: `file_cas_not_imported` (CAs of the chain UCM does not have: an export of the certificate lacks them), `file_certificates_ignored` (certificates outside the chain), `file_blocks_unreadable`, `file_keys_ignored`. The three fields are empty lists when there is nothing to say.
+
+**`import_chain=true`** adds the CAs of the chain by the rules of the Smart Import: one UCM has is not added twice, a cross-certificate is attached to its CA, a CA waiting for its certificate receives it. A CA the trust store holds stays there. No private key of a CA is ever read from the file into it, and certificates outside the chain are not added. The certificate and its CAs are stored together or not at all, and each CA is audited as `import_ca`. Without `write:cas` the answer is `403` before anything is read; a value other than `true` or `false` is `400`.
+
+A certificate with its chain, then a PFX for IIS that is refused if its chain is not whole. It needs PowerShell 6.1 or later (`-Form`), so it does not run in Windows PowerShell 5.1:
+
+```powershell
+$ucm = 'https://ucm.example.com:8443/api/v2'
+$auth = @{ 'X-API-Key' = $env:UCM_API_KEY }
+
+$import = Invoke-RestMethod "$ucm/certificates/import" -Method Post -Headers $auth -Form @{
+    file = Get-Item .\www-with-chain.pem; import_chain = 'true' }
+$import.data.warnings
+
+$body = @{ format = 'pkcs12'; password = $env:PFX_PASSWORD; include_chain = $true; require_chain = $true } | ConvertTo-Json
+Invoke-WebRequest "$ucm/certificates/$($import.data.id)/export" -Method Post -Headers $auth `
+    -ContentType 'application/json' -Body $body -OutFile .\www.pfx
+```
+
+A PEM can also be sent as text, without `-Form`: `-Body @{ pem_content = Get-Content -Raw .\www-with-chain.pem; import_chain = 'true' }`.
 
 **Features:**
 - Auto-detects format: PEM, DER, PKCS12, PKCS7

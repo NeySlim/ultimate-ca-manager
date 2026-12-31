@@ -369,6 +369,17 @@ describe('API Client', () => {
     })
   })
 
+  it('carries what the chain of the file lacks on the blob', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      headers: new Headers({ 'content-type': 'application/x-pem-file', 'x-chain-incomplete': 'upper', 'x-chain-missing-issuer': 'CN=Racine %C3%89,O=X' }),
+      blob: () => Promise.resolve(new Blob(['pem'])),
+    })
+    const { apiClient } = await import('../apiClient')
+    const result = await apiClient.post('/certificates/1/export', {}, { responseType: 'blob' })
+    expect(result.chainGap).toEqual({ position: 'upper', missing_issuer: 'CN=Racine É,O=X' })
+  })
+
   describe('exported count', () => {
     it.each([['12', 12], ['0', 0], ['x', undefined]])('carries X-Exported-Count %s on the blob', async (value, expected) => {
       global.fetch.mockResolvedValueOnce({

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { useDockSelection } from '../../../components/atelier/useDockParam'
 import { useNotification } from '../../../contexts'
 import { usePermission } from '../../../hooks'
+import { warnChainGap } from '../../../lib/chainGap'
 import { downloadBlob } from '../../../lib/utils'
 import { acmeService, certificatesService } from '../../../services'
 import LetsEncryptOrdersTab from '../LetsEncryptOrdersTab'
@@ -84,9 +85,10 @@ export default function OrdersView({ data, empty }) {
   const download = async (order, format = 'pem', includeKey = false) => {
     if (!order.certificate_id) { showError(t('acme.noCertificateYet')); return }
     try {
-      const response = await certificatesService.export(order.certificate_id, format, { include_key: includeKey, include_chain: true })
+      const response = await certificatesService.export(order.certificate_id, format, { includeKey, includeChain: true })
       downloadBlob(new Blob([response], { type: 'application/x-pem-file' }), `${order.primary_domain || 'certificate'}${includeKey ? '-with-key' : ''}.${format}`)
       showSuccess(t('acme.certificateDownloaded'))
+      warnChainGap(response, t, showWarning)
     } catch (error) {
       showError(error.message || t('acme.downloadFailed'))
     }

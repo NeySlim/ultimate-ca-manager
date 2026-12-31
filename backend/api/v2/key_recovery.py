@@ -310,7 +310,7 @@ def _refuse_expired(req):
     return error_response('Approval expired, open a new request', 409)
 
 
-RECOVER_OPTIONS = {'password': PASSWORD, 'legacy': BOOL}
+RECOVER_OPTIONS = {'password': PASSWORD, 'legacy': BOOL, 'require_chain': BOOL}
 
 
 @bp.route('/api/v2/key-recovery/<int:rid>/recover', methods=['POST'])
@@ -347,6 +347,14 @@ def recover_key(rid):
     if kept:
         return kept
 
+    # Before the claim: a refused chain leaves the approval as it was
+    from api.v2.certificates.export import certificate_chain
+    whole = {'include_root': True, 'require_chain': opts.get('require_chain', False)}
+    if whole['require_chain']:
+        _chain, chain_err = certificate_chain(cert, whole, True)
+        if chain_err:
+            return chain_err
+
     # One download per approval: the request is claimed and committed before the key is read
     if not _claim(rid, STATUS_APPROVED, STATUS_RECOVERED,
                   recovered_by=_username(), recovered_at=utc_now()):
@@ -364,6 +372,12 @@ def recover_key(rid):
             settled = True
             _audit('key_recovery.recover_failed', req, success=False)
             return error_response('The certificate or its archived key no longer exists', 410)
+        chain, chain_err = certificate_chain(cert, whole, True)
+        if chain_err:  # a CA deleted since the first look
+            _give_back(rid)
+            settled = True
+            _audit('key_recovery.recover_failed', req, success=False)
+            return chain_err
         try:
             cert_obj = x509.load_pem_x509_certificate(base64.b64decode(cert.crt), default_backend())
             key_pem = load_pem_bytes(cert.prv, context=f"certificate {cert.id}")
@@ -371,12 +385,9 @@ def recover_key(rid):
             refuse_unexportable_key(private_key, 'pkcs12', hint=(
                 'an administrator allowed to read private keys can export it as PEM (PKCS#8) '
                 'from the certificate'))
-            from utils.ca_chain import issuer_chain
-            start = CA.query.filter_by(refid=cert.caref).first() if cert.caref else None
-            chain = [x509.load_pem_x509_certificate(link.pem, default_backend()) for link in issuer_chain(start)]
             p12 = pkcs12.serialize_key_and_certificates(
                 name=(cert.subject_cn or cert.refid or 'recovered').encode(),
-                key=private_key, cert=cert_obj, cas=chain or None,
+                key=private_key, cert=cert_obj, cas=chain.certs or None,
                 encryption_algorithm=pkcs12_encryption(password, legacy, caref=cert.caref),
             )
         except FipsRestricted:
@@ -391,9 +402,9 @@ def recover_key(rid):
             _audit('key_recovery.recover_failed', req, success=False)
             return error_response('Failed to assemble the recovered key', 500)
 
-        response = Response(p12, mimetype='application/x-pkcs12',
-                            headers={'Content-Disposition': content_disposition(
-                                cert.descr or cert.refid, '.p12', fallback=cert.refid or 'recovered')})
+        response = chain.tell(Response(p12, mimetype='application/x-pkcs12',
+                                       headers={'Content-Disposition': content_disposition(
+                                           cert.descr or cert.refid, '.p12', fallback=cert.refid or 'recovered')}))
         _audit('key_recovery.recovered', req)
         settled = True
         return response

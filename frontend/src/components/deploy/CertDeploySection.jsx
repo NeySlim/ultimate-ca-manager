@@ -13,6 +13,7 @@ import { variantLabel } from '../ChainVariantSelect'
 import { DeployBindingFields } from './DeployBindingFields'
 import { EMPTY_BINDING_FORM, bindingForm, bindingHasPath, bindingPayload, deployWizardOffered } from './deployForms'
 import DeployWizard from './DeployWizard'
+import { chainGapText } from '../../lib/chainGap'
 import { fetchChainVariants } from '../../lib/crossCertificates'
 import { deployService } from '../../services'
 import { useNotification } from '../../contexts'
@@ -235,6 +236,11 @@ export function CertDeploySection({ certificate, wizard }) {
                             )}
                           </div>
                         )}
+                      </div>
+                    )}
+                    {delivery?.status === 'delivered' && delivery.detail?.chain_incomplete && (
+                      <div className="rl-meta" data-testid="binding-chain-gap" title={delivery.detail.chain_incomplete.missing_issuer}>
+                        {chainGapText(delivery.detail.chain_incomplete, t)}
                       </div>
                     )}
                     {delivery?.status === 'failed' && delivery.last_error && (
