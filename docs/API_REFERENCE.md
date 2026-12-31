@@ -6187,6 +6187,10 @@ POST /api/v2/hsm/providers/{provider_id}/sync
 
 In HA mode, syncing a SoftHSM provider answers `409` with code `ha_mode`: its keys exist on one node only.
 
+In FIPS mode, a sync of an `openbao` provider lists only the Transit keys of an approved type: RSA, ECDSA, AES-GCM, HMAC and
+AES-CMAC. Any other type (ChaCha20-Poly1305, XChaCha20-Poly1305, Ed25519, ML-DSA, a type UCM does not know) is left out, as if the
+engine no longer held it. The keys of the other providers are all listed, and those FIPS mode refuses do not sign.
+
 A key the token no longer lists is removed, except a key an X.509 or SSH CA holds (counted in `missing_kept`) or any key when the listing reported errors (`listing_errors`); the CA keeps its key and its signing fails until the key is back on the token.
 
 On `google-kms`, each version of a key pair that is enabled is a key of its own, and `key_identifier` ends with
