@@ -5208,7 +5208,7 @@
       "checks": {
         "users_password_scrypt": {
           "title": "Local users with an scrypt password hash: they cannot sign in once FIPS mode is on",
-          "remedy": "Have each user sign in once before the switch: the hash is replaced by PBKDF2 automatically; otherwise an administrator resets the password."
+          "remedy": "Have each user sign in once before the switch: the hash becomes PBKDF2. Otherwise, an administrator resets the password."
         },
         "users_backup_codes_scrypt": {
           "title": "Users whose 2FA backup codes are scrypt hashes: those codes stop working in FIPS mode",
@@ -5219,19 +5219,19 @@
           "remedy": "Enter the password again in the protocol settings: it is then stored as a PBKDF2 hash."
         },
         "ca_eddsa_key": {
-          "title": "Certificate authorities with an Ed25519 or Ed448 key: they cannot sign in FIPS mode on an HSM, or on a module that does not approve EdDSA",
-          "remedy": "Create an RSA or ECDSA (P-256/P-384/P-521) authority and move issuance to it before the switch; an authority key cannot be converted."
+          "title": "CAs with an Ed25519 or Ed448 key: they cannot sign in FIPS mode on an HSM, or if the module does not approve EdDSA",
+          "remedy": "Before the switch, move issuance to a new RSA or ECDSA (P-256/P-384/P-521) CA: a CA key cannot be converted."
         },
         "ca_weak_key": {
-          "title": "Certificate authorities with a DSA key, RSA of an odd length or outside 2048 to 16384 bits or a curve other than P-256/384/521",
+          "title": "CAs with a DSA key, RSA of an odd length or outside 2048 to 16384 bits, or a curve other than P-256/384/521",
           "remedy": "Create an authority with RSA 2048+ or ECDSA P-256/P-384/P-521 and move issuance to it."
         },
         "ca_unapproved_algorithm": {
-          "title": "Certificate authorities with an ML-DSA key: they cannot sign in FIPS mode on an HSM, or on a module that does not approve ML-DSA",
-          "remedy": "Create an RSA 2048+ or ECDSA P-256/P-384/P-521 authority and move issuance to it before the switch, or keep FIPS mode off while ML-DSA issuance is needed."
+          "title": "CAs with an ML-DSA key: they cannot sign in FIPS mode on an HSM, or if the module does not approve ML-DSA",
+          "remedy": "Before the switch, move issuance to a new RSA 2048+ or ECDSA P-256/P-384/P-521 CA, or keep FIPS mode off while ML-DSA is needed."
         },
         "ssh_ca_eddsa_key": {
-          "title": "SSH certificate authorities with an Ed25519 key: they cannot sign in FIPS mode on a module that does not approve EdDSA",
+          "title": "SSH CAs with an Ed25519 key: they cannot sign in FIPS mode if the module does not approve EdDSA",
           "remedy": "Create an ECDSA or RSA SSH authority and distribute its public key to the hosts before the switch."
         },
         "ssh_certificates_eddsa_key": {
@@ -5244,7 +5244,7 @@
         },
         "deploy_ssh_eddsa_host_key": {
           "title": "Deployment targets pinned to an Ed25519 host key: deployments fail in FIPS mode until the pin is reset",
-          "remedy": "Make sure each host also has an ECDSA or RSA host key, then reset the pinned host key of the target: the next connection pins that key."
+          "remedy": "Give each host an ECDSA or RSA host key, then reset the pinned key of the target: the next connection pins the new one."
         },
         "ocsp_responder_unapproved_key": {
           "title": "Delegated OCSP responders with an Ed25519/Ed448, ML-DSA or weak key: the CA signs instead",
@@ -5256,7 +5256,7 @@
         },
         "certificates_unapproved_key": {
           "title": "Active certificates with an Ed25519/Ed448 or ML-DSA key, RSA of an odd length or outside 2048 to 16384 bits or another curve",
-          "remedy": "They stay valid; renew them with a new RSA 2048+ or ECDSA P-256/P-384/P-521 key, since renewing with the same key is refused in FIPS mode."
+          "remedy": "They stay valid. Renew them with a new RSA 2048+ or ECDSA P-256/P-384/P-521 key: FIPS mode refuses to renew with the same key."
         },
         "templates_unapproved_key_type": {
           "title": "Active templates whose key type is not FIPS approved: issuance from them is refused",
@@ -5280,43 +5280,43 @@
         },
         "hsm_unapproved_keys": {
           "title": "HSM keys FIPS mode refuses (RSA of an odd length or outside 2048 to 16384 bits, curves other than P-256/P-384/P-521, Ed25519, Ed448, ML-DSA, ChaCha20-Poly1305, unknown types)",
-          "remedy": "Replace them with RSA 2048+, ECDSA P-256/P-384/P-521 or AES keys; in FIPS mode, OpenBao and Vault Transit keys of these types are no longer listed."
+          "remedy": "Replace them with RSA 2048+, ECDSA P-256/P-384/P-521 or AES keys. In FIPS mode, UCM no longer lists such keys of OpenBao and Vault Transit."
         },
         "dns_tsig_hmac_md5": {
           "title": "RFC 2136 DNS providers signing with TSIG hmac-md5: DNS-01 updates are refused in FIPS mode",
           "remedy": "Create an hmac-sha256 TSIG key on the DNS server and enter it in the provider."
         },
         "session_short_secret_key": {
-          "title": "The session key (SECRET_KEY) is under 14 bytes: in FIPS mode no CSRF token can be issued or checked with it, so every sign-in fails",
+          "title": "The session key (SECRET_KEY) is under 14 bytes: every sign-in fails in FIPS mode",
           "remedy": "Set a SECRET_KEY of 32 characters or more in the service environment and restart."
         },
         "hmac_short_secret": {
-          "title": "HMAC secrets under 14 bytes (webhook secrets, RFC 2136 TSIG keys, Constellix, DNS Made Easy, INWX and Tencent Cloud secrets, external EAB keys of ACME accounts): the FIPS module does not approve them; FIPS mode refuses to save a webhook secret or TSIG key this short, and every one of them but a TSIG key fails when used",
-          "remedy": "Regenerate the webhook secrets and create TSIG keys of at least 14 bytes (hmac-sha256 keys of 32 bytes are the usual size), ask the DNS provider or the ACME CA for a secret or EAB key of 14 bytes or more, then update the receivers, DNS servers, providers and accounts."
+          "title": "HMAC secrets under 14 bytes (webhook, TSIG, Constellix, DNS Made Easy, INWX, Tencent Cloud, ACME EAB): the FIPS module does not approve them, and all but TSIG fail when used",
+          "remedy": "Regenerate webhook secrets and TSIG keys (14 bytes or more, 32 is usual). Ask the DNS provider or the ACME CA for a longer secret, then update the other side."
         },
         "msca_winrm_ntlm": {
           "title": "Microsoft CA connections whose WinRM channel uses NTLM: the channel is refused in FIPS mode",
-          "remedy": "Turn off the WinRM channel of these connections. Kerberos replaces NTLM only on a system whose Kerberos library UCM accepts in FIPS mode: on RHEL that also needs the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept. The Kerberos library of the Docker image does its own cryptography, so FIPS mode refuses Kerberos there too. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
+          "remedy": "Turn off the WinRM channel. Kerberos replaces NTLM only on a library UCM accepts (RHEL with FIPS:AD-SUPPORT, accepted by your auditor; not Docker). Windows clients renew through /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "msca_kerberos_outside_fips": {
-          "title": "Microsoft CA connections that sign in with Kerberos (certsrv or the WinRM channel) on a Kerberos library FIPS mode refuses (its own cryptography, its OpenSSL not in FIPS mode, AES-SHA1 keys of Active Directory it cannot derive, KRB5KDF served by no provider, or a library UCM cannot probe): their sign-in is refused in FIPS mode",
-          "remedy": "Switch these connections to certificate or Basic authentication and turn off their Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos library UCM accepts in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
+          "title": "Microsoft CA connections with Kerberos on a refused library (its own cryptography, OpenSSL not in FIPS mode, AES-SHA1 keys it cannot derive, no KRB5KDF, or one UCM cannot probe)",
+          "remedy": "Use certificate or Basic authentication and turn off the Kerberos WinRM channel, or run the package on RHEL with FIPS:AD-SUPPORT, accepted by your auditor. Windows clients renew through /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "kerberos_acceptor_outside_fips": {
-          "title": "Windows enrollment profiles served over Kerberos (XCEP and WSTEP) on a Kerberos library FIPS mode refuses (its own cryptography, its OpenSSL not in FIPS mode, AES-SHA1 keys of Active Directory it cannot derive, KRB5KDF served by no provider, or a library UCM cannot probe): the Kerberos binding answers 503 in FIPS mode",
-          "remedy": "Renew certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the profile) and enroll the first time over the UsernamePassword binding. Use the Kerberos binding only where UCM accepts the Kerberos library in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted."
+          "title": "Windows Kerberos enrollment on a refused library (its own cryptography, OpenSSL not in FIPS mode, AES-SHA1 keys it cannot derive, no KRB5KDF, or one UCM cannot probe): it answers 503",
+          "remedy": "Enroll over UsernamePassword, then renew through /ADPolicyProvider_CEP_Certificate/service.svc (mutual TLS). Kerberos needs a library UCM accepts: RHEL with FIPS:AD-SUPPORT, accepted by your auditor; not Docker."
         },
         "kerberos_krb5kdf_not_approved": {
-          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a FIPS module that serves KRB5KDF without approving it: the AES-SHA1 encryption types of Active Directory derive their keys with it (RFC 3961), outside the approved functions",
-          "remedy": "Have your FIPS auditor accept KRB5KDF as a function the module does not approve, or move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
+          "title": "Kerberos (Microsoft CA, XCEP, WSTEP) on a FIPS module that serves KRB5KDF without approving it: Active Directory's AES-SHA1 keys derive from it (RFC 3961), outside the approved functions",
+          "remedy": "Have your FIPS auditor accept KRB5KDF, or use certificate or Basic authentication. Windows clients enroll over UsernamePassword, then renew through /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "kerberos_krb5kdf_default_provider": {
-          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) with KRB5KDF served only by an OpenSSL provider outside the FIPS module, as on RHEL with the FIPS:AD-SUPPORT subpolicy or with a krb5 rebuilt on OpenSSL: the default provider is active for the whole process, so KRB5KDF and any request that asks for a non-FIPS implementation explicitly run outside the module",
-          "remedy": "Have this setup accepted by your FIPS auditor, or move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
+          "title": "Kerberos (Microsoft CA, XCEP, WSTEP) with KRB5KDF served outside the FIPS module, as on RHEL with FIPS:AD-SUPPORT: OpenSSL's default provider is then active for the whole process",
+          "remedy": "Have your FIPS auditor accept this setup, or use certificate or Basic authentication. Windows clients enroll over UsernamePassword, then renew through /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "kerberos_krb5kdf_unjudged": {
-          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a Kerberos library built on OpenSSL, checked outside FIPS mode: the OpenSSL providers FIPS mode loads are not those loaded now, so where KRB5KDF (RFC 3961) comes from, and whether the AES-SHA1 keys of Active Directory can be derived, is judged only in FIPS mode",
-          "remedy": "After the switch to FIPS mode, run this check again: Kerberos is refused if the library cannot derive these keys there, and warned of if KRB5KDF runs outside the module. To do without it, move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
+          "title": "Kerberos (Microsoft CA, XCEP, WSTEP) checked outside FIPS mode: where KRB5KDF comes from, and whether Active Directory's AES-SHA1 keys can be derived, is known only in FIPS mode",
+          "remedy": "Run this check again in FIPS mode. To avoid Kerberos: certificate or Basic authentication; Windows clients enroll over UsernamePassword, then renew through /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "backup_schedule_argon2id": {
           "title": "Scheduled backups are written with Argon2id: such archives cannot be restored in FIPS mode",
@@ -5328,15 +5328,15 @@
         },
         "database_postgres_without_tls": {
           "title": "The PostgreSQL connection runs over TCP without sslmode=require or stricter: UCM refuses to start in FIPS mode",
-          "remedy": "Enable TLS on the server and add sslmode=require (or verify-full) to DATABASE_URL; for a server on the same host, connect through its Unix socket instead: postgresql://ucm:<password>@/ucm?host=/var/run/postgresql"
+          "remedy": "Enable TLS on the server and add sslmode=require (or verify-full) to DATABASE_URL. On the same host, use its Unix socket: postgresql://ucm:<password>@/ucm?host=/var/run/postgresql"
         },
         "database_postgres_gssenc": {
-          "title": "PostgreSQL is set to use GSSAPI encryption, which runs in the Kerberos library outside the FIPS module: UCM refuses to start in FIPS mode",
+          "title": "PostgreSQL uses GSSAPI encryption, which runs outside the FIPS module: UCM refuses to start in FIPS mode",
           "remedy": "Remove gssencmode from DATABASE_URL and PGGSSENCMODE from the environment, or set them to disable: TLS then protects the connection."
         },
         "keys_no_master_key": {
           "title": "Private keys are stored unencrypted (no master key, or encryption disabled)",
-          "remedy": "Enable private key encryption in Settings > Security, or provide /etc/ucm/master.key or KEY_ENCRYPTION_KEY; with UCM_REQUIRE_KEY_ENCRYPTION=true, UCM then refuses to start without one."
+          "remedy": "Enable private key encryption in Settings > Security, or provide /etc/ucm/master.key or KEY_ENCRYPTION_KEY. UCM_REQUIRE_KEY_ENCRYPTION=true then makes it mandatory at startup."
         },
         "https_unapproved_key": {
           "title": "The HTTPS certificate has an Ed25519/Ed448, ML-DSA or weak key: the web server cannot use it in FIPS mode",
