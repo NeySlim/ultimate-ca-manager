@@ -110,8 +110,14 @@ def _renewal_refused(app, row_id):
         return e.value.status
 
 
+def _kept_version(app, row_id, cert):
+    """The row the certificate an import replaced went to."""
+    with app.app_context():
+        return Certificate.query.filter_by(version_of_id=row_id, serial_number=str(cert.serial_number)).one().id
+
+
 class TestAHomonymImportNeverLiftsARevocation:
-    """A revoked row updated by a namesake, then by the revoked certificate again."""
+    """A revoked row updated by a namesake, then the revoked certificate, its previous version, imported again."""
 
     def _revoked_then_replaced(self, app, auth_client, issuer, cn):
         _, refid, ca_cert, ca_key = issuer
@@ -127,28 +133,31 @@ class TestAHomonymImportNeverLiftsARevocation:
         assert r.get_json()['data']['id'] == row_id
         return real, key, row_id, revoked_at
 
-    def test_the_record_of_the_replaced_serial_is_unlinked_and_kept(self, app, auth_client, issuer):
+    def test_the_record_of_the_replaced_serial_follows_its_version(self, app, auth_client, issuer):
         _, refid, _, _ = issuer
         real, _, row_id, revoked_at = self._revoked_then_replaced(
             app, auth_client, issuer, 'homonym-unlinked.example.test')
         with app.app_context():
             record = RevokedSerial.query.filter_by(caref=refid, serial_number=str(real.serial_number)).one()
             assert (record.certificate_id, record.revoke_reason, record.revoked_at) == (
-                None, 'keyCompromise', revoked_at)
+                _kept_version(app, row_id, real), 'keyCompromise', revoked_at)
 
     def test_the_revoked_certificate_imported_again_answers_revoked_everywhere(
             self, app, auth_client, issuer):
         ca_id, _, _, _ = issuer
         real, key, row_id, revoked_at = self._revoked_then_replaced(
             app, auth_client, issuer, 'homonym-everywhere.example.test')
+        version_id = _kept_version(app, row_id, real)
+        assert _surfaces(app, ca_id, real) == KEY_COMPROMISED
         r = _import(auth_client, real, key)
         assert r.status_code == 200, r.data
-        assert r.get_json()['data']['id'] == row_id
-        assert _row(app, row_id) == (True, 'keyCompromise', revoked_at)
+        assert r.get_json()['data']['id'] == version_id
+        assert _row(app, version_id) == (True, 'keyCompromise', revoked_at)
         assert _surfaces(app, ca_id, real) == KEY_COMPROMISED
-        assert _renewal_refused(app, row_id) == 409
-        assert auth_client.post(f'/api/v2/certificates/{row_id}/renew', json={}).status_code == 409
-        assert _row(app, row_id) == (True, 'keyCompromise', revoked_at)
+        assert _renewal_refused(app, version_id) == 409
+        assert auth_client.post(f'/api/v2/certificates/{version_id}/renew', json={}).status_code == 409
+        assert _row(app, version_id) == (True, 'keyCompromise', revoked_at)
+        assert _row(app, row_id) == (False, None, None)  # the namesake in service
 
 
 class TestARecordLinkedToTheLiveRowStillRevokes:
@@ -503,7 +512,7 @@ class TestARecordAloneHoldsItsRow:
             assert (row.revoked, row.revoke_reason, row.invalidity_at) == (True, 'keyCompromise', EARLY)
 
 
-    def test_a_real_hold_unlinked_by_an_import_still_applies(self, app, auth_client, issuer):
+    def test_a_real_hold_replaced_by_an_import_still_applies(self, app, auth_client, issuer):
         ca_id, refid, ca_cert, ca_key = issuer
         cn = 'held-unlinked.example.test'
         real, key = _leaf(cn, ca_cert, ca_key)
@@ -514,7 +523,8 @@ class TestARecordAloneHoldsItsRow:
         assert _import(auth_client, namesake).status_code == 200
         assert _surfaces(app, ca_id, real)[:2] == ('revoked', x509.ReasonFlags.certificate_hold)
         assert _import(auth_client, real, key).status_code == 200
-        assert _row(app, row_id)[:2] == (True, 'certificateHold')
+        assert _row(app, _kept_version(app, row_id, real))[:2] == (True, 'certificateHold')
+        assert _surfaces(app, ca_id, real)[:2] == ('revoked', x509.ReasonFlags.certificate_hold)
 
     def test_a_final_reason_linked_to_an_unrevoked_row_still_revokes(self, app, issuer):
         from services.ski_aki_backfill import backfill_ski_aki
@@ -967,7 +977,7 @@ class TestAnImportOverARenewedRowUnlinksOnlyItsOwnSerial:
             [record] = RevokedSerial.query.filter_by(caref=refid, serial_number=str(first.serial_number)).all()
             version_id = Certificate.query.filter_by(version_of_id=row_id).one().id
             assert record.certificate_id == version_id
-        namesake, _ = _leaf(cn, ca_cert, ca_key)
+        namesake, _ = _leaf(cn, ca_cert, ca_key, days=900)  # an older one would be refused
         r = _import(auth_client, namesake)
         assert r.status_code == 200 and r.get_json()['data']['id'] == row_id, r.data
         with app.app_context():
