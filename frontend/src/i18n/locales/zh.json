@@ -4856,7 +4856,6 @@
     "expiryAlerts": "到期提醒",
     "enableExpiryAlerts": "启用证书到期邮件提醒",
     "alertDays": "到期提前提醒天数",
-    "alertDaysHelp": "选择在证书到期前多少天发送提醒",
     "caAlertDays": "CA 到期前提醒天数",
     "caAlertDaysHelp": "发送给相同的接收人。仅在短于 CA 有效期的天数节点提醒该 CA",
     "alertRecipients": "提醒接收人",

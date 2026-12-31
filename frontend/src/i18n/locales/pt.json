@@ -4856,7 +4856,6 @@
     "expiryAlerts": "Alertas de expiração",
     "enableExpiryAlerts": "Ativar alertas por e-mail de expiração de certificados",
     "alertDays": "Dias de alerta antes da expiração",
-    "alertDaysHelp": "Selecione quantos dias antes da expiração os alertas devem ser enviados",
     "caAlertDays": "Dias de alerta de CA antes da expiração",
     "caAlertDaysHelp": "Enviados aos mesmos destinatários. Uma CA só é avisada nos prazos mais curtos que a validade dela",
     "alertRecipients": "Destinatários dos alertas",

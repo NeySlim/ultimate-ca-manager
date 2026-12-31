@@ -4856,7 +4856,6 @@
     "expiryAlerts": "有効期限アラート",
     "enableExpiryAlerts": "証明書の有効期限メールアラートを有効化",
     "alertDays": "有効期限前のアラート日数",
-    "alertDaysHelp": "有効期限の何日前にアラートを送信するかを選択してください",
     "caAlertDays": "CA の有効期限前のアラート日数",
     "caAlertDaysHelp": "同じ受信者に送信されます。CA については、その有効期間より短い日数でのみ通知されます",
     "alertRecipients": "アラート受信者",

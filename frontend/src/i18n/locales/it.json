@@ -4856,7 +4856,6 @@
     "expiryAlerts": "Avvisi di scadenza",
     "enableExpiryAlerts": "Abilita gli avvisi email di scadenza dei certificati",
     "alertDays": "Giorni di preavviso prima della scadenza",
-    "alertDaysHelp": "Seleziona quanti giorni prima della scadenza inviare gli avvisi",
     "caAlertDays": "Giorni di avviso CA prima della scadenza",
     "caAlertDaysHelp": "Inviati agli stessi destinatari. Una CA viene segnalata solo ai giorni inferiori alla sua durata",
     "alertRecipients": "Destinatari degli avvisi",

@@ -4856,7 +4856,6 @@
     "expiryAlerts": "Ablaufbenachrichtigungen",
     "enableExpiryAlerts": "E-Mail-Benachrichtigungen bei Zertifikatsablauf aktivieren",
     "alertDays": "Benachrichtigung (Tage vor Ablauf)",
-    "alertDaysHelp": "Wählen Sie, wie viele Tage vor Ablauf Benachrichtigungen gesendet werden",
     "caAlertDays": "CA-Warnung: Tage vor Ablauf",
     "caAlertDaysHelp": "An dieselben Empfänger. Eine CA wird nur an den Tagen gemeldet, die kürzer als ihre Laufzeit sind",
     "alertRecipients": "Benachrichtigungsempfänger",
