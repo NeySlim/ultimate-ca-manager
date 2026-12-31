@@ -190,7 +190,8 @@ def test_an_approved_revocation_says_its_versions_its_key_and_that_no_client_lea
         data = r.get_json()['data']
         done = data['certificate']
         assert data['status'] == 'approved' and done['revoked'] is True, data
-        assert [row['serial_number'] for row in done['previous_revoked']] == [str(old)]
+        assert done['previous_revoked'] == []  # no CRL, no OCSP answer says it either
+        assert [row['serial_number'] for row in done['previous_unpublished']] == [str(old)]
         assert [row['id'] for row in done['same_key_certificates']['certificates']] == [twin]
         assert (done['revocation_publication']['status'], done['revocation_publication']['cause']) == (
             'pending', 'hsm_unreachable')

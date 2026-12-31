@@ -1646,8 +1646,10 @@ previous version; it is closed as rejected when its reason is `keyCompromise` an
 kept the same key: ask again. A revocation made directly closes a pending request only when it covers the
 certificate, by its serial, and the previous versions the request names.
 
-`previous_revoked` and `previous_not_revoked` name them in the answer (`id`, `serial_number`), for a caller who may
-read them. One that could not be revoked carries `retried`: when `true`, UCM tries again every five minutes.
+`previous_revoked`, `previous_unpublished` and `previous_not_revoked` name them in the answer (`id`, `serial_number`), for a
+caller who may read them. `previous_revoked` holds those the CRL or the OCSP responder of their CA says revoked, or whose
+ACME or Microsoft CA is told; `previous_unpublished` those revoked in UCM that no CRL or OCSP answer says yet (the CA cannot
+sign, or UCM holds no CA that signed them). One of `previous_not_revoked` that could not be revoked carries `retried`: when `true`, UCM tries again every five minutes.
 
 **`same_key_certificates`**, after a revocation for `keyCompromise`, names the certificates still valid on the same
 key, or on that of the related certificate revoked with it, which must be revoked too: `certificates` (`id`, `name`, `serial_number`), those the caller may read, and
@@ -1771,7 +1773,7 @@ Content-Type: multipart/form-data
 
 Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `replace_key` (default `false`), `description` and `tag`, as `POST /api/v2/cas/import` does. `import_chain` (`true` or `false`, default `false`) also adds the CAs of the file: see [Certificate Import](#certificate-import-file-upload). A JSON body is not read: it answers `400` (`No file or PEM content provided`).
 
-A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing.
+A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing. One stored before its CA was in UCM is linked to that CA then, when the CA's key signed it.
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http
@@ -1850,7 +1852,7 @@ Bulk renewal also renews the other member of each hybrid pair; a member already 
 revoked with its pair counts as a success. What a renewal did on other terms, such as a
 `relatedCertificate` extension left out, is listed in `notices` as `{"id", "notices"}` entries,
 present only when there is one. A member whose pair cannot be read fails with the refusal of
-a single renewal. `previous_revoked`, `previous_not_revoked` and `same_key_certificates` are those of a
+a single renewal. `previous_revoked`, `previous_unpublished`, `previous_not_revoked` and `same_key_certificates` are those of a
 [single revocation](#revoke-certificate), present only when there is something to say.
 
 **Response:**
