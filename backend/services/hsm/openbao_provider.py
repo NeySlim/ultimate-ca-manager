@@ -351,6 +351,18 @@ class OpenBaoProvider(BaseHsmProvider):
             metadata={'transit_type': transit_type}
         )
 
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        """Every version of the name goes. One server may answer at two addresses, with the same paths."""
+        def path(identifier, target):
+            namespace = str(target.get('namespace') or '').strip('/')
+            mount = str(target.get('mount_path') or 'transit').strip('/')
+            return '/'.join(part for part in ('' if namespace == 'root' else namespace, mount, identifier) if part)
+        if path(key_identifier, config) != path(other_identifier, other_config):
+            return False
+        url, other = (str(target.get('url') or '').rstrip('/').lower() for target in (config, other_config))
+        return True if url and url == other else None
+
     def delete_key(self, key_identifier: str) -> bool:
         # Transit requires deletion_allowed=true before deleting
         try:

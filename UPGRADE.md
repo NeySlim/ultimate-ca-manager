@@ -166,6 +166,7 @@ Database migrations run automatically at startup.
 |---|---|
 | Certificate or CA imports of files over 5 MB | They answer `400`. Split the file; the Smart Import already had this limit. |
 | `POST /api/v2/hsm/keys/<id>/sign` with a key rotated in the HSM itself | It answers `409` until you sync the keys of the provider. |
+| `DELETE /api/v2/hsm/keys/<id>` | It answers `409` when the module would delete the key of a CA too, or when UCM cannot tell. If it is another key, delete it with the tools of the module, then sync the keys. |
 
 ### 2.254.13: check this before the upgrade
 

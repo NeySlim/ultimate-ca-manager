@@ -32,6 +32,8 @@ tests/test_external_crl_revocations_kept.py
 tests/test_uploaded_crl_refuses_its_certificates.py
 tests/test_compromised_key_ca_doors.py
 tests/test_hsm_key_of_a_ca.py
+tests/test_hsm_ca_key_is_kept.py
+tests/test_hsm_signature_of_its_own_key.py
 tests/test_issuance_says_why_the_hsm_refused.py
 tests/test_compromised_key_every_door.py
 tests/test_compromised_keys.py

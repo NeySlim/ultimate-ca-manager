@@ -571,6 +571,26 @@ class Pkcs11Provider(BaseHsmProvider):
         lines = [b64[i:i+64] for i in range(0, len(b64), 64)]
         return f"-----BEGIN {label}-----\n" + '\n'.join(lines) + f"\n-----END {label}-----\n"
     
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        """Every object of that CKA_ID goes. A token is opened by its slot when one is set, else by its label;
+        two libraries may lead to the same one."""
+        if key_identifier.lower() != other_identifier.lower():
+            return False
+        def token(target):
+            target = normalize_pkcs11_config(target)
+            slot = target.get('slot_index')
+            return (os.path.realpath(str(target.get('module_path') or '')),
+                    None if slot in (None, '') else str(slot), str(target.get('token_label') or '').strip())
+        (library, slot, label), (other_library, other_slot, other_label) = token(config), token(other_config)
+        if slot is None and other_slot is None:
+            if label != other_label:
+                return False
+            return True if library == other_library else None
+        if library != other_library or slot is None or other_slot is None:
+            return None
+        return slot == other_slot
+
     def delete_key(self, key_identifier: str) -> bool:
         """Delete a key from the HSM"""
         if not self._session:

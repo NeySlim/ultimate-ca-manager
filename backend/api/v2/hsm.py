@@ -600,6 +600,20 @@ def delete_key(key_id):
 
         return no_content_response()
 
+    except HsmKeyBound as e:
+        db.session.rollback()
+        user_id, username = _audit_user()
+        AuditService.log_action(
+            action='hsm_key_deleted',
+            resource_type='hsm_key',
+            resource_id=key_id,
+            resource_name=label,
+            details=f'Delete refused: {e}',
+            success=False,
+            user_id=user_id,
+            username=username,
+        )
+        return error_response(str(e), 409)
     except HsmError as e:
         logger.error(f"HSM key deletion error: {e}")
         return _hsm_failure(e, 'HSM key deletion error')

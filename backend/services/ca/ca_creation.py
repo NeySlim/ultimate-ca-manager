@@ -97,7 +97,7 @@ def _discard_generated_hsm_key(key_id):
         if CA.query.filter_by(hsm_key_id=key_id).first():
             logger.warning("HSM key %s is held by a CA: kept", key_id)
             return
-        HsmService.delete_key(key_id)
+        HsmService.delete_key(key_id, just_made=True)
     except Exception:
         logger.warning("HSM key %s generated for a failed CA could not be deleted",
                        key_id, exc_info=True)

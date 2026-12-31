@@ -24,7 +24,8 @@ from models import CA, db
 from models.hsm import HsmProvider, HsmKey
 from services import compliance_signer
 from services.hsm import pin_guard
-from services.hsm.key_binding import HsmKeyBound, summary, token_key_holders
+from services.hsm.key_binding import (
+    HsmKeyBound, refuse_erasure, refuse_erasure_of_name, summary, token_key_holders)
 from services.hsm.ecdsa_signature import coordinate_bytes, ecdsa_to_der
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, mldsa_refusal,
@@ -556,8 +557,8 @@ class HsmService:
     
     @classmethod
     def _drop_unrecorded_key(cls, provider, key_info) -> None:
-        """A key whose row could not be stored leaves the HSM, unless a row holds its name:
-        deleting by name would then take someone else's key (Azure ids differ by version)."""
+        """A key whose row could not be stored leaves the HSM, unless a row holds its name, or a CA
+        through another provider: deleting by name would then take someone else's key."""
         try:
             db.session.rollback()
             held = HsmKey.query.filter(
@@ -568,6 +569,7 @@ class HsmService:
                 logger.warning("HSM key %s has no row of its own, kept: another row holds its name",
                                key_info.key_identifier)
                 return
+            refuse_erasure_of_name(provider, key_info.key_identifier)
             with cls._get_provider_instance(provider) as hsm:
                 hsm.delete_key(key_info.key_identifier)
         except Exception:
@@ -575,17 +577,19 @@ class HsmService:
                            key_info.key_identifier, exc_info=True)
 
     @classmethod
-    def delete_key(cls, key_id: int) -> bool:
+    def delete_key(cls, key_id: int, just_made: bool = False) -> bool:
         """
-        Delete a key from the HSM and database.
+        Delete a key from the HSM and database; HsmKeyBound when that takes, or may take, the key of a CA.
         
         Args:
             key_id: Key ID
+            just_made: The caller has just generated it: the module is not asked which key it is
             
         Returns:
             True if deleted
         """
-        key = db.session.get(HsmKey, key_id)
+        # PostgreSQL: a CA being created on this row holds this lock until its commit
+        key = db.session.get(HsmKey, key_id, with_for_update=True)
         if not key:
             raise ValueError(f"Key not found: {key_id}")
         
@@ -593,6 +597,7 @@ class HsmService:
         label = key.label
         
         try:
+            refuse_erasure(key, just_made)
             # Delete from HSM
             hsm = cls._get_provider_instance(provider)
             with hsm:
@@ -606,7 +611,7 @@ class HsmService:
             logger.info(f"Deleted HSM key: {label} from {provider.name}")
             return True
             
-        except HsmError:
+        except (HsmError, HsmKeyBound):
             raise
         except Exception as e:
             logger.exception(f"Failed to delete HSM key: {label}")
