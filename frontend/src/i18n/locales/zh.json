@@ -3351,7 +3351,6 @@
     "enableScep": "启用 SCEP 服务器",
     "serverSettings": "服务器设置",
     "autoApprove": "自动批准请求",
-    "autoApproveDesc": "自动批准有效的 SCEP 请求",
     "autoApproveWarning": "自动批准已启用。请确保挑战密码已安全分发。",
     "challengeValidity": "挑战密码有效期",
     "challengeValidityHelp": "挑战密码到期前的小时数（{{min}}–{{max}}）",
@@ -4093,7 +4092,6 @@
     },
     "export": {
       "allCertsTitle": "导出所有证书",
-      "allCertsDesc": "下载单个文件中的所有证书",
       "allCAsTitle": "导出所有 CA",
       "allCAsDesc": "下载所有 CA 证书（共 {{count}} 个）",
       "pemBundle": "PEM 捆绑包",
@@ -8132,9 +8130,6 @@
     "timeout": "超时时间",
     "title": "证书发现",
     "unmanaged": "未管理",
-    "helpScanProfiles": "扫描配置文件允许保存目标配置以便重复扫描。设置目标、端口和工作线程数，然后按需运行或计划执行。",
-    "helpFilters": "使用状态筛选器缩小结果范围：已管理（UCM 已知）、未管理（不在清单中）、错误（扫描失败）、已过期或即将到期。",
-    "helpErrors": "扫描错误包括连接被拒、DNS 失败、TLS 握手问题和超时。检查错误列获取提示并重试单个目标。",
     "quickScanAsk": "快速扫描…",
     "views": {
       "profiles": "分析",

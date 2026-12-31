@@ -3351,7 +3351,6 @@
     "enableScep": "Ativar servidor SCEP",
     "serverSettings": "Configurações do servidor",
     "autoApprove": "Aprovar pedidos automaticamente",
-    "autoApproveDesc": "Aprovar automaticamente pedidos SCEP válidos",
     "autoApproveWarning": "Aprovação automática ativada. Garanta que as senhas de desafio são distribuídas de forma segura.",
     "challengeValidity": "Challenge Senha Validity",
     "challengeValidityHelp": "Horas até as senhas de desafio expirarem ({{min}}-{{max}})",
@@ -4093,7 +4092,6 @@
     },
     "export": {
       "allCertsTitle": "Exportar todos os certificados",
-      "allCertsDesc": "Baixar todos os certificados em um único arquivo",
       "allCAsTitle": "Exportar todas as CAs",
       "allCAsDesc": "Baixar todos os certificados de CA ({{count}} no total)",
       "pemBundle": "Bundle PEM",
@@ -8132,9 +8130,6 @@
     "timeout": "Tempo limite",
     "title": "Descoberta de certificados",
     "unmanaged": "Não gerenciado",
-    "helpScanProfiles": "Perfis de varredura permitem salvar configurações de alvos para análises recorrentes. Defina alvos, portas e número de workers, depois execute sob demanda ou agende.",
-    "helpFilters": "Use os filtros de status para refinar resultados: Gerenciado (conhecido pelo UCM), Não gerenciado (não no inventário), Erro (falhas de varredura), Expirado ou Expirando em breve.",
-    "helpErrors": "Erros de varredura incluem conexão recusada, falhas DNS, problemas de handshake TLS e timeouts. Verifique a coluna de erro para dicas e tente novamente alvos individuais.",
     "quickScanAsk": "Análise rápida…",
     "views": {
       "profiles": "Análises",

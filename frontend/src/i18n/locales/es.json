@@ -3351,7 +3351,6 @@
     "enableScep": "Habilitar servidor SCEP",
     "serverSettings": "Configuración del servidor",
     "autoApprove": "Auto-aprobar solicitudes",
-    "autoApproveDesc": "Aprobar automáticamente las solicitudes SCEP válidas",
     "autoApproveWarning": "Aprobación automática habilitada. Asegúrese de que las contraseñas de desafío se distribuyan de forma segura.",
     "challengeValidity": "Validez de la contraseña de desafío",
     "challengeValidityHelp": "Horas antes de que expiren las contraseñas de desafío ({{min}}-{{max}})",
@@ -4093,7 +4092,6 @@
     },
     "export": {
       "allCertsTitle": "Exportar todos los certificados",
-      "allCertsDesc": "Descargar todos los certificados en un solo archivo",
       "allCAsTitle": "Exportar todas las CAs",
       "allCAsDesc": "Descargar todos CA certificados ({{count}} total)",
       "pemBundle": "Paquete PEM",
@@ -8133,9 +8131,6 @@
     "timeout": "Tiempo de espera",
     "title": "Descubrimiento de certificados",
     "unmanaged": "No gestionado",
-    "helpScanProfiles": "Los perfiles de escaneo permiten guardar configuraciones de destino para análisis recurrentes. Defina destinos, puertos y cantidad de workers, luego ejecute bajo demanda o programe.",
-    "helpFilters": "Use los filtros de estado para refinar resultados: Gestionado (conocido por UCM), No gestionado (no en inventario), Error (fallos de escaneo), Expirado o Por expirar.",
-    "helpErrors": "Los errores de escaneo incluyen conexión rechazada, fallos DNS, problemas de handshake TLS y tiempos de espera. Revise la columna de error para pistas y reintente destinos individuales.",
     "quickScanAsk": "Análisis rápido…",
     "views": {
       "profiles": "Análisis",

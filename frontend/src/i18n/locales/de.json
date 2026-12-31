@@ -3351,7 +3351,6 @@
     "enableScep": "SCEP-Server aktivieren",
     "serverSettings": "Server-Einstellungen",
     "autoApprove": "Automatisch genehmigen",
-    "autoApproveDesc": "Gültige SCEP-Anfragen automatisch genehmigen",
     "autoApproveWarning": "Automatische Genehmigung aktiviert.",
     "challengeValidity": "Challenge-Passwort-Gültigkeit",
     "challengeValidityHelp": "Stunden bis Ablauf ({{min}}-{{max}})",
@@ -4093,7 +4092,6 @@
     },
     "export": {
       "allCertsTitle": "Alle Zertifikate exportieren",
-      "allCertsDesc": "Alle Zertifikate in einer einzigen Datei herunterladen",
       "allCAsTitle": "Alle CAs exportieren",
       "allCAsDesc": "Alle CA-Zertifikate herunterladen ({{count}} insgesamt)",
       "pemBundle": "PEM-Bundle",
@@ -8132,9 +8130,6 @@
     "timeout": "Zeitüberschreitung",
     "title": "Zertifikatserkennung",
     "unmanaged": "Nicht verwaltet",
-    "helpScanProfiles": "Scan-Profile ermöglichen das Speichern von Zielkonfigurationen für wiederkehrende Scans. Legen Sie Ziele, Ports und Worker-Anzahl fest, dann starten Sie bei Bedarf oder planen Sie ein.",
-    "helpFilters": "Verwenden Sie die Statusfilter, um Ergebnisse einzugrenzen: Verwaltet (UCM bekannt), Nicht verwaltet (nicht im Inventar), Fehler (Scan-Fehler), Abgelaufen oder Bald ablaufend.",
-    "helpErrors": "Scan-Fehler umfassen Verbindungsablehnung, DNS-Fehler, TLS-Handshake-Probleme und Zeitüberschreitungen. Prüfen Sie die Fehlerspalte für Hinweise und versuchen Sie einzelne Ziele erneut.",
     "quickScanAsk": "Schnellscan…",
     "views": {
       "profiles": "Analysen",

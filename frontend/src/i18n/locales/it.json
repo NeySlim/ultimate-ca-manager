@@ -3351,7 +3351,6 @@
     "enableScep": "Abilita server SCEP",
     "serverSettings": "Impostazioni Server",
     "autoApprove": "Auto-approva richieste",
-    "autoApproveDesc": "Approva automaticamente richieste SCEP valide",
     "autoApproveWarning": "Auto-approvazione abilitata. Assicurati che le password di sfida siano distribuite in modo sicuro.",
     "challengeValidity": "Validità password challenge",
     "challengeValidityHelp": "Ore prima della scadenza delle password di challenge ({{min}}-{{max}})",
@@ -4093,7 +4092,6 @@
     },
     "export": {
       "allCertsTitle": "Esporta tutti i certificati",
-      "allCertsDesc": "Scarica tutti i certificati in un singolo file",
       "allCAsTitle": "Esporta Tutte le CA",
       "allCAsDesc": "Scarica tutti i certificati CA ({{count}} totali)",
       "pemBundle": "Bundle PEM",
@@ -8132,9 +8130,6 @@
     "timeout": "Timeout",
     "title": "Scoperta certificati",
     "unmanaged": "Non gestito",
-    "helpScanProfiles": "I profili di scansione consentono di salvare configurazioni target per analisi ricorrenti. Imposta target, porte e numero di worker, poi esegui su richiesta o programma.",
-    "helpFilters": "Usa i filtri di stato per affinare i risultati: Gestito (noto a UCM), Non gestito (non nell'inventario), Errore (fallimenti scansione), Scaduto o In scadenza.",
-    "helpErrors": "Gli errori di scansione includono connessione rifiutata, errori DNS, problemi handshake TLS e timeout. Controlla la colonna errore per suggerimenti e riprova i singoli target.",
     "quickScanAsk": "Scansione rapida…",
     "views": {
       "profiles": "Analisi",

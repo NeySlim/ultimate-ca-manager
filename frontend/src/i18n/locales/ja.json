@@ -3351,7 +3351,6 @@
     "enableScep": "SCEPサーバーを有効化",
     "serverSettings": "サーバー設定",
     "autoApprove": "リクエストを自動承認",
-    "autoApproveDesc": "有効なSCEPリクエストを自動的に承認する",
     "autoApproveWarning": "自動承認が有効です。チャレンジパスワードが安全に配布されていることを確認してください。",
     "challengeValidity": "チャレンジパスワードの有効期間",
     "challengeValidityHelp": "チャレンジパスワードが期限切れになるまでの時間（{{min}}～{{max}}時間）",
@@ -4093,7 +4092,6 @@
     },
     "export": {
       "allCertsTitle": "すべての証明書をエクスポート",
-      "allCertsDesc": "すべての証明書を単一のファイルでダウンロード",
       "allCAsTitle": "すべてのCAをエクスポート",
       "allCAsDesc": "すべてのCA証明書をダウンロード（計 {{count}} 個）",
       "pemBundle": "PEMバンドル",
@@ -8132,9 +8130,6 @@
     "timeout": "タイムアウト",
     "title": "証明書ディスカバリ",
     "unmanaged": "未管理",
-    "helpScanProfiles": "スキャンプロファイルを使用すると、定期スキャン用のターゲット設定を保存できます。ターゲット、ポート、ワーカー数を設定し、オンデマンドまたはスケジュールで実行します。",
-    "helpFilters": "ステータスフィルターを使用して結果を絞り込み：管理済み（UCM既知）、未管理（インベントリにない）、エラー（スキャン失敗）、期限切れ、まもなく期限切れ。",
-    "helpErrors": "スキャンエラーには、接続拒否、DNS障害、TLSハンドシェイク問題、タイムアウトが含まれます。エラー列でヒントを確認し、個別のターゲットを再試行してください。",
     "quickScanAsk": "クイックスキャン…",
     "views": {
       "profiles": "分析",
