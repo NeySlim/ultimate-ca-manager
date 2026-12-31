@@ -5,6 +5,7 @@ Another sqlite3 connection really writes, as in tests/test_sent_once_on_a_busy_d
 import json
 import os
 import uuid
+from datetime import timedelta
 
 import pytest
 
@@ -17,12 +18,15 @@ from services.webhook_service import (
 from tests.test_restore_held_database import busy_app  # noqa: F401 (fixture)
 from tests.test_sent_once_on_a_busy_database import _errors, _task, busy  # noqa: F401 (fixture)
 from utils import sqlite_wait
+from utils.datetime_utils import utc_now
 
 
 @pytest.fixture(autouse=True)
 def folder(tmp_path, monkeypatch):
     path = str(tmp_path / 'kept')
     monkeypatch.setattr(kept, 'directory', lambda: path)
+    kept._queued.clear()
+    kept._told.clear()
     return path
 
 
@@ -99,7 +103,7 @@ def test_an_event_published_during_another_write_is_sent_once(bound, folder, cap
 
 def test_the_event_kept_says_what_and_when_it_was(bound, monkeypatch):
     """Same body, same time as if it had been queued at once, and the actor of the deployment."""
-    from utils.datetime_utils import utc_isoformat, utc_now
+    from utils.datetime_utils import utc_isoformat
     when = utc_now()
     monkeypatch.setattr(kept, 'cluster_utc_now', lambda: when)
     bound.lock()
@@ -168,15 +172,140 @@ def test_an_event_a_restore_refuses_is_kept(bound, folder, monkeypatch):
     assert [body['event'] for body in bound.sent] == ['csr.rejected']
 
 
-def test_an_event_that_cannot_be_queued_holds_back_no_other(bound, folder, caplog):
+def _hold_one(bound, event_type='csr.rejected'):
     bound.lock()
-    _publish(bound.app, lambda: PUBLISHED['csr.rejected'](bound.ids))
+    _publish(bound.app, lambda: PUBLISHED[event_type](bound.ids))
     bound.release()
-    with open(os.path.join(folder, f'{0:020d}-webhook-x.json'), 'w') as handle:
-        handle.write('not JSON')
-    _pass(bound.app)
+
+
+def _write(folder, name, content='not JSON'):
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, name), 'w') as handle:
+        handle.write(content)
+
+
+def _pending_webhook(app):
+    """A delivery already in the queue, due now."""
+    with app.app_context():
+        endpoint = WebhookEndpoint.query.filter(WebhookEndpoint.name.like('kept-%')).order_by(WebhookEndpoint.id.desc()).first()
+        db.session.add(WebhookDelivery(endpoint_id=endpoint.id, event_type='ca.created', payload='{}',
+                                       event_timestamp='2026-01-01T00:00:00Z', status='pending', next_attempt_at=utc_now()))
+        db.session.commit()
+
+
+@pytest.mark.parametrize('content', ['not JSON', '[]', '{}', '{"event_type": "csr.rejected", "id": "1", "at": "never"}',
+                                     '{"event_type": "csr.rejected", "id": "1", "at": "2026-01-01T00:00:00"}'])
+def test_a_file_that_does_not_read_is_set_aside_and_said_once(bound, folder, caplog, content):
+    _hold_one(bound)
+    _write(folder, f'{0:020d}-webhook-{0:032x}.json', content)
+    for _ in range(3):
+        _pass(bound.app)
     assert [body['event'] for body in bound.sent] == ['csr.rejected']
-    assert len(_files(folder)) == 1 and 'not queued' in _errors(caplog)[0]
+    assert _files(folder) == [] and [f for f in os.listdir(folder) if f.endswith('.bad')] == [
+        f'{0:020d}-webhook-{0:032x}.json.bad']
+    assert len(_errors(caplog)) == 1 and 'set aside' in _errors(caplog)[0]
+
+
+def test_the_files_set_aside_are_bounded(bound, folder):
+    for n in range(kept.BAD_KEPT + 5):
+        _write(folder, f'{n:020d}-webhook-{n:032x}.json')
+    _pass(bound.app)
+    left = sorted(f for f in os.listdir(folder) if f.endswith('.bad'))
+    assert len(left) == kept.BAD_KEPT and left[0].startswith(f'{5:020d}')
+
+
+def test_a_name_that_is_not_ours_stops_nothing(bound, folder, caplog):
+    _hold_one(bound)
+    for name in ('notes.json', '.json', '1-2.json', '-webhook-.json'):
+        _write(folder, name)
+    for _ in range(3):
+        _pass(bound.app)
+    assert [body['event'] for body in bound.sent] == ['csr.rejected']
+    assert sorted(_files(folder)) == ['-webhook-.json', '.json', '1-2.json', 'notes.json']
+
+
+@pytest.mark.parametrize('broken', ['listdir', 'lock', 'a file'])
+def test_a_folder_that_does_not_read_keeps_no_delivery_back(bound, folder, monkeypatch, caplog, broken):
+    _hold_one(bound)
+    _pending_webhook(bound.app)
+
+    def denied(*_a, **_k):
+        raise PermissionError(13, 'Permission denied')
+    with monkeypatch.context() as patch:
+        if broken == 'listdir':
+            patch.setattr(kept.os, 'listdir', denied)
+        elif broken == 'lock':
+            patch.setattr(kept, 'process_lock', denied)
+        else:
+            patch.setattr(kept, 'directory', lambda: __file__)
+        for _ in range(3):
+            _pass(bound.app)
+    assert [body['event'] for body in bound.sent] == ['ca.created']
+    assert len(_errors(caplog)) == 1, _errors(caplog)
+    _pass(bound.app)
+    assert [body['event'] for body in bound.sent] == ['ca.created', 'csr.rejected']
+
+
+@pytest.mark.parametrize('event_type', ['certificate.renewed', 'crl.updated'])
+def test_a_file_that_cannot_be_removed_doubles_nothing(bound, folder, monkeypatch, caplog, event_type):
+    _hold_one(bound, event_type)
+    _pending_webhook(bound.app)
+
+    def denied(*_a, **_k):
+        raise PermissionError(13, 'Permission denied')
+    with monkeypatch.context() as patch:
+        patch.setattr(kept.os, 'unlink', denied)
+        for _ in range(3):
+            _pass(bound.app)
+        # The same event again, alone in its row since: the file left behind asks for nothing more
+        _publish(bound.app, lambda: PUBLISHED[event_type](bound.ids))
+        for _ in range(3):
+            _pass(bound.app)
+    kept._queued.clear()  # a restart of the service, the folder fixed
+    _pass(bound.app)
+    _pass(bound.app)
+    assert sorted(body['event'] for body in bound.sent) == sorted(['ca.created', event_type, event_type])
+    assert bound.pushed == PUSHED[event_type] * 2
+    assert _files(folder) == [] and all('not removed' in m for m in _errors(caplog)) and _errors(caplog)
+
+
+def test_nor_does_its_row_taken_over_by_a_later_event(bound, monkeypatch):
+    _hold_one(bound, 'crl.updated')
+
+    def denied(*_a, **_k):
+        raise PermissionError(13, 'Permission denied')
+    monkeypatch.setattr(kept.os, 'unlink', denied)
+    with bound.app.app_context():
+        kept.replay(DeployService._QUEUE, DeployService._write_deliveries)
+    _publish(bound.app, lambda: PUBLISHED['crl.updated'](bound.ids))
+    with monkeypatch.context() as patch:  # sent by the leader, which has not that file
+        patch.setattr(kept, 'replay', lambda *a: None)
+        _pass(bound.app)
+    assert bound.pushed == ['crl']
+    _pass(bound.app)
+    assert bound.pushed == ['crl']
+
+
+def test_a_webhook_and_a_deployment_made_after_the_event_do_not_get_it(bound):
+    _hold_one(bound, 'certificate.renewed')
+    _hold_one(bound, 'crl.updated')
+    with bound.app.app_context():
+        later = utc_now() + timedelta(seconds=1)
+        target = DeployTarget(name=f'late-{uuid.uuid4().hex[:8]}', host='127.0.0.1', port=22, username='ucm',
+                              private_key=encrypt_text('-'))
+        late = WebhookEndpoint(name=f'late-{uuid.uuid4().hex[:8]}', url='https://late.example/x', events='["*"]',
+                               enabled=True, created_at=later)
+        db.session.add_all([target, late])
+        db.session.flush()
+        db.session.add_all([
+            DeployBinding(target_id=target.id, certificate_id=bound.ids['certificate'], cert_path='/x', created_at=later),
+            CRLDeployBinding(target_id=target.id, ca_id=bound.ids['ca'], crl_path='/x', created_at=later)])
+        db.session.commit()
+        late_id = late.id
+    _pass(bound.app)
+    assert len(bound.sent) == 2 and sorted(bound.pushed) == ['certificate', 'crl']
+    with bound.app.app_context():
+        assert WebhookDelivery.query.filter_by(endpoint_id=late_id).count() == 0
 
 
 def test_the_files_are_readable_by_the_service_only(bound, folder):

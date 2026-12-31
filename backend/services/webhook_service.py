@@ -338,7 +338,8 @@ class WebhookService:
 
     @staticmethod
     def _write_deliveries(event, again):
-        """One pending row per endpoint; the caller commits. *again*: an earlier try may have left them."""
+        """One pending row per endpoint; the caller commits. *again*: an earlier try may have left them, and
+        an endpoint made since the event does not get it."""
         now = datetime.fromisoformat(event['at'])
         event_type, ca_refid = event['event_type'], event['ca_refid']
         queued = 0
@@ -348,6 +349,8 @@ class WebhookService:
                 continue
             # An event of no known CA may be another client's: a filtered endpoint never gets it
             if endpoint.ca_filter and endpoint.ca_filter != ca_refid:
+                continue
+            if again and endpoint.created_at and endpoint.created_at > now:
                 continue
             told = {'endpoint_id': endpoint.id, 'event_type': event_type, 'payload': event['payload'],
                     'event_timestamp': utc_isoformat(now)}

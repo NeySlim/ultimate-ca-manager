@@ -488,8 +488,13 @@ class DeployService:
     _QUEUE = 'deploy'
 
     @staticmethod
+    def _made_since(binding, instant):
+        return binding.created_at is not None and binding.created_at > instant
+
+    @staticmethod
     def _write_deliveries(event, again):
-        """The pending rows of *event*; the caller commits. *again*: an earlier try may have left them."""
+        """The pending rows of *event*; the caller commits. *again*: an earlier try may have left them, and
+        a binding made since the event had its own first push."""
         if event['event_type'] == CRL_DEPLOY_EVENT:
             return DeployService._write_crl_deliveries(event, again)
         now = datetime.fromisoformat(event['at'])
@@ -502,7 +507,7 @@ class DeployService:
         for binding in bindings:
             told = {'binding_id': binding.id, 'binding_type': DeployDelivery.BINDING_CERTIFICATE,
                     'event_type': event['event_type'], 'created_at': now}
-            if again and DeployDelivery.query.filter_by(**told).first():
+            if again and (DeployService._made_since(binding, now) or DeployDelivery.query.filter_by(**told).first()):
                 continue
             db.session.add(DeployDelivery(
                 **told,
@@ -556,8 +561,8 @@ class DeployService:
         now = datetime.fromisoformat(event['at'])
         queued = 0
         for binding in bindings:
-            if again and DeployDelivery.query.filter_by(
-                    binding_id=binding.id, binding_type=DeployDelivery.BINDING_CRL, created_at=now).first():
+            if again and (DeployService._made_since(binding, now) or DeployDelivery.query.filter_by(
+                    binding_id=binding.id, binding_type=DeployDelivery.BINDING_CRL, created_at=now).first()):
                 continue
             pending = DeployDelivery.query.filter_by(
                 binding_id=binding.id,

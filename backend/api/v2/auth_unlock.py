@@ -20,7 +20,8 @@ from api.v2.auth_methods import (
 from api.v2.sso.connection_tests import ATTEMPT_REFUSED, GROUPS_UNREADABLE, _ldap_authenticate_user
 from api.v2.sso.ldap_routes import _ldap_local_account
 from auth.session_lock import (
-    UNLOCK_2FA_KEY, audit_unlock_failure, is_locked, locked_account, password_source,
+    audit_unlock_failure, forget_accepted_password, is_locked, locked_account, owe_second_factor, owed_second_factor,
+    password_source,
 )
 from auth.session_start import CERTIFICATE_METHOD, begin_session
 from models import db
@@ -137,8 +138,7 @@ def unlock_password():
     factors = second_factor_methods(user)
     if factors:
         # The lock stays until the second factor: the password alone opens nothing
-        session[UNLOCK_2FA_KEY] = {'user_id': user.id, 'method': method,
-                                   'provider_id': provider.id if provider is not None else None}
+        owe_second_factor(user, method, provider)
         return success_response(data={'requires_2fa': True, 'methods': factors},
                                 message='2FA verification required')
     return _reopen(user, method, provider)
@@ -218,9 +218,9 @@ def _pending_second_factor():
     user, err = _locked_user()
     if err:
         return None, None, err
-    pending = session.get(UNLOCK_2FA_KEY)
-    if not isinstance(pending, dict) or pending.get('user_id') != user.id:
-        return None, None, error_response('No pending 2FA verification', 401)
+    pending, err = owed_second_factor(user)
+    if err:
+        return None, None, err
     if not _reserve_2fa_attempt(TWO_FA, str(user.id)):
         return None, None, too_many_attempts(TWO_FA, str(user.id))
     return user, pending, None
@@ -228,7 +228,7 @@ def _pending_second_factor():
 
 def _reopen_after_second_factor(user, pending, second):
     from models.sso import SSOProvider
-    session.pop(UNLOCK_2FA_KEY, None)
+    forget_accepted_password()
     _clear_2fa_failures(TWO_FA, str(user.id))
     provider_id = pending.get('provider_id')
     provider = db.session.get(SSOProvider, provider_id) if provider_id else None
@@ -262,9 +262,9 @@ def unlock_2fa_webauthn_options():
     user, err = _locked_user()
     if err:
         return err
-    pending = session.get(UNLOCK_2FA_KEY)
-    if not isinstance(pending, dict) or pending.get('user_id') != user.id:
-        return error_response('No pending 2FA verification', 401)
+    _pending, err = owed_second_factor(user)
+    if err:
+        return err
     options, challenge = WebAuthnService.authentication_options_for(user, request.host, '2fa')
     if not options:
         return error_response('No security key registered', 400)

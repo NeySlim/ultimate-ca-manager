@@ -98,8 +98,9 @@ def _sign_out():
 def lock():
     """Lock the session, by hand or after inactivity: it keeps its account and serves nothing
     until that account unlocks it (/auth/unlock/*), on every node of a shared store."""
-    from auth.session_lock import locks_this_request
+    from auth.session_lock import forget_accepted_password, locks_this_request
     if locks_this_request():
+        forget_accepted_password()
         return success_response(message='Session locked')
     return _lock_signed_in()
 

@@ -202,6 +202,86 @@ def test_a_locked_session_keeps_its_day_while_it_awaits_the_second_factor(store_
     assert _whole_day(store_app, client) and _profile(client).status_code == 200
 
 
+def _awaiting(application, monkeypatch, factor):
+    """A locked session whose password is accepted, and the requests of its second factor."""
+    from models import User
+    from services.webauthn_service import WebAuthnService
+    monkeypatch.setattr(WebAuthnService, 'verify_authentication', staticmethod(
+        lambda user_id, *a, **k: (True, '', db.session.get(User, user_id))))
+    user = _account(application, factor)
+    client, _data = _password(application, user)
+    if factor == 'totp':
+        sent = [('/api/v2/auth/unlock/2fa', {'code': _next_code(user)})]
+        first = _post(client, '/api/v2/auth/login/2fa', {'code': pyotp.TOTP(user['secret']).now()})
+    else:
+        sent = [('/api/v2/auth/unlock/2fa/webauthn/options', {}),
+                ('/api/v2/auth/unlock/2fa/webauthn/verify', {'response': {'id': 'x'}})]
+        _post(client, '/api/v2/auth/login/2fa/webauthn/options')
+        first = _post(client, '/api/v2/auth/login/2fa/webauthn/verify', {'response': {'id': 'x'}})
+    assert first.status_code == 200, first.data
+    _lock(client)
+    _give_password(client)
+    return client, sent
+
+
+def _give_password(client):
+    r = _post(client, '/api/v2/auth/unlock/password', {'password': PASSWORD})
+    assert r.status_code == 200 and r.get_json()['data']['requires_2fa'], r.data
+
+
+def _answers(client, sent):
+    return [_post(client, url, body) for url, body in sent]
+
+
+@pytest.mark.parametrize('factor', ['totp', 'webauthn'])
+def test_the_password_of_an_unlock_waits_half_an_hour(store_app, monkeypatch, factor):  # noqa: F811
+    from datetime import timedelta
+    from auth import session_lock
+    from utils.datetime_utils import utc_now
+    client, sent = _awaiting(store_app, monkeypatch, factor)
+    with monkeypatch.context() as patch:
+        patch.setattr(session_lock, 'utc_now', lambda: utc_now() + SIGN_IN_LIFETIME + timedelta(seconds=1))
+        for r in _answers(client, sent) + _answers(client, sent):
+            assert r.status_code == 409 and 'password' in r.get_json()['message'], r.data
+        assert _profile(client).status_code == 401 and _whole_day(store_app, client)
+        _give_password(client)
+        assert {r.status_code for r in _answers(client, sent)} == {200}
+    assert _profile(client).status_code == 200
+
+
+@pytest.mark.parametrize('factor', ['totp', 'webauthn'])
+def test_a_little_before_it_still_opens(store_app, monkeypatch, factor):  # noqa: F811
+    from datetime import timedelta
+    from auth import session_lock
+    from utils.datetime_utils import utc_now
+    client, sent = _awaiting(store_app, monkeypatch, factor)
+    monkeypatch.setattr(session_lock, 'utc_now', lambda: utc_now() + SIGN_IN_LIFETIME - timedelta(minutes=1))
+    assert {r.status_code for r in _answers(client, sent)} == {200}
+
+
+@pytest.mark.parametrize('at', [None, 'never', 5])
+def test_a_password_accepted_at_no_known_time_is_asked_again(store_app, monkeypatch, at):  # noqa: F811
+    """A session of before the update dates nothing."""
+    from auth.session_lock import UNLOCK_2FA_KEY
+    client, sent = _awaiting(store_app, monkeypatch, 'totp')
+    with client.session_transaction() as data:
+        owed = dict(data[UNLOCK_2FA_KEY], at=at)
+        data[UNLOCK_2FA_KEY] = {k: v for k, v in owed.items() if v is not None}
+    assert [r.status_code for r in _answers(client, sent)] == [409]
+    _give_password(client)
+    assert [r.status_code for r in _answers(client, sent)] == [200]
+
+
+@pytest.mark.parametrize('factor', ['totp', 'webauthn'])
+def test_locking_again_asks_for_the_password_again(store_app, monkeypatch, factor):  # noqa: F811
+    client, sent = _awaiting(store_app, monkeypatch, factor)
+    _lock(client)
+    assert {r.status_code for r in _answers(client, sent)} == {401}
+    assert _profile(client).status_code == 401
+    _give_password(client)
+    assert {r.status_code for r in _answers(client, sent)} == {200}
+
+
 def test_a_session_that_must_enroll_a_second_factor_keeps_its_day(store_app):  # noqa: F811
     from models import SystemConfig
     with store_app.app_context():

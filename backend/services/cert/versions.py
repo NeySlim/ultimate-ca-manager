@@ -207,6 +207,17 @@ def store(record, captured, choice, now) -> Optional[Certificate]:
     return version
 
 
+def holds_newer(captured, cert) -> bool:
+    """Whether the captured certificate starts after *cert* and ends no earlier. A new short-lived
+    certificate starts later, so it replaces one that ends after it."""
+    try:
+        held = x509.load_pem_x509_certificate(base64.b64decode(captured['crt']))
+    except (TypeError, ValueError):
+        return False
+    return (cert.not_valid_before_utc < held.not_valid_before_utc
+            and cert.not_valid_after_utc <= held.not_valid_after_utc)
+
+
 def capture_for_import(record, cert) -> Optional[dict]:
     """What ``record`` holds before an import gives it *cert*, None when it is that very certificate. The row
     is locked: of two imports at once, the second keeps the certificate of the first."""
@@ -216,21 +227,34 @@ def capture_for_import(record, cert) -> Optional[dict]:
     return capture(record)
 
 
+def _signer_held(captured) -> Optional[str]:
+    """The refid of the stored CA whose key signed the captured certificate, None when none did or when it
+    already holds that serial."""
+    from utils.cert_issuer import signing_ca_for
+    try:
+        ca = signing_ca_for(x509.load_pem_x509_certificate(base64.b64decode(captured['crt'])))
+    except (TypeError, ValueError):
+        return None
+    if ca is None or Certificate.stored_under(ca.refid, captured['serial_number']) is not None:
+        return None
+    return ca.refid
+
+
 def store_imported(record, captured) -> Optional[Certificate]:
     """The certificate an import replaced, with its key, kept until its end: an import revokes nothing.
-    Its revocation record follows it."""
+    Its revocation record follows it. One stored before its CA names it now, if that CA signed it."""
     from models import RevokedSerial
-    from services.cert.issued_lookup import record_serial_clause
+    from services.cert.issued_lookup import apply_persisted_revocation, record_serial_clause
     if captured is None:
         return None
-    named = captured['caref']
     same_serial = captured['serial_number'] == record.serial_number
-    if same_serial:
-        captured = {**captured, 'caref': None}  # a serial is unique under its CA
+    named = None if same_serial else captured['caref'] or _signer_held(captured)  # a serial is unique under its CA
+    captured = {**captured, 'caref': named}
     record.renewed_at, record.renewed_times = utc_now(), (record.renewed_times or 0) + 1
     version = store(record, captured, Choice(KEEP), record.renewed_at)
     if named is None:
         version.caref = None  # unlike a renewal, an import does not prove who signed the earlier one
+    apply_persisted_revocation(version)
     if version.serial_number and not same_serial:
         RevokedSerial.query.filter(
             RevokedSerial.certificate_id == record.id, record_serial_clause(version.serial_number)).update(
@@ -321,13 +345,26 @@ def reason_with(cert, version, reason) -> str:
     return REASON if reason == 'keyCompromise' and not same_key(cert, version) else reason
 
 
+def _reaches_clients(version, memo) -> bool:
+    """Whether the CRL or the OCSP responder of its CA says *version* revoked; an ACME or Microsoft CA is told."""
+    from services.cert.local_revocation import TOLD_SOURCES
+    from services.revocation_publication import publication_of_certificate
+    if version.source in TOLD_SOURCES:
+        return True
+    publication = publication_of_certificate(version, memo)
+    return publication is not None and publication.reaches_clients
+
+
 def outcome_fields(outcome) -> dict:
     """What an answer says of the earlier certificates revoked with another (``revoke_earlier``), those the
-    caller may not read left out."""
+    caller may not read left out. ``previous_revoked`` names only those a client learns of."""
     from auth.ca_scope import covers_certificate
+    memo = {}
     rows = [(db.session.get(Certificate, vid), serial, revoked) for vid, serial, revoked in outcome]
     readable = [entry for entry in rows if entry[0] is not None and covers_certificate(entry[0], 'read:certificates')]
-    return {'previous_revoked': [{'id': row.id, 'serial_number': serial} for row, serial, revoked in readable if revoked],
+    done = [(row, serial, _reaches_clients(row, memo)) for row, serial, revoked in readable if revoked]
+    return {'previous_revoked': [{'id': row.id, 'serial_number': serial} for row, serial, told in done if told],
+            'previous_unpublished': [{'id': row.id, 'serial_number': serial} for row, serial, told in done if not told],
             'previous_not_revoked': [{'id': row.id, 'serial_number': serial, 'retried': row.planned_revocation_at is not None}
                                      for row, serial, revoked in readable if not revoked]}
 
@@ -336,8 +373,9 @@ def outcome_sentence(fields) -> str:
     """``outcome_fields`` in words, to follow the message of the revocation; '' when there is nothing to say."""
     def named(rows):
         return ', '.join(row['serial_number'] for row in rows)
-    done, failed = fields['previous_revoked'], fields['previous_not_revoked']
+    done, failed, untold = (fields.get(f'previous_{name}') or [] for name in ('revoked', 'not_revoked', 'unpublished'))
     return ((f'. Previous versions revoked with it: {named(done)}' if done else '')
+            + (f'. Previous versions revoked but not published yet: {named(untold)}' if untold else '')
             + (f'. Previous versions not revoked: {named(failed)}' if failed else '')
             + ('. UCM tries again in a few minutes' if any(row['retried'] for row in failed) else ''))
 

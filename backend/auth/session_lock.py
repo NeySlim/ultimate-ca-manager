@@ -4,10 +4,15 @@ The lock lives in the session data, so a shared store (SQL, Redis) holds it on e
 Only an explicit unlock (api/v2/auth_unlock.py) or a sign-out lifts it: no sign-in door,
 certificate auto-login or SSO return replaces it.
 """
+from datetime import datetime
+
 from flask import request, session
 
+from utils.datetime_utils import utc_now
+from utils.session_store import SIGN_IN_LIFETIME
+
 LOCK_KEY = 'locked'
-# The second factor owed by a password unlock, bound to the locked account
+# The second factor owed by a password unlock, bound to the locked account and to when it was accepted
 UNLOCK_2FA_KEY = 'unlock_2fa'
 SESSION_LOCKED_PROBLEM = 'urn:ucm:problem:session-locked'
 # A lock the store did not take: its record went meanwhile ('gone'), or the store refused the
@@ -36,11 +41,34 @@ def locks_this_request() -> bool:
     return is_locked() and not presented_api_key(request)
 
 
+def owe_second_factor(user, method, provider=None):
+    session[UNLOCK_2FA_KEY] = {'user_id': user.id, 'method': method, 'at': utc_now().isoformat(),
+                               'provider_id': provider.id if provider is not None else None}
+
+
+def owed_second_factor(user):
+    """(what the accepted password left to prove, None), else (None, refusal): none accepted since the lock,
+    or longer ago than a sign-in waits, or at no known time (a session of before the update)."""
+    from utils.response import error_response
+    owed = session.get(UNLOCK_2FA_KEY)
+    if not isinstance(owed, dict) or owed.get('user_id') != user.id:
+        return None, error_response('No pending 2FA verification', 401)
+    try:
+        in_time = utc_now() - datetime.fromisoformat(owed['at']) < SIGN_IN_LIFETIME
+    except (KeyError, TypeError, ValueError):
+        in_time = False
+    # 409, not 401: the code is not wrong, the page says what the server says
+    return (owed, None) if in_time else (None, error_response('Too much time has passed: enter your password again', 409))
+
+
+def forget_accepted_password():
+    session.pop(UNLOCK_2FA_KEY, None)
+
+
 def lock_session(reason):
     from auth.unified import forget_identity
-    from utils.datetime_utils import utc_now
     forget_identity()
-    session.pop(UNLOCK_2FA_KEY, None)
+    forget_accepted_password()
     session[LOCK_KEY] = {'at': utc_now().isoformat(), 'reason': reason}
 
 
@@ -125,7 +153,7 @@ def password_source(user):
 def has_certificate(user) -> bool:
     from models.auth_certificate import AuthCertificate
     from services.mtls_auth_service import MTLSAuthService
-    from utils.datetime_utils import to_naive_utc, utc_now
+    from utils.datetime_utils import to_naive_utc
     if not MTLSAuthService.is_mtls_enabled():
         return False
     now = to_naive_utc(utc_now())

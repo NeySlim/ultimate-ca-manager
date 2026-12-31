@@ -333,7 +333,7 @@ POST /api/v2/auth/unlock/certificate
 POST /api/v2/auth/unlock/webauthn/options
 POST /api/v2/auth/unlock/webauthn/verify
 ```
-Lifts the lock with a factor of the session's own account and opens a new session for it under a new identifier, answered like a sign-in (`user`, `permissions`, `auth_method`, `csrf_token`, and `requires_2fa_enrollment` when an enrollment is enforced). The password is checked locally, or at the account's LDAP directory for a session it opened or an account without a local password; when the account has a second factor the answer is `{"requires_2fa": true, "methods": [...]}` and the lock stays until `unlock/2fa` (TOTP or recovery code, body `{"code": "..."}`) or the security key (`unlock/2fa/webauthn/options`, then `verify` with `{"response": {...}}`). `unlock/certificate` takes the client certificate of the request, refused when it belongs to another account or mTLS is off (`400`). `unlock/webauthn/options` then `verify` (`{"response": {...}}`) take a security key of the account. Password, second-factor and security key attempts count against the same limits as at the sign-in (the account lockout; `429` with `Retry-After` for a second factor or a security key), and every attempt is audited: `session_unlocked` with the method, `session_unlock_failure` with the method and the reason (a certificate or security key of another account is named). `401` locked stays the answer of every other route until then; without a locked session the unlock routes answer `409` (session open) or `401`.
+Lifts the lock with a factor of the session's own account and opens a new session for it under a new identifier, answered like a sign-in (`user`, `permissions`, `auth_method`, `csrf_token`, and `requires_2fa_enrollment` when an enrollment is enforced). The password is checked locally, or at the account's LDAP directory for a session it opened or an account without a local password; when the account has a second factor the answer is `{"requires_2fa": true, "methods": [...]}` and the lock stays until `unlock/2fa` (TOTP or recovery code, body `{"code": "..."}`) or the security key (`unlock/2fa/webauthn/options`, then `verify` with `{"response": {...}}`). The second factor has 30 minutes: past that, `409`, and the password is asked again. A new `lock` also asks for it again (`401`). `unlock/certificate` takes the client certificate of the request, refused when it belongs to another account or mTLS is off (`400`). `unlock/webauthn/options` then `verify` (`{"response": {...}}`) take a security key of the account. Password, second-factor and security key attempts count against the same limits as at the sign-in (the account lockout; `429` with `Retry-After` for a second factor or a security key), and every attempt is audited: `session_unlocked` with the method, `session_unlock_failure` with the method and the reason (a certificate or security key of another account is named). `401` locked stays the answer of every other route until then; without a locked session the unlock routes answer `409` (session open) or `401`.
 
 ### Forgot Password
 ```http
@@ -1646,8 +1646,10 @@ previous version; it is closed as rejected when its reason is `keyCompromise` an
 kept the same key: ask again. A revocation made directly closes a pending request only when it covers the
 certificate, by its serial, and the previous versions the request names.
 
-`previous_revoked` and `previous_not_revoked` name them in the answer (`id`, `serial_number`), for a caller who may
-read them. One that could not be revoked carries `retried`: when `true`, UCM tries again every five minutes.
+The answer names those the caller may read (`id`, `serial_number`):
+- `previous_revoked`: revoked, and their CA says so;
+- `previous_unpublished`: revoked in UCM, but no CRL or OCSP answer says so yet;
+- `previous_not_revoked`: the revocation failed. With `retried` `true`, UCM tries again every five minutes.
 
 **`same_key_certificates`**, after a revocation for `keyCompromise`, names the certificates still valid on the same
 key, or on that of the related certificate revoked with it, which must be revoked too: `certificates` (`id`, `name`, `serial_number`), those the caller may read, and
@@ -1771,7 +1773,7 @@ Content-Type: multipart/form-data
 
 Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `replace_key` (default `false`), `description` and `tag`, as `POST /api/v2/cas/import` does. `import_chain` (`true` or `false`, default `false`) also adds the CAs of the file: see [Certificate Import](#certificate-import-file-upload). A JSON body is not read: it answers `400` (`No file or PEM content provided`).
 
-A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing.
+A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing. An older certificate (it starts before and ends no later) is refused: `409` with `details.code` `newer_certificate_held`, nothing changed. Smart Import stores it as a record of its own.
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http
@@ -1850,7 +1852,7 @@ Bulk renewal also renews the other member of each hybrid pair; a member already 
 revoked with its pair counts as a success. What a renewal did on other terms, such as a
 `relatedCertificate` extension left out, is listed in `notices` as `{"id", "notices"}` entries,
 present only when there is one. A member whose pair cannot be read fails with the refusal of
-a single renewal. `previous_revoked`, `previous_not_revoked` and `same_key_certificates` are those of a
+a single renewal. `previous_revoked`, `previous_unpublished`, `previous_not_revoked` and `same_key_certificates` are those of a
 [single revocation](#revoke-certificate), present only when there is something to say.
 
 **Response:**

@@ -178,7 +178,7 @@ def bulk_revoke_certificates():
     if unpublished:
         message += ''.join(f'. {len(group["ids"])} not published: {group["message"]}' for group in unpublished)
     message = message.rstrip('.') + versions.outcome_sentence(
-        {'previous_revoked': [], 'previous_not_revoked': results.get('previous_not_revoked', [])}) + same_key.sentence(left)
+        {field: rows for field, rows in results.items() if field != 'previous_revoked'}) + same_key.sentence(left)
     return success_response(data=results, message=message)
 
 

@@ -8,11 +8,13 @@ their commit, so a writer must recognise the rows an earlier try left.
 import json
 import logging
 import os
+import re
 import time
 import uuid
+from datetime import datetime
 
 from sqlalchemy import text
-from sqlalchemy.exc import InternalError, TimeoutError as PoolTimeout
+from sqlalchemy.exc import DataError, InternalError, TimeoutError as PoolTimeout
 
 from models import db
 from services.delivery_outcomes import UNAVAILABLE
@@ -28,6 +30,14 @@ REFUSED = UNAVAILABLE + (InternalError, PoolTimeout)
 
 DIRECTORY = 'kept_events'
 _LOCK = '.lock'
+_NAME = re.compile(r'\d{20}-(\w+)-[0-9a-f]{32}\.json')  # what _keep writes; any other file is not ours
+# What an event that does not read raises, in its file or in its writer
+_UNREADABLE = (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, DataError)
+BAD, BAD_KEPT = '.bad', 20
+# Files still there though done with (this process): their rows are committed, or they do not read
+_queued = set()
+# What stands in the way of the folder, said once until it changes
+_told = {}
 
 
 def directory():
@@ -97,38 +107,86 @@ def _keep(name, event):
         os.close(fd)
 
 
+def _say_once(what, error):
+    if _told.get(what) != str(error):
+        _told[what] = str(error)
+        logger.error(f'{what}: {error}')
+
+
 def _waiting(name):
     try:
-        return sorted(f for f in os.listdir(directory()) if f.endswith('.json') and f.split('-')[1] == name)
+        found = os.listdir(directory())
     except FileNotFoundError:
         return []
+    _queued.intersection_update(found)
+    return sorted(f for f in found if f not in _queued and (ours := _NAME.fullmatch(f)) and ours[1] == name)
+
+
+def _read(path):
+    with open(path, encoding='utf-8') as handle:
+        event = json.load(handle)
+    datetime.fromisoformat(event['at'])
+    return {**event, 'event_type': str(event['event_type']), 'id': str(event['id'])}
+
+
+def _set_aside(folder, file_name, error):
+    """Renamed, so that no pass reads it again; only the last BAD_KEPT stay."""
+    logger.error(f'Kept event {file_name} does not read, set aside: {type(error).__name__}: {error}')
+    try:
+        os.replace(os.path.join(folder, file_name), os.path.join(folder, file_name + BAD))
+        for old in sorted(f for f in os.listdir(folder) if f.endswith('.json' + BAD))[:-BAD_KEPT]:
+            os.unlink(os.path.join(folder, old))
+    except OSError as e:
+        _queued.add(file_name)
+        _say_once('Kept events not set aside', e)
 
 
 def replay(name, write):
-    """Queue the events this node kept for *name*, oldest first. Raises while SQLite is busy: they stay."""
-    if not _waiting(name):
-        return
-    folder = directory()
+    """Queue the events this node kept for *name*, oldest first. Raises while SQLite is busy: they stay.
+    Nothing else raises: a folder at fault never keeps the queue from being sent."""
     try:
+        if not _waiting(name):
+            return
+        folder = directory()
         with process_lock(os.path.join(folder, _LOCK), purpose='queueing the kept events', subject='kept events'):
             for file_name in _waiting(name):
-                path = os.path.join(folder, file_name)
-                try:
-                    with open(path, encoding='utf-8') as handle:
-                        event = json.load(handle)
-                    _commit(write, event, True)
-                except REFUSED as e:
-                    if is_locked(e):
-                        raise
-                    logger.warning(f'Kept events wait for the database ({name}): {getattr(e, "orig", None) or e}')
+                if not _replay_one(folder, file_name, name, write):
                     return
-                except Exception as e:
-                    logger.error(f'Kept event {file_name} not queued, tried again at the next pass: {e}')
-                    continue
-                os.unlink(path)
-                logger.info(f"Kept event {event['event_type']} queued ({name})")
+        _told.pop('Kept events not read', None)
     except LockBusyError:
         pass  # another process queues them now
+    except OSError as e:
+        _say_once('Kept events not read', e)
+
+
+def _replay_one(folder, file_name, name, write) -> bool:
+    """False when the database takes nothing now."""
+    path = os.path.join(folder, file_name)
+    try:
+        event = _read(path)
+        _commit(write, event, True)
+    except FileNotFoundError:
+        return True
+    except _StillCommitting:
+        return True  # the next pass sees its rows
+    except REFUSED as e:
+        if is_locked(e):
+            raise
+        logger.warning(f'Kept events wait for the database ({name}): {getattr(e, "orig", None) or e}')
+        return False
+    except _UNREADABLE as e:
+        _set_aside(folder, file_name, e)
+        return True
+    except Exception as e:
+        _say_once(f'Kept event {file_name} not queued, tried again at each pass', e)
+        return True
+    try:
+        os.unlink(path)
+    except OSError as e:
+        _queued.add(file_name)
+        _say_once('Kept events queued but not removed', e)
+    logger.info(f"Kept event {event['event_type']} queued ({name})")
+    return True
 
 
 def replay_all():
