@@ -16,6 +16,7 @@ from models import CA, Certificate, SystemConfig, db
 from services.smart_import.importer import SmartImporter
 from tests.fixtures.cross_pki import make_cert, new_key, pem
 from tests.fixtures.cross_world import build_world
+from tests.test_pem_reading_is_linear import SIZE, at_most, unclosed
 from utils.ct_client import _pem_chain_to_base64
 
 KEYS = ('ct_enabled', 'ct_log_urls')
@@ -337,3 +338,22 @@ def test_the_scts_are_stored(app, auth_client, ct_settings, submissions, pki):
         stored = SystemConfig.query.filter_by(key=f'cert_scts_{leaf["id"]}').first()
         assert stored is not None
         assert json.loads(stored.value) == [SCT]
+
+
+def test_a_stored_text_nothing_closes_is_read_in_one_pass(app, auth_client, ct_settings, submissions):
+    with app.app_context():
+        text = unclosed('CERTIFICATE')
+        assert len(text) >= SIZE // 2
+        row = Certificate(refid=str(uuid.uuid4()), descr='unclosed', crt=base64.b64encode(text.encode()).decode())
+        db.session.add(row)
+        db.session.commit()
+        cert_id = row.id
+    try:
+        with at_most():
+            r = auth_client.post(f'/api/v2/certificates/{cert_id}/submit-ct')
+        assert r.status_code == 400 and submissions == []
+    finally:
+        with app.app_context():
+            db.session.rollback()
+            Certificate.query.filter_by(id=cert_id).delete()
+            db.session.commit()
