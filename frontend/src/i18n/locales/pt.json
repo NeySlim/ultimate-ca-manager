@@ -7917,8 +7917,8 @@
     "noPrivateKey": "Chave privada ausente",
     "noKeyPermissionShort": "Exportação de chave não permitida",
     "chainGap": {
-      "direct": "UCM does not have {{name}}, the CA that issued this certificate, so its chain is missing. To add it, import this CA from the {{page}} page.",
-      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA from the {{page}} page."
+      "direct": "O UCM não conhece {{name}}, a CA que emitiu este certificado: falta a cadeia dele. Para adicioná-la, importe esta CA na página {{page}}.",
+      "upper": "A cadeia para abaixo de {{name}}, uma CA que o UCM não conhece. Um servidor não precisa dela se for a raiz. Para adicioná-la, importe esta CA na página {{page}}."
     }
   },
   "userCertificates": {
@@ -9239,6 +9239,7 @@
       "update_result": "Resultado da atualização",
       "certificate_dates_recheck": "Datas dos certificados após uma atualização gradual",
       "files_reconcile": "Arquivos de certificados e chaves",
+      "kept_events": "Eventos guardados durante uma falha do banco de dados",
       "sqlite_statistics": "Estatísticas do banco de dados",
       "msca_crl_sync": "Sincronização de CRL da CA Microsoft",
       "msca_inventory_sync": "Sincronização do inventário da CA Microsoft",

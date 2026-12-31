@@ -8287,8 +8287,8 @@
     "noPrivateKey": "Приватного ключа немає",
     "noKeyPermissionShort": "Експорт ключа не дозволено",
     "chainGap": {
-      "direct": "UCM does not have {{name}}, the CA that issued this certificate, so its chain is missing. To add it, import this CA from the {{page}} page.",
-      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA from the {{page}} page."
+      "direct": "UCM не знає {{name}}, ЦС, який видав цей сертифікат: його ланцюжка немає. Щоб додати його, імпортуйте цей ЦС на сторінці «{{page}}».",
+      "upper": "Ланцюжок зупиняється нижче {{name}}, ЦС, якого UCM не знає. Серверу він не потрібен, якщо це корінь. Щоб додати його, імпортуйте цей ЦС на сторінці «{{page}}»."
     }
   },
   "userCertificates": {
@@ -9641,6 +9641,7 @@
       "update_result": "Результат оновлення",
       "certificate_dates_recheck": "Дати сертифікатів після послідовного оновлення",
       "files_reconcile": "Файли сертифікатів і ключів",
+      "kept_events": "Події, збережені під час збою бази даних",
       "sqlite_statistics": "Статистика бази даних",
       "msca_crl_sync": "Синхронізація CRL ЦС Microsoft",
       "msca_inventory_sync": "Синхронізація інвентаризації ЦС Microsoft",

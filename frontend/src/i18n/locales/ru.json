@@ -8287,8 +8287,8 @@
     "noPrivateKey": "Закрытый ключ отсутствует",
     "noKeyPermissionShort": "Экспорт ключа не разрешён",
     "chainGap": {
-      "direct": "UCM does not have {{name}}, the CA that issued this certificate, so its chain is missing. To add it, import this CA from the {{page}} page.",
-      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA from the {{page}} page."
+      "direct": "UCM не знает {{name}}, ЦС, выпустивший этот сертификат: его цепочка отсутствует. Чтобы добавить её, импортируйте этот ЦС на странице «{{page}}».",
+      "upper": "Цепочка обрывается ниже {{name}}, ЦС, которого UCM не знает. Серверу он не нужен, если это корень. Чтобы добавить его, импортируйте этот ЦС на странице «{{page}}»."
     }
   },
   "userCertificates": {
@@ -9641,6 +9641,7 @@
       "update_result": "Результат обновления",
       "certificate_dates_recheck": "Даты сертификатов после поочерёдного обновления",
       "files_reconcile": "Файлы сертификатов и ключей",
+      "kept_events": "События, сохранённые во время сбоя базы данных",
       "sqlite_statistics": "Статистика базы данных",
       "msca_crl_sync": "Синхронизация CRL Microsoft CA",
       "msca_inventory_sync": "Синхронизация реестра Microsoft CA",

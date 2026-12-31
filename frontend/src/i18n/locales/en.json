@@ -9239,6 +9239,7 @@
       "update_result": "Update result",
       "certificate_dates_recheck": "Certificate dates after a rolling update",
       "files_reconcile": "Certificate and key files",
+      "kept_events": "Events kept during a database outage",
       "sqlite_statistics": "Database statistics",
       "msca_crl_sync": "Microsoft CA CRL sync",
       "msca_inventory_sync": "Microsoft CA inventory sync",

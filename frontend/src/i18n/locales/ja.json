@@ -7917,8 +7917,8 @@
     "noPrivateKey": "秘密鍵なし",
     "noKeyPermissionShort": "鍵のエクスポートは許可されていません",
     "chainGap": {
-      "direct": "UCM does not have {{name}}, the CA that issued this certificate, so its chain is missing. To add it, import this CA from the {{page}} page.",
-      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA from the {{page}} page."
+      "direct": "この証明書を発行した CA「{{name}}」が UCM にないため、チェーンが欠けています。追加するには、「{{page}}」ページからこの CA をインポートしてください。",
+      "upper": "チェーンは「{{name}}」の手前で途切れています。この CA は UCM にありません。ルートであれば、サーバーには不要です。追加するには、「{{page}}」ページからこの CA をインポートしてください。"
     }
   },
   "userCertificates": {
@@ -9239,6 +9239,7 @@
       "update_result": "アップデート結果",
       "certificate_dates_recheck": "ローリングアップデート後の証明書の日付",
       "files_reconcile": "証明書と鍵のファイル",
+      "kept_events": "データベース障害中に保持されたイベント",
       "sqlite_statistics": "データベース統計",
       "msca_crl_sync": "Microsoft CAのCRL同期",
       "msca_inventory_sync": "Microsoft CAのインベントリ同期",

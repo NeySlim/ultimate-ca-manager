@@ -7917,8 +7917,8 @@
     "noPrivateKey": "私钥不存在",
     "noKeyPermissionShort": "不允许导出密钥",
     "chainGap": {
-      "direct": "UCM does not have {{name}}, the CA that issued this certificate, so its chain is missing. To add it, import this CA from the {{page}} page.",
-      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA from the {{page}} page."
+      "direct": "UCM 中没有签发此证书的 CA“{{name}}”，因此缺少其证书链。要添加证书链，请在“{{page}}”页面导入此 CA。",
+      "upper": "证书链在“{{name}}”之下中断，UCM 中没有此 CA。如果它是根 CA，服务器并不需要它。要添加它，请在“{{page}}”页面导入此 CA。"
     }
   },
   "userCertificates": {
@@ -9239,6 +9239,7 @@
       "update_result": "更新结果",
       "certificate_dates_recheck": "滚动更新后的证书日期",
       "files_reconcile": "证书和密钥文件",
+      "kept_events": "数据库中断期间保留的事件",
       "sqlite_statistics": "数据库统计",
       "msca_crl_sync": "Microsoft CA CRL 同步",
       "msca_inventory_sync": "Microsoft CA 清单同步",
