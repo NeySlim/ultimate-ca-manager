@@ -622,8 +622,10 @@ export default function AccountPage() {
             legacy: options.legacy,
           })
         : userCertificatesService.export(exportCert.id, format, options)
-      await downloadExport(request, { format, name: exportCert.name || 'certificate' })
+      const blob = await downloadExport(request, { format, name: exportCert.name || 'certificate' })
       showSuccess(t('userCertificates.exportSuccess'))
+      // The dialog could not read what the chain lacks: said with the file
+      if (!hasPermission('read:user_certificates')) warnChainGap(blob, t, showWarning)
       setExportCert(null)
     } catch (error) {
       showError(error.message || t('userCertificates.exportError'))

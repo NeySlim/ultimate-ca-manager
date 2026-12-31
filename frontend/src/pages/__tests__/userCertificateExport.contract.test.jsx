@@ -117,6 +117,12 @@ describe('user certificate export sends what was actually asked for', () => {
     expect(options.includeKey).toBe(false)
   })
 
+  it('says beforehand which CA the chain lacks', async () => {
+    serviceMocks.getById.mockResolvedValue({ data: { ...ROW, chain_gap: { position: 'direct', missing_issuer: 'CN=Example Issuing CA' } } })
+    await openRowExport()
+    await waitFor(() => expect(document.querySelector('#export-chain-gap')).toHaveTextContent('export.chainGap.direct'))
+  })
+
   it('offers the same formats as every other export surface', async () => {
     await openRowExport()
     ;['PEM', 'DER', 'PKCS#7', 'PKCS#12', 'JKS'].forEach(label =>
