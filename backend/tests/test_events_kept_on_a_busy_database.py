@@ -99,10 +99,9 @@ def test_an_event_published_during_another_write_is_sent_once(bound, folder, cap
 
 def test_the_event_kept_says_what_and_when_it_was(bound, monkeypatch):
     """Same body, same time as if it had been queued at once, and the actor of the deployment."""
-    from services import webhook_service
     from utils.datetime_utils import utc_isoformat, utc_now
     when = utc_now()
-    monkeypatch.setattr(webhook_service, 'cluster_utc_now', lambda: when)
+    monkeypatch.setattr(kept, 'cluster_utc_now', lambda: when)
     bound.lock()
     _publish(bound.app, lambda: emit_cert_issued(
         {'id': bound.ids['certificate'], 'valid_to': when, 'descr': 'é'}, actor='alice'))

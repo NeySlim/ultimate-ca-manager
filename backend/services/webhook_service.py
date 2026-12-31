@@ -332,8 +332,6 @@ class WebhookService:
             'event_type': event_type,
             'payload': json.dumps(payload, default=_json_default),
             'ca_refid': ca_refid,
-            # next_attempt_at is a lease: one clock for every node
-            'at': cluster_utc_now().isoformat(),
         })
 
     _QUEUE = 'webhook'

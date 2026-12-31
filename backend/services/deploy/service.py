@@ -456,7 +456,7 @@ class DeployService:
             return
         kept_events.queue(DeployService._QUEUE, DeployService._write_deliveries, {
             'event_type': event_type, 'certificate_id': cert_id,
-            'actor': (meta or {}).get('actor') or 'system', 'at': cluster_utc_now().isoformat()})
+            'actor': (meta or {}).get('actor') or 'system'})
 
     _QUEUE = 'deploy'
 
@@ -464,8 +464,7 @@ class DeployService:
     def _write_deliveries(event, again):
         """The pending rows of *event*; the caller commits. *again*: an earlier try may have left them."""
         if event['event_type'] == CRL_DEPLOY_EVENT:
-            # A row still pending takes the event, so a second try adds none
-            return DeployService._write_crl_deliveries(event)
+            return DeployService._write_crl_deliveries(event, again)
         now = datetime.fromisoformat(event['at'])
         bindings = (DeployBinding.query
                     .filter_by(certificate_id=event['certificate_id'], enabled=True)
@@ -513,7 +512,8 @@ class DeployService:
             'actor': (meta or {}).get('actor') or 'system'})
 
     @staticmethod
-    def _write_crl_deliveries(event):
+    def _write_crl_deliveries(event, again):
+        """The event's instant dates the row it adds or takes over: that is how a second try knows it."""
         ca_id, actor = event['ca_id'], event['actor']
         candidates = (CRLDeployBinding.query
                       .filter_by(enabled=True)
@@ -526,9 +526,12 @@ class DeployService:
                 b.include_parent_crls and b.ca
                 and DeployService._ca_chain_contains(b.ca, ca_id))
         ]
-        now = cluster_utc_now()
+        now = datetime.fromisoformat(event['at'])
         queued = 0
         for binding in bindings:
+            if again and DeployDelivery.query.filter_by(
+                    binding_id=binding.id, binding_type=DeployDelivery.BINDING_CRL, created_at=now).first():
+                continue
             pending = DeployDelivery.query.filter_by(
                 binding_id=binding.id,
                 binding_type=DeployDelivery.BINDING_CRL,
@@ -536,7 +539,7 @@ class DeployService:
             ).first()
             if pending:
                 pending.event_type = CRL_DEPLOY_EVENT
-                pending.next_attempt_at = now
+                pending.created_at = pending.next_attempt_at = now
                 pending.triggered_by = actor
                 pending.attempts = 0
                 pending.max_attempts = DeployService.DEFAULT_MAX_ATTEMPTS  # a push asked for now has only one
@@ -547,6 +550,7 @@ class DeployService:
                 binding_type=DeployDelivery.BINDING_CRL,
                 event_type=CRL_DEPLOY_EVENT,
                 status=DeployDelivery.STATUS_PENDING,
+                created_at=now,
                 next_attempt_at=now,
                 max_attempts=DeployService.DEFAULT_MAX_ATTEMPTS,
                 triggered_by=actor,

@@ -1,9 +1,9 @@
 """Events of a committed action that the database did not take: kept on disk, queued at the next pass.
 
 An event is published after its action's commit. When its queue cannot be written then (another
-write holds SQLite, a restore refuses writes), a file under DATA_DIR/kept_events holds it until the
-pass of that queue writes its rows. The file goes only after their commit, so a writer must
-recognise the rows an earlier try left. Single node only: in HA another node may run the pass.
+write holds SQLite, PostgreSQL is cut or fails over, a restore refuses writes), a file under
+DATA_DIR/kept_events holds it until the node that wrote it writes its rows. The file goes only after
+their commit, so a writer must recognise the rows an earlier try left.
 """
 import json
 import logging
@@ -11,12 +11,20 @@ import os
 import time
 import uuid
 
+from sqlalchemy import text
+from sqlalchemy.exc import InternalError, TimeoutError as PoolTimeout
+
 from models import db
 from services.delivery_outcomes import UNAVAILABLE
+from services.scheduler_leader import cluster_utc_now
+from utils.datetime_utils import utc_now
 from utils.process_lock import LockBusyError, process_lock
 from utils.sqlite_wait import is_locked
 
 logger = logging.getLogger(__name__)
+
+# InternalError: a primary turned standby refuses writes (25006)
+REFUSED = UNAVAILABLE + (InternalError, PoolTimeout)
 
 DIRECTORY = 'kept_events'
 _LOCK = '.lock'
@@ -27,11 +35,20 @@ def directory():
     return os.path.join(str(Config.DATA_DIR), DIRECTORY)
 
 
+class _StillCommitting(Exception):
+    """An earlier try of this event has not ended on the server: its rows cannot be seen yet."""
+
+
 def _commit(write, event, again):
     """Commit what ``write(event, again)`` wrote, if it wrote: the publisher's objects do not expire."""
     session = db.session()
     expire = session.expire_on_commit
     try:
+        # A commit whose connection was cut may still wait for a standby: PostgreSQL gives its lock back
+        # once its rows are visible
+        if session.get_bind().dialect.name == 'postgresql' and not session.execute(text(
+                'SELECT pg_try_advisory_xact_lock(hashtextextended(:id, 0))'), {'id': event['id']}).scalar():
+            raise _StillCommitting('an earlier try is not over')
         session.expire_on_commit = False
         if write(event, again):
             db.session.commit()
@@ -44,16 +61,16 @@ def _commit(write, event, again):
 
 def queue(name, write, event):
     """Write the rows of *event* (JSON values) in the queue *name*, or keep it. Never raises.
-    ``write(event, again)`` returns how many it wrote."""
-    from utils.ha import ha_enabled
+    ``write(event, again)`` returns how many it wrote; ``event['at']`` is the instant of the event."""
+    event = {**event, 'id': uuid.uuid4().hex}
     what = f"{event['event_type']} for the {name} queue"
     try:
+        event['at'] = cluster_utc_now().isoformat()  # next_attempt_at is a lease: one clock for every node
         _commit(write, event, False)
-    except UNAVAILABLE as e:
-        cause = getattr(e, 'orig', e)
-        if ha_enabled():
-            logger.error(f'Event {what} lost: {cause}')
-            return
+    except REFUSED as e:
+        db.session.rollback()
+        event.setdefault('at', utc_now().isoformat())
+        cause = getattr(e, 'orig', None) or e
         try:
             _keep(name, event)
         except OSError as unwritable:
@@ -88,7 +105,7 @@ def _waiting(name):
 
 
 def replay(name, write):
-    """Queue the events kept for *name*, oldest first. Raises while the database is busy: they stay."""
+    """Queue the events this node kept for *name*, oldest first. Raises while SQLite is busy: they stay."""
     if not _waiting(name):
         return
     folder = directory()
@@ -100,12 +117,23 @@ def replay(name, write):
                     with open(path, encoding='utf-8') as handle:
                         event = json.load(handle)
                     _commit(write, event, True)
-                except Exception as e:
+                except REFUSED as e:
                     if is_locked(e):
                         raise
+                    logger.warning(f'Kept events wait for the database ({name}): {getattr(e, "orig", None) or e}')
+                    return
+                except Exception as e:
                     logger.error(f'Kept event {file_name} not queued, tried again at the next pass: {e}')
                     continue
                 os.unlink(path)
                 logger.info(f"Kept event {event['event_type']} queued ({name})")
     except LockBusyError:
         pass  # another process queues them now
+
+
+def replay_all():
+    """HA, on every node: the passes of the queues run on the leader, the files are where they were written."""
+    from services.deploy.service import DeployService
+    from services.webhook_service import WebhookService
+    for service in (WebhookService, DeployService):
+        replay(service._QUEUE, service._write_deliveries)
