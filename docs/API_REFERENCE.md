@@ -5272,6 +5272,8 @@ Content-Type: application/json
 }
 ```
 
+At most 1 MB for all the fields together (`413` above). The private key is compared, not checked: whether its primes are prime is not verified.
+
 ### Convert Certificate Format
 ```http
 POST /api/v2/tools/convert
@@ -5288,7 +5290,7 @@ Content-Type: application/json
 }
 ```
 
-`password` opens the input (a PKCS#12/PFX file or an encrypted PEM) and the separate `private_key`, and is never logged. `output_password` (the older name `pkcs12_password` is still accepted; two different values answer `400`) protects the OUTPUT: it is required for `pkcs12` and `jks`, and encrypts a private key written as `pem` (PKCS#8, 8 to 256 characters, else `400`). A `der` output that would carry a private key refuses an `output_password` with `400`; with a certificate or a request in `der`, a `pkcs7` output, or a `pem` without a key, it is ignored. A value that is not a string answers `400` whatever the output. The web interface shows the password field as soon as a separate key, an encrypted PEM or a PKCS#12 file is given.
+At most 1 MB for `pem`, `chain` and `private_key` together (`413` above). `password` opens the input (a PKCS#12/PFX file or an encrypted PEM) and the separate `private_key`, and is never logged. `output_password` (the older name `pkcs12_password` is still accepted; two different values answer `400`) protects the OUTPUT: it is required for `pkcs12` and `jks`, and encrypts a private key written as `pem` (PKCS#8, 8 to 256 characters, else `400`). A `der` output that would carry a private key refuses an `output_password` with `400`; with a certificate or a request in `der`, a `pkcs7` output, or a `pem` without a key, it is ignored. A value that is not a string answers `400` whatever the output. The web interface shows the password field as soon as a separate key, an encrypted PEM or a PKCS#12 file is given.
 
 ---
 
@@ -5424,7 +5426,7 @@ Content-Type: application/json
 }
 ```
 
-It needs `write:certificates`, as the import does. One import holds at most 1000 private keys and 5000 PEM blocks (413 above). A PKCS#12 with a key derivation of more than 2,000,000 iterations, or whose derivations add up to more than 4,000,000, is not opened, and its entry says so.
+It needs `write:certificates`, as the import does. One import holds at most 1000 private keys and 5000 objects, those inside a PKCS#7 or PKCS#12 included (413 above). Its RSA keys are limited by what checking them costs: one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 (413 above); a larger key is refused. The analysis applies the same limits, but only the import checks that the primes of an RSA key are prime. Chains that would hold more than 64 MB of PEM, a CA counted in each of its chains, are refused with 413. A PKCS#12 with a key derivation of more than 2,000,000 iterations, or whose derivations add up to more than 4,000,000, is not opened, and its entry says so; all the derivations of one request share 4,000,000 iterations, and what comes after is not opened.
 
 With `"include_pem": true` each `certificate` object of `data.objects` also carries its `pem`, and each `private_key` object its unencrypted PKCS#8 `pem` once the password opened it (a key still sealed has none). Without it no object has a `pem`.
 

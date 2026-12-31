@@ -9,6 +9,14 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Security
+
+- Import and tools: header lines in a PEM private key no longer make its reading grow with the square of the file size; a 1 MB file took over 30 seconds.
+- Import and tools: private keys are checked once, only when stored, and refused beforehand (`413`) past one RSA-8192, 16 RSA-4096 or 128 RSA-2048 per import.
+- Import and tools: password derivations are limited to 4 million iterations per request, and **Convert** and **Match keys** read 1 MB at most (`413`).
+- Import analysis: issuers are searched once by exact name in the CAs and the trust store, and certificates inside PKCS#7 and PKCS#12 files count towards the 5,000 limit.
+- ACME server and proxy: an order takes at most 250 names; larger ones could occupy UCM for tens of seconds.
+
 ## [3.15] - 2026-12-31
 
 ### Security
