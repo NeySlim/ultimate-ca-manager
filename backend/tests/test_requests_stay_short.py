@@ -1,0 +1,285 @@
+"""No file, key or list a request carries holds the single web worker for long: what would cost
+is counted and refused first, and nothing is loaded, derived, verified or searched twice."""
+import base64
+import time
+
+import pytest
+from asn1crypto import keys as asn1_keys
+from asn1crypto import pkcs12 as asn1_pkcs12
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
+from sqlalchemy import event
+
+from models import db
+from models.truststore import TrustedCertificate
+from services.import_bundle import _pem_keys
+from services.import_service import KeyPasswordError, load_import_private_key
+from services.smart_import import chain_builder, parser, validator
+from services.smart_import.chain_builder import ChainBuilder
+from services.smart_import.parser import ObjectType, ParsedObject, SmartParser
+from tests.chain_pki_support import key_pem, new_key, pem, sign
+from tests.test_acme_account_requests import _key, _path, _post, _proxy_account
+from tests.test_pem_reading_is_linear import at_most
+from utils import key_cost, pkcs12_layers
+from utils.key_codec import MalformedKey, load_private_key_any
+from utils.key_cost import READ, KeyBudget, RequestTooCostly
+
+ANALYZE, EXECUTE = '/api/v2/import/analyze', '/api/v2/import/execute'
+CONVERT, MATCH, DECODE = (f'/api/v2/tools/{name}' for name in ('convert', 'match-keys', 'decode-cert'))
+KEY = new_key()
+CERT = sign('short.example.test', KEY)
+PASSWORD = 'a-password'
+
+
+@pytest.fixture(scope='module')
+def rsa_key():
+    return rsa.generate_private_key(65537, 2048)
+
+
+@pytest.fixture
+def primes(monkeypatch):
+    """The RSA keys whose primes were checked."""
+    checked, real = [], key_cost._check_primes
+    monkeypatch.setattr(key_cost, '_check_primes', lambda key: (checked.append(key), real(key)))
+    return checked
+
+
+def _tlv(tag, body):
+    size = len(body)
+    if size < 128:
+        return bytes([tag, size]) + body
+    length = size.to_bytes((size.bit_length() + 7) // 8, 'big')
+    return bytes([tag, 0x80 | len(length)]) + length + body
+
+
+def _integer(value):
+    return _tlv(0x02, value.to_bytes(value.bit_length() // 8 + 1, 'big'))
+
+
+def _armour(label, der):
+    return f'-----BEGIN {label}-----\n{base64.encodebytes(der).decode()}-----END {label}-----\n'
+
+
+# ---- PEM headers --------------------------------------------------------------
+
+@pytest.mark.parametrize('label', ['RSA PRIVATE KEY', 'EC PRIVATE KEY'])
+def test_header_lines_that_hold_begin_lines_are_read_once(label):
+    begin = f'-----BEGIN {label}-----\n'
+    with at_most():
+        assert SmartParser().parse(begin + ('A:' + begin) * (1_000_000 // len(begin))) == []
+
+
+def test_an_encrypted_key_with_header_lines_still_opens(rsa_key):
+    text = rsa_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                                 serialization.BestAvailableEncryption(PASSWORD.encode())).decode()
+    assert 'Proc-Type: 4,ENCRYPTED' in text and 'DEK-Info:' in text
+    [obj] = SmartParser().parse(text, PASSWORD)
+    assert (obj.key_algorithm, obj.key_size, obj.error) == ('RSA', 2048, None)
+
+
+# ---- what a private key costs ----------------------------------------------------
+
+def test_a_stored_key_is_checked_once_and_one_that_is_not_never(auth_client, primes, rsa_key):
+    text = key_pem(rsa_key)
+    for path, body in ((ANALYZE, {'content': text}), (CONVERT, {'pem': text}), (MATCH, {'private_key': text})):
+        assert auth_client.post(path, json=body).status_code == 200
+        assert primes == [], path
+    assert auth_client.post(EXECUTE, json={'content': text}).status_code == 200
+    assert len(primes) == 1
+
+
+def test_the_keys_of_an_import_are_priced_together(auth_client, primes, rsa_key, monkeypatch):
+    one = key_cost.rsa_cost(rsa_key)
+    monkeypatch.setattr(key_cost, 'MAX_KEY_COST', 2 * one)
+    for path in (ANALYZE, EXECUTE):
+        assert auth_client.post(path, json={'content': key_pem(rsa_key) * 2}).status_code == 200
+        primes.clear()
+        r = auth_client.post(path, json={'content': key_pem(rsa_key) * 3})
+        assert r.status_code == 413 and key_cost.TOO_COSTLY in r.get_json()['message']
+        assert len(primes) <= 2
+    # Nothing of it is stored: a conversion has no such limit
+    r = auth_client.post(CONVERT, json={'pem': key_pem(rsa_key) * 3})
+    assert r.get_json()['data']['contents']['private_keys'] == 3
+
+
+def test_the_limit_takes_the_keys_it_announces():
+    def cost(bits):
+        return 2 * key_cost._prime_cost(1 << (bits // 2 - 1))
+    for bits, count in ((8192, 1), (4096, 16), (2048, 128)):
+        assert count * cost(bits) <= key_cost.MAX_KEY_COST
+    assert 2 * cost(8192) > key_cost.MAX_KEY_COST and cost(16384) > key_cost.MAX_KEY_COST
+    # Priced on its primes, not on its modulus
+    assert key_cost._prime_cost(1 << 8000) + key_cost._prime_cost(1 << 90) > key_cost.MAX_KEY_COST
+
+
+def test_the_other_imports_refuse_a_key_too_costly(primes, rsa_key, monkeypatch):
+    monkeypatch.setattr(key_cost, 'MAX_KEY_COST', 1.5 * key_cost.rsa_cost(rsa_key))
+    assert load_import_private_key(key_pem(rsa_key)).key_size == 2048
+    other = rsa.generate_private_key(65537, 2048)
+    keys, error, _count = _pem_keys((key_pem(rsa_key) + key_pem(other)).encode(), None)
+    assert len(keys) == 1 and str(error) == key_cost.TOO_COSTLY and len(primes) == 2
+    monkeypatch.setattr(key_cost, 'MAX_KEY_COST', 1)
+    sealed = rsa_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                   serialization.BestAvailableEncryption(PASSWORD.encode()))
+    for text, password in ((key_pem(rsa_key), None), (sealed, PASSWORD)):
+        with pytest.raises(KeyPasswordError, match='too large or too many'):
+            load_import_private_key(text, password)
+    assert len(primes) == 2
+
+
+@pytest.mark.parametrize('algorithm', [serialization.NoEncryption(),
+                                       serialization.BestAvailableEncryption(PASSWORD.encode())],
+                         ids=['bare', 'sealed'])
+def test_the_key_of_a_pkcs12_is_priced_before_the_library_loads_it(auth_client, rsa_key, monkeypatch, algorithm):
+    data = pkcs12.serialize_key_and_certificates(b'n', rsa_key, sign('p12.example.test', rsa_key), None, algorithm)
+    body = {'content': _armour('PKCS12', data), 'password': PASSWORD}
+    if isinstance(algorithm, serialization.NoEncryption):
+        body.pop('password')
+    r = auth_client.post(ANALYZE, json=body)
+    assert r.get_json()['data']['summary']['private_keys'] == 1
+    loaded = []
+    monkeypatch.setattr(parser, 'load_key_and_certificates', lambda *a: loaded.append(a))
+    monkeypatch.setattr(key_cost, 'MAX_KEY_COST', 1)
+    assert auth_client.post(ANALYZE, json=body).status_code == 413 and loaded == []
+
+
+def _rsa_der(p, q):
+    e, phi = 65537, (p - 1) * (q - 1)
+    d = pow(e, -1, phi)
+    return asn1_keys.RSAPrivateKey({
+        'version': 'two-prime', 'modulus': p * q, 'public_exponent': e, 'private_exponent': d, 'prime1': p,
+        'prime2': q, 'exponent1': d % (p - 1), 'exponent2': d % (q - 1), 'coefficient': pow(q, -1, p)}).dump()
+
+
+def test_a_key_that_is_stored_keeps_all_its_checks(rsa_key):
+    n = rsa_key.private_numbers()
+    good = _rsa_der(n.p, n.q)
+    for use in (key_cost.STORED, key_cost.PREVIEWED, READ):
+        assert load_private_key_any(good, None, KeyBudget(use)).key_size == 2048
+    # p is not a prime but every number of the key agrees
+    composite = _rsa_der(n.p * 3, n.q)
+    with pytest.raises(ValueError):
+        load_private_key_any(composite)
+    # The library itself is told not to check it: a key only read costs nothing
+    read = load_private_key_any(composite, None, KeyBudget(READ))
+    assert key_cost.rsa_cost(read) == key_cost._prime_cost(n.p * 3) + key_cost._prime_cost(n.q)
+    fields = asn1_keys.RSAPrivateKey.load(good)
+    fields['coefficient'] = fields['coefficient'].native + 2
+    for use in (key_cost.STORED, READ):
+        with pytest.raises(ValueError):
+            load_private_key_any(fields.dump(), None, KeyBudget(use))
+
+
+@pytest.mark.parametrize('oid', ['06072a8648ce380401', '06092a864886f70d010301'], ids=['DSA', 'DH'])
+@pytest.mark.parametrize('wrap', [lambda der: der, lambda der: _armour('PRIVATE KEY', der)], ids=['DER', 'PEM'])
+def test_the_prime_of_a_dsa_or_dh_key_is_priced_before_it_is_loaded(oid, wrap):
+    prime = (1 << 40_000) - 1
+    params = _tlv(0x30, _integer(prime) + _integer((1 << 256) - 1) + _integer(3))
+    der = _tlv(0x30, _integer(0) + _tlv(0x30, bytes.fromhex(oid) + params) + _tlv(0x04, _integer((1 << 255) - 1)))
+    with pytest.raises(RequestTooCostly):
+        load_private_key_any(wrap(der))
+
+
+def test_a_large_key_whose_encryption_cannot_be_inspected_is_refused():
+    der = _tlv(0x30, _tlv(0x30, bytes.fromhex('06032a0304') + b'\x05\x00') + _tlv(0x04, b'x' * 2000))
+    with pytest.raises(MalformedKey, match='inspect'):
+        load_private_key_any(der, PASSWORD.encode())
+
+
+# ---- key derivations ---------------------------------------------------------------
+
+def _sealed(iterations):
+    der = KEY.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
+                            serialization.BestAvailableEncryption(PASSWORD.encode()))
+    info = asn1_keys.EncryptedPrivateKeyInfo.load(der)
+    info['encryption_algorithm']['parameters']['key_derivation_func']['parameters']['iteration_count'] = iterations
+    return _armour('ENCRYPTED PRIVATE KEY', info.dump(force=True))
+
+
+def test_the_iterations_of_a_request_are_bounded_over_all_its_keys(monkeypatch):
+    ran = []
+    monkeypatch.setattr(pkcs12_layers, '_pbkdf2',
+                        lambda digest, size, salt, rounds, secret: ran.append(rounds) or b'k' * size)
+    objects = SmartParser().parse(_sealed(1_500_000) * 10, PASSWORD)
+    assert sum(ran) == 3_000_000 <= parser.MAX_REQUEST_ITERATIONS
+    assert [o.error for o in objects].count(parser.NOT_TRIED) == 8
+
+
+def test_the_iterations_of_a_pkcs12_are_bounded_with_the_rest(monkeypatch):
+    data = pkcs12.serialize_key_and_certificates(b'n', KEY, CERT, None,
+                                                 serialization.BestAvailableEncryption(PASSWORD.encode()))
+    pfx = asn1_pkcs12.Pfx.load(data)
+    pfx['mac_data']['iterations'] = 1_500_000
+    ran = []
+    monkeypatch.setattr(pkcs12_layers, 'pkcs12_kdf', lambda *a: ran.append(a[2]) or b'k' * a[4])
+    objects = SmartParser().parse(_armour('PKCS12', pfx.dump(force=True)) * 10, PASSWORD)
+    assert ran == [1_500_000] * 2
+    assert [o.error for o in objects] == [parser.NOT_TRIED] * 8
+
+
+def test_the_layers_and_keys_of_a_pkcs12_spend_iterations_too(monkeypatch):
+    data = pkcs12.serialize_key_and_certificates(b'n', KEY, CERT, None,
+                                                 serialization.BestAvailableEncryption(PASSWORD.encode()))
+    monkeypatch.setattr(parser, 'MAX_REQUEST_ITERATIONS', 100_000)  # pyca: 20 000 for the certificates and the key
+    loaded, real = [], parser.load_key_and_certificates
+    monkeypatch.setattr(parser, 'load_key_and_certificates', lambda *a: loaded.append(1) or real(*a))
+    objects = SmartParser().parse(_armour('PKCS12', data) * 3, PASSWORD)
+    assert loaded == [1] and [o.error for o in objects].count(parser.NOT_TRIED) == 2
+
+
+def test_the_sealed_keys_of_pkcs12_files_are_counted_before_they_are_priced(monkeypatch):
+    sealed = asn1_keys.EncryptedPrivateKeyInfo.load(KEY.private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
+        serialization.BestAvailableEncryption(PASSWORD.encode()))).dump()
+    bag = _tlv(0x30, bytes.fromhex('060b2a864886f70d010c0a0102') + _tlv(0xa0, sealed))
+
+    def data(content):
+        return _tlv(0x30, bytes.fromhex('06092a864886f70d010701') + _tlv(0xa0, _tlv(0x04, content)))
+    pfx = _tlv(0x30, _integer(3) + data(_tlv(0x30, data(_tlv(0x30, bag * 1001)))))
+    costed, real = [], parser.kdf_refusal
+    monkeypatch.setattr(parser, 'kdf_refusal', lambda der: costed.append(der) or real(der))
+    [obj] = SmartParser().parse(_armour('PKCS12', pfx), PASSWORD)
+    assert obj.error == parser.NOT_TRIED and costed == []
+
+
+# ---- DER full of small elements -------------------------------------------------------
+
+FULL = _tlv(0x30, b'\x05\x00' * 1_500_000)
+
+
+ATTRIBUTES = _tlv(0xa0, bytes.fromhex('300506012a3100') * 400_000)
+
+
+@pytest.mark.parametrize('label,der', [
+    ('PRIVATE KEY', _tlv(0x30, _integer(0) + _tlv(0x30, bytes.fromhex('0609608648016503040312')) + _tlv(0x04, FULL))),
+    ('PRIVATE KEY', _tlv(0x30, _integer(0) + _tlv(0x30, bytes.fromhex('0609608648016503040312')) + _tlv(0x04, b'\x30\x00') + ATTRIBUTES)),
+    ('ENCRYPTED PRIVATE KEY', _tlv(0x30, _tlv(0x30, bytes.fromhex('06092a864886f70d010503') + FULL) + _tlv(0x04, b'x' * 16))),
+], ids=['ML-DSA', 'ML-DSA attributes', 'PBES1'])
+def test_a_key_full_of_small_elements_is_not_decoded_whole(label, der):
+    """Decoded without a schema: a dozen seconds for three megabytes; not at all, well under one."""
+    started = time.monotonic()
+    SmartParser().parse(_armour(label, der), PASSWORD)
+    assert time.monotonic() - started < 6
+
+
+# ---- objects, sizes ---------------------------------------------------------------------
+
+def test_the_certificates_inside_a_pkcs7_count_as_objects(auth_client, monkeypatch):
+    certs = [sign(f'n{i}.example.test', KEY) for i in range(4)]
+    text = pkcs7.serialize_certificates(certs, serialization.Encoding.PEM).decode()
+    monkeypatch.setattr(parser, 'MAX_OBJECTS', 4)
+    assert auth_client.post(ANALYZE, json={'content': text}).get_json()['data']['summary']['certificates'] == 4
+    monkeypatch.setattr(parser, 'MAX_OBJECTS', 3)
+    for path in (ANALYZE, EXECUTE):
+        assert auth_client.post(path, json={'content': text}).status_code == 413
+
+
+@pytest.mark.parametrize('path,field', [(CONVERT, 'pem'), (CONVERT, 'chain'), (CONVERT, 'private_key'),
+                                        (MATCH, 'certificate'), (MATCH, 'private_key'), (MATCH, 'csr')])
+def test_the_tools_read_one_megabyte(auth_client, path, field):
+    body = {'pem' if path == CONVERT else 'certificate': pem(CERT)}
+    assert auth_client.post(path, json=body).status_code == 200
+    body[field] = body.get(field, '') + '\n' + 'x' * 1024 * 1024
+    r = auth_client.post(path, json=body)
+    assert r.status_code == 413 and '1024 KB' in r.get_json()['message']

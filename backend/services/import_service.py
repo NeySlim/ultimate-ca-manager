@@ -15,7 +15,8 @@ from utils.key_codec import MalformedKey, load_private_key_any, private_key_to_p
 from utils.certificate_readability import (UnreadableCertificate,  # noqa: F401  # re-exported for the routes
                                             require_readable_extensions)
 from services import compromised_keys
-from services.smart_import.parser import PasswordNotTried, inspected_key
+from services.smart_import.parser import Attempts, PasswordNotTried, inspected_key
+from utils.key_cost import RequestTooCostly
 
 
 class KeyPasswordError(ValueError):
@@ -23,16 +24,18 @@ class KeyPasswordError(ValueError):
     or was not tried on it (a derivation too costly to run): the message says which."""
 
 
-def load_import_private_key(key_pem, password=None):
+def load_import_private_key(key_pem, password=None, attempts=None):
     """Private key of an imported PEM block. An encrypted block the password does not
-    open, or none was given for, raises KeyPasswordError saying which."""
+    open, or none was given for, raises KeyPasswordError saying which; so does one too costly to load.
+    *attempts*: the budget its request shares, one of its own when None."""
     if isinstance(key_pem, str):
         key_pem = key_pem.encode('utf-8')
     if isinstance(password, str):
         password = password.encode('utf-8')
     try:
-        return load_private_key_any(*inspected_key(key_pem, password))
-    except PasswordNotTried as e:
+        attempts = attempts or Attempts()
+        return load_private_key_any(*inspected_key(key_pem, password, attempts), budget=attempts.keys)
+    except (PasswordNotTried, RequestTooCostly) as e:
         raise KeyPasswordError(str(e)) from e
     except (FipsRestricted, MalformedKey):
         raise

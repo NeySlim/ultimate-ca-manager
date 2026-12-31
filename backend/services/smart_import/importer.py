@@ -24,6 +24,7 @@ from flask import has_request_context, request
 from sqlalchemy.exc import IntegrityError
 from fips_mode import FipsRestricted
 from utils.key_codec import refuse_eddsa_key
+from utils.key_cost import PREVIEWED, RequestTooCostly
 from utils.cert_issuer import is_self_signed
 from utils.certificate_readability import UnreadableCertificate
 from utils.trusted_proxy import client_ip
@@ -251,7 +252,8 @@ class SmartImporter:
         """
         result = AnalysisResult()
         
-        # Parse content
+        # Parse content; nothing is stored
+        self.parser.use = PREVIEWED
         objects = self._parse_fresh(content, password)
 
         # Build chains
@@ -416,7 +418,7 @@ class SmartImporter:
                 if import_csrs else []
             db.session.commit()
             committed = True
-        except (FipsRestricted, UnreadableCertificate, ParentGone):
+        except (FipsRestricted, UnreadableCertificate, RequestTooCostly, ParentGone):
             db.session.rollback()
             raise
         except _ItemRefused as e:

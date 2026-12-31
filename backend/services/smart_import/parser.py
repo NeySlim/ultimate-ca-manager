@@ -29,11 +29,14 @@ from utils.cooperative import give_turn
 from utils.csr_extensions import csr_extensions
 from utils.foreign_algorithms import comparable_spki
 from utils.key_codec import MalformedKey, load_private_key_any, normalize_private_key_pem
+from utils.key_cost import MAX_UNINSPECTED, STORED, KeyBudget, RequestTooCostly, loading_cost
 from utils import pkcs12_layers
 from utils.pkcs12_import import load_key_and_certificates, looks_like_pkcs12, refuse_pkcs12_import
 
 WRONG_PASSWORD = 'Private key could not be decrypted with any of the passwords given'
 NOT_TRIED = 'Password not tried: this import already made too many password attempts'
+# Raised through the readers that turn any other failure into "not that format"
+_THROUGH = (FipsRestricted, RequestTooCostly)
 
 # Key derivations one parse may run, whatever the number of passwords and encrypted objects
 # (a PKCS#12 PBE derives its key, then its IV: two; a MAC, PBES1 or PBES2 one)
@@ -42,9 +45,14 @@ MAX_PASSWORD_ATTEMPTS = 64
 MAX_KDF_ITERATIONS = 2_000_000
 # pyca derives every key of one PKCS#12 in a single call nothing can interrupt: their sum is bounded too
 MAX_PKCS12_ITERATIONS = 2 * MAX_KDF_ITERATIONS
-# What one import may hold; an RSA key costs a primality check (milliseconds) to read
+# Iterations one request may run, over all its passwords and encrypted objects: about two seconds
+MAX_REQUEST_ITERATIONS = 4_000_000
+# Encrypted keys of PKCS#12 files whose derivation one request may price
+MAX_PRICED_KEYS = 1000
+# What one import may hold, the certificates inside a PKCS#7 or a PKCS#12 counted; ``utils.key_cost`` bounds RSA keys
 MAX_PRIVATE_KEYS = 1000
 MAX_OBJECTS = 5000
+TOO_MANY_OBJECTS = f'Too many objects: at most {MAX_OBJECTS} certificates, keys and CSRs at once'
 
 _PBES2 = '1.2.840.113549.1.5.13'
 _PBKDF2 = '1.2.840.113549.1.5.12'
@@ -59,11 +67,13 @@ class PasswordNotTried(Exception):
     """An encrypted object no password was tried on; the message says why."""
 
 
-class _Attempts:
-    """The key derivations left to one parse."""
+class Attempts:
+    """What is left to one request: key derivations, their iterations, the cost of its private keys, its objects."""
 
-    def __init__(self, left: int = MAX_PASSWORD_ATTEMPTS):
-        self.left = left
+    def __init__(self, left: int = MAX_PASSWORD_ATTEMPTS, use: str = STORED):
+        self.left, self.iterations = left, MAX_REQUEST_ITERATIONS
+        self.priced, self.objects = MAX_PRICED_KEYS, MAX_OBJECTS
+        self.keys = KeyBudget(use)
 
     def spend(self, count: int = 1) -> None:
         """Spend *count* derivations, or none and refuse when fewer are left."""
@@ -71,6 +81,22 @@ class _Attempts:
             raise PasswordNotTried(NOT_TRIED)
         self.left -= count
         give_turn()
+
+    def spend_iterations(self, count: int) -> None:
+        """Spend *count* iterations before they run, or none and refuse when fewer are left."""
+        if count > self.iterations:
+            raise PasswordNotTried(NOT_TRIED)
+        self.iterations -= count
+
+    def price(self, count: int) -> None:
+        if count > self.priced:
+            raise PasswordNotTried(NOT_TRIED)
+        self.priced -= count
+
+    def one_object(self) -> None:
+        if not self.objects:
+            raise RequestTooCostly(TOO_MANY_OBJECTS)
+        self.objects -= 1
 
 
 def _is_wrong_password(exc: Exception) -> bool:
@@ -119,6 +145,8 @@ _PEM_END = re.compile(r'-----END\s+(?!\s)([^\r\n]*?)-----')
 # The end of a BEGIN line and the blank lines after it, matched one way only: a body that may start
 # with a blank line is tried again from each of them, which is quadratic
 _OPENED = r'-----(?:[^\S\n]*\n)+(?![^\S\n]*\n)'
+# RFC 1421 header lines; none holds an armour line, or each BEGIN would read all those after it
+_HEADERS = r'(?:[A-Za-z][A-Za-z0-9-]*:(?:(?!-----)[^\n])*\n)*'
 _READ_LABELS = frozenset({'CERTIFICATE', 'X509 CERTIFICATE', 'X.509 CERTIFICATE', 'TRUSTED CERTIFICATE',
                           'PRIVATE KEY', 'RSA PRIVATE KEY', 'EC PRIVATE KEY', 'ENCRYPTED PRIVATE KEY', 'CERTIFICATE REQUEST', 'NEW CERTIFICATE REQUEST', 'PKCS7'})
 # The wrappers the import form puts binary files in
@@ -228,10 +256,11 @@ def trust_settings(aux: bytes) -> Tuple[bool, List[str]]:
     return end > content, rejected
 
 
-def inspected_key(data, password):
+def inspected_key(data, password, attempts: Optional[Attempts] = None):
     """(data, password) to load a key given as PEM or DER with, outside a parse. An encrypted
     PKCS#8 comes back as the DER whose derivation was costed, refused (PasswordNotTried) when too
-    costly or unreadable here; DER that is not one comes back without the password."""
+    costly or unreadable here, or past what *attempts* has left; DER that is not one comes back
+    without the password."""
     raw = data.encode() if isinstance(data, str) else bytes(data)
     if not password:
         return raw, None
@@ -253,29 +282,28 @@ def inspected_key(data, password):
     refusal = kdf_refusal(sealed)
     if refusal:
         raise PasswordNotTried(refusal)
+    (attempts or Attempts()).spend_iterations(_kdf_cost(sealed)[0])
     return raw, password
 
 
 def open_pkcs12(data: bytes, password=None):
     """(key, certificate, additional certificates) of a PKCS#12, outside a parse, each derivation
     costed and budgeted as a parse would; PasswordNotTried when one is refused."""
-    return _load_pkcs12(data, password, _Attempts())
+    return _load_pkcs12(data, password, Attempts())
 
 
 def kdf_refusal(algorithm_der: bytes) -> Optional[str]:
     """Why the key derivation an AlgorithmIdentifier names is too costly to run, else None."""
-    iterations, refusal = _kdf_cost(algorithm_der)
-    if refusal is None and iterations > MAX_KDF_ITERATIONS:
-        return f'Key derivation refused: {iterations} iterations, at most {MAX_KDF_ITERATIONS} are run'
-    return refusal
+    return _kdf_cost(algorithm_der)[1]
 
 
 def _kdf_cost(algorithm_der: bytes) -> Tuple[int, Optional[str]]:
-    """(iterations, refusal of a scrypt) of the key derivation an AlgorithmIdentifier names.
+    """(iterations, refusal) of the key derivation an AlgorithmIdentifier names; a scrypt counts N*r*p, about as long.
     Parameters this cannot read cost 0: they are left to pyca, which reads them before deriving."""
     from pyasn1.codec.ber import decoder
     from pyasn1.codec.der import encoder
-    from pyasn1_modules import rfc5280, rfc7914, rfc8018
+    from pyasn1_modules import rfc5280, rfc7292, rfc7914, rfc8018
+    iterations = 0
     try:
         alg, _ = decoder.decode(algorithm_der, asn1Spec=rfc5280.AlgorithmIdentifier())
         oid = str(alg['algorithm'])
@@ -285,16 +313,19 @@ def _kdf_cost(algorithm_der: bytes) -> Tuple[int, Optional[str]]:
             return _kdf_cost(encoder.encode(decoder.decode(params, asn1Spec=spec)[0]['keyDerivationFunc']))
         if oid == _SCRYPT:
             p = decoder.decode(params, asn1Spec=rfc7914.Scrypt_params())[0]
-            n = int(p['costParameter'])
-            if pkcs12_layers.scrypt_refused(n, int(p['blockSize']), int(p['parallelizationParameter'])):
+            n, block, parallel = (int(p[k]) for k in ('costParameter', 'blockSize', 'parallelizationParameter'))
+            if pkcs12_layers.scrypt_refused(n, block, parallel):
                 return 0, f'Key derivation refused: scrypt with N={n} costs more than this instance runs'
+            return n * block * parallel, None
         elif oid == _PBKDF2:
-            return int(decoder.decode(params, asn1Spec=rfc8018.PBKDF2_params())[0]['iterationCount']), None
+            iterations = int(decoder.decode(params, asn1Spec=rfc8018.PBKDF2_params())[0]['iterationCount'])
         elif oid.startswith(_SALT_ITERATIONS_ARCS):
-            return int(decoder.decode(params)[0][1]), None
+            iterations = int(decoder.decode(params, asn1Spec=rfc7292.Pkcs_12PbeParams())[0]['iterations'])
     except Exception:
         pass
-    return 0, None
+    if iterations > MAX_KDF_ITERATIONS:
+        return iterations, f'Key derivation refused: {iterations} iterations, at most {MAX_KDF_ITERATIONS} are run'
+    return iterations, None
 
 
 def _pkcs12_algorithms(data: bytes) -> Tuple[int, List[bytes]]:
@@ -320,10 +351,12 @@ def _pkcs12_algorithms(data: bytes) -> Tuple[int, List[bytes]]:
     return mac_iterations, algorithms
 
 
-def pkcs12_kdf_refusal(data: bytes, inside=()) -> Optional[str]:
+def pkcs12_kdf_refusal(data: bytes, inside=(), attempts: Optional[Attempts] = None) -> Optional[str]:
     """``kdf_refusal`` for the MAC of a PKCS#12, the encryptions readable without its password and those
     *inside* its opened layers, then for all of them together."""
     mac_iterations, algorithms = _pkcs12_algorithms(data)
+    if attempts:
+        attempts.price(len(algorithms) + len(inside))
     if mac_iterations > MAX_KDF_ITERATIONS:
         return (f'Key derivation refused: a PKCS#12 MAC of {mac_iterations} iterations, '
                 f'at most {MAX_KDF_ITERATIONS} are run')
@@ -352,43 +385,70 @@ def _candidates(password) -> List[Optional[bytes]]:
     return out or [None]
 
 
-def _load_key(data, password, attempts: _Attempts):
+def _load_key(data, password, attempts: Attempts):
     """load_private_key_any with each candidate password; the last failure when none opens the key.
     Each password tried on an encrypted key spends an attempt; a key that is not encrypted, none."""
     sealed = _sealed_key_algorithm(data)
     if sealed is None and not _PEM_ENCRYPTED.search(data if isinstance(data, str) else bytes(data).decode('latin-1')):
-        return load_private_key_any(data, password=None)
+        return load_private_key_any(data, password=None, budget=attempts.keys)
     candidates = _candidates(password)
     if sealed is not None and candidates[0] is not None and (refusal := kdf_refusal(sealed)):
         raise PasswordNotTried(refusal)
+    iterations = _kdf_cost(sealed)[0] if sealed is not None else 0
     failure = None
     for pwd in candidates:
         if pwd is not None:
             attempts.spend()
+            attempts.spend_iterations(iterations)
         try:
-            return load_private_key_any(data, password=pwd)
-        except (FipsRestricted, MalformedKey):
+            return load_private_key_any(data, password=pwd, budget=attempts.keys)
+        except (*_THROUGH, MalformedKey):
             raise
         except (TypeError, ValueError) as e:
             failure = e
     raise failure
 
 
-def _load_pkcs12(data: bytes, password, attempts: _Attempts):
+def _iterations_of(algorithm_der: bytes) -> int:
+    """What one secret costs under the encryption an AlgorithmIdentifier names."""
+    return _kdf_cost(algorithm_der)[0] * pkcs12_layers.derivations(algorithm_der)
+
+
+def _spend_pkcs12_key(sealed, bare, password, attempts: Attempts) -> None:
+    """Price the private key pyca loads with a PKCS#12, in a call nothing interrupts: the costliest one it holds."""
+    costs = [loading_cost(key.untag().dump()) for key in bare]
+    for key in sealed:
+        try:
+            costs.append(loading_cost(pkcs12_layers.open_key(key, password)))
+        except pkcs12_layers.WrongPassword:  # nor does pyca open it
+            continue
+        except pkcs12_layers.LayerUnsupported:
+            if len(key['encrypted_data'].native) > MAX_UNINSPECTED:
+                raise PasswordNotTried(UNINSPECTED_KEY) from None
+    attempts.keys.spend(max(costs, default=0))
+
+
+def _load_pkcs12(data: bytes, password, attempts: Attempts):
     """load_key_and_certificates with each candidate password; the last failure when none opens it.
-    The MAC and the encryptedData layers are opened here first, so a shrouded key inside is costed
-    before pyca derives it; every derivation, here or in pyca (MAC, layers, keys), spends an attempt."""
+    The MAC, the encryptedData layers and the keys are opened here first, so what pyca derives and
+    loads is priced before it runs; every derivation spends an attempt, those of the keys here excepted."""
+    from asn1crypto import core
     from asn1crypto import pkcs12 as asn1_pkcs12
     if not looks_like_pkcs12(data):  # pyca would refuse it before deriving anything
         raise ValueError('Not a PKCS#12')
-    refusal = pkcs12_kdf_refusal(data)
+    refusal = pkcs12_kdf_refusal(data, (), attempts)
     if refusal:
         raise PasswordNotTried(refusal)
     try:
         pfx = asn1_pkcs12.Pfx.load(bytes(data))
-        pkcs12_layers.encrypted_layers(pfx)  # an unreadable AuthenticatedSafe refuses here
-        plain = [alg for contents in pkcs12_layers.plain_safe_contents(pfx)
-                 for alg in pkcs12_layers.shrouded_algorithms(contents)]
+        # an unreadable AuthenticatedSafe refuses here
+        layers = sum(_iterations_of(layer['content_encryption_algorithm'].dump())
+                     for layer in pkcs12_layers.encrypted_layers(pfx))
+        mac, mac_data = 0, pfx['mac_data']
+        if not isinstance(mac_data, core.Void):
+            mac = mac_data['iterations'].native + _kdf_cost(mac_data['mac']['digest_algorithm'].dump())[0]
+        plain = pkcs12_layers.plain_safe_contents(pfx)
+        sealed, bare = _keys_in(plain)
     except pkcs12_layers.LayerUnsupported as e:
         raise PasswordNotTried(str(e)) from e
     except Exception as e:  # noqa: BLE001  # bags that cannot be inspected are not handed on
@@ -396,18 +456,24 @@ def _load_pkcs12(data: bytes, password, attempts: _Attempts):
     failure = None
     for pwd in _candidates(password):
         try:
+            # the MAC, tried without then with an empty password when none is given; the layers without a MAC
+            attempts.spend_iterations((mac or layers) * (1 if pwd else 2))
             opened = pkcs12_layers.open_pfx(pfx, pwd, attempts.spend)
-            inside = [alg for contents in opened.contents for alg in pkcs12_layers.shrouded_algorithms(contents)]
-            shrouded = plain + inside
+            more_sealed, more_bare = _keys_in(opened.contents)
         except pkcs12_layers.LayerUnsupported as e:
             raise PasswordNotTried(str(e)) from e
         except pkcs12_layers.WrongPassword as e:
             failure = e
             continue
-        refusal = pkcs12_kdf_refusal(data, inside)
+        inside = [key['encryption_algorithm'].dump() for key in more_sealed]
+        refusal = pkcs12_kdf_refusal(data, inside, attempts)
         if refusal:
             raise PasswordNotTried(refusal)
+        shrouded = [key['encryption_algorithm'].dump() for key in sealed + more_sealed]
         attempts.spend(opened.derivations + sum(map(pkcs12_layers.derivations, shrouded)))
+        # the layers after a MAC, then both in pyca; each key here and in pyca
+        attempts.spend_iterations(mac + layers * (2 if mac else 1) + 2 * sum(map(_iterations_of, shrouded)))
+        _spend_pkcs12_key(sealed + more_sealed, bare + more_bare, pwd, attempts)
         try:
             return load_key_and_certificates(data, pwd)
         except FipsRestricted:
@@ -415,6 +481,12 @@ def _load_pkcs12(data: bytes, password, attempts: _Attempts):
         except Exception as e:  # noqa: BLE001  # the next password may open it
             failure = e
     raise failure
+
+
+def _keys_in(all_contents) -> Tuple[list, list]:
+    """(the shrouded, the bare) private key bags of SafeContents."""
+    return tuple([key for contents in all_contents for key in pkcs12_layers.sealed_keys(contents, kinds=(kind,))]
+                 for kind in ('pkcs8_shrouded_key_bag', 'key_bag'))
 
 
 class ObjectType(Enum):
@@ -465,6 +537,7 @@ class ParsedObject:
     key_size: Optional[int] = 0  # None for a post-quantum key
     is_encrypted: bool = False
     error: Optional[str] = None  # why a key that was read cannot be used
+    loaded_key: Any = field(default=None, repr=False)  # the key itself, so that nothing loads it again
     
     # Matching info (filled by matcher)
     matched_cert_index: Optional[int] = None
@@ -520,8 +593,8 @@ class SmartParser:
     
     PEM_KEY_PATTERNS = [
         # RFC 1421 encryption puts Proc-Type and DEK-Info header lines before the base64
-        re.compile(r'-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY' + _OPENED + r'((?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n)*[A-Za-z0-9+/=\s]+)-----END\s+(?:RSA\s+)?PRIVATE\s+KEY-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+EC\s+PRIVATE\s+KEY' + _OPENED + r'((?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n)*[A-Za-z0-9+/=\s]+)-----END\s+EC\s+PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY' + _OPENED + r'(' + _HEADERS + r'[A-Za-z0-9+/=\s]+)-----END\s+(?:RSA\s+)?PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+EC\s+PRIVATE\s+KEY' + _OPENED + r'(' + _HEADERS + r'[A-Za-z0-9+/=\s]+)-----END\s+EC\s+PRIVATE\s+KEY-----', re.MULTILINE),
         re.compile(r'-----BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY' + _OPENED + r'([A-Za-z0-9+/=\s]+)-----END\s+ENCRYPTED\s+PRIVATE\s+KEY-----', re.MULTILINE),
         re.compile(r'-----BEGIN\s+PRIVATE\s+KEY' + _OPENED + r'([A-Za-z0-9+/=\s]+)-----END\s+PRIVATE\s+KEY-----', re.MULTILINE),
     ]
@@ -536,10 +609,11 @@ class SmartParser:
         re.MULTILINE
     )
 
-    def __init__(self, shared_budget: bool = False):
+    def __init__(self, shared_budget: bool = False, use: str = STORED):
         # shared_budget: every parse() of this parser draws on one budget (one request, several parses)
-        self._shared = shared_budget
-        self._attempts = _Attempts()
+        # use: what becomes of the private keys (``utils.key_cost``)
+        self._shared, self.use = shared_budget, use
+        self._attempts = Attempts(use=use)
 
     def parse(self, content: str | bytes, password=None) -> List[ParsedObject]:
         """
@@ -560,7 +634,7 @@ class SmartParser:
         """``parse`` of each (file name or None, content) in turn, under one password budget.
         ``problems`` lists ('error' or 'warning', message) for each block or part that gave no object."""
         if not self._shared:
-            self._attempts = _Attempts()
+            self._attempts = Attempts(use=self.use)
         # The format probes below swallow their errors: an unreadable certificate is raised once they are done
         self._unreadable: List[UnreadableCertificate] = []
         self.problems: List[Tuple[str, str]] = list(getattr(parts, 'problems', ()))
@@ -587,6 +661,7 @@ class SmartParser:
 
     def _read(self, position: int, found) -> None:
         """Record that the block at *position* gave *found* (objects, or None when it gave none)."""
+        give_turn()
         if found:
             self._read_at[position] = None
         elif self._reason:
@@ -653,7 +728,7 @@ class SmartParser:
             try:
                 decoded = base64.b64decode(content_str)
                 return self._parse_binary(decoded, password)
-            except FipsRestricted:
+            except _THROUGH:
                 raise
             except Exception:
                 pass
@@ -687,7 +762,7 @@ class SmartParser:
                 found = None
                 try:
                     found = reader(base64.b64decode(''.join(match.group(1).split())), password)
-                except FipsRestricted:
+                except _THROUGH:
                     raise
                 except Exception:
                     pass
@@ -739,7 +814,7 @@ class SmartParser:
                     
             if objects:
                 return objects
-        except FipsRestricted:
+        except _THROUGH:
             raise
         except PasswordNotTried as e:
             return [self._sealed_der_key(data, str(e))]
@@ -755,6 +830,8 @@ class SmartParser:
             obj = self._parse_x509_cert(cert)
             obj.raw_der = data
             return [obj]
+        except _THROUGH:
+            raise
         except Exception as e:  # said only when nothing else reads the bytes
             not_der = not_der_reason(e, labelled=False)
         
@@ -764,7 +841,7 @@ class SmartParser:
             obj = self._parse_private_key(key)
             obj.raw_der = data
             return [obj]
-        except FipsRestricted:
+        except _THROUGH:
             raise
         except MalformedKey as e:
             return [self._malformed_der_key(data, e)]
@@ -780,6 +857,8 @@ class SmartParser:
         try:
             csr = x509.load_der_x509_csr(data, default_backend())
             return [self._csr_object(csr, csr.public_bytes(serialization.Encoding.PEM).decode())]
+        except _THROUGH:
+            raise
         except Exception:
             pass
 
@@ -792,6 +871,8 @@ class SmartParser:
                 objects.append(obj)
             if objects:
                 return objects
+        except _THROUGH:
+            raise
         except Exception:
             pass
 
@@ -823,6 +904,8 @@ class SmartParser:
                 continue
             try:
                 obj = self._parse_x509_cert(cert)
+            except _THROUGH:
+                raise
             except Exception:
                 continue
             if legacy == 'TRUSTED':
@@ -879,7 +962,7 @@ class SmartParser:
                     obj.index = match.start()
                     obj.is_encrypted = is_encrypted
                     objects.append(obj)
-                except FipsRestricted:
+                except _THROUGH:
                     raise
                 except MalformedKey as e:
                     objects.append(ParsedObject(
@@ -908,6 +991,8 @@ class SmartParser:
                 pem_block = match.group(0)
                 try:
                     obj = self._csr_object(x509.load_pem_x509_csr(pem_block.encode(), default_backend()), pem_block)
+                except _THROUGH:
+                    raise
                 except Exception:
                     continue
                 obj.index = match.start()
@@ -917,6 +1002,7 @@ class SmartParser:
 
     def _csr_object(self, csr: x509.CertificateSigningRequest, pem_block: str) -> ParsedObject:
         """The CSR object of *csr*, its subject, key and SANs, kept as *pem_block*."""
+        self._attempts.one_object()
         obj = ParsedObject(
             type=ObjectType.CSR,
             raw_pem=pem_block,
@@ -953,6 +1039,8 @@ class SmartParser:
                     obj.index = match.start()
                     objects.append(obj)
                 self._read(match.start(), certs)
+            except _THROUGH:
+                raise
             except Exception:
                 continue
                 
@@ -965,6 +1053,7 @@ class SmartParser:
         except UnreadableCertificate as e:
             getattr(self, '_unreadable', []).append(e)
             raise
+        self._attempts.one_object()
         give_turn()
         obj = ParsedObject(type=ObjectType.CERTIFICATE)
         
@@ -1031,7 +1120,8 @@ class SmartParser:
     
     def _parse_private_key(self, key) -> ParsedObject:
         """Convert private key to ParsedObject"""
-        obj = ParsedObject(type=ObjectType.PRIVATE_KEY)
+        self._attempts.one_object()
+        obj = ParsedObject(type=ObjectType.PRIVATE_KEY, loaded_key=key)
         obj.key_algorithm, obj.key_size = self._get_key_info(key)
         obj.spki = key.public_key().public_bytes(serialization.Encoding.DER,
                                                  serialization.PublicFormat.SubjectPublicKeyInfo)
@@ -1072,7 +1162,7 @@ class SmartParser:
                     obj.index = idx
                     objects.append(obj)
                     idx += 1
-        except FipsRestricted:
+        except _THROUGH:
             raise
         except PasswordNotTried as e:
             return [self._sealed_der_key(data, str(e))]
@@ -1089,6 +1179,8 @@ class SmartParser:
             obj = self._parse_x509_cert(cert)
             obj.raw_der = data
             return obj
+        except _THROUGH:
+            raise
         except Exception as e:
             self._reason = not_der_reason(e) or self._reason
             return None
@@ -1101,7 +1193,7 @@ class SmartParser:
             obj = self._parse_private_key(key)
             obj.raw_der = data
             return obj
-        except FipsRestricted:
+        except _THROUGH:
             raise
         except MalformedKey as e:
             return self._malformed_der_key(data, e)

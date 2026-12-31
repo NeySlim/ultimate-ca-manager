@@ -16,6 +16,7 @@ from services.smart_import.parser import ImportParts, too_many_objects
 from services.audit_service import AuditService
 from utils.response import success_response, error_response
 from utils.certificate_readability import UnreadableCertificate
+from utils.key_cost import RequestTooCostly
 import logging
 
 logger = logging.getLogger(__name__)
@@ -162,6 +163,8 @@ def analyze_import():
         raise  # the app handler answers 400 with the FIPS problem type
     except UnreadableCertificate as e:
         return error_response(str(e), 400)
+    except RequestTooCostly as e:
+        return error_response(str(e), 413)
     except Exception as e:
         logger.error(f'Smart import analysis failed: {e}')
         return error_response('Import analysis failed', 500)
@@ -226,6 +229,8 @@ def execute_import():
         raise  # the app handler answers 400 with the FIPS problem type
     except UnreadableCertificate as e:
         return error_response(str(e), 400)
+    except RequestTooCostly as e:
+        return error_response(str(e), 413)
     except ParentGone:
         return error_response(PARENT_GONE, 409)
     except Exception as e:

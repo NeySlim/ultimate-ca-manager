@@ -39,6 +39,7 @@ from typing import Optional, Union
 
 import fips_mode
 from security.encryption import decrypt_private_key, encrypt_private_key
+from utils import key_cost
 
 logger = logging.getLogger(__name__)
 
@@ -359,6 +360,10 @@ def _pkcs8_der(data: bytes, password: Optional[bytes] = None) -> Optional[bytes]
     return (_decrypt_pkcs8(data, password) if password else None) or data
 
 
+# Far above an ML-DSA key: pyasn1 takes seconds per megabyte
+_MAX_MLDSA_DER = 16 * 1024
+
+
 def _mldsa_from_layout(der: bytes):
     """The ML-DSA key of a PKCS#8 in OpenSSL's "both" layout, read from its seed; the expanded
     key is checked for its length and for the rho and tr the seed's public key gives, its secret
@@ -367,6 +372,8 @@ def _mldsa_from_layout(der: bytes):
     from pyasn1.error import PyAsn1Error
     from pyasn1_modules import rfc5958
     from utils import key_algorithms
+    if len(der) > _MAX_MLDSA_DER:
+        return None
     try:
         info, rest = decoder.decode(der, asn1Spec=rfc5958.OneAsymmetricKey())
     except PyAsn1Error:
@@ -382,11 +389,13 @@ def _mldsa_from_layout(der: bytes):
     if inner[0] != 0x30:
         return None
     try:
-        both, rest = decoder.decode(inner)
-        seed, expanded = bytes(both[0]), bytes(both[1])
-    except (PyAsn1Error, IndexError, TypeError):
+        _, start, end = _der_tlv(inner, 0)
+        seed_tag, seed_at, seed_end = _der_tlv(inner, start)
+        expanded_tag, expanded_at, expanded_end = _der_tlv(inner, seed_end)
+    except (ValueError, IndexError):
         raise MalformedKey(f'Malformed {label} private key') from None
-    if rest or len(seed) != 32:
+    seed, expanded = inner[seed_at:seed_end], inner[expanded_at:expanded_end]
+    if (end, expanded_end) != (len(inner), end) or (seed_tag, expanded_tag) != (0x04, 0x04) or len(seed) != 32:
         raise MalformedKey(f'Malformed {label} private key')
     size = _MLDSA_SK_BYTES.get(label)
     if size is not None and len(expanded) != size:
@@ -401,24 +410,53 @@ def _mldsa_from_layout(der: bytes):
     return key
 
 
-def load_private_key_any(data, password=None):
+def _open_sealed(data: bytes, password: bytes):
+    """(the PKCS#8 an encrypted one holds, None), so that its cost is known before the library loads it;
+    (*data*, *password*) for anything else. One the scheme of which cannot run here is refused when large."""
+    from asn1crypto import keys as asn1_keys
+    from utils import pkcs12_layers
+    der = data
+    if data.lstrip().startswith(b'-----'):
+        sealed = [body for label, body in _labelled_blocks(data) if label == b'ENCRYPTED PRIVATE KEY']
+        if not sealed:
+            return data, password
+        der = base64.b64decode(b''.join(sealed[0].split()))
+    try:
+        info = asn1_keys.EncryptedPrivateKeyInfo.load(der, strict=True)
+        info['encryption_algorithm']['algorithm'].native, info['encrypted_data'].native
+    except (ValueError, TypeError, KeyError):
+        return data, password
+    try:
+        return pkcs12_layers.open_key(info, password), None
+    except pkcs12_layers.LayerUnsupported:
+        if len(der) > key_cost.MAX_UNINSPECTED:
+            raise MalformedKey('The encryption of the private key is not one UCM can inspect') from None
+        return data, password
+
+
+def load_private_key_any(data, password=None, budget=None):
     """Private key from PEM or DER, as pyca reads it; an ML-DSA key in OpenSSL's "both"
     layout, encrypted or not, is read from its seed, a seedless one refused
     (UnsupportedForKeyAlgorithm), one whose expanded key fails the checks of
     _mldsa_from_layout raises MalformedKey. A password given for a key that is
-    not encrypted is ignored."""
+    not encrypted is ignored. What the loading costs is spent on *budget* (a KeyBudget) before
+    it runs, RequestTooCostly past it."""
     from cryptography.hazmat.primitives import serialization
     if isinstance(data, str):
         data = data.encode('utf-8')
     data = bytes(data)
+    budget = budget or key_cost.KeyBudget()
+    if password:
+        data, password = _open_sealed(data, password)
     pem = data.lstrip().startswith(b'-----')
     load = serialization.load_pem_private_key if pem else serialization.load_der_private_key
+    key_cost.spend_public_value(data, budget)
     try:
-        return load(data, password=password)
+        key = load(data, password=password, unsafe_skip_rsa_key_validation=True)
     except TypeError as e:
         if password is None or 'not encrypted' not in str(e):
             raise
-        return load_private_key_any(data, password=None)
+        return load_private_key_any(data, None, budget)
     except ValueError as e:
         if 'Incorrect password' in str(e):  # pyca's verdict on the password stands
             raise
@@ -427,6 +465,8 @@ def load_private_key_any(data, password=None):
         if key is None:
             raise
         return key
+    key_cost.check_rsa(key, budget)
+    return key
 
 
 def normalize_private_key_pem(data):
