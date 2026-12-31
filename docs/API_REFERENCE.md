@@ -1600,7 +1600,7 @@ A certificate issued by a Microsoft CA is renewed through its connection; there,
 GET /api/v2/certificates/{cert_id}/versions
 DELETE /api/v2/certificates/{cert_id}/planned-revocation
 ```
-- `versions` (`read:certificates`) lists the certificates the renewals of this one replaced, latest first: `id`, `refid`, `serial_number`, `valid_from`, `valid_to`, `status`, `revoked`, `revoked_at`, `revoke_reason`, `key_algorithm`, `has_private_key`, `version_of_id`, `replaced_at`, `old_certificate_policy` (what the renewal chose), `planned_revocation_at` (when it is due, `null` when nothing is dated), `replacement_deployed_at` (when every deployment was seen using a later certificate) and `deployment`: `ready`, `no_deployment`, `no_reload` or `paused` (a deployment or its server is disabled), whether the deployments of the record can prove that, `null` once they did.
+- `versions` (`read:certificates`) lists the certificates that renewals and imports replaced on this one, latest first: `id`, `refid`, `serial_number`, `valid_from`, `valid_to`, `status`, `revoked`, `revoked_at`, `revoke_reason`, `key_algorithm`, `has_private_key`, `version_of_id`, `replaced_at`, `old_certificate_policy` (what the renewal chose), `planned_revocation_at` (when it is due, `null` when nothing is dated), `replacement_deployed_at` (when every deployment was seen using a later certificate) and `deployment`: `ready`, `no_deployment`, `no_reload` or `paused` (a deployment or its server is disabled), whether the deployments of the record can prove that, `null` once they did.
 - `planned-revocation` (`write:certificates`), on the `id` of a version, cancels its revocation and keeps it until its end; `409` when nothing is planned any more. Audited `certificate_planned_revocation_cancelled`.
 - `GET /api/v2/certificates/{cert_id}` adds `previous_versions` (`total` and `valid`), `old_certificate_default` (the choice a renewal by the caller makes by default, with `deployment` as above, and `held_by`, the policy that requires approval to revoke this certificate and leaves only `keep`, else `null`; `null` on a version) and, on a version, `current_version` (`id`, `descr`, `common_name`; `null` when gone or outside the caller's scope).
 - A version is left out of the certificate list, of the statistics and of the reports, where the record stands for it; `status=archived` lists it, and a search by its serial finds it. It is not renewed (`409`). It stays in UCM until it is deleted, or until `crl_auto_delete_expired_revoked` removes it once revoked and expired, which never happens to one whose private key UCM holds. Deleting the record keeps its versions.
@@ -1759,6 +1759,8 @@ Content-Type: multipart/form-data
 ```
 
 Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `replace_key` (default `false`), `description` and `tag`, as `POST /api/v2/cas/import` does. A JSON body is not read: it answers `400` (`No file or PEM content provided`).
+
+A certificate that replaces a stored one of the same subject and issuer (`update_existing`) takes its record; the replaced certificate stays, with its private key, among the [previous versions](#previous-versions), valid until its end: an import revokes nothing.
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http

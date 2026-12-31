@@ -207,6 +207,37 @@ def store(record, captured, choice, now) -> Optional[Certificate]:
     return version
 
 
+def capture_for_import(record, cert) -> Optional[dict]:
+    """What ``record`` holds before an import gives it *cert*, None when it is that very certificate. The row
+    is locked: of two imports at once, the second keeps the certificate of the first."""
+    db.session.get(Certificate, record.id, populate_existing=True, with_for_update=True)
+    if certificate_digest(record.crt) == hashlib.sha256(cert.public_bytes(Encoding.DER)).hexdigest():
+        return None
+    return capture(record)
+
+
+def store_imported(record, captured) -> Optional[Certificate]:
+    """The certificate an import replaced, with its key, kept until its end: an import revokes nothing.
+    Its revocation record follows it."""
+    from models import RevokedSerial
+    from services.cert.issued_lookup import record_serial_clause
+    if captured is None:
+        return None
+    named = captured['caref']
+    same_serial = captured['serial_number'] == record.serial_number
+    if same_serial:
+        captured = {**captured, 'caref': None}  # a serial is unique under its CA
+    record.renewed_at, record.renewed_times = utc_now(), (record.renewed_times or 0) + 1
+    version = store(record, captured, Choice(KEEP), record.renewed_at)
+    if named is None:
+        version.caref = None  # unlike a renewal, an import does not prove who signed the earlier one
+    if version.serial_number and not same_serial:
+        RevokedSerial.query.filter(
+            RevokedSerial.certificate_id == record.id, record_serial_clause(version.serial_number)).update(
+            {RevokedSerial.certificate_id: version.id}, synchronize_session='fetch')
+    return version
+
+
 def _follow(record, version) -> None:
     """What named the replaced certificate names its row: the endpoints seen serving it, the decided
     approval requests that issued or revoked it, and the open recovery requests, which ask for its key."""
