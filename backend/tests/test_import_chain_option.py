@@ -216,3 +216,20 @@ def test_a_ca_key_known_as_compromised_is_not_added(app, auth_client, pki, monke
     data = _send(auth_client, _file(pki)).get_json()['data']
     assert _stored_cas(app, pki) == [dn(pki.inter)]
     assert {d['code'] for d in data['warning_details']} == {'ca_key_refused', 'file_cas_not_imported'}
+
+
+def test_an_account_that_may_not_read_the_trust_store_learns_nothing_of_it(app, pki, world):  # noqa: F811
+    """The same file, the root in the trust store or not: the same answer, and the root is added both times."""
+    client, _ = world.login(world.user(custom_role=world.role(
+        ['write:certificates', 'read:certificates', 'write:cas', 'read:cas'])))
+    told = []
+    for trusted in (False, True):
+        made = Pki(f'{pki.tag}{int(trusted)}')
+        if trusted:
+            with app.app_context():
+                made.trust(made.root)
+        data = _send(client, _file(made)).get_json()['data']
+        told.append((data['warnings'], [(c['known'], c['imported'], c['in_chain']) for c in data['file_cas']]))
+        assert dn(made.root) in _stored_cas(app, made)
+    assert told[0] == told[1]
+    assert [imported for _known, imported, _in_chain in told[0][1]] == [True, True]

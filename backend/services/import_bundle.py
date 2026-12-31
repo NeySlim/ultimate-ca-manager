@@ -277,12 +277,13 @@ class FileReport:
             cas, trusted = _stored_authorities(cert)
             seen = any(covers(readable_cas, i) for i in cas) or (trusted and reads_trust_store)
             self.known[_digest(cert)] = True if seen else False if whole else None
-            if trusted and not cas:
+            # Kept out of the CAs for an account that reads the trust store only: ``imported`` would tell another
+            if trusted and not cas and reads_trust_store:
                 self.trusted.append(cert)
 
     def to_import(self):
-        """The CAs of the chain an ``import_chain`` hands to the Smart Import; one only the trust store
-        holds stays there."""
+        """The CAs of the chain an ``import_chain`` hands to the Smart Import; one the account sees in the
+        trust store only stays there."""
         return [c for c in self.bundle.chain if c not in self.trusted]
 
     def file_cas(self):
