@@ -5,6 +5,7 @@ Another sqlite3 connection really writes, as in tests/test_sent_once_on_a_busy_d
 import json
 import os
 import uuid
+from datetime import timedelta
 
 import pytest
 
@@ -283,6 +284,28 @@ def test_nor_does_its_row_taken_over_by_a_later_event(bound, monkeypatch):
     assert bound.pushed == ['crl']
     _pass(bound.app)
     assert bound.pushed == ['crl']
+
+
+def test_a_webhook_and_a_deployment_made_after_the_event_do_not_get_it(bound):
+    _hold_one(bound, 'certificate.renewed')
+    _hold_one(bound, 'crl.updated')
+    with bound.app.app_context():
+        later = utc_now() + timedelta(seconds=1)
+        target = DeployTarget(name=f'late-{uuid.uuid4().hex[:8]}', host='127.0.0.1', port=22, username='ucm',
+                              private_key=encrypt_text('-'))
+        late = WebhookEndpoint(name=f'late-{uuid.uuid4().hex[:8]}', url='https://late.example/x', events='["*"]',
+                               enabled=True, created_at=later)
+        db.session.add_all([target, late])
+        db.session.flush()
+        db.session.add_all([
+            DeployBinding(target_id=target.id, certificate_id=bound.ids['certificate'], cert_path='/x', created_at=later),
+            CRLDeployBinding(target_id=target.id, ca_id=bound.ids['ca'], crl_path='/x', created_at=later)])
+        db.session.commit()
+        late_id = late.id
+    _pass(bound.app)
+    assert len(bound.sent) == 2 and sorted(bound.pushed) == ['certificate', 'crl']
+    with bound.app.app_context():
+        assert WebhookDelivery.query.filter_by(endpoint_id=late_id).count() == 0
 
 
 def test_the_files_are_readable_by_the_service_only(bound, folder):
