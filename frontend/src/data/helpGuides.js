@@ -3038,7 +3038,7 @@ Google Cloud Key Management Service:
 - **Key Ring**: Name of the key ring
 - **Credentials**: Service account JSON key
 
-Each enabled version of a key is listed as a key of its own. After a rotation at Google, a CA keeps its version. Deleting a key in UCM schedules the destruction of its version only. When a new key is not ready in time, sync the keys, then choose it as an existing key.
+Each enabled version of a key is listed as a key of its own. After a rotation at Google, a CA keeps its version. Deleting a key in UCM schedules the destruction of its version only, or of every version of a symmetric key. When a new key is not ready in time, sync the keys, then choose it as an existing key.
 
 ### OpenBao / Vault Transit
 OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via the Transit API, no PKCS#11 library required.

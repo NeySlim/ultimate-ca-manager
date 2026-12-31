@@ -113,7 +113,7 @@ Service de gestion des clés Google Cloud :
 - **Anneau de clés** : Nom de l’anneau de clés
 - **Identifiants** : Clé JSON du compte de service
 
-Chaque version activée d’une clé est listée comme une clé à part. Après une rotation chez Google, une AC garde sa version. Supprimer une clé dans UCM planifie la destruction de sa seule version. Quand une nouvelle clé n’est pas prête à temps, synchronisez les clés, puis choisissez-la comme clé existante.
+Chaque version activée d’une clé est listée comme une clé à part. Après une rotation chez Google, une AC garde sa version. Supprimer une clé dans UCM planifie la destruction de sa seule version, ou de toutes les versions d’une clé symétrique. Quand une nouvelle clé n’est pas prête à temps, synchronisez les clés, puis choisissez-la comme clé existante.
 
 ### OpenBao / Vault Transit
 Moteur de secrets Transit OpenBao ou HashiCorp Vault. Les clés sont gérées à distance via l’API Transit : aucune bibliothèque PKCS#11 requise.
