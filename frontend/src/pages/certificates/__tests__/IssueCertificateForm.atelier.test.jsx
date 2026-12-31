@@ -188,10 +188,12 @@ describe('IssueCertificateForm against the Atelier', () => {
     type(LABEL.cn, 'service.example.com')
     fireEvent.click(advancedToggle())
     fireEvent.click(screen.getByText(`${P}eku.clientAuth`))
+    // The server's default key for this template: its usages have their row, as every issuance shows them
+    await waitFor(() => expect(field(LABEL.key).value).toBe('RSA-2048'))
     const review = await toReview()
     const ids = [...review.querySelectorAll('[data-row]')].map((r) => r.dataset.row)
     // The template's own subject is told by the Advanced line, not by a line of its own
-    expect(ids).toEqual(['operation', 'template', 'ca', 'description', 'keySource', 'key', 'validity', 'sans', 'advanced', 'ekus'])
+    expect(ids).toEqual(['operation', 'template', 'ca', 'description', 'keySource', 'key', 'validity', 'sans', 'advanced', 'ekus', 'keyUsage'])
     expect(review.dataset.fields.split(' ')).toContain('organization')
     const ekus = rowOf(review, 'ekus')
     expect(within(ekus).getByText(`${P}ekuRow`)).toBeTruthy()
