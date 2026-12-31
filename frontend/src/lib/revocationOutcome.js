@@ -19,14 +19,17 @@ export function warnOfRevocation(lines, data, t, showWarning, said) {
     showWarning, { stays: left.length > 0 })
 }
 
-/** What a revocation leaves valid: previous versions it failed on, other certificates of a compromised key. */
+/** What a revocation leaves valid for clients: previous versions it failed on or no CRL carries yet, other
+ * certificates of a compromised key. */
 export function leftValidWarnings(data, t) {
   const failed = data?.previous_not_revoked || []
   const retried = failed.filter((row) => row.retried)
   const byHand = failed.filter((row) => !row.retried)
   const key = data?.same_key_certificates
   const named = (key?.certificates || []).filter((cert) => !data.success?.includes(cert.id))
+  const unpublished = data?.previous_unpublished || []
   return [
+    unpublished.length > 0 && t('previousVersions.revokedUnpublished', { serials: serials(unpublished, t) }),
     retried.length > 0 && t('previousVersions.notRevokedRetried', { serials: serials(retried, t) }),
     byHand.length > 0 && t('previousVersions.notRevoked', { serials: serials(byHand, t) }),
     named.length > 0 && [t('revocation.sameKey', { names: listed(named.map((cert) => `${cert.name} (#${cert.id})`), t) }),

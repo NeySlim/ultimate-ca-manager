@@ -185,7 +185,7 @@ Depuis la v2.214, le renouvellement met à jour le certificat **en place** :
 - Renouveler depuis la page génère **une nouvelle clé** ; le renouvellement automatique conserve la clé
 - Un certificat dont UCM ne détient pas la clé (enrôlement SCEP, EST, WSTEP ou ACME, import sans la clé) est refusé (409) : renouvelez-le par son protocole d’enrôlement ou signez une nouvelle demande
 - Le certificat remplacé n’est pas révoqué par le renouvellement : il est conservé, avec sa clé, comme **version précédente**. La fenêtre dit ce qu’il devient : le révoquer une fois le nouveau déployé (par défaut quand un déploiement peut le prouver), après un nombre de jours, maintenant, ou le garder jusqu’à son terme
-- Un certificat importé par-dessus un certificat enregistré de mêmes sujet et émetteur laisse aussi le remplacé, avec sa clé, parmi les versions précédentes, jusqu’à son terme
+- Un certificat importé par-dessus un certificat enregistré de mêmes sujet et émetteur laisse aussi le remplacé, avec sa clé, parmi les versions précédentes, jusqu’à son terme. Un certificat plus ancien est refusé
 - Quand une politique soumet les révocations à approbation, seul un administrateur peut choisir autre chose que **La garder jusqu’à son terme** : renouvelez, puis demandez la révocation de la version précédente
 - **Une fois le nouveau déployé** veut dire une heure après que chaque déploiement l’a envoyé et que sa commande de rechargement a réussi. Une cible HTTP, ou un déploiement sans commande de rechargement, ne prouve rien : la version précédente reste valide jusqu’à son terme. Un déploiement suspendu retient la révocation jusqu’à ce qu’il soit activé et livré, ou retiré
 - \`renewed_at\` / \`renewed_times\` tracent l’historique des renouvellements

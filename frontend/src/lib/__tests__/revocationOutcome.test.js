@@ -69,6 +69,13 @@ describe('what a revocation takes and leaves valid', () => {
     expect(leftValidWarnings({ previous_not_revoked: [], same_key_certificates: null }, say)).toEqual([])
   })
 
+  it('names the previous versions no CRL carries yet', () => {
+    const said = leftValidWarnings({ previous_unpublished: [cert(26)] }, say)
+    expect(said).toHaveLength(1)
+    expect(said[0]).toContain('previousVersions.revokedUnpublished')
+    expect(leftValidWarnings({ previous_unpublished: [] }, say)).toEqual([])
+  })
+
   it('names the certificates of a compromised key the reader may see, and says there are others', () => {
     const left = (certificates, others, success) => leftValidWarnings({ same_key_certificates: { certificates, others }, success }, say)
     expect(left([cert(1)], false)).toEqual(['revocation.sameKey(c1 (#1))'])

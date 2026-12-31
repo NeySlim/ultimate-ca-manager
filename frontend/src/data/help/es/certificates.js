@@ -184,7 +184,7 @@ Desde v2.214, la renovación actualiza el certificado **in situ**:
 - Renovar desde la página genera una **clave nueva**; la renovación automática conserva la clave
 - Un certificado cuya clave UCM no posee (inscripción SCEP, EST, WSTEP o ACME, importación sin la clave) se rechaza (409): renuévelo mediante su protocolo de inscripción o firme una solicitud nueva
 - El certificado que sustituye no queda revocado por la renovación: se conserva, con su clave, como **versión anterior**. La ventana indica qué ocurre con él: revocarlo cuando se despliegue el nuevo (por defecto cuando un despliegue puede demostrarlo), tras un número de días, ahora, o conservarlo hasta que finalice
-- Un certificado importado sobre otro almacenado con el mismo sujeto y emisor deja también el sustituido, con su clave, entre las versiones anteriores, hasta que finalice
+- Un certificado importado sobre otro almacenado con el mismo sujeto y emisor deja también el sustituido, con su clave, entre las versiones anteriores, hasta que finalice. Un certificado más antiguo se rechaza
 - Cuando una política somete las revocaciones a aprobación, solo un administrador puede elegir algo distinto de **Conservarla hasta que finalice**: renueve y pida después la revocación de la versión anterior
 - **Cuando se despliega el nuevo** significa una hora después de que todos los despliegues lo hayan enviado y su comando de recarga haya tenido éxito. Un destino HTTP, o un despliegue sin comando de recarga, no demuestra nada: la versión anterior sigue siendo válida hasta que finalice. Un despliegue en pausa retiene la revocación hasta que se active y se entregue, o se quite
 - \`renewed_at\` / \`renewed_times\` registran el historial de renovaciones
