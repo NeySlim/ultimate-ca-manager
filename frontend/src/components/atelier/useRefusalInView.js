@@ -53,8 +53,8 @@ export function useRefusalInView(ref) {
       acted = true
       sent = sending
       answered = false
-      // Sent again: a refusal shown before may be the answer again, word for word
-      if (sending) for (const el of known.keys()) if (shown.has(el)) known.delete(el)
+      // Sent again: a refusal shown before may be the answer again, word for word; a field error met while typing refuses this sending
+      if (sending) for (const el of known.keys()) if (shown.has(el) || el.matches('.field-error')) known.delete(el)
     }
     const onClick = (e) => { const on = e.target.closest?.(ACT); if (on) act(!!on.closest(SEND)) }
     const onSubmit = () => act(true)
