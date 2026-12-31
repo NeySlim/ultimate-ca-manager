@@ -8,8 +8,8 @@ test('the deployment assistant from the Deployment page: verdict, picker above i
   const name = uid('dw')
   try {
     await page.goto('/deployment')
-    const section = page.locator('#deployment-body')
-    await section.getByRole('button', { name: 'Deploy a certificate' }).first().click()
+    // In the head, or in the empty list: another test may have a target there
+    await page.getByRole('main').getByRole('button', { name: 'Deploy a certificate' }).first().click()
     const wizard = page.getByTestId('deploy-wizard')
     const title = wizard.locator('#deploy-wizard-step-title')
     await expect(title).toHaveText('Target')
