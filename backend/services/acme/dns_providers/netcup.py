@@ -245,8 +245,7 @@ class NetcupDnsProvider(BaseDnsProvider):
     @classmethod
     def get_credential_schema(cls):
         return [
-            {'name': 'customer_number', 'label': 'Customer Number', 'type': 'text', 'required': True,
-             'help': 'Netcup customer number'},
+            {'name': 'customer_number', 'label': 'Customer Number', 'type': 'text', 'required': True},
             {'name': 'api_key', 'label': 'API Key', 'type': 'text', 'required': True,
              'help': 'customercontrolpanel.de > Stammdaten > API'},
             {'name': 'api_password', 'label': 'API Password', 'type': 'password', 'required': True,

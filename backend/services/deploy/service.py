@@ -175,7 +175,7 @@ class DeployService:
         """``{'chain_incomplete': ...}`` when the chain this push delivers lacks an issuer, else {}."""
         from api.v2.certificates import export
         from utils.ca_chain import ChainVariantError
-        from utils.delivered_chain import DIRECT, ChainGap
+        from utils.delivered_chain import not_built
         if certificate is None or not certificate.crt:
             return {}
         try:
@@ -183,12 +183,15 @@ class DeployService:
                          if binding.target.is_http else binding.fullchain_path)
             if not delivered:
                 return {}
+        except ValueError:
+            return {}  # the template: the push fails on it and says why
+        try:
             variant = DeployService.push_chain_variant(certificate, binding.chain_variant or 'auto', quiet=True)
             gap = export.chain_and_gap(certificate, base64.b64decode(certificate.crt), variant=variant)[1]
-        except (ChainVariantError, ValueError):
+        except ChainVariantError:
             return {}  # the push fails on it and says why
-        except Exception:  # noqa: BLE001  # _chain_pem pushes the certificate alone then
-            gap = ChainGap(certificate.issuer or 'unknown', DIRECT)
+        except Exception as e:  # noqa: BLE001  # _chain_pem pushes the certificate alone then
+            gap = not_built(certificate.issuer, e, logger)
         return {'chain_incomplete': gap.as_data()} if gap else {}
 
     @staticmethod
@@ -435,8 +438,9 @@ class DeployService:
                if target.is_http else ', '.join(detail.get('pushed', [])))
             + ')'
             + (f", reload exit {detail.get('reload_exit')}" if 'reload_exit' in detail else '')
-            + (f", chain incomplete: issuer {detail['chain_incomplete']['missing_issuer']} not in UCM"
-               if 'chain_incomplete' in detail else '')
+            + ('' if 'chain_incomplete' not in detail else
+               ', its chain could not be built' if detail['chain_incomplete']['position'] == 'not-built' else
+               f", chain incomplete: issuer {detail['chain_incomplete']['missing_issuer']} not in UCM")
         )
         return DeployService._record(
             delivery, target, partial(DeployService._write_success, detail=detail, now=now),

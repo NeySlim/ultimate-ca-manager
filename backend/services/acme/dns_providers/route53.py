@@ -207,10 +207,8 @@ class Route53DnsProvider(BaseDnsProvider):
     @classmethod
     def get_credential_schema(cls):
         return [
-            {'name': 'aws_access_key_id', 'label': 'Access Key ID', 'type': 'text', 'required': True,
-             'help': 'AWS IAM Access Key ID'},
-            {'name': 'aws_secret_access_key', 'label': 'Secret Access Key', 'type': 'password', 'required': True,
-             'help': 'AWS IAM Secret Access Key'},
+            {'name': 'aws_access_key_id', 'label': 'Access Key ID', 'type': 'text', 'required': True},
+            {'name': 'aws_secret_access_key', 'label': 'Secret Access Key', 'type': 'password', 'required': True},
             {'name': 'aws_region', 'label': 'Region', 'type': 'text', 'required': False,
              'default': 'us-east-1', 'help': 'AWS Region (default: us-east-1)'},
         ]

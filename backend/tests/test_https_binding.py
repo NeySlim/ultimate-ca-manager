@@ -101,6 +101,7 @@ class TestSubscriberRegistration:
         assert observed_contexts == [True]
 
 
+@pytest.mark.usefixtures('any_https_pair')
 class TestMaterialization:
     def test_private_key_is_loaded_through_key_codec(self, monkeypatch, tmp_path):
         cert_path = tmp_path / 'https_cert.pem'

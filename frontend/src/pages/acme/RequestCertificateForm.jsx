@@ -44,6 +44,10 @@ export default function RequestCertificateForm({
     preflight_mode: 'full',
   })
 
+  const [configuredKey, setConfiguredKey] = useState(null)
+  // A key type this server cannot use (FIPS mode, no ML-DSA) leaves the choice to the configured one, else to the server
+  const keyType = [formData.key_type, configuredKey].find((k) => k && keyOptions.some((a) => a.label === k)) ?? null
+
   // Start from the configured client key type unless the caller or the user already chose one.
   useEffect(() => {
     if (KEY_TYPES.includes(defaultKeyType)) return undefined
@@ -51,20 +55,11 @@ export default function RequestCertificateForm({
     acmeService.getClientSettings()
       .then((res) => {
         const configured = res?.data?.key_type
-        if (active && KEY_TYPES.includes(configured)) {
-          setFormData(prev => (prev.key_type ? prev : { ...prev, key_type: configured }))
-        }
+        if (active && KEY_TYPES.includes(configured)) setConfiguredKey(configured)
       })
       .catch(() => {})
     return () => { active = false }
   }, [defaultKeyType])
-
-  // A key type this server cannot use (FIPS mode, no ML-DSA) leaves the choice to the server default
-  useEffect(() => {
-    if (formData.key_type && !keyOptions.some(a => a.label === formData.key_type)) {
-      setFormData(prev => ({ ...prev, key_type: null }))
-    }
-  }, [keyOptions, formData.key_type])
 
   const buildPayload = () => {
     const domainList = formData.domains
@@ -110,8 +105,8 @@ export default function RequestCertificateForm({
     }
 
     // Without a choice the server applies the configured default.
-    if (formData.key_source !== 'csr' && formData.key_type) {
-      payload.key_type = formData.key_type
+    if (formData.key_source !== 'csr' && keyType) {
+      payload.key_type = keyType
     }
     if (formData.key_source === 'csr') {
       payload.csr_pem = formData.csr_pem.trim()
@@ -217,10 +212,10 @@ export default function RequestCertificateForm({
             onChange={(e) => setFormData(prev => ({ ...prev, csr_pem: e.target.value }))}
             placeholder="-----BEGIN CERTIFICATE REQUEST-----" helperText={t('acme.csrPemHelper')} />
         ) : (
-          <Select id="acme-request-key" label={t('acme.keyType')} value={formData.key_type || ''}
+          <Select id="acme-request-key" label={t('acme.keyType')} value={keyType || ''}
             onChange={(val) => setFormData(prev => ({ ...prev, key_type: val }))}
-            options={groupedOptions(keyOptions, t)} helperText={t('acme.keyTypeHelper')}
-            after={<><PublicCaKeyNotice label={formData.key_type} /><BrainpoolNotice atelier label={formData.key_type} /></>} />
+            options={groupedOptions(keyOptions, t)}
+            after={<><PublicCaKeyNotice label={keyType} /><BrainpoolNotice atelier label={keyType} /></>} />
         )}
         <fieldset className="field full" {...preflightHead.props}>
           {preflightHead.legend}{preflightHead.intro}

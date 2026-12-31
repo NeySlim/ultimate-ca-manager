@@ -822,18 +822,27 @@ class RestoreExtendedMixin:
 
         Every node's gunicorn master writes it (boot_config.materialize_https): the
         restore itself writes no file. Half a pair (the export skips a file it cannot
-        read) is left out with a warning: the HTTPS certificate in place is kept.
+        read) or one the TLS listener refuses is left out with a warning: the HTTPS
+        certificate in place is kept.
         """
         https_data = backup_data.get('https_server', {})
         if not https_data:
             return
         cert_pem, key_pem = https_data.get('cert_pem'), https_data.get('key_pem')
+        refused = None
         if not cert_pem or not key_pem:
-            carried = ("neither its certificate nor its key" if not cert_pem and not key_pem
-                       else f"its {'certificate' if cert_pem else 'key'} without its "
-                            f"{'key' if cert_pem else 'certificate'}")
-            warning = ("the HTTPS certificate of the archive was not restored: the archive "
-                       f"carries {carried}; the HTTPS certificate in place is kept")
+            refused = "the archive carries " + (
+                "neither its certificate nor its key" if not cert_pem and not key_pem
+                else f"its {'certificate' if cert_pem else 'key'} without its {'key' if cert_pem else 'certificate'}")
+        else:
+            from boot_config import HttpsNotLoadable, loadable_https_text
+            try:
+                cert_pem, _ = loadable_https_text(cert_pem, key_pem)
+            except HttpsNotLoadable as e:
+                refused = str(e)
+        if refused:
+            warning = (f"the HTTPS certificate of the archive was not restored: {refused}; "
+                       "the HTTPS certificate in place is kept")
             if plan is not None:
                 plan.warnings.append(warning)
             else:

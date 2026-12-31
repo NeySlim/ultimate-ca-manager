@@ -23,7 +23,9 @@ export default function ChangeOrderKeyDialog({ order, name, defaultKeyType, onSu
   const platform = useKeyPlatform()
   const options = useMemo(() => listAlgorithms({ labels: ACME_CLIENT_LABELS, ...platform }), [platform])
   const [chosen, setChosen] = useState(null)
-  const keyType = chosen ?? proposedType(options, order.finalize_problem?.key_type || order.key_type, defaultKeyType)
+  // FIPS mode, known later, can withdraw the type chosen: what is shown is what is sent
+  const kept = options.some((o) => o.label === chosen) ? chosen : null
+  const keyType = kept ?? proposedType(options, order.finalize_problem?.key_type || order.key_type, defaultKeyType)
   const [csr, setCsr] = useState('')
   const [busy, run] = useInFlight()
   const external = order.key_source === 'csr'

@@ -752,7 +752,7 @@ describe('step 5: stations', () => {
     await withEnglishGpo(async () => {
       await atStations()
       const auto = within(screen.getByTestId('forest-wizard-gpo')).getAllByRole('listitem')[1]
-      expect(auto.textContent).toContain('Without it Windows asks for nothing: no request reaches UCM, and no error on either side.')
+      expect(auto.textContent).toContain('Without it, Windows asks for nothing and shows no error.')
       expect(auto.textContent).not.toContain('reads the policy')
     })
   })
@@ -760,8 +760,8 @@ describe('step 5: stations', () => {
   it('says where autoenrollment logs a refusal by UCM, in every language', async () => {
     await withEnglishGpo(async () => {
       await atStations()
-      expect(screen.getByText(/0x803d0005/)).toHaveTextContent(
-        'Under autoenrollment, open Event Viewer > Windows Logs > Application, sources CertificateServicesClient-AutoEnrollment (event 6) and CertificateServicesClient-CertEnroll (events 13 and 82): a refusal by UCM shows there as 0x80090022 (NTE_SILENT_CONTEXT).')
+      expect(screen.getByText(/^0x80090022/).closest('li')).toHaveTextContent(
+        '0x80090022 (NTE_SILENT_CONTEXT): refused by UCM under autoenrollment. In Event Viewer > Windows Logs > Application, see CertificateServicesClient-AutoEnrollment (event 6) and CertificateServicesClient-CertEnroll (events 13 and 82).')
     })
     const locales = import.meta.glob('../../../i18n/locales/*.json', { eager: true, import: 'default' })
     for (const [file, locale] of Object.entries(locales)) {

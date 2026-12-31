@@ -23,7 +23,7 @@ test('a root, its intermediate and their certificates go together once the name 
   const submit = dialog.getByTestId('ca-delete-tree-submit')
   await expect(submit).toBeDisabled()
   await dialog.getByTestId('ca-delete-tree-option').check()
-  await expect(dialog.getByTestId('ca-delete-tree-stops')).toContainText('The CRL and the OCSP responder of these CAs stop')
+  await expect(dialog.getByTestId('ca-delete-tree-stops')).toContainText('The CRL and OCSP of these CAs stop')
   await dialog.getByTestId('ca-delete-tree-name').fill(root.descr)
   await expect(submit).toBeEnabled()
   await submit.click()

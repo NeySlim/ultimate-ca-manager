@@ -31,8 +31,8 @@ REFUSED = UNAVAILABLE + (InternalError, PoolTimeout)
 DIRECTORY = 'kept_events'
 _LOCK = '.lock'
 _NAME = re.compile(r'\d{20}-(\w+)-[0-9a-f]{32}\.json')  # what _keep writes; any other file is not ours
-# What an event that does not read raises, in its file or in its writer
-_UNREADABLE = (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, DataError)
+# What a damaged event raises, in its file or in its writer; a fault of the disk (OSError) is tried again
+_UNREADABLE = (ValueError, KeyError, TypeError, AttributeError, RecursionError, DataError)
 BAD, BAD_KEPT = '.bad', 20
 # Files still there though done with (this process): their rows are committed, or they do not read
 _queued = set()

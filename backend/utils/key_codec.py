@@ -35,7 +35,6 @@ import base64
 import binascii
 import hashlib
 import logging
-import re
 from typing import Optional, Union
 
 import fips_mode
@@ -144,7 +143,11 @@ _EDDSA_SSH_TYPES = {
     b'sk-ssh-ed25519@openssh.com': 'Ed25519', b'sk-ssh-ed25519-cert-v01@openssh.com': 'Ed25519',
     b'ssh-ed448': 'Ed448', b'ssh-ed448-cert-v01@openssh.com': 'Ed448',
 }
-_PEM_BLOCK = re.compile(rb'-----BEGIN ([A-Z0-9 .]+)-----(.*?)-----END \1-----', re.S)
+
+
+def _labelled_blocks(data: bytes):
+    from utils.pem_blocks import pem_blocks
+    return [(block.label, block.body) for block in pem_blocks(data) if block.closed]
 
 
 def _der_tlv(buf: bytes, pos: int):
@@ -231,7 +234,7 @@ def eddsa_key_name(data) -> Optional[str]:
         return None
     data = bytes(data)
     try:
-        blocks = _PEM_BLOCK.findall(data)
+        blocks = _labelled_blocks(data)
         for label, body in blocks:
             try:  # a malformed block does not hide the blocks after it
                 found = _pem_block_eddsa(label, body)
@@ -341,7 +344,7 @@ def _decrypt_pkcs8(der: bytes, password: bytes) -> Optional[bytes]:
 def _pkcs8_der(data: bytes, password: Optional[bytes] = None) -> Optional[bytes]:
     """DER of a PKCS#8 given as PEM or DER, an encrypted one opened with *password*;
     None for anything else."""
-    blocks = _PEM_BLOCK.findall(data)
+    blocks = _labelled_blocks(data)
     if blocks:
         bodies = [body for label, body in blocks if label == b'PRIVATE KEY']
         if bodies:

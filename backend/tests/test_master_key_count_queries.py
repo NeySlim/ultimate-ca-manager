@@ -31,6 +31,8 @@ def _walk():
 @pytest.fixture
 def seeded(app):
     with app.app_context():
+        # On a shared database, a file run before may have left one of these keys
+        SystemConfig.query.filter(SystemConfig.key.in_(list(KEYS))).delete(synchronize_session=False)
         for k, v in KEYS.items():
             db.session.add(SystemConfig(key=k, value=v))
         db.session.commit()

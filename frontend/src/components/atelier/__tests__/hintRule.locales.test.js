@@ -15,7 +15,7 @@ describe.each(LOCALES)('the hint rule in %s', (code) => {
     expect(isShortHint(text(code, key))).toBe(true)
   })
 
-  it.each(['cas.namedUrlsHint', 'certificates.hybrid.toggleHint'])('sends %s to the bubble', (key) => {
+  it.each(['cas.noExpiryHelp', 'cas.signatureSchemeHelp'])('sends %s to the bubble', (key) => {
     expect(isShortHint(text(code, key))).toBe(false)
   })
 })

@@ -346,7 +346,7 @@ def reason_with(cert, version, reason) -> str:
 
 
 def _reaches_clients(version, memo) -> bool:
-    """Whether the CRL or the OCSP responder of its CA says *version* revoked; an ACME or Microsoft CA is told."""
+    """Whether the CRL of its CA lists *version*, or its OCSP responder says so without a CRL; an ACME or Microsoft CA is told."""
     from services.cert.local_revocation import TOLD_SOURCES
     from services.revocation_publication import publication_of_certificate
     if version.source in TOLD_SOURCES:

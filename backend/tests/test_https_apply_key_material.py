@@ -102,6 +102,7 @@ class TestTheKeyOnDiskIsAKey:
             'the file does not hold the key of the certificate that was applied')
 
 
+@pytest.mark.usefixtures('any_https_pair')
 class TestAColumnHoldingThePemItself:
     """A row from before the key was stored base64-encoded.
 

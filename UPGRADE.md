@@ -183,63 +183,61 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.15
 
-#### Scripts that sign with HSM keys or delete them
+| If you use | What changes | What to do |
+|---|---|---|
+| **Deployments** with a slow reload | A push longer than 150 seconds fails | Start slow services with `systemctl --no-block restart <service>` |
+| **High availability** | Old nodes mishandle the new data | Update every node first |
+| **Certificate imports by API** | Some files are refused or read differently, the limit is 5 MB | [See imports](#certificate-imports) |
+| **Imports over a certificate** | The old one is kept; revoking the new one revokes it too | `revoke_previous: false` or clear the box to keep it valid |
+| **ACME client** | A `badCSR` order stops | Choose another key |
+| **Auto-approved ACME domains** | Clearing **Auto-Approve** or removing the domain ends its authorizations | Clients answer a challenge again |
+| **Google Cloud KMS** | Keys are listed by version | Grant `cloudkms.cryptoKeyVersions.list` and `.get`, then sync |
+| **Scripts** on HSM keys | More calls answer `409` | [See HSM keys](#hsm-keys) |
+| **Slow webhook receivers** | A sending has 30 seconds | Answer faster |
+| **SSO, second factor or screen lock** | An unfinished sign-in or unlock lasts 30 minutes | Start again |
+| **CRL numbers in JavaScript** | Above 2^53 they lose digits | Read `crl_number_text` |
 
-Two HSM providers can open the same token, and UCM then lists the same key twice. The key of an X.509 or SSH CA is now protected through both.
+#### Deployments and webhooks
 
-- `DELETE /api/v2/hsm/keys/{id}` answers `409` for every key that is the key of a CA in the module, not only for the one the CA was created on. To remove a duplicate from UCM, delete its **provider**: the keys stay in the module.
-- `DELETE /api/v2/hsm/keys/{id}` also answers `409` when the module would delete the key of a CA with the one you name. Azure Key Vault and OpenBao delete every version of a name at once, so after a rotation the new version stays as long as a CA uses the old one. PKCS#11 deletes every object of an identifier. When UCM cannot tell whether two providers open the same module, it refuses: delete the key with the tools of the module, then sync the keys.
-- `DELETE /api/v2/hsm/keys/{id}` and `POST /api/v2/hsm/keys/{id}/sign` answer `409` when a CA uses an HSM and UCM cannot tell the key from the key of that CA, because the module gives no public key for it. Restore the public key in the module, then sync the keys of the provider.
-- Both read the public key in the module when they need it. When the module does not answer or refuses to give it, nothing is signed nor deleted. A key that is no longer in the module only leaves UCM.
-- `key_type` is now `symmetric` for the symmetric keys of Azure Key Vault and Google Cloud KMS, and for the HMAC and XChaCha20 keys of OpenBao, from the next sync of their provider. It was `asymmetric`. The keys keep their `id`.
-- A deletion waits up to 60 seconds for the CAs being created on HSM keys, and they wait for it; past that, `409`: try again.
+- A **Deploy now** push interrupted by a restart is made again: the target must accept it twice.
+- Only the webhook's HTTP status counts.
+- With `--no-block`, UCM no longer sees a failed restart: check the service, since the previous certificate may be revoked one hour later.
 
-One change applies without a CA on an HSM: deleting an HSM key needs file locks in the data directory. Where it has none, as on some network file systems, every deletion answers `409` and trying again does not help: move the data directory, or delete the key with the tools of the module, then sync the keys.
+#### Certificate imports
 
-#### Database: migrations 223, 224 and 225
+- `POST /api/v2/certificates/import` answers `400` (`several_certificates`) when no private key, or one that fits several certificates, says which to keep, or above 100 certificates or 10 keys. Use `POST /api/v2/import/execute`.
+- A file starting with a CA then its certificate imports the certificate. Import CAs with `POST /api/v2/cas/import`.
+- An older certificate no longer replaces a newer one: `409`, `newer_certificate_held`.
+- A `file` above 5 MB answers `400`, here and on `POST /api/v2/cas/import`: split it. `pem_content` keeps its limit of about 500 KB (`413`).
+- `message` may end with a warning: compare status codes.
+- Exports and the HTTPS chain may include more CAs. UCM's own chain loses a CA too weak for its TLS listener.
+- Revocation answers list in `previous_unpublished` the previous versions no CRL carries yet.
 
-- Migrations 223 and 224 add the table `discovery_host_results`, the outcome counts of a run, and the TLS version, cipher and chain of a found certificate. Nothing is filled in for the past: earlier runs keep their counters without a list of hosts, and a certificate found before shows its chain and TLS version after the next scan of its host.
-- On PostgreSQL, migration 224 also gives the serial number of a found certificate any length. SQLite never limited it.
-- Migration 225 adds two empty columns to `acme_client_orders` (`sent_csr`, `finalize_problem`). Orders finalized before have no CSR to show.
+#### HSM keys
 
-#### Discovery
+- Delete answers `409` when the module would destroy a CA key (other provider, version or identifier).
+- Sign answers `409` for a CA key, whichever provider names it.
+- To remove a duplicate from UCM, delete its provider.
+- Delete and sign answer `409` when a missing public key hides whether it is a CA key: restore it, then sync.
+- A delete waits 60 seconds for CA creations, then `409`: retry.
+- Without file locks in the data directory, every delete answers `409`: move the directory, or delete in the module and sync.
+- Symmetric keys get `key_type` `symmetric` at the next sync.
+- FIPS mode: the sync drops unapproved OpenBao and Vault keys no CA uses.
+- Google: a held request whose new key was not ready must be rejected and made again. Unused keys may get new ids.
 
-- The hosts are kept for the last ended run of each analysis, the last 20 ended quick scans and the running ones. They are not part of a backup, which carries the runs and the found certificates as before.
-- A found certificate that belongs to a CA of UCM changes from "Not in inventory" to "In inventory" at the next scan: the counters of the page move accordingly.
+#### ACME and discovery
 
-#### ACME client
+- After `malformed` or `badPublicKey`, renewal retries once a day. The first refusal is e-mailed.
+- A sent-key order answered `404` becomes `error`, not `invalid`.
+- Held requests relying on a cleared auto-approval are refused. After 2.254 or 3.0, this covers approvals of the last 7 days.
+- After 3.1 to 3.14, a wildcard name may need a new challenge.
+- Scan host results are not backed up. Inventory counters may move.
 
-- An order, or a renewal, whose certificate request the CA refuses with `badCSR` now stops until another key is chosen, instead of sending a request again at each run. After `malformed` or `badPublicKey`, the automatic renewal sends the same request again once a day at most. There is no setting to bring the former behavior back.
-- An order that holds a key it sent becomes `error`, no longer `invalid`, when the CA answers 404 for it. A renewal may leave such orders in the list: they are removed when a renewal reads them invalid at the CA, or 30 days after their expiry at the CA (60 days when the CA, read one last time, has the certificate, still works on it or does not answer).
-- A renewal may leave an order pending while the CA validates it, with its TXT records at the DNS provider. They are removed once the order is ready, invalid or replaced, or a week after its creation if it has expired by then.
-- The recipients of the failed public renewals now get an e-mail at the first refusal of a certificate request, besides the one sent after five failures of another kind.
+#### High availability and database
 
-#### Google Cloud KMS
-
-- Sync the keys of the provider after the update. Each enabled version becomes a key of its own, whose identifier ends with `/cryptoKeyVersions/{n}`. A key a CA uses keeps its `id`; a key no CA uses may be replaced by one row for each of its versions, under new ids.
-- The service account now needs `cloudkms.cryptoKeyVersions.list` and `cloudkms.cryptoKeyVersions.get` on the key ring (see the Administration guide).
-- A CA on a new Google Cloud KMS key held for approval: when the key is not usable in time, the request stays pending and cannot take it. Sync the keys, reject the request and make it again with that key, or under another key name if the sync does not list it.
-
-#### ACME server: auto-approved domains
-
-- Clearing **Auto-Approve** on a local domain, or removing the domain, now ends the authorizations it had granted, and the orders not yet finalized that use them become invalid. The client opens a new order and answers a challenge. A request already held for approval is refused when it is approved. Authorizations proven by a challenge stay valid until they expire. After an upgrade from 2.254 or 3.0, the auto-approvals of the last 7 days follow the same rule.
-- After an upgrade from 3.1 to 3.14, a client may have to answer a new challenge for a wildcard name, when its order reused an authorization whose own order was deleted. Such an authorization cannot be told from an auto-approval of an earlier release. It concerns only authorizations up to 7 days old.
-
-#### Deployments and webhooks: a time limit for each sending
-
-- A push asked with **Deploy now** and interrupted by a restart of UCM is made again about three minutes after the request. An SSH target gets the same files and runs its reload command again; an HTTP target gets the same request again, so its API should accept the same certificate twice.
-- A push now has 150 seconds in all: name and connection, files or HTTP request, reload command. A reload command that lasts longer worked before and now fails (`The reload command did not finish in ... s`), and the scheduler tries again. Before the upgrade, check the commands that restart a slow service and start it in the background: `systemctl --no-block restart <service>`, or `nohup <command> >/dev/null 2>&1 &`. UCM then no longer knows whether the restart succeeded.
-- A webhook sending now has 30 seconds in all: name, addresses, redirects and answer. The HTTP status alone decides: the body of the answer is not read. A receiver whose name has several addresses that do not answer may now fail where it ended by going through.
-
-#### HSM in FIPS mode
-
-- In FIPS mode, the next sync of an OpenBao or Vault provider removes from the list the keys of a type FIPS does not approve, unless a CA uses them. The keys stay in OpenBao or Vault.
-
-#### High availability: update every node first
-
-- Before you sync or create Google Cloud KMS keys: a node of an earlier release does not read a key named with its version.
-- Before you choose another key for a refused ACME order: a node of an earlier release does not read the recorded refusal and may send the refused type again.
-- A scan run by a node not updated yet records no hosts; its run says so.
+- Old nodes cannot read Google versioned keys, may resend a refused key type and record no scanned hosts.
+- Make `DATA_DIR` persistent: events the database could not take wait in `kept_events`.
+- Migrations 223 to 225 add `discovery_host_results`, TLS columns on found certificates and `sent_csr`, `finalize_problem` on ACME orders.
 
 ### Upgrading to v3.14
 

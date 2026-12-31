@@ -115,8 +115,6 @@ class CoreNetworksDnsProvider(BaseDnsProvider):
     @classmethod
     def get_credential_schema(cls):
         return [
-            {'name': 'username', 'label': 'Username', 'type': 'text', 'required': True,
-             'help': 'Core-Networks account username'},
-            {'name': 'password', 'label': 'Password', 'type': 'password', 'required': True,
-             'help': 'Core-Networks account password'},
+            {'name': 'username', 'label': 'Username', 'type': 'text', 'required': True},
+            {'name': 'password', 'label': 'Password', 'type': 'password', 'required': True},
         ]

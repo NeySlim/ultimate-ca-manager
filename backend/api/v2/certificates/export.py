@@ -23,7 +23,7 @@ from utils.dn_parse import most_specific_common_name
 from utils.kept_keys import refuse_kept_key
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
-from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, without_chain
+from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, not_built, without_chain
 import fips_mode
 from fips_mode import FipsRestricted
 
@@ -114,7 +114,10 @@ def _resolve_issuer_cert(cert):
     Looks up managed CAs (by AKI→SKI, then issuer DN) and then the Trust Store
     (by issuer DN). Returns the issuer x509.Certificate or None. Used to fill in
     a missing chain when it is neither stored inline nor reachable via `caref`.
+    Among several whose key signed it (a root and its cross-certificates): one in its
+    validity period, then a self-signed one, then the first of the order above.
     """
+    from datetime import datetime, timezone
     from utils.cert_issuer import self_signed_first
     issuer_dn = cert.issuer.rfc4514_string()
     aki = authority_key_identifier_hex(cert)
@@ -140,21 +143,24 @@ def _resolve_issuer_cert(cert):
         )
     add_managed(CA.query.filter(CA.subject == issuer_dn).all())
 
-    for row in TrustedCertificate.query.filter_by(subject=issuer_dn).all():
+    for row in TrustedCertificate.query.filter_by(subject=issuer_dn).order_by(TrustedCertificate.id):
         identity = ('trust', row.id)
         if row.certificate_pem and identity not in seen:
             seen.add(identity)
             candidates.append(('trust', row))
 
+    signers = []
     for source, row in candidates:
         try:
             pem = base64.b64decode(row.crt) if source == 'managed' else row.certificate_pem.encode()
             candidate = x509.load_pem_x509_certificate(pem, default_backend())
             if candidate.subject == cert.issuer and certificate_signed_by(cert, candidate):
-                return candidate
+                signers.append(candidate)
         except Exception:
             continue
-    return None
+    now = datetime.now(timezone.utc)
+    return min(signers, default=None, key=lambda c: (
+        not c.not_valid_before_utc <= now <= c.not_valid_after_utc, not is_self_signed(c)))
 
 
 def _build_ca_chain(certificate, cert_pem, include_root=True, variant='auto'):
@@ -206,14 +212,16 @@ def chain_and_gap(certificate, cert_pem, include_root=True, variant='auto'):
 
 def gap_of(certificate, variant='auto'):
     """What the chain of a stored certificate lacks, as the details show it before an export; None when
-    complete or when *variant* is not presented."""
+    complete or when *variant* is not presented, position ``not-built`` when it cannot be judged."""
     from utils.ca_chain import ChainVariantError
     if not certificate.crt:
         return None
     try:
         gap = chain_and_gap(certificate, base64.b64decode(certificate.crt), variant=variant)[1]
-    except (ChainVariantError, ValueError):
+    except ChainVariantError:
         return None
+    except Exception as e:  # noqa: BLE001  # the details are still shown
+        gap = not_built(certificate.issuer, e, logger)
     return gap.as_data() if gap else None
 
 

@@ -10,7 +10,7 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
 
-from models import AuditLog, db
+from models import AuditLog, CA, db
 from models.auth_certificate import AuthCertificate
 from models.key_recovery import KeyRecoveryRequest
 from models.truststore import TrustedCertificate
@@ -308,3 +308,24 @@ def test_the_variants_of_a_ca_say_it_before_the_export(app, auth_client, pki):
     url = _url(app, auth_client, pki, 'ca', 'inter')
     variants = auth_client.get(url.replace('/export', '/chain-variants')).get_json()['data']
     assert [v['chain_gap'] for v in variants] == [{'missing_issuer': dn(pki.root), 'position': 'upper'}]
+
+
+@pytest.mark.parametrize('error', [RuntimeError, ValueError])
+def test_a_chain_that_cannot_be_judged_never_reads_as_complete(app, auth_client, pki, monkeypatch, error):
+    from api.v2.cas import export as ca_export
+    from api.v2.certificates import export as cert_export
+
+    def broken(*_a, **_k):
+        raise error('no chain')
+    cert, ca = _url(app, auth_client, pki, 'certificate', 'all'), None
+    with app.app_context():
+        enrolment = pki.enrol()
+        ca = CA.query.filter_by(subject=dn(pki.inter)).first().id
+    for module in (cert_export, ca_export):
+        monkeypatch.setattr(module, 'chain_gap', broken)
+    monkeypatch.setattr(cert_export, 'chain_and_gap', broken)
+    status = auth_client.get(cert.rsplit('/', 1)[0]).get_json()['data']['chain_status']
+    of_user = auth_client.get(f'/api/v2/user-certificates/{enrolment}').get_json()['data']
+    of_ca = auth_client.get(f'/api/v2/cas/{ca}/chain-variants').get_json()['data']
+    assert status['chain_gap'] == of_user['chain_gap'] == {'missing_issuer': dn(pki.inter), 'position': 'not-built'}
+    assert [v['chain_gap'] for v in of_ca] == [{'missing_issuer': dn(pki.root), 'position': 'not-built'}]

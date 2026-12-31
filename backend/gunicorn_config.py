@@ -135,7 +135,7 @@ def ssl_context(conf, default_ssl_context_factory):
 
 
 from boot_config import (MTLS_UNDECIDED, HttpsMaterialError, anchor_client_verification,
-                         materialize_https, mtls_client_ca, mtls_former_cas, wstep_enabled)
+                         materialize_https, mtls_client_ca, mtls_former_cas, tell_refused_pair, wstep_enabled)
 
 # Drives the TLS 1.2 cap in ssl_context().
 WSTEP_TLS12_CAP_NEEDED = wstep_enabled(data_path)
@@ -257,6 +257,7 @@ def _materialize_https():
 
 
 _materialize_https()
+tell_refused_pair(certfile, keyfile)
 _load_mtls_config()
 
 # Logging: stdout in Docker, files in native installs

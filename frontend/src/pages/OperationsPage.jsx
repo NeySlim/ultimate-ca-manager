@@ -529,7 +529,7 @@ export default function OperationsPage() {
   )
   const renderExportTab = () => (
     <>
-      <SettingsGroup legend={t('importExport.export.allCertsTitle')} hint={t('importExport.export.allCertsDesc')} grid={false}>
+      <SettingsGroup legend={t('importExport.export.allCertsTitle')} grid={false}>
         <RecordList>
           {exportRow('cert-pem', t('importExport.export.pemBundle'), t('importExport.export.pemDesc'),
             () => handleExport(certificatesService.exportAll, 'pem', 'certificates'))}

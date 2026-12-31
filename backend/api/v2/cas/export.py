@@ -20,7 +20,7 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from utils.pkcs12_export import pkcs12_encryption
 from utils.algorithm_refusal import refuse_unexportable_key
 from utils.p7b import p7b_from_pems
-from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, without_chain
+from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, not_built, without_chain
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
 import fips_mode
 from fips_mode import FipsRestricted
@@ -64,6 +64,8 @@ def gap_of(ca, variant):
         gap = chain_and_gap(ca, variant, explicit=variant != 'auto')[1]
     except ChainVariantError:
         return None
+    except Exception as e:  # noqa: BLE001  # the variants are still listed
+        gap = not_built(ca.issuer, e, logger)
     return gap.as_data() if gap else None
 
 

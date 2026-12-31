@@ -4,7 +4,6 @@ Certificate Import Service - Unified parsing for CA and Certificate imports
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
-import re
 import base64
 from datetime import datetime, timezone
 from utils.dn_parse import most_specific_common_name
@@ -56,18 +55,20 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
     Returns: (cert, private_key, format_detected)
     Raises: ValueError on parse error
     """
-    from services.import_bundle import file_contents
+    from services.import_bundle import file_contents, refuse_too_large
+    from utils.pem_blocks import is_private_key, pem_blocks
+    refuse_too_large(file_data)
     # Before any parsing: the FIPS provider cannot load an EdDSA key, so the refusal must say so.
     refuse_eddsa_key(file_data, 'the imported file')
-    contents = file_contents(file_data, filename, password)
+    contents = file_contents(file_data, filename, password, first_only=True)
     format_type, private_key = contents.format, contents.key
     cert = contents.named if format_type == 'pkcs12' else next(iter(contents.certs), None)
 
     if format_type == 'pem' and import_key and b'PRIVATE KEY' in file_data:
-        key_match = re.search(b'-----BEGIN.*?PRIVATE KEY-----.+?-----END.*?PRIVATE KEY-----', file_data, re.DOTALL)
-        if key_match:
+        key_block = next(pem_blocks(file_data, is_private_key), None)
+        if key_block:
             try:
-                private_key = load_import_private_key(key_match.group(0), password)
+                private_key = load_import_private_key(key_block.text, password)
             except (FipsRestricted, MalformedKey, KeyPasswordError):
                 raise
             except Exception as e:  # an unreadable key is said, never dropped
@@ -355,8 +356,8 @@ def _record_identity(record):
         except Exception:
             pass
     if getattr(record, 'hsm_key_id', None):
-        # Last resort, the HSM itself: the lookup caches the public key and
-        # commits, which is why every caller runs before touching any record
+        # Last resort, the HSM itself: the public key it gives is cached in the
+        # caller's transaction, flushed and never committed here
         try:
             from services.hsm import HsmService
             pem = HsmService.get_public_key(record.hsm_key_id)

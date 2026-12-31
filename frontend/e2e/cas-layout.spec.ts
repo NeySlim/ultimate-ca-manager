@@ -1,4 +1,4 @@
-import { test, expect, createCA, seedOnce } from './support/fixtures'
+import { test, expect, createCA, seedOnce, uid } from './support/fixtures'
 import { PALETTES, usePalette, expectPalette } from './support/themes'
 
 // Real geometry of the Authorities page, as the Atelier mockup draws it (its style.css, copied): jsdom measures nothing
@@ -41,6 +41,32 @@ test.describe('desktop', () => {
     expect(bar.y + bar.height).toBeLessThan(panel.y + 200)
   })
 })
+
+// 1440 px with the menu whole, then with the vertical scrollbar of a long page taken off: the third level was cut by 46 px
+for (const width of [1440, 1425]) {
+  test(`three levels of authorities fit the panel at ${width} px, their connectors joined`, async ({ page, api }) => {
+    const root = await createCA(api, { commonName: uid('Atlantique Energie Root CA') })
+    const policy = await createCA(api, { commonName: uid('Atlantique Energie Policy CA'), parentCAId: root.id })
+    const issuing = await createCA(api, { commonName: uid('Atlantique Energie TLS Issuing CA'), parentCAId: policy.id })
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/cas?authority=${issuing.id}`)
+    const cards = [root, policy, issuing].map((ca) => page.locator(`#ca-tree [data-ca="${ca.id}"]`))
+    await expect(cards[2]).toBeVisible()
+    const scroll = page.locator('#ca-tree-scroll')
+    expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    const frame = await box(scroll)
+    const [first, second, third] = await Promise.all(cards.map(box))
+    expect(third.x + third.width).toBeLessThanOrEqual(frame.x + frame.width - 21)
+    for (const card of [first, second, third]) expect(card.width).toBeGreaterThanOrEqual(232)
+    // The two halves of a connector meet: together they are the gap between the cards
+    const halves = await page.evaluate((id) => {
+      const node = document.querySelector(`[data-ca="${id}"]`)!.parentElement!
+      return [parseFloat(getComputedStyle(node.parentElement!, '::before').width), parseFloat(getComputedStyle(node, '::before').width), -parseFloat(getComputedStyle(node, '::before').left)]
+    }, issuing.id)
+    expect(halves[0] + halves[1]).toBeCloseTo(third.x - second.x - second.width, 0)
+    expect(halves[2]).toBeCloseTo(halves[1], 1)
+  })
+}
 
 // An authority offline, one awaiting its certificate, one that issues: the three bars
 const PASSWORD = 'Offline-Pass-2026-xZ!'

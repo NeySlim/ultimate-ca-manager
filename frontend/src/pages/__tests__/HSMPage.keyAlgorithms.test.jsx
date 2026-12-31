@@ -4,6 +4,7 @@ import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/re
 import './pageRenderingSetup.jsx'
 import { GROUP_PQ, KEY_ALGORITHMS, listAlgorithms } from '../../lib/keyAlgorithms'
 import { apiClient } from '../../services/apiClient'
+import { clickOnceShown } from '../../test/clickOnceShown'
 
 vi.mock('../../components', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -121,6 +122,25 @@ describe('HSM key generation, from the registry', () => {
       const first = listAlgorithms({ generate: true, provider: 'pkcs11', fips: true })[0]
       await waitFor(() => expect(screen.getByLabelText('common.keyType')).toHaveValue(first.group))
       expect((await save(onSave)).algorithm).toBe(first.label)
+    } finally {
+      apiClient.get.mockReset(); apiClient.get.mockResolvedValue({ data: [] })
+    }
+  })
+
+  it('sends the key shown as soon as the policy answer withdraws the one picked', async () => {
+    let answer
+    apiClient.get.mockImplementation((url) => (String(url).startsWith('/policies/effective')
+      ? new Promise((resolve) => { answer = resolve }) : Promise.resolve({ data: [] })))
+    try {
+      const onSave = renderModal('pkcs11')
+      fireEvent.change(screen.getByLabelText('common.keyType'), { target: { value: GROUP_PQ } })
+      await waitFor(() => expect(answer).toBeTypeOf('function'))
+      const clicked = clickOnceShown(() => !offered(screen.getByLabelText('common.keyType')).includes(GROUP_PQ),
+        () => screen.getByRole('button', { name: 'common.generate' }))
+      answer({ data: { fips: true } })
+      await clicked
+      await waitFor(() => expect(onSave).toHaveBeenCalled())
+      expect(onSave.mock.calls[0][0].algorithm).toBe(listAlgorithms({ generate: true, provider: 'pkcs11', fips: true })[0].label)
     } finally {
       apiClient.get.mockReset(); apiClient.get.mockResolvedValue({ data: [] })
     }

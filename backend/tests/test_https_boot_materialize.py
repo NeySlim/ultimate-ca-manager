@@ -168,6 +168,7 @@ class TestSqlite:
         assert cert_path.read_text() == 'operator certificate'
         assert not key_path.exists()
 
+    @pytest.mark.usefixtures('any_https_pair')
     def test_the_regenerated_pair_of_the_cluster_is_written(self, install, master_key):
         data_path, cert_path, key_path, seed = install
         pair = json.dumps({'crt': ISSUER, 'key': KEY}).encode()
@@ -262,6 +263,7 @@ def test_after_a_rotation_the_bound_pair_is_written_under_the_new_dek(install, r
     assert (cert_path.read_text(), key_path.read_text()) == (LEAF, KEY)
 
 
+@pytest.mark.usefixtures('any_https_pair')
 def test_after_a_rotation_the_regenerated_pair_is_written_under_the_new_dek(install, rotated):
     data_path, cert_path, key_path, seed = install
     row, encrypted = rotated
@@ -317,6 +319,7 @@ def test_postgres_install_writes_the_pair(tmp_path, monkeypatch, master_key):
             connection.close()
 
 
+@pytest.mark.usefixtures('any_https_pair')
 @pytest.mark.parametrize('old_key', [True, False])
 def test_a_failed_certificate_rename_leaves_both_files_as_they_were(tmp_path, monkeypatch, old_key):
     cert_path, key_path = tmp_path / 'https.crt', tmp_path / 'https.key'
@@ -338,6 +341,7 @@ def test_a_failed_certificate_rename_leaves_both_files_as_they_were(tmp_path, mo
         ['https.crt'] + (['https.key'] if old_key else []))
 
 
+@pytest.mark.usefixtures('any_https_pair')
 @pytest.mark.skipif(not hasattr(os, 'geteuid') or os.geteuid() != 0, reason='chown needs root')
 def test_the_key_put_back_keeps_its_owner(tmp_path, monkeypatch):
     # A root master puts back a key the service user can still read

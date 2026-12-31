@@ -18,6 +18,7 @@ vi.mock('../../../services', () => ({
 }))
 
 import RequestCertificateForm from '../RequestCertificateForm'
+import { clickOnceShown } from '../../../test/clickOnceShown'
 
 const renderForm = (props = {}) => {
   const onSubmit = vi.fn()
@@ -144,6 +145,33 @@ describe('RequestCertificateForm ML-DSA', () => {
       submit()
       expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('key_type')
     })
+
+  it('never sends a key the form no longer offers, from the moment the policies are known', async () => {
+    let answer
+    getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const onSubmit = renderForm()
+    fireEvent.change(screen.getByLabelText('acme.keyType'), { target: { value: 'ML-DSA-65' } })
+    fireEvent.change(screen.getByLabelText(/^acme\.domains/), { target: { value: 'example.com' } })
+    const clicked = clickOnceShown(() => !offered().includes('ML-DSA-65'), () => screen.getByText('acme.requestCertificate'))
+    await waitFor(() => expect(getEffective).toHaveBeenCalled())
+    answer({ data: { fips: true } })
+    await clicked
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('key_type')
+  })
+
+  it('goes back to the key configured for the client when the one picked is withdrawn', async () => {
+    let answer
+    getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    getClientSettings.mockResolvedValue({ data: { key_type: 'EC-P384' } })
+    const onSubmit = renderForm()
+    fireEvent.change(screen.getByLabelText('acme.keyType'), { target: { value: 'ML-DSA-65' } })
+    await waitFor(() => expect(getEffective).toHaveBeenCalled())
+    answer({ data: { fips: true } })
+    await waitFor(() => expect(screen.getByLabelText('acme.keyType').value).toBe('EC-P384'))
+    submit()
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ key_type: 'EC-P384' }))
+  })
 })
 
 describe('RequestCertificateForm double submit', () => {

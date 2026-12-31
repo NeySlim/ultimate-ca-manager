@@ -80,6 +80,5 @@ class DomeneshopDnsProvider(BaseDnsProvider):
         return [
             {'name': 'api_token', 'label': 'API Token', 'type': 'text', 'required': True,
              'help': 'domeneshop.no > My Pages > API'},
-            {'name': 'api_secret', 'label': 'API Secret', 'type': 'password', 'required': True,
-             'help': 'API Secret from Domeneshop'},
+            {'name': 'api_secret', 'label': 'API Secret', 'type': 'password', 'required': True},
         ]

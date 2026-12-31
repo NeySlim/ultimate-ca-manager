@@ -25,6 +25,7 @@ import { Zone } from '../../../components/atelier'
 
 const direct = { position: 'direct', missing_issuer: 'CN=Example Issuing CA,O=Example' }
 const upper = { position: 'upper', missing_issuer: 'CN=Example Root,O=Example' }
+const notBuilt = { position: 'not-built', missing_issuer: 'CN=Example Issuing CA,O=Example' }
 const dialog = () => document.querySelector('dialog[open]')
 const notice = () => dialog().querySelector('#export-chain-gap')
 const show = (type, props) => render(<Zone><ExportDialog open onClose={vi.fn()} entityName="www.example.com" hasPrivateKey canExportKey
@@ -49,8 +50,15 @@ describe('ExportDialog, incomplete chain', () => {
     expect(notice()).not.toHaveClass('warn')
   })
 
+  it('says that the chain could not be built, as a warning', async () => {
+    status(notBuilt)
+    show('certificate')
+    await waitFor(() => expect(notice()).toHaveTextContent('export.chainGap.notBuilt'))
+    expect(notice()).toHaveClass('warn')
+  })
+
   it.each([
-    ['a direct gap', direct, false, false], ['an upper gap', upper, true, false], ['no gap', null, true, true],
+    ['a chain not built', notBuilt, false, false], ['a direct gap', direct, false, false], ['an upper gap', upper, true, false], ['no gap', null, true, true],
   ])('previews only what the file holds: %s', async (_name, gap, chain, root) => {
     status(gap)
     show('certificate')

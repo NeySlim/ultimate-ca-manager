@@ -105,7 +105,8 @@
 /* The error of a form dialog sits in its action bar, on a line of its own above the buttons. */
 .atl .modal-actions:has(>.dialog-notice){flex-wrap:wrap}
 .atl .modal-actions>.dialog-notice{order:-1;flex:1 0 100%;margin:0;align-items:center}
-.atl .modal-actions>.dialog-notice>span{flex:1;white-space:pre-line;overflow-wrap:anywhere}
+/* A message too long for the window scrolls in its own box: it would push the buttons out of the window. */
+.atl .modal-actions>.dialog-notice>span{flex:1;white-space:pre-line;overflow-wrap:anywhere;max-height:max(96px,calc(100dvh - 260px));overflow-y:auto}
 /* The close button at the right edge: the text keeps its 78ch measure (adjust.css), the free room goes before the button. */
 .atl .modal-actions>.dialog-notice .icon-btn{width:28px;min-height:28px;margin:-4px -6px -4px auto;color:inherit}
 /* Tailwind's reset follows the scope in the bundle and gives a search field `textfield`: the browser's own, as in the mockup */
@@ -224,7 +225,11 @@
 .atl .settings-body>.filters-row{min-width:0}
 .atl .settings-body>.table-workspace,.atl .settings-stack>.table-workspace{min-width:0}
 .atl .notice-actions{margin-top:8px}
-.atl .pre-line{white-space:pre-line}
+.atl .text-lines{margin:0;padding-left:1.5em}
+.atl ol.text-lines{list-style:decimal}
+.atl ul.text-lines{list-style:disc}
+.atl .text-lines>li+li{margin-top:4px}
+.atl .text-lines-lead{display:block;margin-bottom:4px}
 .atl .field>.segmented{align-self:flex-start;flex-wrap:wrap}
 /* A dialog never scrolls sideways: a segmented choice wraps at its edge, a field's hidden file input keeps its 1 px box, */
 /* a checklist keeps to the dialog's width and a line's badges go under its name when short of room. */

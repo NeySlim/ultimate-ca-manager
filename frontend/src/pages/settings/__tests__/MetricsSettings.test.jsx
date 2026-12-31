@@ -20,7 +20,7 @@ describe('the metrics endpoint', () => {
   it('stays on while the question is refused', async () => {
     says.showConfirm.mockResolvedValue(false)
     await disable()
-    expect(says.showConfirm).toHaveBeenCalledWith(expect.stringMatching(/token is deleted.*refused at once/), expect.objectContaining({ variant: 'danger' }))
+    expect(says.showConfirm).toHaveBeenCalledWith(expect.stringMatching(/token is deleted.*loses access to \/metrics at once/), expect.objectContaining({ variant: 'danger' }))
     expect(updateBulk).not.toHaveBeenCalled()
   })
   it('goes off once confirmed', async () => {

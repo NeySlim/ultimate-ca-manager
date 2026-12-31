@@ -98,9 +98,10 @@ const DIALOGS = [
 for (const { width, height, path, opener, raised } of DIALOGS) {
   test(`at ${width}x${height} a message leaves the buttons of a dialog of ${path} to the pointer`, async ({ page, api }) => {
     const told = uid('told-in-dialog')
-    await hearOnly(page, (event) => event.includes(told))
+    const live = await hearOnly(page, (event) => event.includes(told))
     await page.setViewportSize({ width, height })
     await page.goto(path)
+    await live()
     await page.getByRole('main').locator(opener).first().click()
     const dialog = page.locator('dialog[open]').last()
     await expect(dialog).toBeVisible()
@@ -127,12 +128,13 @@ for (const { width, height, path, opener, raised } of DIALOGS) {
 
 test('a message in a long dialog keeps clear of its foot when a refusal makes the foot taller', async ({ page, api }) => {
   const told = uid('told-in-dialog')
-  await hearOnly(page, (event) => event.includes(told))
+  const live = await hearOnly(page, (event) => event.includes(told))
   await page.route('**/api/v2/cas', (route) => route.request().method() === 'POST'
     ? route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, detail: 'E2E: refused', message: 'E2E: refused' }) })
     : route.fallback())
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/cas')
+  await live()
   await page.locator('[data-action=create-ca]').first().click()
   const dialog = page.locator('dialog[data-testid=create-ca-dialog]')
   await dialog.locator('#ca-cn').fill(uid('refused'))

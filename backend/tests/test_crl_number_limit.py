@@ -57,6 +57,50 @@ def test_the_last_number_is_accepted(app, auth_client, keyless):
     assert _written(app, ca_id) == ([LAST], LAST, 0)
 
 
+@pytest.mark.parametrize('number', [20261231130455123, LAST], ids=['date and time', '63 bits'])
+def test_a_number_a_browser_rounds_is_also_sent_as_text(auth_client, keyless, number):
+    """JSON numbers are doubles in JavaScript: above 2**53 only the text is exact. The number keeps its type."""
+    key, cert, ca_id = keyless
+    assert _upload_pem(auth_client, ca_id, _build_crl(key, cert, number=number)).status_code == 200
+    listed = next(c for c in get_json(auth_client.get('/api/v2/crl'))['data'] if c['ca_id'] == ca_id)
+    read = get_json(auth_client.get(f'/api/v2/crl/{ca_id}'))['data']
+    for crl in (listed, read):
+        assert crl['crl_number'] == number and type(crl['crl_number']) is int
+        assert crl['crl_number_text'] == str(number)
+        assert crl['base_crl_number'] is None and crl['base_crl_number_text'] is None
+
+
+def test_an_uploaded_crl_without_a_number_shows_none(app, auth_client, keyless):
+    """`openssl ca -gencrl` may write no CRLNumber: UCM's own count orders the CRL and is not its number."""
+    key, cert, ca_id = keyless
+    for count in (1, 2):
+        answer = _upload_pem(auth_client, ca_id, _build_crl(key, cert, with_number=False))
+        assert answer.status_code == 200, answer.data[:300]
+        listed = next(c for c in get_json(auth_client.get('/api/v2/crl'))['data'] if c['ca_id'] == ca_id)
+        read = get_json(auth_client.get(f'/api/v2/crl/{ca_id}'))['data']
+        for crl in (get_json(answer)['data'], listed, read):
+            assert crl['crl_number_text'] is None
+            assert crl['crl_number'] == count
+    assert _written(app, ca_id) == ([1, 2], 2, 0)
+
+
+def test_a_crl_signed_by_ucm_shows_its_number(app, auth_client, keyless):
+    key, _, ca_id = keyless
+    _give_key_back(app, ca_id, key, cdp_enabled=True)
+    assert auth_client.post(f'/api/v2/crl/{ca_id}/regenerate', data=json.dumps({}), content_type='application/json').status_code == 200
+    crl = get_json(auth_client.get(f'/api/v2/crl/{ca_id}'))['data']
+    assert crl['crl_number_text'] == str(crl['crl_number'])
+
+
+def test_a_delta_crl_sends_both_its_numbers_as_text():
+    from datetime import datetime
+    from models.crl import CRLMetadata
+    row = CRLMetadata(ca_id=1, crl_number=LAST, base_crl_number=LAST - 1, is_delta=True,
+                      this_update=datetime(2026, 12, 31), next_update=datetime(2027, 1, 7)).to_dict()
+    assert (row['crl_number_text'], row['base_crl_number_text']) == (str(LAST), str(LAST - 1))
+    assert (row['crl_number'], row['base_crl_number']) == (LAST, LAST - 1)
+
+
 @pytest.mark.parametrize('number', [LAST + 1, TWENTY_OCTETS], ids=['64 bits', '20 octets'])
 def test_a_number_above_the_limit_is_refused_by_name(app, auth_client, keyless, number):
     from datetime import datetime, timezone

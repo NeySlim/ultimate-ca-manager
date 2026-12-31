@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams, useParams, useNavigate } from 'react-router'
 import {
-  Zone, PageHead, Btn, Icon, Toolbar, SearchField, FilterChips, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog, BatchBar,
+  Zone, PageHead, Btn, Icon, Toolbar, SearchField, FilterChips, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog, BatchBar, TextLines,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
 import { casService, crlService } from '../services'
@@ -455,7 +455,7 @@ export default function CAsPage() {
         {bulk.dialogs}
         {helpOpen && (
           <AtelierDialog title={t('cas.help.title')} size="narrow" onClose={() => setHelpOpen(false)} testId="cas-help">
-            <p className="event-detail">{t('cas.help.text')}</p>
+            <TextLines className="event-detail" text={t('cas.help.text')} />
             <div className="modal-actions"><button type="button" className="btn primary" onClick={() => setHelpOpen(false)}>{t('common.close')}</button></div>
           </AtelierDialog>
         )}

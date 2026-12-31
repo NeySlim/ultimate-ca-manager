@@ -28,6 +28,10 @@ export default function SignerForm({ cas, caRefid, onClose, onIssued }) {
   const [showHidden, setShowHidden] = useState(false)
   const [issuing, setIssuing] = useState(false)
 
+  // The policy answer can withdraw the key picked before it: what is shown is what is sent
+  const keys = listAlgorithms({ labels: TSA_LABELS, generate: true, ...platform })
+  const keyType = keys.some((k) => k.label === form.key_type) ? form.key_type : keys[0]?.label ?? TSA_LABELS[0]
+
   const issue = async () => {
     setIssuing(true)
     try {
@@ -35,7 +39,7 @@ export default function SignerForm({ cas, caRefid, onClose, onIssued }) {
         ca_refid: form.ca_refid || undefined, cn: form.cn || undefined,
         // Whatever was typed (0 included) goes to the server, which refuses it
         validity_days: String(form.validity_days ?? '').trim() === '' ? undefined : Number(form.validity_days),
-        ...signerKey(form.key_type || TSA_LABELS[0]),
+        ...signerKey(keyType),
       })
       showSuccess(t(res?.data?.selected ? 'tsa.signerGeneratedSelected' : 'tsa.signerGenerated'))
       onIssued()
@@ -60,11 +64,11 @@ export default function SignerForm({ cas, caRefid, onClose, onIssued }) {
         aria-describedby={validityHintId(form.validity_days, 'approx-tsa-gen-days')}
         after={<ValidityDaysHint id="approx-tsa-gen-days" days={form.validity_days} />} />
       <Select id="tsa-gen-key" label={t('tsa.signerGenerateKeyType')} full
-        options={groupedOptions(listAlgorithms({ labels: TSA_LABELS, generate: true, ...platform }), t, (k) => k.display)}
-        value={form.key_type} onChange={(val) => setForm({ ...form, key_type: val })}
+        options={groupedOptions(keys, t, (k) => k.display)}
+        value={keyType} onChange={(val) => setForm({ ...form, key_type: val })}
         after={<>
-          <BrainpoolNotice atelier label={form.key_type} />
-          {findAlgorithm(form.key_type)?.family === 'ML-DSA' && <small role="note">{t('tsa.signerMldsaVerifyNote')}</small>}
+          <BrainpoolNotice atelier label={keyType} />
+          {findAlgorithm(keyType)?.family === 'ML-DSA' && <small role="note">{t('tsa.signerMldsaVerifyNote')}</small>}
         </>} />
       <p className="small muted field full">{t('tsa.signerGenerateRenewalNote')}</p>
     </FormModal>

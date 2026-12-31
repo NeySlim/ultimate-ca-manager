@@ -221,12 +221,9 @@ class InwxDnsProvider(BaseDnsProvider):
     @classmethod
     def get_credential_schema(cls):
         return [
-            {'name': 'username', 'label': 'Username', 'type': 'text', 'required': True,
-             'help': 'INWX username'},
-            {'name': 'password', 'label': 'Password', 'type': 'password', 'required': True,
-             'help': 'INWX password'},
+            {'name': 'username', 'label': 'Username', 'type': 'text', 'required': True},
+            {'name': 'password', 'label': 'Password', 'type': 'password', 'required': True},
             {'name': 'shared_secret', 'label': '2FA Shared Secret', 'type': 'password', 'required': False,
              'help': 'TOTP shared secret for 2FA (optional)'},
-            {'name': 'sandbox', 'label': 'Use Sandbox', 'type': 'checkbox', 'required': False,
-             'help': 'Use sandbox environment for testing'},
+            {'name': 'sandbox', 'label': 'Use Sandbox', 'type': 'checkbox', 'required': False},
         ]

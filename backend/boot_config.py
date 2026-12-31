@@ -7,6 +7,7 @@ uses: a PostgreSQL install used to find no SQLite file and silently serve a
 socket that never asked for a client certificate.
 """
 import base64
+import errno
 import os
 import ssl
 import sys
@@ -255,6 +256,75 @@ class HttpsMaterialError(Exception):
     """The database names an HTTPS certificate this node cannot write; the message is for operators."""
 
 
+class HttpsNotLoadable(HttpsMaterialError):
+    """The TLS listener of this node cannot load the pair: writing it would leave UCM without HTTPS."""
+
+
+# <linux/memfd.h>, unnamed by Python: asked for where vm.memfd_noexec is 2, unknown before Linux 6.3
+_MFD_NOEXEC_SEAL = 0x0008
+_told_unjudged = None  # digest of the last pair said unjudged: one line for it, not one per writer
+
+
+def _memory_file(name):
+    try:
+        return os.memfd_create(name, os.MFD_CLOEXEC | _MFD_NOEXEC_SEAL)
+    except OSError as e:
+        if e.errno != errno.EINVAL:
+            raise
+        return os.memfd_create(name, os.MFD_CLOEXEC)
+
+
+def _listener_refusal(cert_pem, key_pem):
+    """Why the listener would not load this pair, None when it does. Judged by the context gunicorn builds
+    for it, so by this process's OpenSSL security level and FIPS provider; nothing goes to disk. A host that
+    refuses the memory files or /proc leaves the pair unjudged: None, with a warning."""
+    global _told_unjudged
+    from gunicorn.config import Config
+    from gunicorn.sock import ssl_context
+    if '-----BEGIN ENCRYPTED PRIVATE KEY-----' in key_pem or 'Proc-Type: 4,ENCRYPTED' in key_pem:
+        return 'the private key is encrypted'  # OpenSSL would ask the terminal for its password
+    conf, opened = Config(), []
+    try:
+        for setting, text in (('certfile', cert_pem), ('keyfile', key_pem)):
+            opened.append(_memory_file(f'ucm-https-{setting}'))
+            with os.fdopen(os.dup(opened[-1]), 'w', encoding='utf-8') as handle:
+                handle.write(text)
+            conf.set(setting, f'/proc/self/fd/{opened[-1]}')
+        ssl_context(conf)
+    except ssl.SSLError as e:
+        return (e.reason or 'not a certificate and its private key').replace('_', ' ').lower()
+    except OSError as e:  # after SSLError, which is one
+        digest = restored_pair_digest(cert_pem, key_pem)
+        if digest != _told_unjudged:
+            _told_unjudged = digest
+            print(f"HTTPS: warning: the certificate is used without being tried first ({type(e).__name__}: {e})",
+                  file=sys.stderr)
+    finally:
+        for fd in opened:
+            os.close(fd)
+    return None
+
+
+def loadable_https_text(cert_pem, key_pem):
+    """``(text to write, PEM certificates left out)``: *cert_pem*, or its certificate followed by its chain up to
+    the first CA the TLS listener refuses. Raises HttpsNotLoadable when it refuses the certificate itself."""
+    from utils.pem_blocks import is_certificate, pem_blocks
+    reason = _listener_refusal(cert_pem, key_pem)
+    if reason is None:
+        return cert_pem, []
+    blocks = [b.text.decode('utf-8') + '\n' for b in pem_blocks(cert_pem.encode('utf-8'), is_certificate)]
+    kept = 0
+    for count in range(1, len(blocks)):
+        refused = _listener_refusal(''.join(blocks[:count]), key_pem)
+        if refused:
+            reason = refused if count == 1 else reason
+            break
+        kept = count
+    if not kept:
+        raise HttpsNotLoadable(f"the TLS listener cannot load this certificate ({reason})")
+    return ''.join(blocks[:kept]), blocks[kept:]
+
+
 def _missing_table(e):
     """Whether *e* says the table does not exist: a first start, or a table an upgrade adds later."""
     import sqlite3
@@ -422,9 +492,12 @@ def write_https_pair(cert_path, key_path, cert_pem, key_pem, backup_suffix=None)
 
     Each is replaced by the rename of a complete temporary file, prepared both before
     either rename. The key is 0600; the certificate keeps the mode of the one it replaces.
-    Raises on failure, leaving both files as they were.
+    Raises on failure, leaving both files as they were: HttpsNotLoadable for a pair the TLS listener refuses.
     """
     cert_path, key_path = str(cert_path), str(key_path)
+    reason = _listener_refusal(cert_pem, key_pem)
+    if reason:
+        raise HttpsNotLoadable(f"the TLS listener cannot load this certificate ({reason})")
     if _same_file(cert_path, cert_pem) and _same_file(key_path, key_pem):
         return False
     if backup_suffix:
@@ -467,7 +540,7 @@ def materialize_https(data_path, cert_path, key_path):
 
     Returns what happened, for the log; None when the database names none (the files are
     left to the existing startup). Raises HttpsMaterialError and leaves the files untouched
-    when the named pair cannot be read.
+    when the named pair cannot be read or the TLS listener refuses it; a CA of its chain it refuses is left out.
     """
     database = open_boot_database(data_path)
     if database is None:
@@ -478,19 +551,44 @@ def materialize_https(data_path, cert_path, key_path):
         return None
     cert_pem, key_pem, label, chain_known = found
     if not chain_known and _leaf_in_file(cert_path) == _first_certificate(cert_pem) \
-            and _same_file(key_path, key_pem):
+            and _same_file(key_path, key_pem) and _pair_on_disk_loads(cert_path, key_pem):
         return f"{label} already in place"  # the chain on disk was written by the application
     from datetime import datetime, timezone
     suffix = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
     try:
-        written = write_https_pair(cert_path, key_path, cert_pem, key_pem, backup_suffix=suffix)
+        text, left_out = loadable_https_text(cert_pem, key_pem)
+        written = write_https_pair(cert_path, key_path, text, key_pem, backup_suffix=suffix)
     except Exception as e:
         if label == RESTORED_LABEL:
             _record_restored_attempt(data_path, cert_pem, key_pem, f"{type(e).__name__}: {e}")
+        if isinstance(e, HttpsNotLoadable):
+            raise HttpsNotLoadable(f"{label}: {e}") from None
         raise
     if label == RESTORED_LABEL:
         _record_restored_attempt(data_path, cert_pem, key_pem, None)
-    return f"{label} {'written from the database' if written else 'already in place'}"
+    return (f"{label} {'written from the database' if written else 'already in place'}"
+            + (f", without {len(left_out)} CA certificate(s) the TLS listener refuses" if left_out else ''))
+
+
+def _pair_on_disk_loads(cert_path, key_pem):
+    with open(cert_path, encoding='utf-8') as handle:
+        return _listener_refusal(handle.read(), key_pem) is None
+
+
+def tell_refused_pair(cert_path, key_path):
+    """At start, one line when the TLS listener cannot load the files it is about to serve, whoever wrote them
+    (the container's UCM_HTTPS_CERT, an operator). They are left as they are and the start goes on."""
+    try:
+        with open(cert_path, encoding='utf-8', errors='replace') as cert, \
+                open(key_path, encoding='utf-8', errors='replace') as key:
+            reason = _listener_refusal(cert.read(), key.read())
+    except FileNotFoundError:
+        return  # a first start: the application makes them
+    except Exception as e:  # noqa: BLE001  # told only
+        reason = f"{type(e).__name__}: {e}"
+    if reason:
+        print(f"ERROR: HTTPS: the TLS listener cannot load {cert_path} with its key {key_path} ({reason}): "
+              "no HTTPS until these files are replaced", file=sys.stderr)
 
 
 def restored_pair_digest(cert_pem, key_pem):

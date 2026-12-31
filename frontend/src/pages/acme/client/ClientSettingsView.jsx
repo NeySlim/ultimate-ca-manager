@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next'
 import { SettingsView } from '../../../components/atelier'
 import { usePermission } from '../../../hooks'
-import { ACME_CLIENT_LABELS, groupedOptions, isBrainpool, listAlgorithms } from '../../../lib/keyAlgorithms'
+import { ACME_CLIENT_LABELS, groupedOptions, isBrainpool, keyTypeName, listAlgorithms } from '../../../lib/keyAlgorithms'
 import { useKeyPlatform } from '../../../lib/policyAlgorithms'
 import { Notice, soleLegendsOff } from '../../protocols/atelierParts'
 import { useClientSettingsForm } from './useClientSettingsForm'
@@ -14,8 +14,8 @@ export default function ClientSettingsView({ settings, onSaved }) {
   const platform = useKeyPlatform()
   const { draft, props } = useClientSettingsForm({ settings, canWrite: !off, onSaved })
   const keys = listAlgorithms({ labels: ACME_CLIENT_LABELS, ...platform })
-  // A saved key this server no longer offers (FIPS mode, build without ML-DSA) fails every order
-  const keyGone = !!settings.key_type && !keys.some((a) => a.label === settings.key_type)
+  // A key this server does not offer (FIPS mode, build without ML-DSA) fails every order: it stays shown until another is picked
+  const keyGone = !!draft.key_type && !keys.some((a) => a.label === draft.key_type)
 
   const sections = [
     {
@@ -24,7 +24,7 @@ export default function ClientSettingsView({ settings, onSaved }) {
         { key: 'environment', label: t('acme.defaultEnvironment'), hint: t('acme.environmentHelper'), disabled: off,
           options: [['staging', t('acme.environmentStagingOption')], ['production', t('acme.environmentProductionOption')]] },
         { key: 'email', label: t('acme.contactEmail'), hint: t('acme.contactEmailHelper'), type: 'email', disabled: off },
-        { key: 'renewal_enabled', label: t('acme.autoRenewal'), hint: t('acme.autoRenewalDesc'), checkbox: true, disabled: off },
+        { key: 'renewal_enabled', label: t('acme.autoRenewal'), checkbox: true, disabled: off },
         { key: 'renewal_days', label: t('acme.renewalDays'), hint: t('acme.renewalDaysHelper'), numeric: true, short: true, disabled: off || !draft.renewal_enabled },
         { key: 'verify_ssl', label: t('sso.verifySsl'), checkbox: true, disabled: off },
       ] }],
@@ -43,8 +43,8 @@ export default function ClientSettingsView({ settings, onSaved }) {
     {
       id: 'keys', label: t('acme.keysAndTransport'), icon: 'key',
       groups: [{ legend: t('acme.keysAndTransport'), fields: [
-        { key: 'key_type', label: t('acme.keyType'), hint: t('acme.keyTypeHelper'), disabled: off,
-          options: groupedOptions(keys, t).map((o) => [o.value, o.label, o.group]) },
+        { key: 'key_type', label: t('acme.keyType'), disabled: off,
+          options: [...groupedOptions(keys, t).map((o) => [o.value, o.label, o.group]), ...(keyGone ? [[draft.key_type, keyTypeName(draft.key_type)]] : [])] },
         { key: 'account_key_type', label: t('acme.accountKeyType'), hint: t('acme.accountKeyTypeHelper'), disabled: off,
           options: [['ES256', 'ECDSA P-256 (ES256)'], ['ES384', 'ECDSA P-384 (ES384)'], ['RS256', 'RSA 2048 (RS256)']] },
         { key: 'tls_alpn_port', label: t('acme.tlsAlpnPort'), hint: t('acme.tlsAlpnPortHelper'), numeric: true, short: true, disabled: off },
@@ -52,7 +52,7 @@ export default function ClientSettingsView({ settings, onSaved }) {
         { key: 'allow_loopback_upstream', label: t('acme.allowLoopbackUpstream'), hint: t('acme.allowLoopbackUpstreamDesc'), checkbox: true, disabled: off },
       ] }],
       children: <>
-        {keyGone && <Notice tone="bad" role="alert">{t('acme.keyTypeUnavailable', { keyType: settings.key_type })}</Notice>}
+        {keyGone && <Notice tone="bad" role="alert">{t('acme.keyTypeUnavailable', { keyType: draft.key_type })}</Notice>}
         {isBrainpool(draft.key_type) && <Notice tone="warn" role="note">{t('common.keyGroups.brainpoolWarning')}</Notice>}
       </>,
     },

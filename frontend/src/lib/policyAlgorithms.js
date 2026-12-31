@@ -101,6 +101,10 @@ export const SSH_FIPS_DEFAULT_KEY_TYPE = 'ecdsa-p256'
 export const sshEddsaRefused = (fips, fipsKeys = null) =>
   !!fips && !(Array.isArray(fipsKeys) && fipsKeys.includes('ED25519'))
 
+/** The SSH key type picked, or the FIPS default when FIPS mode leaves it out. */
+export const sshKeyTypeFor = (picked, fips, fipsKeys = null) =>
+  (sshEddsaRefused(fips, fipsKeys) && SSH_EDDSA_KEY_TYPES.includes(picked) ? SSH_FIPS_DEFAULT_KEY_TYPE : picked)
+
 export function sshKeyOptions(options, fips, fipsKeys = null) {
   return sshEddsaRefused(fips, fipsKeys) ? options.filter(o => !SSH_EDDSA_KEY_TYPES.includes(o.value)) : options
 }

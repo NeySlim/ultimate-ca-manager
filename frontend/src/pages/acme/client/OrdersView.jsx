@@ -10,6 +10,7 @@ import { downloadBlob } from '../../../lib/utils'
 import { acmeService, certificatesService } from '../../../services'
 import LetsEncryptOrdersTab from '../LetsEncryptOrdersTab'
 import { useServiceActions } from '../../protocols/useServiceActions'
+import { useCanExportOrderKey } from '../useCanExportOrderKey'
 import { useLinkedOrder } from '../useLinkedOrder'
 import { isCsrRefused } from '../orderState'
 
@@ -25,6 +26,7 @@ export default function OrdersView({ data, empty }) {
   const navigate = useNavigate()
   const { orders, partial, providers, settings, loading, reload, setOrder } = data
   const { selected, select } = useDockSelection(orders, { ready: !loading })
+  const canExportKey = useCanExportOrderKey(selected)
   const { run, confirmed } = useServiceActions(reload)
   useLinkedOrder({ read: acmeService.getClientOrder, failing: (o) => o.renewal_failures > 0 || o.status === 'error' || isCsrRefused(o), onOrder: select })
 
@@ -114,6 +116,7 @@ export default function OrdersView({ data, empty }) {
       onRenewCertificate={(o) => renew(o)}
       onToggleRenewal={(o, on) => update(o, { renewal_enabled: on }, 'acme.orderRenewalUpdated')}
       dnsProviders={providers} onChangeDnsProvider={(o, providerId) => update(o, { dns_provider_id: providerId }, 'acme.orderDnsProviderUpdated')}
-      canDelete={canDelete('acme')} canWrite={canWrite('acme')} />
+      canDelete={canDelete('acme')} canWrite={canWrite('acme')}
+      canExportKey={canExportKey} />
   )
 }

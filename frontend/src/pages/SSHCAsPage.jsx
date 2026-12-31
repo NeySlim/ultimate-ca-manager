@@ -18,7 +18,7 @@ import { usePermission, useClipboard, useCRUDPage } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { copyRow, fact } from '../components/atelier/facts'
 import { formatDate, downloadBlob, extractData } from '../lib/utils'
-import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
+import { sshKeyOptions, sshKeyTypeFor, useKeyPlatform } from '../lib/policyAlgorithms'
 import { findAlgorithm, isUsable, GROUP_RSA, GROUP_NIST } from '../lib/keyAlgorithms'
 import { sanitizeFilename } from '../lib/exportDownload'
 import { HsmNoProviders, HsmProviderState } from '../components/cas/HsmProviderState'
@@ -454,11 +454,7 @@ function SSHCAModal({ ca, onSave, onClose }) {
 
   // FIPS mode on a module without Ed25519: a new CA then defaults to ECDSA P-256
   const { fips, fipsKeys } = useKeyPlatform()
-  const eddsaRefused = sshEddsaRefused(fips, fipsKeys)
-  useEffect(() => {
-    if (!eddsaRefused || ca) return
-    setFormData((prev) => (SSH_EDDSA_KEY_TYPES.includes(prev.key_algorithm) ? { ...prev, key_algorithm: SSH_FIPS_DEFAULT_KEY_TYPE } : prev))
-  }, [eddsaRefused, ca])
+  const keyAlgorithm = ca ? formData.key_algorithm : sshKeyTypeFor(formData.key_algorithm, fips, fipsKeys)
 
   // Every provider is listed with its state: one not connected says why rather than vanishing
   const loadHsmProviders = useCallback((isLive = () => true) => hsmService.getProviders()
@@ -518,7 +514,7 @@ function SSHCAModal({ ca, onSave, onClose }) {
         allow_custom_key_id: formData.allow_custom_key_id,
       }
       // An existing CA keeps its key: only a new one names it
-      if (!ca && keySource === 'software') payload.key_type = formData.key_algorithm
+      if (!ca && keySource === 'software') payload.key_type = keyAlgorithm
       // An HSM CA: the server reads the key type off the token itself
       else if (!ca) payload.hsm_key_id = parseInt(hsmKeyId, 10)
       setFieldErrors({})
@@ -554,7 +550,7 @@ function SSHCAModal({ ca, onSave, onClose }) {
           options={hsmProviders.map((p) => ({ value: String(p.id), label: hsmProviderLabel(p, t) }))}
           placeholder={hsmProvidersLoading ? t('common.loading') : undefined} disabled={hsmProvidersLoading} />
       ) : (
-        <Select label={t('sshCas.keyAlgorithm')} value={formData.key_algorithm} onChange={(value) => handleChange('key_algorithm', value)}
+        <Select label={t('sshCas.keyAlgorithm')} value={keyAlgorithm} onChange={(value) => handleChange('key_algorithm', value)}
           options={ca ? editKeyOptions(ca) : sshKeyOptions(KEY_ALGORITHM_OPTIONS, fips, fipsKeys)} disabled={!!ca} />
       )}
 
