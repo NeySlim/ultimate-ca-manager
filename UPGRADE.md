@@ -220,6 +220,20 @@ One change applies without a CA on an HSM: deleting an HSM key needs file locks 
 - The service account now needs `cloudkms.cryptoKeyVersions.list` and `cloudkms.cryptoKeyVersions.get` on the key ring (see the Administration guide).
 - A CA on a new Google Cloud KMS key held for approval: when the key is not usable in time, the request stays pending and cannot take it. Sync the keys, reject the request and make it again with that key, or under another key name if the sync does not list it.
 
+#### ACME server: auto-approved domains
+
+- Clearing **Auto-Approve** on a local domain, or removing the domain, now ends the authorizations it had granted, and the orders not yet finalized that use them become invalid. The client opens a new order and answers a challenge. A request already held for approval is refused when it is approved. Authorizations proven by a challenge stay valid until they expire. After an upgrade from 2.254 or 3.0, the auto-approvals of the last 7 days follow the same rule.
+- After an upgrade from 3.1 to 3.14, a client may have to answer a new challenge for a wildcard name, when its order reused an authorization whose own order was deleted. Such an authorization cannot be told from an auto-approval of an earlier release. It concerns only authorizations up to 7 days old.
+
+#### Deployments: a push has 150 seconds
+
+- A push asked with **Deploy now** and interrupted by a restart of UCM is made again about three minutes after the request. An SSH target gets the same files and runs its reload command again; an HTTP target gets the same request again, so its API should accept the same certificate twice.
+- A push now has 150 seconds in all: connection, files or HTTP request, reload command. A reload command that lasts longer worked before and now fails (`The reload command did not finish in ... s`), and the scheduler tries again. Before the upgrade, check the commands that restart a slow service and start it in the background: `systemctl --no-block restart <service>`, or `nohup <command> >/dev/null 2>&1 &`. UCM then no longer knows whether the restart succeeded.
+
+#### HSM in FIPS mode
+
+- In FIPS mode, the next sync of an OpenBao or Vault provider removes from the list the keys of a type FIPS does not approve, unless a CA uses them. The keys stay in OpenBao or Vault.
+
 #### High availability: update every node first
 
 - Before you sync or create Google Cloud KMS keys: a node of an earlier release does not read a key named with its version.

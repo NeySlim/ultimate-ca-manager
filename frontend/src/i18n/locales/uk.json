@@ -7489,7 +7489,7 @@
         "nameNotCovered": "Не підпадає під політику",
         "nameCoveredNote": "Політика {{policy}} утримує цей запит: під її шаблон імені підпадають позначені імена на початку списку.",
         "posedNamesOnly": "Із CSR нижче береться лише відкритий ключ: сертифікат містить наведені вище імена зі списку пристроїв і нічого з того, що запитує CSR.",
-        "unprovenNames": "Auto-approved domain: the ACME client has not proven that it controls {{names}}.",
+        "unprovenNames": "Домен з автосхваленням: клієнт ACME не підтвердив, що керує {{names}}.",
         "relatedNames": "Імена другого сертифіката ({{total}})",
         "relatedHidden": "Запит стосується і другого сертифіката, виданого іншим ЦС. Ви не маєте права його переглядати, тому його імена не показано.",
         "mustStaple": "OCSP Must-Staple",

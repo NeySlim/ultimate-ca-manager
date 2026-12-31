@@ -19,7 +19,7 @@ export default {
           { label: '目标', text: '主机、端口、SSH 用户。UCM 会生成一个 ed25519 密钥（将显示的公钥安装到目标主机上），也接受导入的私钥，均加密存储' },
           { label: 'HTTP API 目标 (v2.252)', text: 'URL、方法（POST、PUT、PATCH）、加密存储且不再显示的请求标头，以及带有 {{cert_pem}}、{{fullchain_pem}}、{{cn}}、{{serial}}…… 以及 |json、|jsonstr、|b64 和 |urlencode 过滤器的正文模板。JSON 正文在保存时检查。私钥（{{key_pem}}）仅在目标明确启用且使用 https URL 时才会发出；始终会验证 TLS 证书，若设备为自签名，则对照粘贴的信任锚验证。拒绝重定向，阻止云元数据地址和环回地址。仅限证书：CRL 仍使用 SSH 目标' },
           { label: '主机密钥', text: '在首次成功连接时固定（首次使用即信任，TOFU）；此后任何变化都会直接导致连接失败。更改主机后会重新固定' },
-          { label: '重载命令', text: '按证书或 CRL 绑定配置的可选命令，在推送成功后运行（例如 systemctl reload nginx）：exit 0 即成功，不支持模板' },
+          { label: '重载命令', text: '按证书或 CRL 绑定配置的可选命令，在推送成功后运行（例如 systemctl reload nginx）：exit 0 即成功，不支持模板。一次推送总共有 150 秒：请在后台启动较慢的服务，例如 systemctl --no-block restart tomcat' },
           { label: '绑定', text: '证书在证书详情视图中关联，CRL 在「CRL 与 OCSP」中关联。每个绑定拥有自己的路径、文件选项和重载命令' },
           { label: '投递', text: '推送通过带重试和退避的持久队列异步执行；提供每次投递的状态、手动"立即部署"和重试，以及完整的审计记录' },
           { label: '最小权限', text: '在每台目标主机上使用专用 SSH 账户：仅具备证书路径的写入权限和重载服务的权限，别无其他' },

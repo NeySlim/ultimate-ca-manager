@@ -18,6 +18,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - HSM: signing by API with the key of a CA is refused through every key that names it in the module, also when UCM had not read its public key. A key UCM cannot tell from the key of a CA is refused, with what to do.
 - HSM: a key a CA already holds through another provider is no longer offered, taken or attached when UCM had not read its public key, nor by two creations at the same time on PostgreSQL.
 - HSM: the checksums and the resource name in the answers of Google Cloud KMS are verified, as its API asks. A damaged signature or public key is asked again, then refused.
+- ACME server: an authorization granted by the auto-approval of a domain stops being used as soon as the domain is no longer auto-approved. It could be used for up to 7 days after, and could also serve to revoke the certificate of another account.
 
 ### Added
 
@@ -29,7 +30,6 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
-
 - HSM: creating an intermediate CA on an HSM key, existing or new, asks the module for a signature first, so a key that is no longer in the module is refused at once.
 - HSM: a key whose public half is missing in the module is reported as such (`409`, cause `public_key_missing`), and no longer as a missing key or a server error.
 - Tools: the SSL Checker checks 4 hosts of a list at the same time instead of one, so hosts that do not answer hold up the others far less. The results stay in the order of the list, and a server busy with name resolutions is tried again, until it has answered no host for a minute, instead of showing the host as failed (#531, reported by @Justman100, by @Hemsby).
@@ -37,6 +37,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME client: a certificate request the CA refused with `badCSR` is not sent again: the order and its renewals wait for another key. After `malformed` or `badPublicKey`, the automatic renewal sends the same request again once a day at most (#534).
 - ACME client: the first refusal of a renewal's certificate request is sent by e-mail to the recipients of the renewal failures, once until the certificate is renewed (#534).
 - ACME client: deleting an order that holds a key sent to the CA is noted in the audit log, and the confirmation says so (#534).
+- Approvals: the request of an ACME certificate lists, on its page, in the decision window and in the e-mail to the approvers, the names whose control the client has not proven because their domain is auto-approved.
 
 ### Fixed
 
@@ -58,6 +59,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME client: an order the CA refused to finalize or to read, or left in processing, no longer holds back the renewal: another order is opened beside it after a day, or a third of the time the certificate had left (a week at most) while processing. Three may wait this way, then others open at a pace that follows the life of the certificate, five in seven days at most. A renewal asked for by a user, with **Renew** or through the API, never waits (#534).
 - ACME client: a renewal no longer deletes the order of a CA that takes hours or days to validate the names, and keeps its HTTP-01 file or DNS records until it is ready. Nor does it import the certificate of an older order that has expired or ends no later than the one in place, nor, with a DNS provider that holds one TXT value per name (DuckDNS, Hurricane Electric, FreeDNS), overwrite that value in the meantime (#534).
 - ACME client: a refusal met with **Finalize** is now written on the order, with the problem type and the key type sent, and listed among the failures of the overview. An order the CA accepts to finalize and then makes invalid shows the reason the CA gave (#534).
+- Webhooks and deployments: on SQLite, a delivery made while another write held the database could be sent a second time. Its outcome is now kept and recorded at the next pass, before anything else is sent.
+- Deployments: **Deploy now**, and saving a deployment, held the SQLite database for the whole push, so other writes could fail meanwhile. The push now holds nothing, and the scheduler makes it again if UCM stops before its end.
+- Deployments: a push whose reload command never ended kept the scheduler waiting for ever, and could be made twice. A push, asked for now or scheduled, now has 150 seconds in all, and one that takes longer fails with an error that names the step.
+- Scheduler: a task run every few minutes that meets a SQLite database busy with another write logs a warning and runs again at its next pass. It is an error only when the next pass meets the lock too.
+- HSM: in FIPS mode, the keys of an OpenBao or Vault provider are listed only when their type is approved. XChaCha20-Poly1305 keys, and types UCM does not know, were still listed.
 
 ## [3.14] - 2026-12-29
 

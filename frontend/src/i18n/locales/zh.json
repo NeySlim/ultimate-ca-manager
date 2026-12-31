@@ -7147,7 +7147,7 @@
         "nameNotCovered": "不受该策略约束",
         "nameCoveredNote": "策略 {{policy}} 暂缓了此请求：其名称模式涵盖列表开头标记的名称。",
         "posedNamesOnly": "下方 CSR 中只使用其公钥：证书采用上方来自设备列表的名称，不包含 CSR 请求的任何其他内容。",
-        "unprovenNames": "Auto-approved domain: the ACME client has not proven that it controls {{names}}.",
+        "unprovenNames": "自动批准的域名：ACME 客户端尚未证明其控制 {{names}}。",
         "relatedNames": "第二张证书的名称 ({{total}})",
         "relatedHidden": "此请求还涉及由另一个 CA 签发的第二张证书。您无权查看该证书，因此不显示其名称。",
         "mustStaple": "OCSP Must-Staple",

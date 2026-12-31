@@ -7147,7 +7147,7 @@
         "nameNotCovered": "ポリシーの対象外",
         "nameCoveredNote": "ポリシー {{policy}} がこの申請を保留しています。先頭に表示された印付きの名前が、その名前パターンに該当します。",
         "posedNamesOnly": "下の CSR から使われるのは公開鍵だけです。証明書にはデバイス一覧にある上記の名前が入り、CSR が要求する内容は一切反映されません。",
-        "unprovenNames": "Auto-approved domain: the ACME client has not proven that it controls {{names}}.",
+        "unprovenNames": "自動承認されたドメイン: ACME クライアントは {{names}} を管理していることを証明していません。",
         "relatedNames": "2 枚目の証明書の名前 ({{total}})",
         "relatedHidden": "この申請は、別の認証局が発行した 2 枚目の証明書にも適用されます。閲覧権限がないため、その名前は表示されません。",
         "mustStaple": "OCSP Must-Staple",

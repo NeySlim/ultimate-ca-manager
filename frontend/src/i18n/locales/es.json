@@ -7148,7 +7148,7 @@
         "nameNotCovered": "No cubierto por la política",
         "nameCoveredNote": "La política {{policy}} retiene esta solicitud: su patrón de nombre cubre los nombres señalados, al principio de la lista.",
         "posedNamesOnly": "Del CSR de abajo solo se toma la clave pública: el certificado lleva los nombres de arriba, tomados de la lista de dispositivos, y nada de lo que pide el CSR.",
-        "unprovenNames": "Auto-approved domain: the ACME client has not proven that it controls {{names}}.",
+        "unprovenNames": "Dominio aprobado automáticamente: el cliente ACME no ha demostrado que controla {{names}}.",
         "relatedNames": "Nombres del segundo certificado ({{total}})",
         "relatedHidden": "Esta solicitud afecta también a un segundo certificado, de otra autoridad. No tiene permiso para leerlo: sus nombres no se muestran.",
         "mustStaple": "OCSP Must-Staple",
