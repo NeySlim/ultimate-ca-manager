@@ -459,6 +459,7 @@ Since v2.214, renewal updates the certificate **in place**:
 - Renew from the page generates a **new key**; the automatic renewal keeps the key
 - A certificate whose key UCM does not hold (SCEP, EST, WSTEP or ACME enrollment, import without the key) is refused (409): renew it through its enrollment protocol or sign a new request
 - The certificate it replaces is not revoked by the renewal: it is kept, with its key, as a **previous version**. The window says what becomes of it: revoke it once the new one is deployed (the default when a deployment can prove it), after a number of days, now, or keep it until its end
+- A certificate imported over a stored one of the same subject and issuer also leaves the replaced one, with its key, among the previous versions, until its end
 - When a policy submits revocations to approval, only an administrator may choose another than **Keep it until its end**: renew, then ask for the revocation of the previous version
 - **Once the new one is deployed** means one hour after every deployment sent it and its reload command succeeded. An HTTP target, or a deployment without a reload command, proves nothing: the previous version stays valid until its end. A paused deployment holds the revocation until it is enabled and delivered, or removed
 - \`renewed_at\` / \`renewed_times\` track the renewal history
