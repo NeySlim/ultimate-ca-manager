@@ -1,7 +1,7 @@
 """One imported file: the certificate it is about, and the CA certificates that came with it."""
 import base64
-import re
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import NamedTuple
 
 from cryptography import x509
@@ -11,8 +11,9 @@ from cryptography.hazmat.primitives import hashes
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 from utils.cert_issuer import (
     authority_key_identifier_hex, cas_by_ski, is_self_signed, issued_by, private_key_matches)
-from utils.certificate_readability import load_certificate, raise_if_not_der
+from utils.certificate_readability import UnreadableCertificate, load_certificate, raise_if_not_der
 from utils.key_codec import MalformedKey, refuse_eddsa_key
+from utils.pem_blocks import is_certificate, is_private_key, pem_blocks
 from utils.pkcs12_import import refuse_pkcs12_import
 from fips_mode import FipsRestricted
 
@@ -22,10 +23,8 @@ BLOCKS_UNREADABLE, KEYS_IGNORED = 'file_blocks_unreadable', 'file_keys_ignored'
 
 # What one certificate and its chain may hold; more belongs to the Smart Import
 MAX_CERTIFICATES, MAX_KEYS = 100, 10
+MAX_BYTES = 5 * 1024 * 1024  # as the Smart Import
 _NAMED = 5
-_CERTIFICATE = re.compile(rb'-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----', re.DOTALL)
-_KEY = re.compile(rb'-----BEGIN (?:[A-Z0-9-]+ )*PRIVATE KEY-----.+?-----END (?:[A-Z0-9-]+ )*PRIVATE KEY-----',
-                  re.DOTALL)
 
 
 class SeveralCertificates(ValueError):
@@ -57,9 +56,25 @@ class Bundle:
     unused_keys: int = 0
 
 
-def file_contents(file_data, filename, password=None):
+def refuse_too_large(file_data):
+    """Before anything reads the file: UnreadableCertificate past MAX_BYTES."""
+    if len(file_data) > MAX_BYTES:
+        raise UnreadableCertificate(f'The file is too large: at most {MAX_BYTES // (1024 * 1024)} MB')
+
+
+def _distinct_blocks(file_data, wanted, most, what):
+    """The distinct PEM blocks of *file_data* that *wanted* accepts; the reading stops past *most*."""
+    found = {}
+    for block in pem_blocks(file_data, wanted):
+        found[block.text] = None
+        if len(found) > most:
+            raise SeveralCertificates(f'The file holds more than {most} {what}: use the Smart Import')
+    return list(found)
+
+
+def file_contents(file_data, filename, password=None, first_only=False):
     """The certificates of a PEM, DER, PKCS#7 or PKCS#12. An unreadable first PEM block is an error, a
-    later one is counted."""
+    later one is counted. *first_only*: a PEM is not read past its first certificate."""
     from cryptography.hazmat.primitives.serialization import pkcs7
     from services.import_service import KeyPasswordError
     from services.smart_import.parser import PasswordNotTried, open_pkcs12
@@ -72,7 +87,9 @@ def file_contents(file_data, filename, password=None):
                 certs = []
         unreadable = 0
         if not certs:
-            first, *others = _CERTIFICATE.findall(file_data) or [file_data]
+            blocks = ([b.text for b in islice(pem_blocks(file_data, is_certificate), 1)] if first_only else
+                      _distinct_blocks(file_data, is_certificate, MAX_CERTIFICATES, 'certificates'))
+            first, *others = blocks or [file_data]
             certs = [load_certificate(first)]
             for block in others:
                 try:
@@ -149,9 +166,7 @@ def _is_ca(cert):
 def _pem_keys(file_data, password):
     """``(keys, first error, blocks)`` of the private keys of a PEM."""
     from services.import_service import KeyPasswordError, load_import_private_key
-    blocks = list(dict.fromkeys(_KEY.findall(file_data)))
-    if len(blocks) > MAX_KEYS:
-        raise SeveralCertificates(f'The file holds {len(blocks)} private keys: use the Smart Import')
+    blocks = _distinct_blocks(file_data, is_private_key, MAX_KEYS, 'private keys')
     keys, error = [], None
     for block in blocks:
         try:
@@ -172,13 +187,14 @@ def read_bundle(file_data, filename, password=None, import_key=True):
     of the file, before any CA. Raises SeveralCertificates when that leaves more than one."""
     from services.import_service import refuse_unapproved_keys
     from utils.certificate_readability import require_readable_extensions
+    refuse_too_large(file_data)
     refuse_eddsa_key(file_data, 'the imported file')
     contents = file_contents(file_data, filename, password)
     certs = list({_digest(c): c for c in contents.certs}.values())
     if not certs:
         raise ValueError('Could not parse certificate. Supported formats: PEM, DER, PKCS12 (.p12, .pfx), PKCS7 (.p7b)')
     if len(certs) > MAX_CERTIFICATES:
-        raise SeveralCertificates(f'The file holds {len(certs)} certificates: use the Smart Import')
+        raise SeveralCertificates(f'The file holds more than {MAX_CERTIFICATES} certificates: use the Smart Import')
 
     keys, error, blocks = ([contents.key] if contents.key else []), None, 0
     if contents.format == 'pem' and (import_key or len(certs) > 1):

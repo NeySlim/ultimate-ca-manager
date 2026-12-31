@@ -114,8 +114,11 @@ _PEM_ENCRYPTED = re.compile(r'Proc-Type:\s*4\s*,\s*ENCRYPTED')
 _SEALED_LABEL = re.compile(rb'BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY')
 
 # Every PEM header, whatever its label: each one gives an object, an error or a warning (#482)
-_PEM_BEGIN = re.compile(r'-----BEGIN\s+([^\r\n]*?)-----')
-_PEM_END = re.compile(r'-----END\s+([^\r\n]*?)-----')
+_PEM_BEGIN = re.compile(r'-----BEGIN\s+(?!\s)([^\r\n]*?)-----')
+_PEM_END = re.compile(r'-----END\s+(?!\s)([^\r\n]*?)-----')
+# The end of a BEGIN line and the blank lines after it, matched one way only: a body that may start
+# with a blank line is tried again from each of them, which is quadratic
+_OPENED = r'-----(?:[^\S\n]*\n)+(?![^\S\n]*\n)'
 _READ_LABELS = frozenset({'CERTIFICATE', 'X509 CERTIFICATE', 'X.509 CERTIFICATE', 'TRUSTED CERTIFICATE',
                           'PRIVATE KEY', 'RSA PRIVATE KEY', 'EC PRIVATE KEY', 'ENCRYPTED PRIVATE KEY', 'CERTIFICATE REQUEST', 'NEW CERTIFICATE REQUEST', 'PKCS7'})
 # The wrappers the import form puts binary files in
@@ -509,7 +512,7 @@ class SmartParser:
     # with a warning; TRUSTED CERTIFICATE is OpenSSL's certificate followed by its trust settings.
     # The END label repeats the BEGIN one, or the block is not read.
     PEM_CERT_PATTERN = re.compile(
-        r'-----BEGIN\s+(?P<label>(X509\s+|X\.509\s+|TRUSTED\s+)?CERTIFICATE)-----\s*\n'
+        r'-----BEGIN\s+(?P<label>(X509\s+|X\.509\s+|TRUSTED\s+)?CERTIFICATE)' + _OPENED +
         r'([A-Za-z0-9+/=\s]+)'
         r'-----END\s+(?P=label)-----',
         re.MULTILINE
@@ -517,19 +520,19 @@ class SmartParser:
     
     PEM_KEY_PATTERNS = [
         # RFC 1421 encryption puts Proc-Type and DEK-Info header lines before the base64
-        re.compile(r'-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----\s*\n((?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n)*[A-Za-z0-9+/=\s]+)-----END\s+(?:RSA\s+)?PRIVATE\s+KEY-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+EC\s+PRIVATE\s+KEY-----\s*\n((?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n)*[A-Za-z0-9+/=\s]+)-----END\s+EC\s+PRIVATE\s+KEY-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+ENCRYPTED\s+PRIVATE\s+KEY-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY' + _OPENED + r'((?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n)*[A-Za-z0-9+/=\s]+)-----END\s+(?:RSA\s+)?PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+EC\s+PRIVATE\s+KEY' + _OPENED + r'((?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n)*[A-Za-z0-9+/=\s]+)-----END\s+EC\s+PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY' + _OPENED + r'([A-Za-z0-9+/=\s]+)-----END\s+ENCRYPTED\s+PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+PRIVATE\s+KEY' + _OPENED + r'([A-Za-z0-9+/=\s]+)-----END\s+PRIVATE\s+KEY-----', re.MULTILINE),
     ]
     
     PEM_CSR_PATTERNS = [
-        re.compile(r'-----BEGIN\s+CERTIFICATE\s+REQUEST-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+CERTIFICATE\s+REQUEST-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+NEW\s+CERTIFICATE\s+REQUEST-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+NEW\s+CERTIFICATE\s+REQUEST-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+CERTIFICATE\s+REQUEST' + _OPENED + r'([A-Za-z0-9+/=\s]+)-----END\s+CERTIFICATE\s+REQUEST-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+NEW\s+CERTIFICATE\s+REQUEST' + _OPENED + r'([A-Za-z0-9+/=\s]+)-----END\s+NEW\s+CERTIFICATE\s+REQUEST-----', re.MULTILINE),
     ]
     
     PEM_PKCS7_PATTERN = re.compile(
-        r'-----BEGIN\s+PKCS7-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+PKCS7-----',
+        r'-----BEGIN\s+PKCS7' + _OPENED + r'([A-Za-z0-9+/=\s]+)-----END\s+PKCS7-----',
         re.MULTILINE
     )
 
@@ -679,7 +682,7 @@ class SmartParser:
         )
         for label, reader in readers:
             pattern = re.compile(
-                rf'-----BEGIN\s+{label}-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+{label}-----', re.MULTILINE)
+                rf'-----BEGIN\s+{label}' + _OPENED + rf'([A-Za-z0-9+/=\s]+)-----END\s+{label}-----', re.MULTILINE)
             for match in pattern.finditer(content):
                 found = None
                 try:
