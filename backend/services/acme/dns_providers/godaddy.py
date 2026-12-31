@@ -198,6 +198,5 @@ class GoDaddyDnsProvider(BaseDnsProvider):
         return [
             {'name': 'api_key', 'label': 'API Key', 'type': 'text', 'required': True,
              'help': 'developer.godaddy.com > API Keys'},
-            {'name': 'api_secret', 'label': 'API Secret', 'type': 'password', 'required': True,
-             'help': 'GoDaddy API Secret'},
+            {'name': 'api_secret', 'label': 'API Secret', 'type': 'password', 'required': True},
         ]

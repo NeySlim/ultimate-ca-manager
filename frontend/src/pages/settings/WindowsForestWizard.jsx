@@ -10,6 +10,7 @@ import { Link } from 'react-router'
 import { WizardDialog, useWizardRun } from '../../components/atelier/WizardDialog'
 import { TestVerdict } from '../../components/atelier/TestVerdict'
 import { CommandBlock } from '../../components/atelier/CommandBlock'
+import { TextLines } from '../../components/atelier/TextLines'
 import { Btn } from '../../components/atelier/Btn'
 import { Pill } from '../../components/atelier/Pill'
 import { RecordList, RecordRow } from '../../components/atelier/Detail'
@@ -749,7 +750,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
         </fieldset>
       )}
       <div className="field full">
-        <p className="small">{t(`${P}stationErrors`)}</p>
+        <TextLines className="small" text={t(`${P}stationErrors`)} />
         {can('read:audit') && <Link className="text-link" id="forest-wizard-audit" to={AUDIT_REFUSALS}>{t(`${P}auditLink`)}</Link>}
       </div>
     </div>

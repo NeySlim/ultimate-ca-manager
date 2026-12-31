@@ -126,8 +126,8 @@ def _active_certificate_filter(model):
 
 @detector('users.password_scrypt', BLOCKER,
           'Local users with an scrypt password hash: they cannot sign in once FIPS mode is on',
-          'Have each user sign in once before the switch: the hash is replaced by PBKDF2 '
-          'automatically; otherwise an administrator resets the password.')
+          'Have each user sign in once before the switch: the hash becomes PBKDF2. Otherwise, an '
+          'administrator resets the password.')
 def _users_password_scrypt():
     rows = (User.query.with_entities(User.id, User.username, User.password_hash)
             .filter(~User.sso_identities.any(), User.password_hash.like('scrypt:%'))
@@ -180,10 +180,10 @@ def _ca_keys():
 
 
 @detector('ca.eddsa_key', BLOCKER,
-          'Certificate authorities with an Ed25519 or Ed448 key: they cannot sign in FIPS mode '
-          'on an HSM, or on a module that does not approve EdDSA',
-          'Create an RSA or ECDSA (P-256/P-384/P-521) authority and move issuance to it '
-          'before the switch; an authority key cannot be converted.')
+          'CAs with an Ed25519 or Ed448 key: they cannot sign in FIPS mode on an HSM, or if the module does '
+          'not approve EdDSA',
+          'Before the switch, move issuance to a new RSA or ECDSA (P-256/P-384/P-521) CA: a CA key cannot be '
+          'converted.')
 def _ca_eddsa():
     return [_named(ca.descr, ca.id, name) for ca, (name, approved) in _ca_keys()
             if name in _EDDSA_OIDS.values() and not approved]
@@ -196,7 +196,8 @@ def _is_mldsa(name) -> bool:
 
 
 @detector('ca.weak_key', BLOCKER,
-          'Certificate authorities with a DSA key, RSA of an odd length or outside 2048 to 16384 bits or a curve other than P-256/384/521',
+          'CAs with a DSA key, RSA of an odd length or outside 2048 to 16384 bits, or a curve other than '
+          'P-256/384/521',
           'Create an authority with RSA 2048+ or ECDSA P-256/P-384/P-521 and move issuance to it.')
 def _ca_weak():
     return [_named(ca.descr, ca.id, name) for ca, (name, approved) in _ca_keys()
@@ -204,10 +205,10 @@ def _ca_weak():
 
 
 @detector('ca.unapproved_algorithm', BLOCKER,
-          'Certificate authorities with an ML-DSA key: they cannot sign in FIPS mode on an HSM, '
-          'or on a module that does not approve ML-DSA',
-          'Create an RSA 2048+ or ECDSA P-256/P-384/P-521 authority and move issuance to it '
-          'before the switch, or keep FIPS mode off while ML-DSA issuance is needed.')
+          'CAs with an ML-DSA key: they cannot sign in FIPS mode on an HSM, or if the module does not '
+          'approve ML-DSA',
+          'Before the switch, move issuance to a new RSA 2048+ or ECDSA P-256/P-384/P-521 CA, or keep FIPS '
+          'mode off while ML-DSA is needed.')
 def _ca_unapproved_algorithm():
     return [_named(ca.descr, ca.id, name) for ca, (name, approved) in _ca_keys()
             if _is_mldsa(name) and not approved]
@@ -223,8 +224,7 @@ def _ssh_eddsa(key_type, public_key) -> Optional[str]:
 
 
 @detector('ssh_ca.eddsa_key', BLOCKER,
-          'SSH certificate authorities with an Ed25519 key: they cannot sign in FIPS mode '
-          'on a module that does not approve EdDSA',
+          'SSH CAs with an Ed25519 key: they cannot sign in FIPS mode if the module does not approve EdDSA',
           'Create an ECDSA or RSA SSH authority and distribute its public key to the hosts '
           'before the switch.')
 def _ssh_ca_eddsa():
@@ -273,8 +273,8 @@ def _deploy_eddsa():
 @detector('deploy.ssh_eddsa_host_key', BLOCKER,
           'Deployment targets pinned to an Ed25519 host key: deployments fail in FIPS mode '
           'until the pin is reset',
-          'Make sure each host also has an ECDSA or RSA host key, then reset the pinned host key '
-          'of the target: the next connection pins that key.')
+          'Give each host an ECDSA or RSA host key, then reset the pinned key of the target: the next '
+          'connection pins the new one.')
 def _deploy_eddsa_host_key():
     rows = DeployTarget.query.with_entities(DeployTarget.id, DeployTarget.name, DeployTarget.host_key)
     return [_named(r.name, r.id) for r in rows.order_by(DeployTarget.id).all()
@@ -325,8 +325,8 @@ def _tsa_signer():
 
 @detector('certificates.unapproved_key', INFO,
           'Active certificates with an Ed25519/Ed448 or ML-DSA key, RSA of an odd length or outside 2048 to 16384 bits or another curve',
-          'They stay valid; renew them with a new RSA 2048+ or ECDSA P-256/P-384/P-521 key, '
-          'since renewing with the same key is refused in FIPS mode.')
+          'They stay valid. Renew them with a new RSA 2048+ or ECDSA P-256/P-384/P-521 key: FIPS mode '
+          'refuses to renew with the same key.')
 def _certificates():
     rows = (Certificate.query
             .with_entities(Certificate.id, Certificate.descr, Certificate.subject_cn,
@@ -425,8 +425,8 @@ def _gcp():
 @detector('hsm.unapproved_keys', WARNING,
           'HSM keys FIPS mode refuses (RSA of an odd length or outside 2048 to 16384 bits, curves other than P-256/P-384/P-521, '
           'Ed25519, Ed448, ML-DSA, ChaCha20-Poly1305, unknown types)',
-          'Replace them with RSA 2048+, ECDSA P-256/P-384/P-521 or AES keys; in FIPS mode, OpenBao '
-          'and Vault Transit keys of these types are no longer listed.')
+          'Replace them with RSA 2048+, ECDSA P-256/P-384/P-521 or AES keys. In FIPS mode, UCM no longer '
+          'lists such keys of OpenBao and Vault Transit.')
 def _hsm_keys():
     # An asymmetric signing key is listed iff HsmService.sign refuses it on its cached public key,
     # else its label (no provider call); any other key only for ChaCha20, the cipher FIPS refuses.
@@ -471,8 +471,7 @@ def _short(key: bytes) -> bool:
 
 
 @detector('session.short_secret_key', BLOCKER,
-          'The session key (SECRET_KEY) is under 14 bytes: in FIPS mode no CSRF token can be '
-          'issued or checked with it, so every sign-in fails',
+          'The session key (SECRET_KEY) is under 14 bytes: every sign-in fails in FIPS mode',
           'Set a SECRET_KEY of 32 characters or more in the service environment and restart.')
 def _short_session_key():
     from security import session_key
@@ -487,14 +486,10 @@ _HMAC_DNS_PROVIDERS = ('constellix', 'dnsmadeeasy', 'inwx', 'tencentcloud')
 
 
 @detector('hmac.short_secret', WARNING,
-          'HMAC secrets under 14 bytes (webhook secrets, RFC 2136 TSIG keys, Constellix, DNS Made '
-          'Easy, INWX and Tencent Cloud secrets, external EAB keys of ACME accounts): the FIPS module '
-          'does not approve them; FIPS mode refuses to save a webhook secret or TSIG key this short, '
-          'and every one of them but a TSIG key fails when used',
-          'Regenerate the webhook secrets and create TSIG keys of at least 14 bytes '
-          '(hmac-sha256 keys of 32 bytes are the usual size), ask the DNS provider or the ACME CA '
-          'for a secret or EAB key of 14 bytes or more, then update the receivers, DNS servers, '
-          'providers and accounts.')
+          'HMAC secrets under 14 bytes (webhook, TSIG, Constellix, DNS Made Easy, INWX, Tencent Cloud, ACME '
+          'EAB): the FIPS module does not approve them, and all but TSIG fail when used',
+          'Regenerate webhook secrets and TSIG keys (14 bytes or more, 32 is usual). Ask the DNS provider or '
+          'the ACME CA for a longer secret, then update the other side.')
 def _short_hmac_secrets():
     from models.acme_client_account import AcmeClientAccount
     from services.acme.dns_providers import get_provider_class
@@ -540,12 +535,9 @@ def _short_hmac_secrets():
 
 @detector('msca.winrm_ntlm', BLOCKER,
           'Microsoft CA connections whose WinRM channel uses NTLM: the channel is refused in FIPS mode',
-          'Turn off the WinRM channel of these connections. Kerberos replaces NTLM only on a '
-          'system whose Kerberos library UCM accepts in FIPS mode: on RHEL that also needs the '
-          'FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept. The Kerberos '
-          'library of the Docker image does its own cryptography, so FIPS mode refuses Kerberos'
-          ' there too. Windows clients renew their certificates through the Certificate policy '
-          '(/ADPolicyProvider_CEP_Certificate/service.svc).')
+          'Turn off the WinRM channel. Kerberos replaces NTLM only on a library UCM accepts (RHEL with '
+          'FIPS:AD-SUPPORT, accepted by your auditor; not Docker). Windows clients renew through '
+          '/ADPolicyProvider_CEP_Certificate/service.svc.')
 def _msca_ntlm():
     rows = MicrosoftCA.query.filter(MicrosoftCA.winrm_enabled.is_(True)).order_by(MicrosoftCA.id).all()
     return [_named(m.name, m.id) for m in rows
@@ -553,16 +545,11 @@ def _msca_ntlm():
 
 
 @detector('msca.kerberos_outside_fips', BLOCKER,
-          'Microsoft CA connections that sign in with Kerberos (certsrv or the WinRM channel) on a '
-          'Kerberos library FIPS mode refuses (its own cryptography, its OpenSSL not in FIPS mode, '
-          'AES-SHA1 keys of Active Directory it cannot derive, KRB5KDF served by no provider, or a '
-          'library UCM cannot probe): their sign-in is refused in FIPS mode',
-          'Switch these connections to certificate or Basic authentication and turn off their '
-          'Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos '
-          'library UCM accepts in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, '
-          'which your FIPS auditor must accept); the Kerberos library of the Docker image is '
-          'not accepted. Windows clients renew their certificates through the Certificate '
-          'policy (/ADPolicyProvider_CEP_Certificate/service.svc).')
+          'Microsoft CA connections with Kerberos on a refused library (its own cryptography, OpenSSL not in '
+          'FIPS mode, AES-SHA1 keys it cannot derive, no KRB5KDF, or one UCM cannot probe)',
+          'Use certificate or Basic authentication and turn off the Kerberos WinRM channel, or run the '
+          'package on RHEL with FIPS:AD-SUPPORT, accepted by your auditor. Windows clients renew through '
+          '/ADPolicyProvider_CEP_Certificate/service.svc.')
 def _msca_kerberos_outside_fips():
     from services.msca.kerberos import fips_crypto_problem
     found = _msca_kerberos_sign_ins()
@@ -582,16 +569,11 @@ def _msca_kerberos_sign_ins() -> list:
 
 
 @detector('kerberos.acceptor_outside_fips', BLOCKER,
-          'Windows enrollment profiles served over Kerberos (XCEP and WSTEP) on a Kerberos library '
-          'FIPS mode refuses (its own cryptography, its OpenSSL not in FIPS mode, AES-SHA1 keys of '
-          'Active Directory it cannot derive, KRB5KDF served by no provider, or a library UCM cannot '
-          'probe): the Kerberos binding answers 503 in FIPS mode',
-          'Renew certificates through the Certificate policy '
-          '(/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the '
-          'profile) and enroll the first time over the UsernamePassword binding. Use the '
-          'Kerberos binding only where UCM accepts the Kerberos library in FIPS mode (RHEL with'
-          ' the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the '
-          'Kerberos library of the Docker image is not accepted.')
+          'Windows Kerberos enrollment on a refused library (its own cryptography, OpenSSL not in FIPS mode, '
+          'AES-SHA1 keys it cannot derive, no KRB5KDF, or one UCM cannot probe): it answers 503',
+          'Enroll over UsernamePassword, then renew through /ADPolicyProvider_CEP_Certificate/service.svc '
+          '(mutual TLS). Kerberos needs a library UCM accepts: RHEL with FIPS:AD-SUPPORT, accepted by your '
+          'auditor; not Docker.')
 def _kerberos_acceptor_outside_fips():
     from services.msca.kerberos import fips_crypto_problem
     found = _kerberos_served_profiles()
@@ -619,42 +601,31 @@ def _kerberos_uses_warned(warning: str) -> list:
 
 
 @detector('kerberos.krb5kdf_not_approved', WARNING,
-          'Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a FIPS '
-          'module that serves KRB5KDF without approving it: the AES-SHA1 encryption types of Active '
-          'Directory derive their keys with it (RFC 3961), outside the approved functions',
-          'Have your FIPS auditor accept KRB5KDF as a function the module does not approve, or move '
-          'these connections to certificate or Basic '
-          'authentication and these clients to the Certificate policy '
-          '(/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword '
-          'binding for a first enrollment.')
+          'Kerberos (Microsoft CA, XCEP, WSTEP) on a FIPS module that serves KRB5KDF without approving it: '
+          "Active Directory's AES-SHA1 keys derive from it (RFC 3961), outside the approved functions",
+          'Have your FIPS auditor accept KRB5KDF, or use certificate or Basic authentication. Windows '
+          'clients enroll over UsernamePassword, then renew through '
+          '/ADPolicyProvider_CEP_Certificate/service.svc.')
 def _krb5kdf_not_approved():
     return _kerberos_uses_warned('not_approved')
 
 
 @detector('kerberos.krb5kdf_default_provider', WARNING,
-          'Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) with KRB5KDF '
-          'served only by an OpenSSL provider outside the FIPS module, as on RHEL with the FIPS:AD-SUPPORT '
-          'subpolicy or with a krb5 rebuilt on OpenSSL: the default provider is active for the whole '
-          'process, so KRB5KDF and any request that asks for a non-FIPS implementation explicitly run '
-          'outside the module',
-          'Have this setup accepted by your FIPS auditor, or move these connections to certificate or '
-          'Basic authentication and these clients to the Certificate policy '
-          '(/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding '
-          'for a first enrollment.')
+          'Kerberos (Microsoft CA, XCEP, WSTEP) with KRB5KDF served outside the FIPS module, as on RHEL with '
+          "FIPS:AD-SUPPORT: OpenSSL's default provider is then active for the whole process",
+          'Have your FIPS auditor accept this setup, or use certificate or Basic authentication. Windows '
+          'clients enroll over UsernamePassword, then renew through '
+          '/ADPolicyProvider_CEP_Certificate/service.svc.')
 def _krb5kdf_default_provider():
     return _kerberos_uses_warned('default_provider')
 
 
 @detector('kerberos.krb5kdf_unjudged', WARNING,
-          'Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a Kerberos '
-          'library built on OpenSSL, checked outside FIPS mode: the OpenSSL providers FIPS mode loads are '
-          'not those loaded now, so where KRB5KDF (RFC 3961) comes from, and whether the AES-SHA1 keys of '
-          'Active Directory can be derived, is judged only in FIPS mode',
-          'After the switch to FIPS mode, run this check again: Kerberos is refused if the library cannot '
-          'derive these keys there, and warned of if KRB5KDF runs outside the module. To do without it, '
-          'move these connections to certificate or Basic authentication and these clients to the '
-          'Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the '
-          'UsernamePassword binding for a first enrollment.')
+          'Kerberos (Microsoft CA, XCEP, WSTEP) checked outside FIPS mode: where KRB5KDF comes from, and '
+          "whether Active Directory's AES-SHA1 keys can be derived, is known only in FIPS mode",
+          'Run this check again in FIPS mode. To avoid Kerberos: certificate or Basic authentication; '
+          'Windows clients enroll over UsernamePassword, then renew through '
+          '/ADPolicyProvider_CEP_Certificate/service.svc.')
 def _krb5kdf_unjudged():
     return _kerberos_uses_warned('unjudged')
 
@@ -698,17 +669,16 @@ def _backup_archives():
 @detector('database.postgres_without_tls', BLOCKER,
           'The PostgreSQL connection runs over TCP without sslmode=require or stricter: '
           'UCM refuses to start in FIPS mode',
-          'Enable TLS on the server and add sslmode=require (or verify-full) to DATABASE_URL; '
-          'for a server on the same host, connect through its Unix socket instead: '
-          'postgresql://ucm:<password>@/ucm?host=/var/run/postgresql', reads_database=False)
+          'Enable TLS on the server and add sslmode=require (or verify-full) to DATABASE_URL. On the same '
+          'host, use its Unix socket: postgresql://ucm:<password>@/ucm?host=/var/run/postgresql', reads_database=False)
 def _database():
     problem = postgres_tls_problem(current_app.config.get('SQLALCHEMY_DATABASE_URI') or '')
     return [f'DATABASE_URL: {problem}'] if problem else []
 
 
 @detector('database.postgres_gssenc', BLOCKER,
-          'PostgreSQL is set to use GSSAPI encryption, which runs in the Kerberos library '
-          'outside the FIPS module: UCM refuses to start in FIPS mode',
+          'PostgreSQL uses GSSAPI encryption, which runs outside the FIPS module: UCM refuses to start in '
+          'FIPS mode',
           'Remove gssencmode from DATABASE_URL and PGGSSENCMODE from the environment, or set '
           'them to disable: TLS then protects the connection.', reads_database=False)
 def _database_gssenc():
@@ -718,9 +688,8 @@ def _database_gssenc():
 
 @detector('keys.no_master_key', WARNING,
           'Private keys are stored unencrypted (no master key, or encryption disabled)',
-          'Enable private key encryption in Settings > Security, or provide '
-          '/etc/ucm/master.key or KEY_ENCRYPTION_KEY; with UCM_REQUIRE_KEY_ENCRYPTION=true, '
-          'UCM then refuses to start without one.')
+          'Enable private key encryption in Settings > Security, or provide /etc/ucm/master.key or '
+          'KEY_ENCRYPTION_KEY. UCM_REQUIRE_KEY_ENCRYPTION=true then makes it mandatory at startup.')
 def _no_master_key():
     from security.dek_rotation import shown_as_enabled
     # As the encryption status: a disable in its grace keeps its DEKs but encrypts nothing

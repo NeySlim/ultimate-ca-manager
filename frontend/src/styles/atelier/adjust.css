@@ -587,7 +587,7 @@
 /* A format card's radio keeps its size beside a long description (flex would squeeze it to a dot). */
 :root .atl .format-option>input{flex-shrink:0}
 /* A notice titled by its first words in bold: the title on a line of its own, the steps under it. */
-:root .atl .notice>span>strong:has(+.pre-line){display:block;margin-bottom:6px}
+:root .atl .notice>span>strong:has(+.text-lines,+.text-lines-lead){display:block;margin-bottom:6px}
 /* Atelier: a neutral pill keeps the box of the tinted ones and takes a ground of its own, so a state column lines up. */
 :root:not([data-theme|=aurore]) .atl .badge:not(.good,.warn,.bad){background-color:color-mix(in srgb,var(--muted) 12%,transparent)}
 /* Aurore: a dialog is opaque on its veil, the ground of its sticky actions (var(--panel)); the mode attribute outranks maquette.css. */
@@ -683,7 +683,7 @@
 /* Dark modes: a muted pill's words lifted toward the text, so they keep 4.5:1 on its tint over an opened or hovered row. */
 :root[data-mode="dark"] .atl .badge.muted{color:color-mix(in srgb,var(--muted) 70%,var(--text))}
 /* A notice's console link on a line of its own under the steps, not on the last step's line. */
-:root .atl .notice>span>.pre-line+.text-link{display:block;width:fit-content;margin-top:6px}
+:root .atl .notice>span>.text-lines+.text-link{display:block;width:fit-content;margin-top:6px}
 /* Overview density: a card's width follows its neighbours, the line still wrapping greedily so no order leaves a hole. */
 /* Compliance takes 62 % only before revocation (38 %), 44 % before any other card. */
 @media(min-width:1001px){:root .atl .card-compliance:not(:has(+.card-revocation)){flex-basis:calc(44% - 10px)}}

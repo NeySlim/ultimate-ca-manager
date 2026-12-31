@@ -39,13 +39,13 @@ describe('SecuritySection mTLS notes', () => {
   it('warns, when mTLS on is being turned off, that the certificate sessions end', () => {
     renderMtls({ enabled: false }, { enabled: true })
     const warning = screen.getByText(text('settings.mtls.offWarning'))
-    expect(warning.textContent).toMatch(/signs out every session a client certificate opened or unlocked, yours included/)
+    expect(warning.textContent).toMatch(/closes every session opened or unlocked by a client certificate, yours included/)
   })
 
   it('says that mTLS on without a CA signs no one in, a checking proxy apart', () => {
     const note = () => screen.queryByText(text('settings.mtls.noCa'))
     renderMtls({ enabled: true, trusted_ca_id: '' })
-    expect(note()).toHaveTextContent(/no client certificate.*proxy/i)
+    expect(note()).toHaveTextContent(/nobody signs in with a certificate.*proxy/i)
     cleanup()
     renderMtls({ enabled: true, trusted_ca_id: 'ca-1' })
     expect(note()).toBeNull()

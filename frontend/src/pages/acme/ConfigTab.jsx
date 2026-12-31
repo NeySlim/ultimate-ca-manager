@@ -125,7 +125,7 @@ export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedPro
     {
       id: 'server', label: t('acme.acmeServer'), icon: 'refresh', desc: t('acme.aboutAcmeDesc'),
       groups: [{ legend: t('acme.acmeServer'), fields: [
-        { key: 'enabled', label: t('acme.enableAcmeServer'), hint: t('acme.enableAcmeServerDesc'), checkbox: true, disabled: off },
+        { key: 'enabled', label: t('acme.enableAcmeServer'), checkbox: true, disabled: off },
         // A saved CA holds its deletion: it can be cleared with the service off
         { key: 'issuing_ca_id', label: t('acme.defaultIssuingCA'), disabled: off || (!acmeSettings.enabled && !saved.issuing_ca_id),
           hint: unlisted > 0 ? t('cas.notListedForSigning', { count: unlisted }) : undefined,

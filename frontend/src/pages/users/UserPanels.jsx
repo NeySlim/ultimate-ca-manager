@@ -191,7 +191,6 @@ export function UserMtls({ certs, onAdd, onDelete }) {
   return (
     <div className="module-detail">
       <Section title={t('users.mtls.title')}>
-        <p className="small muted perm-intro">{t('users.mtls.description')}</p>
         <RecordList empty={t('users.mtls.noCerts')}>
           {certs.map((cert) => (
             <RecordRow key={cert.id} title={cert.name || cert.cert_subject} meta={`${t('common.expires')} ${dateOf(cert.valid_until, locale)}`}

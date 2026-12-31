@@ -583,7 +583,6 @@
     "sending": "送信中...",
     "validEmailRequired": "有効なメールアドレスを入力してください",
     "resetPasswordTitle": "パスワードリセット",
-    "resetPasswordDesc": "新しいパスワードを入力してください。",
     "passwordReset": "パスワードがリセットされました！",
     "passwordResetSuccess": "パスワードが正常に変更されました。新しいパスワードでログインできます。",
     "goToLogin": "ログインへ",
@@ -2043,7 +2042,6 @@
     "keyUploadFailed": "秘密鍵のアップロードに失敗しました",
     "downloadFailed": "ダウンロードに失敗しました",
     "generateCSR": "CSR生成",
-    "generateDescription": "新しい証明書署名要求を生成",
     "departmentPlaceholder": "IT部門",
     "sansList": "サブジェクト代替名",
     "sanFqdnUseDns": "{{value}} はホスト名です。IPではありません: DNSタイプを使用",
@@ -2416,7 +2414,6 @@
     },
     "mtls": {
       "title": "mTLS証明書",
-      "description": "相互TLS認証用のクライアント証明書",
       "noCerts": "mTLS証明書なし",
       "addCert": "mTLS証明書: {{username}}",
       "generated": "証明書を正常に生成しました",
@@ -2549,7 +2546,6 @@
     "noActiveChallenges": "アクティブなチャレンジはありません",
     "acmeServer": "ローカルACMEサーバー",
     "enableAcmeServer": "ACMEサーバーを有効化",
-    "enableAcmeServerDesc": "ACMEによる自動証明書発行を許可",
     "defaultIssuingCA": "デフォルト発行CA",
     "proxyUsage": "certbotでの使用方法：",
     "proxyUsageNote": "前提: ドメイン（またはサブドメインをカバーする親ドメイン）を ACME Domains で DNS プロバイダ付きで設定してください。プロキシは dns-01 のみ対応です。\n\n各外部 CA アカウントは専用エンドポイント /acme/proxy/<slug>/directory を公開できます（「CA アカウント」で ACMEプロキシ経由で公開 を有効化）。既定パス /acme/proxy/directory はプロキシ設定で選択したアカウントに従います。\n\nUCM はそのプロバイダ経由で TXT レコードを自動作成・削除します。--manual-auth-hook と --manual-cleanup-hook は no-op (/bin/true) のままで構いません。DNS 検証はプロキシが行います。\n\n同じ名前で同時に 2 つの要求（Certbot + UCM UI）を行わないでください。2 つ目の TXT が 1 つ目を上書きする可能性があります。UCM の HTTPS 証明書が自己署名（ラボ）の場合は Certbot に --no-verify-ssl を追加してください。",
@@ -2641,7 +2637,6 @@
     "environmentHelper": "レート制限を避けるためにテストにはステージングを使用",
     "contactEmail": "連絡先メール",
     "autoRenewal": "自動更新",
-    "autoRenewalDesc": "証明書を期限切れ前に自動更新",
     "renewalDays": "期限切れまでの日数",
     "renewalDaysHelper": "CA が更新ウィンドウ (ARI) を示さない場合、期限切れのこの日数前に更新します (1〜60)。この日数が証明書の有効期間の 3 分の 2 を超える場合は、有効期間の最後の 3 分の 1 で更新します。",
     "renewalFailures": "更新失敗: {{count}} 回",
@@ -2752,7 +2747,6 @@
     "statusCheckFailed": "ステータス確認に失敗しました",
     "renew": "更新",
     "keyType": "証明書キータイプ",
-    "keyTypeHelper": "発行される証明書のアルゴリズムとキーサイズ",
     "keyTypeUnavailable": "保存済みのキータイプ {{keyType}} はこのサーバーでは利用できません: 別のキータイプを選択するまで注文は失敗します。",
     "keySource": "鍵のソース",
     "keySourceHelper": "新規鍵を生成、更新時に再利用（TLSA/ピン留め）、または外部CSRを提供",
@@ -3357,7 +3351,6 @@
     "enableScep": "SCEPサーバーを有効化",
     "serverSettings": "サーバー設定",
     "autoApprove": "リクエストを自動承認",
-    "autoApproveDesc": "有効なSCEPリクエストを自動的に承認する",
     "autoApproveWarning": "自動承認が有効です。チャレンジパスワードが安全に配布されていることを確認してください。",
     "challengeValidity": "チャレンジパスワードの有効期間",
     "challengeValidityHelp": "チャレンジパスワードが期限切れになるまでの時間（{{min}}～{{max}}時間）",
@@ -4099,7 +4092,6 @@
     },
     "export": {
       "allCertsTitle": "すべての証明書をエクスポート",
-      "allCertsDesc": "すべての証明書を単一のファイルでダウンロード",
       "allCAsTitle": "すべてのCAをエクスポート",
       "allCAsDesc": "すべてのCA証明書をダウンロード（計 {{count}} 個）",
       "pemBundle": "PEMバンドル",
@@ -4856,7 +4848,6 @@
     "expiryAlerts": "有効期限アラート",
     "enableExpiryAlerts": "証明書の有効期限メールアラートを有効化",
     "alertDays": "有効期限前のアラート日数",
-    "alertDaysHelp": "有効期限の何日前にアラートを送信するかを選択してください",
     "caAlertDays": "CA の有効期限前のアラート日数",
     "caAlertDaysHelp": "同じ受信者に送信されます。CA については、その有効期間より短い日数でのみ通知されます",
     "alertRecipients": "アラート受信者",
@@ -7957,8 +7948,7 @@
       "privateKey": "秘密鍵保存済み"
     },
     "empty": {
-      "title": "ユーザー証明書なし",
-      "description": "クライアント証明書はまだ発行されていません"
+      "title": "ユーザー証明書なし"
     },
     "exportSuccess": "証明書のエクスポートに成功",
     "exportFailed": "証明書のエクスポートに失敗",
@@ -8142,9 +8132,6 @@
     "timeout": "タイムアウト",
     "title": "証明書ディスカバリ",
     "unmanaged": "未管理",
-    "helpScanProfiles": "スキャンプロファイルを使用すると、定期スキャン用のターゲット設定を保存できます。ターゲット、ポート、ワーカー数を設定し、オンデマンドまたはスケジュールで実行します。",
-    "helpFilters": "ステータスフィルターを使用して結果を絞り込み：管理済み（UCM既知）、未管理（インベントリにない）、エラー（スキャン失敗）、期限切れ、まもなく期限切れ。",
-    "helpErrors": "スキャンエラーには、接続拒否、DNS障害、TLSハンドシェイク問題、タイムアウトが含まれます。エラー列でヒントを確認し、個別のターゲットを再試行してください。",
     "quickScanAsk": "クイックスキャン…",
     "views": {
       "profiles": "分析",
@@ -10748,14 +10735,12 @@
         "help": "IONOS API のパブリックプレフィックス（例: abc123）"
       },
       "api_key": {
-        "label": "API シークレット",
-        "help": "IONOS API シークレットキー"
+        "label": "API シークレット"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "顧客番号",
-        "help": "Netcup の顧客番号"
+        "label": "顧客番号"
       },
       "api_key": {
         "label": "API キー",
@@ -10768,20 +10753,17 @@
     },
     "inwx": {
       "username": {
-        "label": "ユーザー名",
-        "help": "INWX のユーザー名"
+        "label": "ユーザー名"
       },
       "password": {
-        "label": "パスワード",
-        "help": "INWX のパスワード"
+        "label": "パスワード"
       },
       "shared_secret": {
         "label": "2FA 共有シークレット",
         "help": "2FA 用の TOTP 共有シークレット（任意）"
       },
       "sandbox": {
-        "label": "サンドボックスを使用",
-        "help": "テスト用にサンドボックス環境を使用します"
+        "label": "サンドボックスを使用"
       }
     },
     "bookmyname": {
@@ -10816,12 +10798,10 @@
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "アクセスキー ID",
-        "help": "AWS IAM アクセスキー ID"
+        "label": "アクセスキー ID"
       },
       "aws_secret_access_key": {
-        "label": "シークレットアクセスキー",
-        "help": "AWS IAM シークレットアクセスキー"
+        "label": "シークレットアクセスキー"
       },
       "aws_region": {
         "label": "リージョン",
@@ -10830,8 +10810,7 @@
     },
     "gcloud": {
       "project_id": {
-        "label": "プロジェクト ID",
-        "help": "Google Cloud のプロジェクト ID"
+        "label": "プロジェクト ID"
       },
       "service_account_json": {
         "label": "サービスアカウント JSON",
@@ -10878,8 +10857,7 @@
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "API シークレット",
-        "help": "GoDaddy API シークレット"
+        "label": "API シークレット"
       }
     },
     "namecheap": {
@@ -10896,8 +10874,7 @@
         "help": "許可リストに登録済みの IP アドレス"
       },
       "sandbox": {
-        "label": "サンドボックスを使用",
-        "help": "テスト用にサンドボックス環境を使用します"
+        "label": "サンドボックスを使用"
       }
     },
     "desec": {
@@ -10928,8 +10905,7 @@
         "help": "FreeDNS (afraid.org) のユーザー名または E-mail"
       },
       "password": {
-        "label": "パスワード",
-        "help": "FreeDNS (afraid.org) のパスワード"
+        "label": "パスワード"
       }
     },
     "dynu": {
@@ -10954,8 +10930,7 @@
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "シークレットキー",
-        "help": "HMAC シークレットキー"
+        "label": "シークレットキー"
       }
     },
     "easydns": {
@@ -10964,8 +10939,7 @@
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "API キー",
-        "help": "EasyDNS の API キー"
+        "label": "API キー"
       }
     },
     "dreamhost": {
@@ -10994,8 +10968,7 @@
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "API シークレット",
-        "help": "Domeneshop の API シークレット"
+        "label": "API シークレット"
       }
     },
     "porkbun": {
@@ -11004,8 +10977,7 @@
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "シークレット API キー",
-        "help": "Porkbun のシークレット API キー"
+        "label": "シークレット API キー"
       }
     },
     "vercel": {
@@ -11036,12 +11008,10 @@
     },
     "corenetworks": {
       "username": {
-        "label": "ユーザー名",
-        "help": "Core-Networks アカウントのユーザー名"
+        "label": "ユーザー名"
       },
       "password": {
-        "label": "パスワード",
-        "help": "Core-Networks アカウントのパスワード"
+        "label": "パスワード"
       }
     },
     "checkdomain": {

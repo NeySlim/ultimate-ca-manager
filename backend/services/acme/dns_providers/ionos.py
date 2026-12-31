@@ -179,6 +179,5 @@ class IonosDnsProvider(BaseDnsProvider):
         return [
             {'name': 'public_prefix', 'label': 'Public Prefix', 'type': 'text', 'required': True,
              'help': 'IONOS API Public Prefix (e.g., abc123)'},
-            {'name': 'api_key', 'label': 'API Secret', 'type': 'password', 'required': True,
-             'help': 'IONOS API Secret Key'},
+            {'name': 'api_key', 'label': 'API Secret', 'type': 'password', 'required': True},
         ]

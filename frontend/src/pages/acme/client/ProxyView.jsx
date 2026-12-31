@@ -4,7 +4,7 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, EmptyBlock, Facts, SettingsView } from '../../../components/atelier'
+import { Btn, EmptyBlock, Facts, SettingsView, TextLines } from '../../../components/atelier'
 import { copyRow } from '../../../components/atelier/facts'
 import { useNotification } from '../../../contexts'
 import { usePermission } from '../../../hooks'
@@ -134,7 +134,7 @@ export default function ProxyView({ data, onSetup, setupDisabled = false }) {
           ]} />
           <h3 className="section-title acme-usage-title">{t('acme.proxyUsage')}</h3>
           <pre className="code-preview">{certbotCommand({ directoryUrl, domain: 'subdomain.example.com', email: 'you@example.com' })}</pre>
-          <p className="muted small acme-usage-note">{t('acme.proxyUsageNote')}</p>
+          <TextLines className="muted small acme-usage-note" text={t('acme.proxyUsageNote')} />
         </div>
       ),
     },

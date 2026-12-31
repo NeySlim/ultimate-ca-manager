@@ -150,7 +150,7 @@ describe('ApprovalDetail', () => {
     show({ ...PROTOCOL, id: 52, request_type: 'ca_revocation', requester_username: 'alice',
       request_summary: { cn: 'Sub CA', ca_id: 1, reason: 'cessationOfOperation', reason_only: true } })
     expect(screen.getByRole('heading', { level: 2, name: 'Raison d’une AC révoquée : Sub CA' })).toBeInTheDocument()
-    expect(screen.getByText(/^Déjà révoqué : approuver donne cette raison/)).toBeInTheDocument()
+    expect(screen.getByText(/^Déjà révoqué\s: approuver ne pose que cette raison/)).toBeInTheDocument()
   })
 
   it('lists every name asked for, first the one that brought the policy, marked', () => {
@@ -176,7 +176,7 @@ describe('ApprovalDetail', () => {
 
   it('says a second certificate is concerned to who may not read it', () => {
     pair({ names: null, trigger_names: [] })
-    expect(screen.getByTestId('approval-related-hidden')).toHaveTextContent('porte aussi sur un second certificat')
+    expect(screen.getByTestId('approval-related-hidden')).toHaveTextContent('Porte aussi sur un second certificat')
     expect(screen.queryByRole('list', { name: /second certificat/ })).toBeNull()
   })
 
@@ -221,7 +221,7 @@ describe('ApprovalDetail', () => {
       names: ['CN:alice iphone', 'DNS:alice.example.test', 'permanent-identifier'], posed_names: ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier'] } })
     const list = screen.getByRole('list', { name: 'Noms (3)' })
     for (const name of ['CN : alice iphone', 'DNS : alice.example.test', 'permanent-identifier']) expect(within(list).getByText(name)).toBeInTheDocument()
-    expect(screen.getByTestId('approval-posed-names')).toHaveTextContent('seule la clé publique est reprise')
+    expect(screen.getByTestId('approval-posed-names')).toHaveTextContent('Seule la clé publique de la CSR ci-dessous est reprise')
   })
 
   it('says nothing of names UCM sets for another request', () => {
