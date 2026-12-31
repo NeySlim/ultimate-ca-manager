@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import text
-from sqlalchemy.exc import InternalError, TimeoutError as PoolTimeout
+from sqlalchemy.exc import DataError, InternalError, TimeoutError as PoolTimeout
 
 from models import db
 from services.delivery_outcomes import UNAVAILABLE
@@ -31,7 +31,10 @@ REFUSED = UNAVAILABLE + (InternalError, PoolTimeout)
 DIRECTORY = 'kept_events'
 _LOCK = '.lock'
 _NAME = re.compile(r'\d{20}-(\w+)-[0-9a-f]{32}\.json')  # what _keep writes; any other file is not ours
-# Files still there though done with (this process): their rows are committed
+# What an event that does not read raises, in its file or in its writer
+_UNREADABLE = (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, DataError)
+BAD, BAD_KEPT = '.bad', 20
+# Files still there though done with (this process): their rows are committed, or they do not read
 _queued = set()
 # What stands in the way of the folder, said once until it changes
 _told = {}
@@ -126,6 +129,18 @@ def _read(path):
     return {**event, 'event_type': str(event['event_type']), 'id': str(event['id'])}
 
 
+def _set_aside(folder, file_name, error):
+    """Renamed, so that no pass reads it again; only the last BAD_KEPT stay."""
+    logger.error(f'Kept event {file_name} does not read, set aside: {type(error).__name__}: {error}')
+    try:
+        os.replace(os.path.join(folder, file_name), os.path.join(folder, file_name + BAD))
+        for old in sorted(f for f in os.listdir(folder) if f.endswith('.json' + BAD))[:-BAD_KEPT]:
+            os.unlink(os.path.join(folder, old))
+    except OSError as e:
+        _queued.add(file_name)
+        _say_once('Kept events not set aside', e)
+
+
 def replay(name, write):
     """Queue the events this node kept for *name*, oldest first. Raises while SQLite is busy: they stay.
     Nothing else raises: a folder at fault never keeps the queue from being sent."""
@@ -159,6 +174,9 @@ def _replay_one(folder, file_name, name, write) -> bool:
             raise
         logger.warning(f'Kept events wait for the database ({name}): {getattr(e, "orig", None) or e}')
         return False
+    except _UNREADABLE as e:
+        _set_aside(folder, file_name, e)
+        return True
     except Exception as e:
         _say_once(f'Kept event {file_name} not queued, tried again at each pass', e)
         return True

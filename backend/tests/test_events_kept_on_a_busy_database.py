@@ -192,6 +192,27 @@ def _pending_webhook(app):
         db.session.commit()
 
 
+@pytest.mark.parametrize('content', ['not JSON', '[]', '{}', '{"event_type": "csr.rejected", "id": "1", "at": "never"}',
+                                     '{"event_type": "csr.rejected", "id": "1", "at": "2026-01-01T00:00:00"}'])
+def test_a_file_that_does_not_read_is_set_aside_and_said_once(bound, folder, caplog, content):
+    _hold_one(bound)
+    _write(folder, f'{0:020d}-webhook-{0:032x}.json', content)
+    for _ in range(3):
+        _pass(bound.app)
+    assert [body['event'] for body in bound.sent] == ['csr.rejected']
+    assert _files(folder) == [] and [f for f in os.listdir(folder) if f.endswith('.bad')] == [
+        f'{0:020d}-webhook-{0:032x}.json.bad']
+    assert len(_errors(caplog)) == 1 and 'set aside' in _errors(caplog)[0]
+
+
+def test_the_files_set_aside_are_bounded(bound, folder):
+    for n in range(kept.BAD_KEPT + 5):
+        _write(folder, f'{n:020d}-webhook-{n:032x}.json')
+    _pass(bound.app)
+    left = sorted(f for f in os.listdir(folder) if f.endswith('.bad'))
+    assert len(left) == kept.BAD_KEPT and left[0].startswith(f'{5:020d}')
+
+
 def test_a_name_that_is_not_ours_stops_nothing(bound, folder, caplog):
     _hold_one(bound)
     for name in ('notes.json', '.json', '1-2.json', '-webhook-.json'):
