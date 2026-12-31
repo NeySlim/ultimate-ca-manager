@@ -79,7 +79,7 @@ def _digest(stored):
 
 def read_hsm_keys_first(cert):
     """Before staging beside a CA certificate: the public key of an HSM key bound to a CA of its name, whose
-    first lookup is cached with a commit that would store the CAs before the import is decided."""
+    first lookup is flushed in the caller's transaction, never with CAs only staged."""
     from services.hsm import HsmService
     for ca in CA.query.filter(CA.subject == cert.subject.rfc4514_string(), CA.hsm_key_id.isnot(None)).all():
         try:

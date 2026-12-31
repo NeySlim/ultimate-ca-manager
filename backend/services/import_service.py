@@ -356,8 +356,8 @@ def _record_identity(record):
         except Exception:
             pass
     if getattr(record, 'hsm_key_id', None):
-        # Last resort, the HSM itself: the lookup caches the public key and
-        # commits, which is why every caller runs before touching any record
+        # Last resort, the HSM itself: the public key it gives is cached in the
+        # caller's transaction, flushed and never committed here
         try:
             from services.hsm import HsmService
             pem = HsmService.get_public_key(record.hsm_key_id)
