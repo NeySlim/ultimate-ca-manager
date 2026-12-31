@@ -124,4 +124,23 @@ describe('certificate key type', () => {
       expect(screen.queryByText('acme.keyTypeUnavailable')).toBeNull()
     }
   })
+
+  it.each([['picked', SETTINGS, 'ML-DSA-65'], ['saved', { ...SETTINGS, key_type: 'ML-DSA-65' }, null]])(
+    'keeps in the list, and flags, the key %s that the server withdraws, until another is picked', async (_, clientSettings, picked) => {
+      let answer
+      getEffective.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      renderTab({ clientSettings })
+      const list = screen.getByRole('combobox', { name: 'acme.keyType' })
+      if (picked) fireEvent.change(list, { target: { value: picked } })
+      await waitFor(() => expect(answer).toBeTypeOf('function'))
+      answer({ data: { fips: true } })
+      expect(await screen.findByText('acme.keyTypeUnavailable')).toBeInTheDocument()
+      expect(list).toHaveValue('ML-DSA-65')
+      expect(list.selectedOptions[0]).toHaveTextContent('ML-DSA-65')
+      fireEvent.change(list, { target: { value: 'EC-P384' } })
+      expect(screen.queryByText('acme.keyTypeUnavailable')).toBeNull()
+      expect(offered()).not.toContain('ML-DSA-65')
+      save()
+      await waitFor(() => expect(updateClientSettings).toHaveBeenCalledWith({ key_type: 'EC-P384' }))
+    })
 })

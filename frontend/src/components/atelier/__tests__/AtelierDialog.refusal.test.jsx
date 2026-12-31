@@ -199,6 +199,27 @@ describe('a refusal in a dialog', () => {
     expect(shown).toEqual([])
   })
 
+  it('is brought into view by the sending when it is a field error that came while typing', async () => {
+    function Typed() {
+      const [bad, setBad] = useState(false)
+      const [busy, setBusy] = useState(false)
+      return (
+        <AtelierDialog title="D" onClose={() => {}}>
+          <input aria-label="name" onChange={() => setBad(true)} />
+          {bad && <p className="field-error">Too long</p>}
+          <div className="modal-actions"><button type="button" className="btn primary" disabled={busy} onClick={() => setBusy(true)}>Send</button></div>
+        </AtelierDialog>
+      )
+    }
+    render(<Typed />)
+    typed()
+    await settle()
+    expect(screen.getByText('Too long')).toBeInTheDocument()
+    expect(shown).toEqual([])
+    await send()
+    expect(shown).toEqual([['Too long', 'nearest']])
+  })
+
   it('is not a bad notice that stood there before the sending', async () => {
     render(<Refused before={<p className="notice bad">This deletes everything</p>} answer={() => null} />)
     await send()
