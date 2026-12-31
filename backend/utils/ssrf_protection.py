@@ -457,10 +457,10 @@ _pinned_resolution = threading.local()
 
 def _patched_create_connection(address, *args, **kwargs):
     sock = _pinned_create_connection(address, *args, **kwargs)
-    watch = getattr(_pinned_resolution, 'socket_watch', None)
-    if watch is not None:
+    limit = getattr(_pinned_resolution, 'deadline', None)
+    if limit is not None:
         try:
-            watch(sock)
+            limit.watch(sock)
         except BaseException:
             sock.close()
             raise
@@ -477,7 +477,9 @@ def _pinned_create_connection(address, *args, **kwargs):
     does not silently discard multi-A/dual-stack failover. The original
     hostname is NEVER handed back to the OS resolver while a pin is in
     place, even when every pinned address fails: a rebinding answer outside
-    the validated set must stay unreachable."""
+    the validated set must stay unreachable. Under watch_sockets, no address
+    is tried once the time is up."""
+    limit = getattr(_pinned_resolution, 'deadline', None)
     pinned = getattr(_pinned_resolution, 'host_to_ip', None)
     if pinned:
         host, port = address
@@ -487,6 +489,8 @@ def _pinned_create_connection(address, *args, **kwargs):
                 ips = [ips]
             err = None
             for ip in ips:
+                if limit is not None and limit.fired:
+                    raise err or socket.timeout('no time left to connect')
                 try:
                     return _orig_create_connection((ip, port), *args, **kwargs)
                 except OSError as e:
@@ -542,16 +546,16 @@ def _ensure_urllib3_patched():
 
 
 @contextmanager
-def watch_sockets(callback):
-    """Within this block, every socket urllib3 opens on this thread is passed to
-    `callback` as soon as it is connected (before TLS, which detaches it)."""
+def watch_sockets(limit):
+    """Within this block, every socket urllib3 opens on this thread is watched by `limit`, a
+    SocketDeadline, as soon as it is connected (before TLS, which detaches it)."""
     _ensure_urllib3_patched()
-    prev = getattr(_pinned_resolution, 'socket_watch', None)
-    _pinned_resolution.socket_watch = callback
+    prev = getattr(_pinned_resolution, 'deadline', None)
+    _pinned_resolution.deadline = limit
     try:
         yield
     finally:
-        _pinned_resolution.socket_watch = prev
+        _pinned_resolution.deadline = prev
 
 
 class SocketDeadline:
@@ -616,7 +620,7 @@ def within(seconds: float, call):
 
     def run():
         try:
-            with watch_sockets(limit.watch):
+            with watch_sockets(limit):
                 result['value'] = call(limit)
         except BaseException as e:  # noqa: BLE001 - raised again in the caller's thread
             result['error'] = e

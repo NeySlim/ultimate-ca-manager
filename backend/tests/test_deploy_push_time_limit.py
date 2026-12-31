@@ -321,6 +321,39 @@ def test_every_address_tried_is_within_the_limit(monkeypatch):
     assert time.monotonic() - started < 2.5 and tried
 
 
+def test_no_address_is_tried_once_the_time_is_up(monkeypatch):
+    """The address being joined when the time ends is the last one, for a push as for an HTTP-01 check."""
+    import requests
+    import utils.ssrf_protection as ssrf
+    from services.acme import http01
+    ssrf._ensure_urllib3_patched()
+    addresses = [f'192.0.2.{i}' for i in range(1, 7)]
+    limits, tried = [], []
+    deadline = ssrf.SocketDeadline
+
+    def remember(seconds):
+        limits.append(deadline(seconds))
+        return limits[-1]
+    monkeypatch.setattr(ssrf, 'SocketDeadline', remember)
+    monkeypatch.setattr(http01, 'SocketDeadline', remember)
+
+    def mute(address, *args, **kwargs):
+        tried.append(address[0])
+        if len(tried) == 2:
+            limits[-1].fire()
+        raise socket.timeout('timed out')
+    monkeypatch.setattr(ssrf, '_orig_create_connection', mute)
+    monkeypatch.setattr(ssrf, '_resolve_and_validate', lambda url, *a, **k: ('api.example.test', addresses))
+    with pytest.raises(deploy_http.DeployHTTPError, match='did not answer'):
+        deploy_http.push(_http_target(80), {})
+    assert tried == addresses[:2]
+    tried.clear()
+    with pytest.raises(requests.Timeout, match='not received in time'):
+        http01.fetch_following_redirects(
+            'http://api.example.test/x', ('api.example.test', addresses), allow_private=True)
+    assert tried == addresses[:2]
+
+
 def test_a_target_that_takes_all_the_time_to_connect_is_given_up(own, bind, sshd, monkeypatch):
     """The name, each address and the handshake: the push does not wait for them past its limit."""
     app, _made = own

@@ -77,7 +77,7 @@ def _get(url: str, pin, timeout: float, deadline: float):
                   headers={'Accept-Encoding': 'identity'})
     with SocketDeadline(deadline - time.monotonic()) as hop:
         try:
-            with watch_sockets(hop.watch):
+            with watch_sockets(hop):
                 if pin is None:
                     response = _read_bounded(requests.get(url, **kwargs), deadline)  # nosec B501
                 else:
