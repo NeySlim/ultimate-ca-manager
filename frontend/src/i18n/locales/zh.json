@@ -2042,7 +2042,6 @@
     "keyUploadFailed": "上传私钥失败",
     "downloadFailed": "下载失败",
     "generateCSR": "生成 CSR",
-    "generateDescription": "生成新的证书签名请求",
     "departmentPlaceholder": "IT 部门",
     "sansList": "主体备用名称",
     "sanFqdnUseDns": "{{value}} 是主机名而非 IP 地址：请使用 DNS 类型",
@@ -7949,8 +7948,7 @@
       "privateKey": "私钥已存储"
     },
     "empty": {
-      "title": "没有用户证书",
-      "description": "尚未签发客户端证书。"
+      "title": "没有用户证书"
     },
     "exportSuccess": "证书导出成功",
     "exportFailed": "证书导出失败",

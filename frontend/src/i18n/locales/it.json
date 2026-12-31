@@ -2042,7 +2042,6 @@
     "keyUploadFailed": "Caricamento chiave privata fallito",
     "downloadFailed": "Download fallito",
     "generateCSR": "Genera CSR",
-    "generateDescription": "Genera una nuova richiesta di firma del certificato",
     "departmentPlaceholder": "Dipartimento IT",
     "sansList": "Nomi alternativi soggetto",
     "sanFqdnUseDns": "{{value}} è un hostname, non un IP: usare tipo DNS",
@@ -7949,8 +7948,7 @@
       "privateKey": "Chiave privata memorizzata"
     },
     "empty": {
-      "title": "Nessun certificato utente",
-      "description": "Nessun certificato client è stato ancora emesso"
+      "title": "Nessun certificato utente"
     },
     "exportSuccess": "Certificato esportato con successo",
     "exportFailed": "Esportazione certificato fallita",

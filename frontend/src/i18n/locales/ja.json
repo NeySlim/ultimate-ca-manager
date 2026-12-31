@@ -2042,7 +2042,6 @@
     "keyUploadFailed": "秘密鍵のアップロードに失敗しました",
     "downloadFailed": "ダウンロードに失敗しました",
     "generateCSR": "CSR生成",
-    "generateDescription": "新しい証明書署名要求を生成",
     "departmentPlaceholder": "IT部門",
     "sansList": "サブジェクト代替名",
     "sanFqdnUseDns": "{{value}} はホスト名です。IPではありません: DNSタイプを使用",
@@ -7949,8 +7948,7 @@
       "privateKey": "秘密鍵保存済み"
     },
     "empty": {
-      "title": "ユーザー証明書なし",
-      "description": "クライアント証明書はまだ発行されていません"
+      "title": "ユーザー証明書なし"
     },
     "exportSuccess": "証明書のエクスポートに成功",
     "exportFailed": "証明書のエクスポートに失敗",

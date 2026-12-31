@@ -2042,7 +2042,6 @@
     "keyUploadFailed": "Fehler beim Hochladen des privaten Schlüssels",
     "downloadFailed": "Fehler beim Herunterladen",
     "generateCSR": "CSR generieren",
-    "generateDescription": "Neuen Zertifikatsignierungsantrag erstellen",
     "departmentPlaceholder": "IT-Abteilung",
     "sansList": "Subjektalternativnamen",
     "sanFqdnUseDns": "{{value}} ist ein Hostname, keine IP: DNS-Typ für FQDNs verwenden",
@@ -7949,8 +7948,7 @@
       "privateKey": "Privater Schlüssel gespeichert"
     },
     "empty": {
-      "title": "Keine Benutzerzertifikate",
-      "description": "Es wurden noch keine Client-Zertifikate ausgestellt"
+      "title": "Keine Benutzerzertifikate"
     },
     "exportSuccess": "Zertifikat erfolgreich exportiert",
     "exportFailed": "Zertifikat konnte nicht exportiert werden",

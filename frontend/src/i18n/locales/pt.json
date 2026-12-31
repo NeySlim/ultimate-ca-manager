@@ -2042,7 +2042,6 @@
     "keyUploadFailed": "Falha ao carregar a chave privada",
     "downloadFailed": "Falha ao baixar",
     "generateCSR": "Gerar CSR",
-    "generateDescription": "Gerar nova solicitação de assinatura de certificado",
     "departmentPlaceholder": "Departamento de TI",
     "sansList": "Nomes alternativos do sujeito",
     "sanFqdnUseDns": "{{value}} é um hostname, não um IP: use o tipo DNS",
@@ -7949,8 +7948,7 @@
       "privateKey": "Chave privada armazenada"
     },
     "empty": {
-      "title": "Sem certificados de usuário",
-      "description": "Ainda não foram emitidos certificados de cliente"
+      "title": "Sem certificados de usuário"
     },
     "exportSuccess": "Certificado exportado com sucesso",
     "exportFailed": "Falha ao exportar certificado",
