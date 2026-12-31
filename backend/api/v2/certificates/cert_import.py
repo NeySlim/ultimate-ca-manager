@@ -4,7 +4,7 @@ import base64
 import uuid
 import json
 import traceback
-from flask import request, g
+from flask import make_response, request, g
 from auth.ca_scope import (ALL, OutOfScope, ca_for, covers_certificate, request_in_scope, scope_of,
                            with_readable_related)
 from auth.unified import has_permission, require_auth
@@ -19,7 +19,7 @@ from services.audit_service import AuditService
 from utils.cert_issuer import ca_signature_verdict, ca_signed, private_key_matches, signing_ca_for, stored_private_key_matches
 from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
-    KeyPasswordError, UnreadableCertificate, parse_certificate_file, is_ca_certificate, extract_cert_info,
+    KeyPasswordError, UnreadableCertificate, is_ca_certificate, extract_cert_info,
     resolve_ca_import_target, cross_mode_from, finish_cross_attach,
     find_existing_certificate, find_pending_csr_for_certificate,
     keyless_duplicate_warnings, ca_awaits_certificate, holds_certificate, holds_later_certificate,
@@ -27,6 +27,7 @@ from services.import_service import (
     AmbiguousImportTarget, CrossCertificateImport, ImportConflict, CertificateAlreadyHeld, refuse_compromised_ca_key, import_audit_prefix, update_ca_from_import, install_on_pending_ca, stored_certificate_serial,
     serialize_cert_to_pem, serialize_key_to_pem, relink_parent_caref
 )
+from services.import_bundle import FileReport, SeveralCertificates, read_bundle
 from services.cert_service import CertificateService
 from services.cert.issued_lookup import apply_persisted_revocation, record_serial_clause
 from services.ca_service import CAService
@@ -89,6 +90,8 @@ def import_certificate():
     Supports: PEM, DER, PKCS12, PKCS7
     Auto-detects CA certificates and stores them in CA table
     Auto-updates existing cert/CA if duplicate found
+    Keeps one certificate, whatever the order of the file: that of the private key, else the one that issued
+    no other (400 when several do). ``data.file_cas`` lists the CAs of the file, ``warnings`` what was left out
 
     Form data:
         file: Certificate file (optional if pem_content provided)
@@ -104,6 +107,15 @@ def import_certificate():
             (default: false, 409); needs delete:cas when that CA has its key here or issued certificates
     """
 
+    said = []
+    answer = make_response(_import_file(said))
+    if answer.status_code < 400 and said:
+        answer.set_data(json.dumps(said[0].tell(answer.get_json())))
+    return answer
+
+
+def _import_file(said):
+    """The import itself; *said* receives the FileReport of the file once it is read."""
     # Get file data from either file upload or pasted PEM content
     file_data = None
     filename = 'pasted.pem'
@@ -133,15 +145,15 @@ def import_certificate():
         return error_response('cross_mode must be auto, attach, replace or refuse', 400)
 
     try:
-        # Parse certificate using shared service
-        cert, private_key, format_detected = parse_certificate_file(
-            file_data, filename, password, import_key
-        )
+        bundle = read_bundle(file_data, filename, password, import_key)
+        cert, private_key = bundle.cert, bundle.private_key
 
         # A key that is not this certificate's must not be stored next to it:
         # it would sign nothing anyone can verify (#347 review)
         if private_key is not None and not private_key_matches(private_key, cert):
             return error_response('Private key does not match the certificate', 400)
+
+        said.append(FileReport(bundle, scope_of('read:cas'), has_permission('read:truststore', g.permissions)))
 
         # Extract certificate info
         cert_info = extract_cert_info(cert)
@@ -570,6 +582,9 @@ def import_certificate():
     except ImportConflict as e:
         db.session.rollback()
         return error_response(str(e), 409, e.details, problem_type=e.problem_type)
+    except SeveralCertificates as e:
+        db.session.rollback()
+        return error_response(str(e), 400, e.details)
     except (MalformedKey, KeyPasswordError, UnreadableCertificate) as e:
         db.session.rollback()
         return error_response(str(e), 400)
