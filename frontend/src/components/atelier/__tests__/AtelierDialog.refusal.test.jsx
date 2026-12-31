@@ -38,13 +38,14 @@ afterEach(() => {
 
 const alert = (text) => <p role="alert">{text}</p>
 /** A form whose sending is refused, each time with the next of `texts`; `answer` draws the refusal, `foot` among the actions. */
-function Refused({ answer = alert, texts = ['Refused'], foot = null }) {
+function Refused({ answer = alert, texts = ['Refused'], before = null, foot = null }) {
   const [n, setN] = useState(0)
   const [busy, setBusy] = useState(false)
   return (
     <AtelierDialog title="D" onClose={() => {}}>
       <form onSubmit={(e) => { e.preventDefault(); setBusy(true); Promise.resolve().then(() => { setN((v) => v + 1); setBusy(false) }) }}>
         <input aria-label="name" />
+        {before}
         {n > 0 && answer(texts[Math.min(n, texts.length) - 1])}
         <div className="modal-actions">{n > 0 && foot?.(texts[0])}<button type="submit" className="btn primary" disabled={busy}>Send</button></div>
       </form>
@@ -187,6 +188,12 @@ describe('a refusal in a dialog', () => {
     await late()
     await settle()
     expect(shown).toEqual([['No key is allowed', 'nearest']])
+  })
+
+  it('is not a bad notice that stood there before the sending', async () => {
+    render(<Refused before={<p className="notice bad">This deletes everything</p>} answer={() => null} />)
+    await send()
+    expect(shown).toEqual([])
   })
 })
 

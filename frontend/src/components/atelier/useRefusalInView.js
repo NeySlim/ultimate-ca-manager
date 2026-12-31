@@ -27,6 +27,7 @@ export function useRefusalInView(ref) {
     // Each refusal on screen with its words: one that appears, or says something else, is new
     let known = new Map()
     let held = null
+    const shown = new WeakSet()
 
     const reveal = () => {
       // Among the actions of the foot it is in view already: scrolling to it would only move the form
@@ -43,6 +44,7 @@ export function useRefusalInView(ref) {
       known = new Map(now.map((el) => [el, el.textContent]))
       if (!fresh) return
       held = fresh
+      shown.add(fresh)
       answered = sent
       reveal()
     }
@@ -50,8 +52,8 @@ export function useRefusalInView(ref) {
       acted = true
       sent = sending
       answered = false
-      // Sent again: a refusal still on screen may be the answer again, word for word
-      if (sending) known = new Map()
+      // Sent again: a refusal shown before may be the answer again, word for word
+      if (sending) for (const el of known.keys()) if (shown.has(el)) known.delete(el)
     }
     const onClick = (e) => { const on = e.target.closest?.(ACT); if (on) act(!!on.closest(SEND)) }
     const onSubmit = () => act(true)
