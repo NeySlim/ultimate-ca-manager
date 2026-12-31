@@ -190,6 +190,15 @@ describe('a refusal in a dialog', () => {
     expect(shown).toEqual([['No key is allowed', 'nearest']])
   })
 
+  it('is let go by a paste or a dictation, which press no key', async () => {
+    render(<Refused />)
+    await send()
+    shown.length = 0
+    typed()
+    await resize()
+    expect(shown).toEqual([])
+  })
+
   it('is not a bad notice that stood there before the sending', async () => {
     render(<Refused before={<p className="notice bad">This deletes everything</p>} answer={() => null} />)
     await send()
