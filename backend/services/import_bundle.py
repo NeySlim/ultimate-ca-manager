@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hashes
 
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 from utils.cert_issuer import (
@@ -254,7 +254,7 @@ class FileReport:
         """*readable_cas*: the ``read:cas`` scope of the caller. A CA it may not read is ``known: None``,
         stored or not, so the answer never tells which."""
         from auth.ca_scope import ALL, covers
-        self.bundle, self.imported = bundle, set()
+        self.bundle, self.imported, self.chain = bundle, set(), None
         whole = readable_cas is ALL and reads_trust_store
         self.known, self.trusted = {}, []
         for cert in bundle.chain + [c for c in bundle.strays if _is_ca(c)]:
@@ -263,7 +263,6 @@ class FileReport:
             self.known[_digest(cert)] = True if seen else False if whole else None
             if trusted and not cas:
                 self.trusted.append(cert)
-        self.notes = []
 
     def to_import(self):
         """The CAs of the chain an ``import_chain`` hands to the Smart Import; one only the trust store
@@ -278,7 +277,7 @@ class FileReport:
 
     def warnings(self):
         """``(sentences, details)``, the shape other imports answer with."""
-        bundle, found = self.bundle, list(self.notes)
+        bundle, found = self.bundle, []
 
         def note(code, message, certs=()):
             found.append((message, {'code': code, 'message': message,
@@ -299,7 +298,8 @@ class FileReport:
         if bundle.unused_keys:
             note(KEYS_IGNORED, 'Private keys of the file that are not the key of the certificate were ignored: '
                  f'{bundle.unused_keys}')
-        return [message for message, _ in found], [details for _, details in found]
+        texts, details = self.chain.notes() if self.chain else ([], [])
+        return [*texts, *(message for message, _ in found)], [*details, *(d for _, d in found)]
 
     def tell(self, body):
         """Add the report to *body*, the JSON of a successful answer."""
@@ -311,7 +311,3 @@ class FileReport:
         if texts:
             body['message'] = '; '.join([body.get('message') or 'Imported', *texts])
         return body
-
-
-def pem_of(certs):
-    return ''.join(c.public_bytes(serialization.Encoding.PEM).decode('ascii') for c in certs)
