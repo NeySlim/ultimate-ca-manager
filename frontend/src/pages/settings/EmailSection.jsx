@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks/useClipboard'
-import { Btn, Pill, Notice } from '../../components/atelier'
+import { Btn, Pill, Notice, TextLines } from '../../components/atelier'
 import { Input, NumberInput, SecretInput, Select, ToggleSwitch, SegmentedField, ListInput } from '../../components/atelier/Form'
 import { SettingsGroup, SettingsTest } from '../../components/atelier/SettingsView'
 import EmailTemplateDialog from './EmailTemplateDialog'
@@ -93,7 +93,7 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
             {OAUTH_CONSOLES[provider] && (
               <Notice>
                 <strong>{t(`settings.smtpOauthSetup_${provider}_title`)}</strong>{' '}
-                <span className="pre-line">{t(`settings.smtpOauthSetup_${provider}_steps`)}</span>{' '}
+                <TextLines text={t(`settings.smtpOauthSetup_${provider}_steps`)} />
                 <a className="text-link" href={OAUTH_CONSOLES[provider].consoleUrl} target="_blank" rel="noopener noreferrer">
                   {OAUTH_CONSOLES[provider].consoleLabel} ↗
                 </a>
@@ -175,7 +175,7 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
             <ToggleSwitch id="set-expiry_enabled" checked={expiryAlerts.enabled}
               onChange={(val) => setExpiryAlerts((prev) => ({ ...prev, enabled: val }))} label={t('settings.enableExpiryAlerts')} />
             {/* Alerts off: their thresholds, recipients and options wait, greyed, for the switch */}
-            <SegmentedField id="set-expiry_alert_days" label={t('settings.alertDays')} hint={t('settings.alertDaysHelp')} disabled={!expiryAlerts.enabled}
+            <SegmentedField id="set-expiry_alert_days" label={t('settings.alertDays')} disabled={!expiryAlerts.enabled}
               options={ALERT_DAYS.map((d) => ({ value: d, label: t('time.short.days', { count: d }) }))}
               pressed={(d) => expiryAlerts.alert_days.includes(d)}
               onPick={(d) => setExpiryAlerts((prev) => ({ ...prev, alert_days: toggled(prev.alert_days, d) }))} />
