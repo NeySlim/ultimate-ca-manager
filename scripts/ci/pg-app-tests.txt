@@ -246,6 +246,7 @@ tests/test_migration_213*.py
 tests/test_migration_220*.py
 tests/test_migration_221*.py
 tests/test_migration_223*.py
+tests/test_migration_225*.py
 tests/test_compromised_key*.py
 tests/test_builtin_role_parent.py
 tests/test_ca_tag.py

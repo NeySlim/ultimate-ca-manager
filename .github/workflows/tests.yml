@@ -105,13 +105,13 @@ jobs:
   # Two parts of the file list balanced by measured duration (scripts/ci/shard-tests.sh), four workers each;
   # the fault scenarios (scripts/ci/fault-scenario-tests.txt) are the next job's.
   test-backend:
-    name: Backend Tests (${{ matrix.shard }}/2)
+    name: Backend Tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     
     steps:
       - name: Checkout code
@@ -144,7 +144,7 @@ jobs:
         run: |
           cd backend
           # A failed or empty list stops the step: pytest without files runs the whole suite
-          files=$(SHARD_EXCLUDE=../scripts/ci/fault-scenario-tests.txt ../scripts/ci/shard-tests.sh ${{ matrix.shard }} 2)
+          files=$(SHARD_EXCLUDE=../scripts/ci/fault-scenario-tests.txt ../scripts/ci/shard-tests.sh ${{ matrix.shard }} 3)
           [ -n "$files" ]
           pytest -v --tb=short -n 4 --dist loadfile $files
 
@@ -486,7 +486,7 @@ jobs:
       # The unprivileged role, as on a managed PostgreSQL; its `public` schema
       # is never touched here.
       - name: Run the application tests on PostgreSQL
-        timeout-minutes: 30
+        timeout-minutes: 40
         env:
           SECRET_KEY: test-secret-key-for-ci
           UCM_ENV: test
