@@ -22,6 +22,8 @@ from tests.test_restore_held_database import _admin_user, _client, _on_sqlite, f
 from utils.datetime_utils import utc_now
 from utils.response import connection_failure_reason
 
+pytestmark = pytest.mark.usefixtures('drop_new_users')
+
 
 class _Files(paramiko.SFTPServerInterface):
     """An SFTP server that accepts every file, or never answers a write."""
