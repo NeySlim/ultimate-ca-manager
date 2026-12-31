@@ -655,10 +655,11 @@ def test_client_orders_an_mldsa_certificate_from_ucm_itself(app, acme_loop, sign
         svc = AcmeClientService(account=account)
         ok, msg, order = svc.create_order([domain], 'loop@example.com', challenge_type='http-01')
         assert ok, msg
-        # The challenge is not the point here: the server marks its authorization valid
+        # The challenge is not the point here: its authorization is proven at once
+        from tests.acme_proof_support import prove
         server_order = AcmeOrder.query.filter_by(order_id=order.order_url.rstrip('/').rsplit('/', 1)[1]).first()
         for authz in server_order.authorizations:
-            authz.status = 'valid'
+            prove(authz)
         server_order.status = 'ready'
         order.key_source, order.key_type = 'generate', label
         db.session.commit()

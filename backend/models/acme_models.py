@@ -163,6 +163,19 @@ class AcmeAuthorization(db.Model):
     order = db.relationship('AcmeOrder', back_populates='authorizations')
     challenges = db.relationship('AcmeChallenge', back_populates='authorization', lazy='dynamic', cascade='all, delete-orphan')
 
+    @classmethod
+    def proven(cls):
+        """SQL: a challenge proved this authorization. An auto-approved one lists every type its name allows, dated
+        valid no later than their creation. A copy of a proof made before 2.254.14 is dated so too, but lists only
+        what the client answered: a wildcard, dns-01 either way, stays in doubt."""
+        def valid(*terms):
+            return cls.challenges.any(db.and_(AcmeChallenge.status == 'valid', *terms))
+        every_type = db.and_(valid(AcmeChallenge.type == 'dns-01'), db.or_(
+            cls.wildcard.is_(True),
+            db.and_(valid(AcmeChallenge.type == 'http-01'), valid(AcmeChallenge.type == 'tls-alpn-01'))))
+        return db.or_(valid(AcmeChallenge.validated > AcmeChallenge.created_at),
+                      db.and_(valid(), db.not_(every_type)))
+
     @property
     def identifier_obj(self):
         """Return identifier as a dict: {'type': 'dns', 'value': 'example.com'}."""

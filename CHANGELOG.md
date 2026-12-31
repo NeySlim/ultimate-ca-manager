@@ -11,9 +11,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- Imports and tools: a crafted PEM file could keep the whole service busy for minutes or hours, even when sent by a read-only account. Reading time now grows with the size of the file, and a certificate or CA import takes 5 MB at most.
-- HSM: `POST /api/v2/hsm/keys/<id>/sign` gives out a signature only after checking it with the public key UCM holds for that key, so a key entry that is out of date can no longer sign with the key of a CA.
-- HSM: deleting a key entry could destroy the key of a CA held under another entry, another provider or another version of the same name. The deletion now answers `409` and erases nothing, also when UCM cannot tell the two keys apart.
+- Imports and tools: reading a crafted PEM file, even one sent by a read-only account, could keep the whole service busy for hours; it now takes linear time, and certificate and CA imports stop at 5 MB.
+- HSM: `POST /api/v2/hsm/keys/<id>/sign` checks each signature with the public key UCM holds for the key before giving it out, so an entry out of date no longer signs with the key of a CA.
+- HSM: deleting a key entry could destroy the key of a CA held under another entry, provider or version of the same name; it now answers `409` and erases nothing, also when UCM cannot tell the keys apart.
+- ACME server: names approved without a challenge no longer serve for new orders, open orders or revocations once their domain is no longer auto-approved; an authorization proven by a challenge stays valid to its term.
 
 ## [2.254.13] - 2026-12-30
 
