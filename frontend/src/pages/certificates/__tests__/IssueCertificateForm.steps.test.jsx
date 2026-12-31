@@ -23,6 +23,7 @@ vi.mock('../../../services', () => ({
 }))
 
 import { IssueCertificateForm } from '../IssueCertificateForm'
+import { AtelierDialog } from '../../../components/atelier/AtelierDialog'
 
 // Parameters show only where a test reads them
 const t = (key, o) => {
@@ -241,12 +242,12 @@ describe('IssueCertificateForm steps', () => {
     Element.prototype.scrollIntoView = function (options) { seen.push([this, options]) }
     try {
       const onSubmit = vi.fn().mockRejectedValueOnce(error)
-      renderForm({ onSubmit })
+      // The dialog brings it into view, as it does any refusal drawn in it
+      render(<AtelierDialog title="Issue" onClose={() => {}}><IssueCertificateForm cas={CAS} onCancel={() => {}} t={t} onSubmit={onSubmit} /></AtelierDialog>)
       fill()
       await reviewAndIssue(onSubmit)
       const refusal = await screen.findByTestId(testid)
-      expect(seen.at(-1)[0].contains(refusal)).toBe(true)
-      expect(seen.at(-1)[1]).toEqual({ block: 'center' })
+      await waitFor(() => expect(seen.at(-1)?.[0]).toBe(refusal))
     } finally { Element.prototype.scrollIntoView = real }
   })
 

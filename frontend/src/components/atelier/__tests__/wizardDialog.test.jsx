@@ -202,6 +202,8 @@ describe('WizardDialog', () => {
 
   it('brings each new problem into view, focused, its refusal an alert', async () => {
     const scroll = vi.fn()
+    // The dialog brings the alert into view too (AtelierDialog.refusal.test.jsx): the zone's own calls are counted
+    const shows = () => scroll.mock.contexts.filter((el) => el.className === 'wizard-problem').length
     const before = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = scroll
     try {
@@ -214,7 +216,7 @@ describe('WizardDialog', () => {
       expect(screen.getByRole('alert').id).toBe('wiz-error')
       expect(zone).toContainElement(screen.getByRole('alert'))
       expect(document.activeElement).toBe(zone)
-      expect(scroll).toHaveBeenCalledTimes(1)
+      expect(shows()).toBe(1)
 
       // The same refusal again is a new problem: focused again
       document.getElementById('elsewhere').focus()
@@ -232,7 +234,7 @@ describe('WizardDialog', () => {
       document.getElementById('elsewhere').focus()
       fireEvent.click(screen.getByRole('button', { name: 'rerender' }))
       expect(document.activeElement).toBe(document.getElementById('elsewhere'))
-      expect(scroll).toHaveBeenCalledTimes(3)
+      expect(shows()).toBe(3)
     } finally {
       Element.prototype.scrollIntoView = before
     }

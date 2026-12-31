@@ -93,17 +93,18 @@ describe('the dialog foot', () => {
     expect(foot()).toBe('')
   })
 
-  it('stops both observers when the dialog goes', () => {
+  it('stops every observer when the dialog goes', () => {
     const { unmount } = render(
       <AtelierDialog title="D" onClose={() => {}}>
         <div className="modal-actions" data-h="40"><button type="button">OK</button></div>
       </AtelierDialog>,
     )
-    expect(observers).toHaveLength(1)
+    // The foot's own, and the one that keeps a refusal in view
+    expect(observers).toHaveLength(2)
     expect(trees.length).toBeGreaterThan(0)
-    expect(observers[0].disconnected).toBeUndefined()
+    expect(observers.some((o) => o.disconnected)).toBe(false)
     unmount()
-    expect(observers[0].disconnected).toBe(true)
+    expect(observers.every((o) => o.disconnected)).toBe(true)
     expect(trees.every((tree) => tree.disconnected)).toBe(true)
   })
 })

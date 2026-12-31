@@ -3,6 +3,7 @@
  * inside and answers Escape), a head with the title and Fermer la fenêtre, then the body.
  * On close the focus goes back to the control that opened it (or the element that replaced it,
  * same id), else to `returnTo` (an id, the mockup's returnFallback), else to the page title.
+ * A refusal drawn in it is brought into view above its actions (useRefusalInView).
  * size: 'narrow' (520 px), 'wide' (920 px) or none (760 px). skipReturn(): true when what the dialog
  * opened took the focus itself (the inspector), which then stays there.
  */
@@ -10,6 +11,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { AtlScopeContext } from './scope'
+import { useRefusalInView } from './useRefusalInView'
 import { escapeYielded } from '../list/dialogEscape'
 
 // The actions adjust.css keeps at the dialog's foot (sticky): the last of the body, or of its form
@@ -64,6 +66,7 @@ function ModalDialog({ title, subtitle, size = '', onClose, children, testId, re
   const own = useId()
   const [titleId] = useState(() => (document.getElementById('modal-title') ? `modal-title-${own.replace(/:/g, '')}` : 'modal-title'))
   useFootHeight(ref)
+  useRefusalInView(ref)
 
   useLayoutEffect(() => {
     const dialog = ref.current
