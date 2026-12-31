@@ -19,6 +19,7 @@ export function chainGapOf(headers) {
 
 /** The sentence: which CA is missing, whether it matters, where to import it. */
 export function chainGapText(gap, t) {
+  if (gap.position === 'not-built') return t('export.chainGap.notBuilt')
   const name = commonNameOf(gap.missing_issuer)
   // The page whose Import is open to whoever may add a CA, « Import and export » being the administrator's
   const page = t(titleKey('cas'))

@@ -9,6 +9,7 @@ import { useServiceReconnect } from '../../../hooks'
 import { systemService } from '../../../services'
 import { reportSilentFailure } from '../../../lib/silentFailure'
 import { chainGapText } from '../../../lib/chainGap'
+import { commonNameOf } from '../../../lib/distinguishedName'
 import { confirmNameCheck, fetchNameCheck } from '../httpsNameCheck'
 import HttpsSection from '../HttpsSection'
 
@@ -62,7 +63,10 @@ export default function HttpsPanel() {
     }
   }
   // The check read before the apply says what the chain lacks; without its answer, the apply does
-  const tellChain = (check, data) => { if (!check && data?.chain_gap) showWarning(chainGapText(data.chain_gap, t)) }
+  const tellChain = (check, data) => {
+    if (!check && data?.chain_gap) showWarning(chainGapText(data.chain_gap, t))
+    if (data?.chain_left_out?.length) showWarning(t('settings.httpsChainLeftOut', { names: data.chain_left_out.map(commonNameOf).join(', ') }))
+  }
   const failed = (error, key) => {
     const cut = error.message?.includes('Failed to fetch') || error.code === 'ERR_NETWORK'
     if (!isDocker && cut) waitForRestart()

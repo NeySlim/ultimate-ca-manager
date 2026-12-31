@@ -193,3 +193,18 @@ def test_a_limited_account_learns_nothing_of_the_cas_it_may_not_read(app, pki, w
 def test_the_ca_import_still_reads_the_first_certificate(app, auth_client, pki):
     r = auth_client.post('/api/v2/cas/import', data={'pem_content': pem(pki.root) + pem(pki.inter)})
     assert r.status_code == 201 and r.get_json()['data']['subject'] == dn(pki.root)
+
+
+def test_two_certificates_of_one_key_with_that_key(app, auth_client, pki):
+    """The old and the renewed certificate: the refusal tells them apart and does not ask for the key it was given."""
+    renewed = sign(f'www-{pki.tag}.example.com', pki.leaf_key, pki.inter, pki.inter_key, days=60)
+    r = _send(auth_client, pem(pki.leaf) + pem(renewed) + key_pem(pki.leaf_key) + pem(pki.inter))
+    message = r.get_json()['message']
+    assert r.status_code == 400 and 'or its private key' not in message, message
+    for cert in (pki.leaf, renewed):
+        assert f'serial {cert.serial_number:x}, until {cert.not_valid_after_utc:%Y-%m-%d}' in message
+    with app.app_context():
+        assert Certificate.query.filter(Certificate.subject.like(f'%{pki.tag}%')).count() == 0
+    # The advice holds: one of them, with its key and its chain
+    data = _data(_send(auth_client, pem(renewed) + key_pem(pki.leaf_key) + pem(pki.inter)))
+    assert data['has_private_key'] is True

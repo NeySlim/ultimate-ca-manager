@@ -5172,6 +5172,7 @@
     "httpsNotServedYet": "Erneuert, noch nicht ausgeliefert",
     "httpsNotServedYetDesc": "Der HTTPS-Listener präsentiert noch ein anderes Zertifikat als dieses. Sein Neuladen läuft noch oder ist fehlgeschlagen: Prüfen Sie das Dienstprotokoll und wenden Sie das Zertifikat dann erneut an.",
     "httpsReloading": "Zertifikat gespeichert. Der HTTPS-Listener wird neu geladen und liefert es in wenigen Sekunden aus.",
+    "httpsChainLeftOut": "UCM stellt HTTPS ohne {{names}} bereit: Schlüssel oder Signatur ist zu schwach. Ein Client, der diese CA braucht, muss sie bereits haben.",
     "httpsReloadFailed": "Zertifikat gespeichert, aber der HTTPS-Listener wurde nicht neu geladen: {{error}}",
     "compliancePreflight": {
       "title": "Compliance-Profile",
@@ -7918,7 +7919,8 @@
     "noKeyPermissionShort": "Schlüsselexport nicht erlaubt",
     "chainGap": {
       "direct": "UCM kennt {{name}} nicht, die CA, die dieses Zertifikat ausgestellt hat: Seine Kette fehlt. Um sie hinzuzufügen, importieren Sie diese CA auf der Seite „{{page}}“.",
-      "upper": "Die Kette endet unterhalb von {{name}}, einer CA, die UCM nicht kennt. Ein Server braucht sie nicht, wenn es die Root-CA ist. Um sie hinzuzufügen, importieren Sie diese CA auf der Seite „{{page}}“."
+      "upper": "Die Kette endet unterhalb von {{name}}, einer CA, die UCM nicht kennt. Ein Server braucht sie nicht, wenn es die Root-CA ist. Um sie hinzuzufügen, importieren Sie diese CA auf der Seite „{{page}}“.",
+      "notBuilt": "UCM konnte die Kette dieses Zertifikats nicht erstellen. Den Grund nennt das Protokoll."
     }
   },
   "userCertificates": {

@@ -5172,6 +5172,7 @@
     "httpsNotServedYet": "已续期，尚未生效",
     "httpsNotServedYetDesc": "HTTPS 监听器仍在提供另一张证书，而不是这张。其重新加载仍在进行或已失败：请查看服务日志，然后重新应用该证书。",
     "httpsReloading": "证书已保存。HTTPS 监听器正在重新加载，几秒钟后即提供该证书。",
+    "httpsChainLeftOut": "UCM 提供 HTTPS 时不包含 {{names}}：其密钥或签名过弱。需要此 CA 的客户端必须已拥有它。",
     "httpsReloadFailed": "证书已保存，但 HTTPS 监听器未重新加载：{{error}}",
     "compliancePreflight": {
       "title": "合规配置文件",
@@ -7918,7 +7919,8 @@
     "noKeyPermissionShort": "不允许导出密钥",
     "chainGap": {
       "direct": "UCM 中没有签发此证书的 CA“{{name}}”，因此缺少其证书链。要添加证书链，请在“{{page}}”页面导入此 CA。",
-      "upper": "证书链在“{{name}}”之下中断，UCM 中没有此 CA。如果它是根 CA，服务器并不需要它。要添加它，请在“{{page}}”页面导入此 CA。"
+      "upper": "证书链在“{{name}}”之下中断，UCM 中没有此 CA。如果它是根 CA，服务器并不需要它。要添加它，请在“{{page}}”页面导入此 CA。",
+      "notBuilt": "UCM 无法构建此证书的证书链。原因见其日志。"
     }
   },
   "userCertificates": {

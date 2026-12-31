@@ -5172,6 +5172,7 @@
     "httpsNotServedYet": "Renewed, not served yet",
     "httpsNotServedYetDesc": "The HTTPS listener still presents another certificate than this one. Its reload is under way or failed: check the service log, then apply the certificate again.",
     "httpsReloading": "Certificate saved. The HTTPS listener reloads and serves it in a few seconds.",
+    "httpsChainLeftOut": "UCM serves HTTPS without {{names}}: its key or signature is too weak. A client that needs this CA must already have it.",
     "httpsReloadFailed": "Certificate saved, but the HTTPS listener was not reloaded: {{error}}",
     "compliancePreflight": {
       "title": "Compliance profiles",
@@ -7918,7 +7919,8 @@
     "noKeyPermissionShort": "Key export not allowed",
     "chainGap": {
       "direct": "UCM does not have {{name}}, the CA that issued this certificate, so its chain is missing. To add it, import this CA from the {{page}} page.",
-      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA from the {{page}} page."
+      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA from the {{page}} page.",
+      "notBuilt": "UCM could not build the chain of this certificate. Its log says why."
     }
   },
   "userCertificates": {

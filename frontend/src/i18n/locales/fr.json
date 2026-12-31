@@ -5187,6 +5187,7 @@
     "httpsNotServedYet": "Renouvelé, pas encore servi",
     "httpsNotServedYetDesc": "L’écoute HTTPS présente encore un autre certificat que celui-ci. Son rechargement est en cours ou a échoué : consultez le journal du service, puis appliquez de nouveau le certificat.",
     "httpsReloading": "Certificat enregistré. L’écoute HTTPS se recharge et le sert dans quelques secondes.",
+    "httpsChainLeftOut": "UCM sert HTTPS sans {{names}} : sa clé ou sa signature est trop faible. Un client qui a besoin de cette AC doit déjà l’avoir.",
     "httpsReloadFailed": "Certificat enregistré, mais l’écoute HTTPS n’a pas été rechargée : {{error}}",
     "compliancePreflight": {
       "title": "Profils de conformité",
@@ -7918,7 +7919,8 @@
     "noKeyPermissionShort": "Export de la clé non permis",
     "chainGap": {
       "direct": "UCM ne connaît pas {{name}}, l’AC qui a émis ce certificat : sa chaîne manque. Pour l’ajouter, importez cette AC depuis la page {{page}}.",
-      "upper": "La chaîne s’arrête sous {{name}}, une AC qu’UCM ne connaît pas. Un serveur n’en a pas besoin si c’est la racine. Pour l’ajouter, importez cette AC depuis la page {{page}}."
+      "upper": "La chaîne s’arrête sous {{name}}, une AC qu’UCM ne connaît pas. Un serveur n’en a pas besoin si c’est la racine. Pour l’ajouter, importez cette AC depuis la page {{page}}.",
+      "notBuilt": "UCM n’a pas pu construire la chaîne de ce certificat. Son journal dit pourquoi."
     }
   },
   "userCertificates": {

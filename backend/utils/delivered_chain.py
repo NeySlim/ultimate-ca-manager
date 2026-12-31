@@ -15,8 +15,9 @@ MISSING_ISSUER_HEADER = 'X-Chain-Missing-Issuer'
 CHAIN_HEADERS = (INCOMPLETE_HEADER, MISSING_ISSUER_HEADER)
 
 # DIRECT: the issuer of the certificate itself is not found. UPPER: that of a CA above it, often a
-# root the file does without, but UCM cannot tell. NOT_INCLUDED: a format or route without a chain
-DIRECT, UPPER, NOT_INCLUDED = 'direct', 'upper', 'not-included'
+# root the file does without, but UCM cannot tell. NOT_INCLUDED: a format or route without a chain.
+# NOT_BUILT: building it failed, which never reads as a complete chain
+DIRECT, UPPER, NOT_INCLUDED, NOT_BUILT = 'direct', 'upper', 'not-included', 'not-built'
 CHAIN_INCOMPLETE = 'chain_incomplete'
 _NAME_SENT = 256
 _PLAIN = ''.join(chr(c) for c in range(32, 127) if chr(c) != '%')
@@ -36,6 +37,8 @@ class ChainGap(NamedTuple):
                 MISSING_ISSUER_HEADER: quote(self.missing_issuer[:_NAME_SENT], safe=_PLAIN)}
 
     def sentence(self):
+        if self.position == NOT_BUILT:
+            return 'The chain of this certificate could not be built, the log of UCM says why'
         if self.position == DIRECT:
             return (f'UCM does not have the CA that issued this certificate, "{self.missing_issuer}": '
                     'the chain cannot be built')
@@ -59,6 +62,12 @@ def chain_gap(certificate, chain, issuer=None, is_ca=False):
         return None
     name = at.issuer.rfc4514_string() if at is not None else (issuer or 'unknown')
     return ChainGap(name, UPPER if depth or is_ca else DIRECT)
+
+
+def not_built(issuer, exc, logger):
+    """The ChainGap of a chain whose construction raised *exc*, logged."""
+    logger.error('Chain of a certificate issued by "%s" not built: %s: %s', issuer, type(exc).__name__, exc)
+    return ChainGap(issuer or 'unknown', NOT_BUILT)
 
 
 class DeliveredChain(NamedTuple):

@@ -6,6 +6,7 @@ import { useDockSelection } from '../../../components/atelier/useDockParam'
 import { useNotification } from '../../../contexts'
 import { usePermission } from '../../../hooks'
 import { warnChainGap } from '../../../lib/chainGap'
+import { canExportPrivateKey } from '../../../lib/exportPermissions'
 import { downloadBlob } from '../../../lib/utils'
 import { acmeService, certificatesService } from '../../../services'
 import LetsEncryptOrdersTab from '../LetsEncryptOrdersTab'
@@ -21,7 +22,7 @@ const POLLED = ['processing', 'validating']
 export default function OrdersView({ data, empty }) {
   const { t } = useTranslation()
   const { showSuccess, showError, showWarning, showConfirm } = useNotification()
-  const { canWrite, canDelete } = usePermission()
+  const { hasPermission, canWrite, canDelete } = usePermission()
   const navigate = useNavigate()
   const { orders, partial, providers, settings, loading, reload, setOrder } = data
   const { selected, select } = useDockSelection(orders, { ready: !loading })
@@ -114,6 +115,7 @@ export default function OrdersView({ data, empty }) {
       onRenewCertificate={(o) => renew(o)}
       onToggleRenewal={(o, on) => update(o, { renewal_enabled: on }, 'acme.orderRenewalUpdated')}
       dnsProviders={providers} onChangeDnsProvider={(o, providerId) => update(o, { dns_provider_id: providerId }, 'acme.orderDnsProviderUpdated')}
-      canDelete={canDelete('acme')} canWrite={canWrite('acme')} />
+      canDelete={canDelete('acme')} canWrite={canWrite('acme')}
+      canExportKey={canExportPrivateKey('certificate', { hasPermission })} />
   )
 }

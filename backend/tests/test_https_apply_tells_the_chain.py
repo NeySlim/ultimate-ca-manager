@@ -75,3 +75,21 @@ def test_the_name_check_tells_it_before_the_certificate_is_applied(app, auth_cli
     assert r.status_code == 200, r.data[:300]
     expected = {'missing_issuer': dn(getattr(pki, missing)), 'position': position} if missing else None
     assert r.get_json()['data']['chain_gap'] == expected
+
+
+@pytest.mark.parametrize('error', [RuntimeError, ValueError])
+def test_a_chain_that_cannot_be_checked_is_told_and_the_certificate_applied(app, apply, monkeypatch, error):
+    from utils import delivered_chain
+
+    def broken(*_a, **_k):
+        raise error('no chain')
+    pki = Pki()
+    with app.app_context():
+        cert_id = pki.store_leaf(pki.hold(pki.inter, parent=pki.hold(pki.root)))
+    monkeypatch.setattr(delivered_chain, 'chain_gap', broken)
+    r = apply(cert_id)
+    assert r.status_code == 200, r.data[:300]
+    assert r.get_json()['data']['chain_gap'] == {'missing_issuer': dn(pki.inter), 'position': 'not-built'}
+    with app.app_context():
+        said = AuditLog.query.filter_by(action='https_apply').order_by(AuditLog.id.desc()).first().details
+    assert 'its chain could not be checked' in said and 'without the CA' not in said

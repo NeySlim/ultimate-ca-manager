@@ -4,7 +4,6 @@ Certificates CT Routes
 """
 
 import json
-import re
 import base64
 import logging
 from flask import request
@@ -14,12 +13,11 @@ from models import Certificate, SystemConfig, db
 from services.audit_service import AuditService
 from utils.response import success_response, error_response
 from utils.ca_chain import issuer_chain, PRIMARY
+from utils.pem_blocks import is_certificate, pem_blocks
 from utils.ct_client import collect_scts, _configured_log_urls
 from . import bp
 
 logger = logging.getLogger(__name__)
-
-_PEM_CERT = re.compile(r'-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----', re.S)
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/submit-ct', methods=['POST'])
@@ -41,7 +39,7 @@ def submit_to_ct(cert_id):
 
         # add-chain takes one certificate per element (RFC 6962 §4.1): split an
         # inline chain, else complete the leaf with its issuers up to the root.
-        chain = _PEM_CERT.findall(base64.b64decode(cert.crt).decode('utf-8'))
+        chain = [block.text.decode('utf-8') for block in pem_blocks(base64.b64decode(cert.crt), is_certificate)]
         if not chain:
             return error_response('Certificate has no PEM data', 400)
         if len(chain) == 1:

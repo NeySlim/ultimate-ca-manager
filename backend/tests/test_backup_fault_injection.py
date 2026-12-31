@@ -405,6 +405,7 @@ class TestTheFilesAndTheDatabaseAgreeAboutTheCommit:
             assert _mode(Config.HTTPS_CERT_PATH) == LIVE_CERT_MODE
             assert list(private_staging_root.iterdir()) == []
 
+    @pytest.mark.usefixtures('any_https_pair')
     def test_a_committed_pair_waits_for_the_next_start(
             self, app, archive_with_the_https_pair):
         from services import shared_files

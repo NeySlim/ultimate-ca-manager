@@ -80,13 +80,17 @@ def https_key_pem(cert) -> str:
 def materialize_https_cert(cert) -> str:
     """Write cert+key (+CA chain) to the HTTPS file pair and return the certificate text.
 
-    Raises on failure, leaving both files as they were.
+    A CA the TLS listener refuses is left out with those above it. Raises on failure, leaving both files as
+    they were: HttpsNotLoadable when it refuses the certificate itself.
     """
-    from boot_config import write_https_pair
+    from boot_config import loadable_https_text, write_https_pair
 
     cert_path, key_path = _paths()
     key_data = https_key_pem(cert)
-    full_cert = with_ca_chain(cert, _decode(cert.crt))
+    full_cert, left_out = loadable_https_text(with_ca_chain(cert, _decode(cert.crt)), key_data)
+    if left_out:
+        logger.warning(f"HTTPS certificate {cert.refid}: {len(left_out)} CA certificate(s) of its chain are not "
+                       "served, the TLS listener refuses them")
     write_https_pair(cert_path, key_path, full_cert, key_data,
                      backup_suffix=utc_now().strftime('%Y%m%d_%H%M%S'))
     return full_cert
@@ -202,8 +206,9 @@ def backfill_legacy_https_binding():
 
 def backfill_chain():
     """A binding stored without its certificate text (before 3.0, or a renewal that could not
-    store it) gets it now, so a node starting without the files writes the whole chain."""
-    from boot_config import _first_certificate
+    store it) gets it now, so a node starting without the files writes the whole chain; a stored
+    text the TLS listener refuses is replaced by what it loads."""
+    from boot_config import _first_certificate, loadable_https_text
     from models import Certificate, SystemConfig, db
     refid = get_bound_refid()
     if not refid:
@@ -213,12 +218,14 @@ def backfill_chain():
         return
     leaf = _decode(cert.crt)
     row = SystemConfig.query.filter_by(key=CHAIN_KEY).first()
-    if row and row.value and _first_certificate(row.value) == _first_certificate(leaf):
-        return
+    stored = row.value if row and row.value and _first_certificate(row.value) == _first_certificate(leaf) else None
     try:
-        remember_chain(with_ca_chain(cert, leaf))
+        text = loadable_https_text(stored or with_ca_chain(cert, leaf), https_key_pem(cert))[0]
+        if text == stored:
+            return
+        remember_chain(text)
         db.session.commit()
-    except Exception as exc:  # another process of the cluster stored it first
+    except Exception as exc:  # another process of the cluster stored it first, or it cannot be served
         db.session.rollback()
         logger.warning(f"HTTPS certificate chain not stored: {type(exc).__name__}")
 
@@ -244,11 +251,17 @@ def on_certificate_renewed(event_type, payload, ca_refid, meta):
                 "HTTPS-bound certificate %s renewed but unusable "
                 "(missing cert or key). HTTPS files left untouched", refid)
             return None
-        full_cert = materialize_https_cert(cert)
+        from boot_config import HttpsNotLoadable
         from models import db
+        cert_id, label = cert.id, cert.descr or refid
+        try:
+            full_cert = materialize_https_cert(cert)
+        except HttpsNotLoadable as exc:
+            db.session.rollback()
+            _tell_not_served(cert_id, refid, label, exc)
+            return None
         remember_chain(full_cert)
         db.session.commit()
-        cert_id, label = cert.id, cert.descr or refid
         outcome, message = restart_to_serve()
         from utils.listener_tls import FAILED
         if outcome == FAILED:
@@ -273,6 +286,17 @@ def on_certificate_renewed(event_type, payload, ca_refid, meta):
             pass
         logger.error(f"HTTPS re-materialization after renewal failed: {exc}")
         return None
+
+
+def _tell_not_served(cert_id, refid, label, reason):
+    """A renewed certificate the TLS listener refuses: the files and the certificate served stay the previous ones."""
+    from services.audit_service import AuditService
+    from websocket.emitters import on_system_alert
+    message = f"HTTPS certificate renewed but not served, the previous one stays in place: {reason}"
+    logger.error(f"{message} (certificate {refid})")
+    AuditService.log_action(action='https_apply', resource_type='system', resource_id=str(cert_id),
+                            resource_name=label, details=message, success=False)
+    on_system_alert('https_certificate', message, 'critical', {'certificate_id': cert_id})
 
 
 def restart_to_serve():
@@ -312,7 +336,7 @@ def settle_restored_https():
     Returns 'applied', 'not applied', 'pending' (the master has not tried it yet) or None.
     """
     import json
-    from boot_config import HTTPS_RESTORED_ATTEMPT, _same_file, restored_pair_digest
+    from boot_config import HTTPS_RESTORED_ATTEMPT, _same_file, loadable_https_text, restored_pair_digest
     from config.settings import Config
     from models import db
     from services import shared_files
@@ -340,7 +364,7 @@ def settle_restored_https():
                 attempt.get('digest') != restored_pair_digest(pair['crt'], pair['key']):
             return 'pending'
         cert_path, key_path = Config.HTTPS_CERT_PATH, Config.HTTPS_KEY_PATH
-        if attempt.get('error') is None and _same_file(cert_path, pair['crt']) \
+        if attempt.get('error') is None and _same_file(cert_path, loadable_https_text(pair['crt'], pair['key'])[0]) \
                 and _same_file(key_path, pair['key']):
             outcome = 'applied'
             logger.info("HTTPS: the restored certificate is in place in %s", cert_path)

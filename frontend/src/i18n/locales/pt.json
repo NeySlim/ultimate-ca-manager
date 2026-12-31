@@ -5172,6 +5172,7 @@
     "httpsNotServedYet": "Renovado, ainda não servido",
     "httpsNotServedYetDesc": "O listener HTTPS ainda apresenta um certificado diferente deste. Seu recarregamento está em andamento ou falhou: consulte o registro do serviço e volte a aplicar o certificado.",
     "httpsReloading": "Certificado salvo. O listener HTTPS é recarregado e serve-o em alguns segundos.",
+    "httpsChainLeftOut": "O UCM serve HTTPS sem {{names}}: a chave ou a assinatura é fraca demais. Um cliente que precise desta CA já deve tê-la.",
     "httpsReloadFailed": "Certificado salvo, mas o listener HTTPS não foi recarregado: {{error}}",
     "compliancePreflight": {
       "title": "Perfis de conformidade",
@@ -7918,7 +7919,8 @@
     "noKeyPermissionShort": "Exportação de chave não permitida",
     "chainGap": {
       "direct": "O UCM não conhece {{name}}, a CA que emitiu este certificado: falta a cadeia dele. Para adicioná-la, importe esta CA na página {{page}}.",
-      "upper": "A cadeia para abaixo de {{name}}, uma CA que o UCM não conhece. Um servidor não precisa dela se for a raiz. Para adicioná-la, importe esta CA na página {{page}}."
+      "upper": "A cadeia para abaixo de {{name}}, uma CA que o UCM não conhece. Um servidor não precisa dela se for a raiz. Para adicioná-la, importe esta CA na página {{page}}.",
+      "notBuilt": "O UCM não conseguiu construir a cadeia deste certificado. O motivo está no log dele."
     }
   },
   "userCertificates": {

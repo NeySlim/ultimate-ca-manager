@@ -186,6 +186,8 @@ tests/test_ca_completion_lock.py
 tests/test_smart_import_pending_ca.py
 tests/test_smart_import_write_lock.py
 tests/test_import_chain_option.py
+tests/test_https_pair_loads.py
+tests/test_chain_prefers_a_valid_issuer.py
 tests/test_opnsense_import_pending.py
 tests/test_websocket_origin.py
 tests/test_cors_dynamic_origins.py
