@@ -1,7 +1,9 @@
 """UCM never writes nor records an HTTPS pair its own listener cannot load: an RSA-1024 CA above a sound
 certificate stopped the TLS context of gunicorn, at the apply, at a renewal, then at every start."""
 import base64
+import errno
 import json
+import os
 import ssl
 
 import pytest
@@ -263,3 +265,62 @@ def test_an_encrypted_key_is_refused_without_a_prompt():
                                serialization.BestAvailableEncryption(b'x')).decode()
     with pytest.raises(boot_config.HttpsNotLoadable, match='encrypted'):
         boot_config.loadable_https_text(pem(sign('sealed.example.test', key)), sealed)
+
+
+def _memfd(monkeypatch, error, when):
+    """A kernel that answers *error* to memfd_create when *when* holds for its flags; the flags asked."""
+    asked, create = [], os.memfd_create
+
+    def fake(name, flags=os.MFD_CLOEXEC):
+        asked.append(flags)
+        if when(flags):
+            raise OSError(error, os.strerror(error))
+        return create(name, os.MFD_CLOEXEC)
+    monkeypatch.setattr(os, 'memfd_create', fake)
+    return asked
+
+
+NOEXEC_SEAL = 0x8
+
+
+@pytest.mark.parametrize('error, when', [
+    (errno.EACCES, lambda flags: not flags & NOEXEC_SEAL),  # vm.memfd_noexec=2
+    (errno.EINVAL, lambda flags: flags & NOEXEC_SEAL)], ids=['noexec only', 'flag unknown before Linux 6.3'])
+def test_a_pair_is_judged_whatever_the_kernel_asks_of_a_memory_file(monkeypatch, capsys, tmp_path, pki, error, when):
+    asked = _memfd(monkeypatch, error, when)
+    paths = tmp_path / 'cert.pem', tmp_path / 'key.pem'
+    with pytest.raises(boot_config.HttpsNotLoadable):
+        boot_config.write_https_pair(*paths, pem(pki.leaf), key_pem(new_key()))
+    assert boot_config.write_https_pair(*paths, pem(pki.leaf), key_pem(pki.leaf_key)) is True
+    assert asked and capsys.readouterr().err == ''
+
+
+def _no_memory_file(monkeypatch):
+    _memfd(monkeypatch, errno.EPERM, lambda flags: True)
+
+
+def _no_proc(monkeypatch):
+    import gunicorn.sock
+
+    def missing(conf):
+        raise FileNotFoundError(errno.ENOENT, 'No such file or directory')
+    monkeypatch.setattr(gunicorn.sock, 'ssl_context', missing)
+
+
+@pytest.mark.parametrize('broken', [_no_memory_file, _no_proc])
+def test_a_pair_that_cannot_be_judged_is_applied_with_one_warning(
+        app, apply, https_paths, pki, monkeypatch, capsys, broken):  # noqa: F811
+    with app.app_context():
+        cert_id = pki.store_leaf(pki.hold(pki.inter))
+    broken(monkeypatch)
+    r = apply(cert_id)
+    assert r.status_code == 200, r.data[:300]
+    assert x509.load_pem_x509_certificates(https_paths[0].read_bytes()) == [pki.leaf, pki.inter]
+    warned = [line for line in capsys.readouterr().err.splitlines() if 'written without being tried' in line]
+    assert len(warned) == 1
+
+
+def test_an_encrypted_key_is_refused_even_when_nothing_can_be_judged(monkeypatch):
+    _no_memory_file(monkeypatch)
+    with pytest.raises(boot_config.HttpsNotLoadable, match='encrypted'):
+        boot_config.loadable_https_text('x', '-----BEGIN ENCRYPTED PRIVATE KEY-----')
