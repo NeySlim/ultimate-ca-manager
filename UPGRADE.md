@@ -187,31 +187,36 @@ Database migrations run automatically at startup.
 |---|---|---|
 | **Deployments** with a slow reload | A push longer than 150 seconds fails | Start slow services with `systemctl --no-block restart <service>` |
 | **High availability** | Old nodes mishandle the new data | Update every node first |
-| **Certificate imports by API** | Some files are refused or read differently | [See imports](#certificate-imports) |
+| **Certificate imports by API** | Some files are refused or read differently, the limit is 5 MB | [See imports](#certificate-imports) |
 | **Imports over a certificate** | The old one is kept; revoking the new one revokes it too | `revoke_previous: false` or clear the box to keep it valid |
 | **ACME client** | A `badCSR` order stops | Choose another key |
 | **Auto-approved ACME domains** | Clearing **Auto-Approve** or removing the domain ends its authorizations | Clients answer a challenge again |
 | **Google Cloud KMS** | Keys are listed by version | Grant `cloudkms.cryptoKeyVersions.list` and `.get`, then sync |
 | **Scripts** on HSM keys | More calls answer `409` | [See HSM keys](#hsm-keys) |
 | **Slow webhook receivers** | A sending has 30 seconds | Answer faster |
-| **SSO or second factor** | An unfinished sign-in lasts 30 minutes | Start again |
+| **SSO, second factor or screen lock** | An unfinished sign-in or unlock lasts 30 minutes | Start again |
 | **CRL numbers in JavaScript** | Above 2^53 they lose digits | Read `crl_number_text` |
 
 #### Deployments and webhooks
 
 - A **Deploy now** push interrupted by a restart is made again: the target must accept it twice.
 - Only the webhook's HTTP status counts.
+- With `--no-block`, UCM no longer sees a failed restart: check the service, since the previous certificate may be revoked one hour later.
 
 #### Certificate imports
 
-- `POST /api/v2/certificates/import` answers `400` (`several_certificates`) when no private key says which certificate to keep, or above 100 certificates or 10 keys. Use `POST /api/v2/import/execute`.
+- `POST /api/v2/certificates/import` answers `400` (`several_certificates`) when no private key, or one that fits several certificates, says which to keep, or above 100 certificates or 10 keys. Use `POST /api/v2/import/execute`.
 - A file starting with a CA then its certificate imports the certificate. Import CAs with `POST /api/v2/cas/import`.
+- An older certificate no longer replaces a newer one: `409`, `newer_certificate_held`.
+- A file above 5 MB answers `400`, here and on `POST /api/v2/cas/import`: split it.
 - `message` may end with a warning: compare status codes.
-- Exports and the HTTPS chain may include more CAs.
+- Exports and the HTTPS chain may include more CAs. UCM's own chain loses a CA too weak for its TLS listener.
+- Revocation answers list in `previous_unpublished` the previous versions no CRL carries yet.
 
 #### HSM keys
 
 - Delete answers `409` when the module would destroy a CA key (other provider, version or identifier).
+- Sign answers `409` for a CA key, whichever provider names it.
 - To remove a duplicate from UCM, delete its provider.
 - Delete and sign answer `409` when a missing public key hides whether it is a CA key: restore it, then sync.
 - A delete waits 60 seconds for CA creations, then `409`: retry.

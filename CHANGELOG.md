@@ -13,9 +13,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - HSM: deleting a key no longer destroys the key of a CA, whether seen through another provider, another version or the same identifier; the deletion is refused.
 - HSM: signing by API with a CA key, or with one UCM cannot tell from it, is refused; a key a CA already holds is no longer offered or attached again.
-- HSM: a key is no longer deleted on a public key the module stopped giving; old PKCS#1 signatures and Google Cloud KMS answers are now verified.
+- HSM: a key is no longer deleted on a public key the module stopped giving; signatures of keys recorded by earlier versions, and Google Cloud KMS answers, are now verified.
 - ACME server: an authorization granted by auto-approval stops being used once the domain is no longer auto-approved; it lasted up to 7 days and could revoke others' certificates.
 - Sign-in: an unfinished sign-in (SSO return or second factor) now expires after 30 minutes instead of 24 hours.
+- Screen lock: after the password, the second factor must follow within 30 minutes; it could follow at any time.
+- Import: a PEM file built to be slow to read can no longer block UCM for a minute; it is read in one pass, 5 MB at most.
 
 ### Added
 
@@ -30,6 +32,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
+- Interface: help texts, warnings and confirmations are shorter, with the consequence first, and steps are drawn as lists.
+- API: `help` is absent from 17 DNS provider credential fields, where it only repeated the label.
 - ACME client: after `badCSR` the order waits for another key; after `malformed` or `badPublicKey`, renewal retries once a day at most (#534).
 - ACME client: the first refused renewal request is e-mailed to the failure recipients, and deleting an order with a sent key is audited (#534).
 - Tools: the SSL Checker checks 4 hosts at once, and retries a busy name resolver instead of showing the host as failed (#531, reported by @Justman100, by @Hemsby).
@@ -52,7 +56,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME client: **Finalize** refusals are recorded on the order, and **Download Cert** and **With Key** include the chain and key (#534).
 - HTTPS and exports: chains are completed from the trust store, including UCM's own certificate, CA files and recovered keys.
 - HSM: Google Cloud KMS keys can create a CA and sign, listed by version; tested against the published API, not a real account.
-- HSM: Google Cloud KMS syncs and new keys no longer block the database, deleting a key destroys its version only, and orphaned keys are audited.
+- HSM: Google Cloud KMS syncs and new keys no longer block the database, deleting a key destroys its version only (every version for a symmetric key), and orphaned keys are audited.
 - HSM: syncing no longer replaces a key pair by a secret key of the same identifier, or lists symmetric keys as pairs.
 - HSM: a disabled Azure key (`409`, `key_disabled`) or a missing OpenBao mount or namespace is now reported, not read as an empty one.
 - HSM: in FIPS mode, unapproved OpenBao or Vault key types are no longer listed.
@@ -61,6 +65,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Restore: a running scheduled task no longer fails or resends, and a malformed reference is refused by field name before any change.
 - Approvals: the approver's account and rights are read again when the vote is recorded.
 - Tools and reports: on a phone, SSL Checker results and report previews show again (by @Hemsby).
+- HTTPS: UCM never writes a certificate or chain its own TLS listener refuses, which left it without HTTPS; a CA too weak is left out and named, and a refused renewal raises an alert.
+- Export: a chain takes the issuer still valid before an expired one with the same key.
+- Import: an older certificate no longer replaces a newer one (`409`, `newer_certificate_held`); Smart Import stores it apart.
+- Revocation: a previous version is announced revoked only once a CRL or OCSP answer says so; the others are in `previous_unpublished`.
+- Forms: a key algorithm the policies or FIPS mode withdraw is no longer sent while another one is shown.
+- CRL: an uploaded CRL without a number shows "—" instead of a number it does not carry.
 - Interface: the authority hierarchy shows three levels at 1440 px, long deployment buttons stay on screen and large CRL numbers are exact.
 - Scheduler: one busy SQLite pass logs a warning, not an error.
 - Startup: SQLite no longer logs a harmless `KeyError` traceback (#532, by @Hemsby).

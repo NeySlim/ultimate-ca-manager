@@ -612,7 +612,7 @@
       "import": "Importer un CSV",
       "importTitle": "Importer des appareils",
       "importFile": "Fichier CSV",
-      "importHint": "Première ligne : identifier et name, puis san_email et san_dns au besoin (noms séparés par des espaces). Les appareils déjà listés ne changent pas.",
+      "importHint": "Première ligne, les noms de colonnes : identifier, name, puis san_email et san_dns au besoin (noms séparés par des espaces). Les appareils déjà listés ne changent pas.",
       "importPick": "Choisissez d’abord un fichier",
       "importFailed": "Le fichier n’a pas pu être importé",
       "imported_one": "{{count}} appareil importé",
@@ -3260,7 +3260,7 @@
     "httpHeadersStored": "En-têtes enregistrés : {{names}}. Les valeurs ne sont jamais affichées ; saisir un en-tête les remplace tous.",
     "httpHeadersKeep": "Conserver les en-têtes enregistrés",
     "bodyTemplate": "Modèle de corps",
-    "bodyTemplateHint": "Écrivez les variables {{example}}, avec un filtre au besoin : {{jsonExample}} (entre guillemets), {{jsonstrExample}} (échappée), {{b64Example}}, {{urlExample}}. L’URL les accepte aussi. Un corps commençant par { ou [ part en JSON. Disponibles :",
+    "bodyTemplateHint": "Variables : {{example}}, ou filtrées : {{jsonExample}} (entre guillemets), {{jsonstrExample}} (échappée), {{b64Example}}, {{urlExample}} ; aussi dans l’URL. Un corps commençant par { ou [ part en JSON ; sinon, ajoutez un en-tête Content-Type. Disponibles :",
     "allowPrivateKey": "Envoyer la clé privée",
     "allowPrivateKeyHint": "Permet au modèle de corps d’utiliser {{keyVariable}}. Nécessite une URL https:// ; le certificat de la cible est toujours vérifié.",
     "tlsCaPem": "Ancre de confiance TLS (facultatif, PEM)",
@@ -4379,7 +4379,7 @@
       "platformsRequired": "Cochez au moins une plateforme.",
       "sameProfileBoth": "Un même profil UCM sert les deux plateformes, sauf avec le certificat RA.",
       "challengeLifetime": "Un mot de passe de défi vit au plus 30 jours (720 heures) : il faudra le régénérer et le redéployer.",
-      "fips": "En mode FIPS, un client qui ne sait pas faire RSAES-OAEP et SHA-2 échouera : UCM refuse RSA PKCS#1 v1.5 et SHA-1.",
+      "fips": "En mode FIPS, un client qui ne sait pas faire RSAES-OAEP et SHA-2 échouera : UCM refuse le chiffrement RSA PKCS#1 v1.5 et les signatures SHA-1.",
       "scepOff": "Le serveur SCEP est désactivé : aucun profil ne répond.",
       "enableScep": "Activer le serveur SCEP (réglage global)",
       "scepEnabled": "Le serveur SCEP est activé (réglage global).",
@@ -5301,14 +5301,14 @@
         },
         "hmac_short_secret": {
           "title": "Secrets HMAC de moins de 14 octets (webhook, TSIG, Constellix, DNS Made Easy, INWX, Tencent Cloud, EAB ACME) : non approuvés en FIPS, tous sauf TSIG échouent à l’usage",
-          "remedy": "Régénérez les secrets de webhook et les clés TSIG (14 octets ou plus, 32 d’usage). Demandez un secret plus long au fournisseur DNS ou à l’AC ACME."
+          "remedy": "Créez des secrets de webhook et des clés TSIG d’au moins 14 octets (32 d’usage), demandez-en d’autres au fournisseur DNS ou à l’AC ACME, puis mettez à jour l’autre côté."
         },
         "msca_winrm_ntlm": {
           "title": "Connexions à une AC Microsoft dont le canal WinRM utilise NTLM : le canal est refusé en mode FIPS",
           "remedy": "Désactivez le canal WinRM. Kerberos ne remplace NTLM que sur une bibliothèque acceptée (RHEL avec FIPS:AD-SUPPORT, admis par votre auditeur ; pas Docker). Les clients Windows renouvellent via /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "msca_kerberos_outside_fips": {
-          "title": "Connexions à une AC Microsoft en Kerberos sur une bibliothèque refusée (cryptographie propre, OpenSSL hors mode FIPS, clés AES-SHA1 impossibles à dériver, KRB5KDF absent, ou bibliothèque non vérifiable)",
+          "title": "Connexion Kerberos à une AC Microsoft, refusée en mode FIPS : bibliothèque à cryptographie propre, OpenSSL hors mode FIPS, clés AES-SHA1 ou KRB5KDF indisponibles, ou bibliothèque non vérifiable",
           "remedy": "Passez au certificat ou à Basic et désactivez le canal WinRM Kerberos, ou installez le paquet sur RHEL avec FIPS:AD-SUPPORT, admis par votre auditeur. Les clients Windows renouvellent via /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "kerberos_acceptor_outside_fips": {
@@ -5581,7 +5581,7 @@
     "groupBaseDn": "Base de recherche des groupes",
     "groupBaseDnHelp": "Où les groupes sont recherchés. Vide : le parent du DN de base s’il est consultable, sinon le DN de base.",
     "ldapNestedGroups": "Groupes imbriqués et groupe principal (Active Directory)",
-    "ldapNestedGroupsHelp": "Lit aussi les groupes parents et le groupe principal. Active Directory seulement : ailleurs, avec des règles de rôles ou des groupes requis, la connexion est refusée.",
+    "ldapNestedGroupsHelp": "Lit aussi les groupes parents et le groupe principal. Active Directory seulement. Avec des règles ou groupes requis, connexion refusée sur un autre annuaire ou si la recherche échoue.",
     "ldapNestedGroupsWarning": "Un utilisateur reçoit le rôle de chaque groupe au-dessus des siens. Vérifiez les règles de rôles et les groupes requis avant d’enregistrer.",
     "groupMemberAttr": "Attribut d’appartenance au groupe",
     "usernameAttr": "Attribut nom d’utilisateur",
@@ -5692,7 +5692,7 @@
     "oidcTenantsHelp": "Un identifiant de locataire (GUID) par ligne : avec l’autorité organizations ou common, seuls leurs jetons sont acceptés. Vide pour un seul locataire.",
     "oidcTenantsNeedVerify": "Les locataires acceptés exigent la vérification du jeton d’identité : les connexions sont refusées tant qu’elle est coupée.",
     "oidcRoleTenants": "Locataires dont les rôles sont honorés",
-    "oidcRoleTenantsHelp": "Un locataire accepté par ligne, dont le mappage lit rôles et groupes : ses administrateurs peuvent alors attribuer des rôles UCM. Avec des règles, les utilisateurs des autres locataires sont refusés.",
+    "oidcRoleTenantsHelp": "Un locataire accepté par ligne, dont rôles et groupes sont lus ; ses administrateurs peuvent attribuer des rôles UCM. Autres locataires : refusés avec des règles, rôle par défaut sans.",
     "oidcRoleTenantsNoneWarning": "L’association des rôles a des règles et aucun locataire n’a ses rôles honorés : toute connexion par ce fournisseur sera refusée.",
     "githubNotOidc": "GitHub n’est pas un fournisseur OpenID Connect : il ne signe aucun jeton d’ID vérifiable. Le compte est reconnu par son identifiant GitHub numérique.",
     "tenantPlaceholderHint": "Remplacez {tenant} dans les URL et l’émetteur par l’ID de votre annuaire (tenant).",
@@ -5855,7 +5855,7 @@
     "adDerivedSubject": "Construire le sujet depuis Active Directory",
     "adDerivedSubjectDescription": "Prend le sujet et le SAN dans l’objet Active Directory du demandeur (connecteur AD), pour l’auto-inscription GPO sans saisie.",
     "cnPattern": "Motif du nom commun (inscription Windows)",
-    "cnPatternDescription": "Inscription Windows seulement : texte et variables d’annuaire, comme {hostname}-WiFi ; {{open}} ou {{close}} pour une accolade. Variable vide ou plus de 64 caractères : demande refusée.",
+    "cnPatternDescription": "Texte et variables d’annuaire, comme {hostname}-WiFi ; {{open}} ou {{close}} pour une accolade. Vide : sujet intégré. Variable sans valeur ou plus de 64 caractères : demande refusée.",
     "cnPatternVariables": "Variables pour ce modèle :",
     "cnPatternUnavailable": "Le demandeur fournit le sujet de ce modèle : un motif nécessite un modèle d’ordinateur, ou un modèle d’utilisateur avec « Construire le sujet depuis Active Directory » activé.",
     "cnPatternNotUnique": "{{variables}} peuvent être partagées par plusieurs comptes : dès qu’un certificat de l’AC porte un nom, un second compte au même nom est refusé.",
@@ -11247,6 +11247,7 @@
     "held": "La politique {{policy}} soumet les révocations à approbation : renouvelez, puis demandez la révocation de la version précédente.",
     "result": "Version précédente : {{state}}.",
     "revokedToo": "Versions précédentes révoquées avec lui : {{serials}}",
+    "revokedUnpublished": "Versions précédentes révoquées, pas encore publiées : {{serials}}",
     "notRevoked": "Versions précédentes encore valides, non révoquées : {{serials}}. Révoquez-les à la main.",
     "notRevokedRetried": "Versions précédentes encore valides, non révoquées : {{serials}}. UCM réessaie dans quelques minutes."
   }

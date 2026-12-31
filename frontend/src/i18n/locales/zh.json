@@ -11247,6 +11247,7 @@
     "held": "策略 {{policy}} 要求吊销经过审批：请先续期，再申请吊销先前版本。",
     "result": "先前版本：{{state}}。",
     "revokedToo": "随之一并吊销的先前版本：{{serials}}",
+    "revokedUnpublished": "Previous versions revoked, not published yet: {{serials}}",
     "notRevoked": "仍有效且未吊销的先前版本：{{serials}}。请手动吊销。",
     "notRevokedRetried": "仍有效且未吊销的先前版本：{{serials}}。UCM 将在几分钟后重试。"
   }

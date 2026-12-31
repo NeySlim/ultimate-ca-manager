@@ -11247,6 +11247,7 @@
     "held": "ポリシー {{policy}} により、失効には承認が必要です。更新してから、以前のバージョンの失効を申請してください。",
     "result": "以前のバージョン: {{state}}。",
     "revokedToo": "一緒に失効した以前のバージョン: {{serials}}",
+    "revokedUnpublished": "Previous versions revoked, not published yet: {{serials}}",
     "notRevoked": "まだ有効で、失効していない以前のバージョン: {{serials}}。手動で失効させてください。",
     "notRevokedRetried": "まだ有効で、失効していない以前のバージョン: {{serials}}。UCM は数分後に再試行します。"
   }

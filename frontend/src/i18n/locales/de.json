@@ -11247,6 +11247,7 @@
     "held": "Die Richtlinie {{policy}} legt Widerrufe zur Genehmigung vor: Erneuern Sie, und beantragen Sie dann den Widerruf der vorherigen Version.",
     "result": "Vorherige Version: {{state}}.",
     "revokedToo": "Mit ihm widerrufene vorherige Versionen: {{serials}}",
+    "revokedUnpublished": "Previous versions revoked, not published yet: {{serials}}",
     "notRevoked": "Noch gültige vorherige Versionen, nicht widerrufen: {{serials}}. Widerrufen Sie sie von Hand.",
     "notRevokedRetried": "Noch gültige vorherige Versionen, nicht widerrufen: {{serials}}. UCM versucht es in einigen Minuten erneut."
   }

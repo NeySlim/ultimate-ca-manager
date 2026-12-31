@@ -11248,6 +11248,7 @@
     "held": "La política {{policy}} somete las revocaciones a aprobación: renueve y pida después la revocación de la versión anterior.",
     "result": "Versión anterior: {{state}}.",
     "revokedToo": "Versiones anteriores revocadas con él: {{serials}}",
+    "revokedUnpublished": "Previous versions revoked, not published yet: {{serials}}",
     "notRevoked": "Versiones anteriores aún válidas, no revocadas: {{serials}}. Revóquelas a mano.",
     "notRevokedRetried": "Versiones anteriores aún válidas, no revocadas: {{serials}}. UCM lo vuelve a intentar en unos minutos."
   }

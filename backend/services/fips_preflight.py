@@ -545,8 +545,8 @@ def _msca_ntlm():
 
 
 @detector('msca.kerberos_outside_fips', BLOCKER,
-          'Microsoft CA connections with Kerberos on a refused library (its own cryptography, OpenSSL not in '
-          'FIPS mode, AES-SHA1 keys it cannot derive, no KRB5KDF, or one UCM cannot probe)',
+          'Microsoft CA sign-in with Kerberos, refused in FIPS mode: library with its own cryptography, OpenSSL not '
+          'in FIPS mode, AES-SHA1 keys or KRB5KDF unavailable, or library UCM cannot probe',
           'Use certificate or Basic authentication and turn off the Kerberos WinRM channel, or run the '
           'package on RHEL with FIPS:AD-SUPPORT, accepted by your auditor. Windows clients renew through '
           '/ADPolicyProvider_CEP_Certificate/service.svc.')

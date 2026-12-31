@@ -2105,7 +2105,7 @@
     "adDerivedSubject": "Build subject from Active Directory",
     "adDerivedSubjectDescription": "Takes the subject and SAN from the requester's Active Directory object (AD connector), for GPO autoenrollment without any input.",
     "cnPattern": "Common name pattern (Windows enrollment)",
-    "cnPatternDescription": "Windows enrollment only: text and directory variables, as in {hostname}-WiFi; {{open}} or {{close}} for a brace. Empty variables or results over 64 characters refuse the request.",
+    "cnPatternDescription": "Text and directory variables, as in {hostname}-WiFi; {{open}} or {{close}} for a brace. Empty: built-in subject. A variable without a value, or over 64 characters: request refused.",
     "cnPatternVariables": "Variables for this template:",
     "cnPatternUnavailable": "The requester supplies the subject of this template: a pattern needs a computer template, or a user template with \"Build subject from Active Directory\" on.",
     "cnPatternNotUnique": "{{variables}} may be shared by several accounts: once a certificate of the CA carries a name, a second account with the same name is refused.",
@@ -2985,7 +2985,7 @@
       "import": "Import a CSV",
       "importTitle": "Import devices",
       "importFile": "CSV file",
-      "importHint": "First line: identifier and name, then san_email and san_dns if needed (names separated by spaces). Devices already listed do not change.",
+      "importHint": "First line, the column names: identifier, name, then san_email and san_dns if needed (names separated by spaces). Devices already listed do not change.",
       "importPick": "Choose a file first",
       "importFailed": "The file could not be imported",
       "imported_one": "{{count}} device imported",
@@ -3505,7 +3505,7 @@
       "platformsRequired": "Tick at least one platform.",
       "sameProfileBoth": "One UCM profile serves both platforms, unless it uses the RA certificate.",
       "challengeLifetime": "A challenge password lives 30 days at most (720 hours): it will have to be regenerated and deployed again.",
-      "fips": "In FIPS mode, a client that cannot do RSAES-OAEP and SHA-2 will fail: UCM refuses RSA PKCS#1 v1.5 and SHA-1.",
+      "fips": "In FIPS mode, a client that cannot do RSAES-OAEP and SHA-2 will fail: UCM refuses RSA PKCS#1 v1.5 encryption and SHA-1 signatures.",
       "scepOff": "The SCEP server is disabled: no profile answers.",
       "enableScep": "Enable the SCEP server (global setting)",
       "scepEnabled": "The SCEP server is enabled (global setting).",
@@ -3804,7 +3804,7 @@
     "httpHeadersStored": "Stored headers: {{names}}. Values are never shown; typing any header replaces them all.",
     "httpHeadersKeep": "Keep the stored headers",
     "bodyTemplate": "Body template",
-    "bodyTemplateHint": "Write variables as {{example}}, with an optional filter: {{jsonExample}} (quoted), {{jsonstrExample}} (escaped), {{b64Example}}, {{urlExample}}. The URL accepts them too. A body starting with { or [ is sent as JSON. Available:",
+    "bodyTemplateHint": "Variables: {{example}}, or filtered: {{jsonExample}} (quoted), {{jsonstrExample}} (escaped), {{b64Example}}, {{urlExample}}; also in the URL. A body starting with { or [ is JSON; otherwise, set a Content-Type header. Available:",
     "allowPrivateKey": "Send the private key",
     "allowPrivateKeyHint": "Lets the body template use {{keyVariable}}. Requires an https:// URL; the target's certificate is always verified.",
     "tlsCaPem": "TLS trust anchor (optional, PEM)",
@@ -5292,7 +5292,7 @@
           "remedy": "Turn off the WinRM channel. Kerberos replaces NTLM only on a library UCM accepts (RHEL with FIPS:AD-SUPPORT, accepted by your auditor; not Docker). Windows clients renew through /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "msca_kerberos_outside_fips": {
-          "title": "Microsoft CA connections with Kerberos on a refused library (its own cryptography, OpenSSL not in FIPS mode, AES-SHA1 keys it cannot derive, no KRB5KDF, or one UCM cannot probe)",
+          "title": "Microsoft CA sign-in with Kerberos, refused in FIPS mode: library with its own cryptography, OpenSSL not in FIPS mode, AES-SHA1 keys or KRB5KDF unavailable, or library UCM cannot probe",
           "remedy": "Use certificate or Basic authentication and turn off the Kerberos WinRM channel, or run the package on RHEL with FIPS:AD-SUPPORT, accepted by your auditor. Windows clients renew through /ADPolicyProvider_CEP_Certificate/service.svc."
         },
         "kerberos_acceptor_outside_fips": {
@@ -5952,7 +5952,7 @@
     "groupBaseDn": "Group Search Base",
     "groupBaseDnHelp": "Where groups are searched. Empty: the parent of the base DN when it can be searched, else the base DN.",
     "ldapNestedGroups": "Nested groups and primary group (Active Directory)",
-    "ldapNestedGroupsHelp": "Also reads the parent groups and the primary group. Active Directory only: elsewhere, role mapping rules or required groups make the sign-in fail.",
+    "ldapNestedGroupsHelp": "Also reads parent groups and the primary group. Active Directory only. With role rules or required groups, sign-in is refused if another directory is used or the search fails.",
     "ldapNestedGroupsWarning": "A user receives the role of every group above their own. Check the role mapping rules and required groups before saving.",
     "groupMemberAttr": "Group Membership Attribute",
     "usernameAttr": "Username Attribute",
@@ -6063,7 +6063,7 @@
     "oidcTenantsHelp": "One tenant ID (GUID) per line: with the organizations or common authority, only their tokens are accepted. Empty for a single-tenant provider.",
     "oidcTenantsNeedVerify": "Accepted tenants require ID token verification: sign-ins are refused while it is off.",
     "oidcRoleTenants": "Tenants whose roles are honoured",
-    "oidcRoleTenantsHelp": "One accepted tenant per line, whose roles and groups the mapping reads: its administrators can then assign UCM roles. With mapping rules, users of the other tenants are refused.",
+    "oidcRoleTenantsHelp": "One accepted tenant per line whose roles and groups are read; its administrators can assign UCM roles. Other tenants: refused with mapping rules, default role without.",
     "oidcRoleTenantsNoneWarning": "The role mapping has rules and no tenant's roles are honoured: every sign-in through this provider will be refused.",
     "githubNotOidc": "GitHub is not an OpenID Connect provider: it signs no ID token UCM could verify. The account is recognised by its numeric GitHub id.",
     "tenantPlaceholderHint": "Replace {tenant} in the URLs and the issuer with your directory (tenant) ID.",
@@ -11247,6 +11247,7 @@
     "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
     "result": "Previous version: {{state}}.",
     "revokedToo": "Previous versions revoked with it: {{serials}}",
+    "revokedUnpublished": "Previous versions revoked, not published yet: {{serials}}",
     "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
     "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
   }
