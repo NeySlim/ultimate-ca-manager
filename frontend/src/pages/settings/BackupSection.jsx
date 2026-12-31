@@ -160,7 +160,7 @@ export default function BackupSection({
               <span>
                 {diskHigh && <Pill tone="warn" label={t('settings.diskHigh')} />}
                 {t('settings.diskFree')}{t('work.sep')}{size(backupMeta.disk_free_bytes)}
-                {typeof backupMeta.disk_used_pct === 'number' ? ` (${formatPercent(backupMeta.disk_used_pct, i18n?.language)})` : ''}
+                {typeof backupMeta.disk_used_pct === 'number' ? ` (${formatPercent(100 - backupMeta.disk_used_pct, i18n?.language)})` : ''}
               </span>
             )}
           </p>

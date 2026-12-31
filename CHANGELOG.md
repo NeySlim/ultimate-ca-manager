@@ -70,6 +70,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Import: an older certificate no longer replaces a newer one (`409`, `newer_certificate_held`); Smart Import stores it apart.
 - Revocation: a previous version is announced revoked only once its CRL lists it, or OCSP answers when its CA has no CRL; the others are in `previous_unpublished`.
 - Forms: a key algorithm the policies or FIPS mode withdraw is no longer sent while another one is shown.
+- Backups: the percentage beside the free disk space is the free share; it was the used one.
 - CRL: an uploaded CRL without a number shows "—" instead of a number it does not carry.
 - Interface: the authority hierarchy shows three levels at 1440 px, long deployment buttons stay on screen and large CRL numbers are exact.
 - Scheduler: one busy SQLite pass logs a warning, not an error.

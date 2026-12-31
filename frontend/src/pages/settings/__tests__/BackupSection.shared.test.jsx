@@ -27,6 +27,13 @@ const renderSection = (backupMeta, backups) => render(
   />
 )
 
+describe('BackupSection, the disk', () => {
+  it('gives beside the free space the free share, not the used one', () => {
+    const { container } = renderSection({ total: 1, disk_free_bytes: 1024 ** 3, disk_used_pct: 78 }, [archive])
+    expect(container.querySelector('.backup-summary').textContent).toMatch(/\(22\s?%\)/)
+  })
+})
+
 describe('BackupSection in high availability', () => {
   it('names the node of each archive and says the database is not a recovery of itself', () => {
     renderSection({ storage: 'database', total: 1 }, [{ ...archive, node: 'node-a', sha256: 'ab'.repeat(32) }])
