@@ -1730,6 +1730,8 @@ Users can create API keys for automation:
 3. Copy key (shown only once)
 4. Use in the `X-API-Key` header, or as `Authorization: Bearer <key>` (keys start with `ucm_ak_`; another bearer token, such as one an authenticating proxy relays, is ignored)
 
+The permissions offered are those of the account: **Full Access**, **Read Only** and **Read & Write** give an administrator's key a wildcard, and the key of any other account the permissions it holds at that moment, listed one by one. They include the export of private keys when the account can read them; **Certificates Only** never does.
+
 A key keeps the permissions, the source addresses and the expiry it was created with: to change them, create another key. A misspelled field in the request that creates it is refused, so a key never ends up open to every address because of a typo. If the stored source addresses of a key can no longer be read, the key is refused everywhere and the system log says so: replace it.
 
 ---

@@ -18,10 +18,18 @@ export const API_KEY_SCOPES = {
 
 /**
  * Permissions of a preset (an unknown one means full access), cut down to those
- * `holds(permission)` grants; wildcard entries are left to the server.
+ * `holds(permission)` grants. Only an administrator may ask for a wildcard: for any other
+ * account it becomes the permissions of `held` it stands for (#536).
  */
-export function apiKeyScopePermissions(scope, holds = () => true) {
-  return (API_KEY_SCOPES[scope] || ['*']).filter(p => p.includes('*') || holds(p))
+export function apiKeyScopePermissions(scope, holds = () => true, held = ['*']) {
+  const wanted = API_KEY_SCOPES[scope] || ['*']
+  if (held.includes('*')) return wanted.filter(p => p.includes('*') || holds(p))
+  const named = wanted.flatMap((p) => {
+    if (p === '*') return held
+    if (p.endsWith(':*')) return held.filter((h) => h.startsWith(p.slice(0, -1)))
+    return holds(p) ? [p] : []
+  })
+  return [...new Set(named)]
 }
 
 const SCOPE_LABELS = { full: 'account.scopeFull', read: 'account.scopeReadOnly', readwrite: 'account.scopeReadWrite', certificates: 'account.scopeCertificates', instance: 'account.scopeInstance' }

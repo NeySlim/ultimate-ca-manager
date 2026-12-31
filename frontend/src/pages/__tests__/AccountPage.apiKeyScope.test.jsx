@@ -2,7 +2,7 @@
  * Account page: the Certificates Only preset never asks for more than the account holds,
  * so an operator without the SSH scopes still gets a key instead of a 403.
  */
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
@@ -70,16 +70,43 @@ beforeAll(() => {
   global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
 })
 
-async function createCertificatesKey() {
+async function createKeyOf(scope) {
   render(<MemoryRouter><AccountPage /></MemoryRouter>)
   fireEvent.click((await screen.findAllByText('account.apiKeys'))[0])
   fireEvent.click((await screen.findAllByText('account.createKey'))[0])
   fireEvent.change(await screen.findByLabelText('account.apiKeyName'), { target: { value: 'ci' } })
-  fireEvent.change(screen.getByLabelText('account.permissionScope'), { target: { value: 'certificates' } })
+  fireEvent.change(screen.getByLabelText('account.permissionScope'), { target: { value: scope } })
   fireEvent.submit(screen.getByLabelText('account.apiKeyName').closest('form'))
   await waitFor(() => expect(m.createApiKey).toHaveBeenCalledTimes(1))
   return m.createApiKey.mock.calls[0][0].permissions
 }
+
+const createCertificatesKey = () => createKeyOf('certificates')
+
+describe('AccountPage: the wildcard presets (#536)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    m.createApiKey.mockResolvedValue({ data: { id: 1, key: 'k' } })
+    notify.showPrompt.mockResolvedValue('pw')
+    auth.permissions = ['read:certificates', 'read:cas', 'export:audit']
+    auth.caScopes = { 'read:private_keys': [3], 'read:cas': [3], 'write:certificates': [3], 'write:csrs': [] }
+  })
+  afterEach(() => { auth.caScopes = {}; auth.permissions = [] })
+
+  it.each([
+    ['read', ['read:certificates', 'read:cas', 'read:private_keys']],
+    ['readwrite', ['read:certificates', 'read:cas', 'read:private_keys', 'write:certificates']],
+    ['full', ['read:certificates', 'read:cas', 'export:audit', 'read:private_keys', 'write:certificates']],
+  ])('%s names what the account holds, on every CA or on some', async (scope, expected) => {
+    expect(await createKeyOf(scope)).toEqual(expected)
+  })
+
+  it('an administrator still gets the wildcard', async () => {
+    auth.permissions = ['*']
+    auth.caScopes = {}
+    expect(await createKeyOf('read')).toEqual(['read:*'])
+  })
+})
 
 describe('AccountPage: Certificates Only API key', () => {
   beforeEach(() => {

@@ -479,6 +479,8 @@ DELETE /api/v2/account/apikeys/{key_id}
 
 **CA scope.** A key may name a permission its owner holds on some CAs only, and holds it on those CAs alone, as they are at each request: a CA taken out of the owner's role is out of the key at the next call. `*` and `read:*` stand for these permissions too. A listing and `GET .../{key_id}` give each key's `ca_scopes`, `{permission: [CA id, ...]}`.
 
+**Wildcards.** Only an administrator creates a key with `*`, `read:*` or another wildcard: any other account names each permission, among those it holds (`403` with `Cannot grant permission you do not have` otherwise). `GET /api/v2/auth/verify` lists them in `permissions` and `ca_scopes`.
+
 A key outlives a password change, so creating or regenerating one from a session needs the caller's `password` in the body, or `code`, the authenticator code, for an account without a local password (`403` with `details.reauth` otherwise). A call authenticated by an API key needs neither: the key it creates holds at most its scopes and expires with it.
 
 **Keys managed by a key.** A call authenticated by an API key reads, renames, regenerates and revokes the key itself. To list the keys of the account or read another one it needs `read:apikeys`; to create a key, or to regenerate, rename or revoke another one, `write:apikeys`; deleting a key takes a signed-in session (`403` naming the scope otherwise). A session needs neither. `name` is a text of 1 to 100 characters, spaces at its ends dropped (`400` otherwise), at creation and on `PATCH`.

@@ -189,7 +189,7 @@ def create_api_key():
 
     # Validate permissions format — users cannot grant permissions they don't have
     user_perms = _owner_permissions()
-    valid_categories = ['read', 'write', 'delete', 'admin']
+    valid_categories = ['read', 'write', 'delete', 'admin', 'export']
     # Canonical resource set (ROLE_PERMISSIONS + admin-only resources) — see auth/permissions.py
     valid_resources = VALID_RESOURCES
 

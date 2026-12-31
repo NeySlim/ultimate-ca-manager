@@ -24,9 +24,18 @@ describe('API key scope presets', () => {
       ['read:instance', 'read:settings', 'write:backups', 'write:updates'])
   })
 
-  it('leaves the wildcard presets to the server', () => {
-    expect(apiKeyScopePermissions('readwrite', () => false)).toEqual(['read:*', 'write:*'])
-    expect(apiKeyScopePermissions('full', () => false)).toEqual(['*'])
+  it('keeps the wildcard presets of an administrator', () => {
+    expect(apiKeyScopePermissions('read', () => true, ['*'])).toEqual(['read:*'])
+    expect(apiKeyScopePermissions('readwrite', () => true, ['*'])).toEqual(['read:*', 'write:*'])
+    expect(apiKeyScopePermissions('full', () => true, ['*'])).toEqual(['*'])
+  })
+
+  it('names what any other account holds: the server refuses it a wildcard (#536)', () => {
+    const held = ['read:certificates', 'read:private_keys', 'write:csrs', 'delete:csrs', 'export:audit']
+    const holds = (p) => held.includes(p)
+    expect(apiKeyScopePermissions('read', holds, held)).toEqual(['read:certificates', 'read:private_keys'])
+    expect(apiKeyScopePermissions('readwrite', holds, held)).toEqual(['read:certificates', 'read:private_keys', 'write:csrs'])
+    expect(apiKeyScopePermissions('full', holds, held)).toEqual(held)
   })
 })
 
