@@ -211,11 +211,18 @@ class PushClock:
         try:
             return within(max(self._ends - time.monotonic(), 0), opened)
         except Overdue:
-            raise DeploySSHError(self._too_long)
+            raise self._timed_out(self._too_long)
 
     @property
     def _too_long(self):
         return f'The target took more than {self.seconds} s to connect'
+
+    @staticmethod
+    def _timed_out(message):
+        """Caused by a TimeoutError: a connection test then answers the reason ``timeout``."""
+        error = DeploySSHError(message)
+        error.__cause__ = TimeoutError(message)
+        return error
 
     @contextmanager
     def step(self, client, what: str):
@@ -223,7 +230,7 @@ class PushClock:
         and nothing more reaches the target."""
         left = self._ends - time.monotonic()
         if left <= 0:
-            raise DeploySSHError(self._too_long)
+            raise self._timed_out(self._too_long)
         up = threading.Event()
 
         def cut():
@@ -234,9 +241,9 @@ class PushClock:
         timer.start()
         try:
             yield
-        except Exception as e:
+        except Exception:
             if up.is_set():
-                raise DeploySSHError(f'{what} did not finish in {left:.0f} s (a push has {self.seconds} s in all)') from e
+                raise self._timed_out(f'{what} did not finish in {left:.0f} s (a push has {self.seconds} s in all)')
             raise
         finally:
             timer.cancel()

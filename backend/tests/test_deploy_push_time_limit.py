@@ -20,6 +20,7 @@ from services.deploy.service import DeployService
 from services.webhook_service import WebhookService  # noqa: F401 (its subscribers, as in production)
 from tests.test_restore_held_database import _admin_user, _client, _on_sqlite, file_database
 from utils.datetime_utils import utc_now
+from utils.response import connection_failure_reason
 
 
 class _Files(paramiko.SFTPServerInterface):
@@ -273,9 +274,10 @@ def test_an_api_that_never_ends_its_answer_is_a_failure_that_says_so(slow_api, m
     monkeypatch.setattr(deploy_http, 'PUSH_SECONDS', 1)
     target = DeployTarget(kind='http', url=f'http://api.example.test:{slow_api.port}/x', body_template='{}', http_method='PUT')
     started = time.monotonic()
-    with pytest.raises(deploy_http.DeployHTTPError, match='did not answer in 1 s'):
+    with pytest.raises(deploy_http.DeployHTTPError, match='did not answer in 1 s') as late:
         deploy_http.push(target, {})
     assert time.monotonic() - started < 5
+    assert connection_failure_reason(late.value) == 'timeout'
 
 
 def _http_target(port):
@@ -408,6 +410,7 @@ def test_testing_a_target_ends_within_the_limit_of_a_push(own, bind, sshd, monke
         release.set()
     assert time.monotonic() - started < 5
     assert expected in answer.get_data(as_text=True)
+    assert answer.get_json()['details']['reason'] == 'timeout'
     with app.app_context():
         assert db.session.get(DeployTarget, made[-1][0]).host_key is None
 

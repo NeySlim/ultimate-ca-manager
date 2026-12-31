@@ -325,7 +325,7 @@ def _request(target, method: str, url: str, headers: dict, body):
             # TIMEOUT_SECONDS bounds one address or one read, not their number
             return within(PUSH_SECONDS, send)
         except Overdue:
-            raise DeployHTTPError(f"The target did not answer in {PUSH_SECONDS} s")
+            raise DeployHTTPError(f"The target did not answer in {PUSH_SECONDS} s") from TimeoutError()
         except requests.RequestException as e:
             raise DeployHTTPError(f"Request failed: {e}")
         except ValueError as e:
