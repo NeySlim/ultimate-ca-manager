@@ -7915,7 +7915,11 @@
     "previewKeyEncrypted": "私钥，以密码加密",
     "previewRelated": "混合证书对中的关联证书",
     "noPrivateKey": "私钥不存在",
-    "noKeyPermissionShort": "不允许导出密钥"
+    "noKeyPermissionShort": "不允许导出密钥",
+    "chainGap": {
+      "direct": "UCM does not have {{name}}, the CA that issued this certificate: the file holds no chain. To complete it, import this CA under {{page}}.",
+      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA under {{page}}."
+    }
   },
   "userCertificates": {
     "title": "用户证书",

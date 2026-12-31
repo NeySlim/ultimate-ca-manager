@@ -8285,7 +8285,11 @@
     "previewKeyEncrypted": "закрытый ключ, зашифрованный паролем",
     "previewRelated": "связанный сертификат гибридной пары",
     "noPrivateKey": "Закрытый ключ отсутствует",
-    "noKeyPermissionShort": "Экспорт ключа не разрешён"
+    "noKeyPermissionShort": "Экспорт ключа не разрешён",
+    "chainGap": {
+      "direct": "UCM does not have {{name}}, the CA that issued this certificate: the file holds no chain. To complete it, import this CA under {{page}}.",
+      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA under {{page}}."
+    }
   },
   "userCertificates": {
     "title": "Сертификаты пользователей",

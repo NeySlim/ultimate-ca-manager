@@ -18,6 +18,7 @@ import i18next from 'i18next'
 import { loginUrl } from '../navigation/safeNext'
 import { adoptSharedLock, adoptServerLock, SESSION_LOCKED_PROBLEM } from '../lib/sessionLock'
 import { beginRead, dropRead, duringWrite, forgetReads, keepRead } from '../lib/sharedRequest'
+import { chainGapOf } from '../lib/chainGap'
 
 const API_BASE_URL = '/api/v2'
 
@@ -282,6 +283,8 @@ class APIClient {
         data = await response.blob()
         const skipped = skippedCount(response.headers)
         if (skipped) data.skippedCount = skipped
+        const gap = chainGapOf(response.headers)
+        if (gap) data.chainGap = gap
         const exported = response.headers.get('x-exported-count')
         if (exported !== null && Number.isInteger(Number(exported))) data.exportedCount = Number(exported)
       } else {

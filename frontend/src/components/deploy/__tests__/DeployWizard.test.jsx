@@ -438,6 +438,17 @@ describe('9 first delivery', () => {
     mine = [BINDING]
   })
 
+  it.each([['direct', 'warn'], ['upper', null]])('9 delivered with an incomplete chain (%s): said beside the success', async (position, tone) => {
+    m.deploy.getDeliveries.mockResolvedValue({ data: [{ ...DELIVERED, detail: { ...DELIVERED.detail, chain_incomplete: { position, missing_issuer: 'CN=Example Root' } } }] })
+    open({ resume: RESUMED })
+    await flush()
+    await flush()
+    const said = screen.getByTitle('CN=Example Root')
+    expect(said).toHaveTextContent(`export.chainGap.${position}`)
+    expect(said.closest('.notice').classList.contains('warn')).toBe(tone === 'warn')
+    expect(screen.getByTestId('deploy-wizard-delivery')).toHaveTextContent('deploy.wizard.delivered|')
+  })
+
   it('9 first delivery: read every 3 s while pending, stopped once delivered', async () => {
     m.deploy.getDeliveries.mockResolvedValueOnce({ data: [PENDING] }).mockResolvedValue({ data: [DELIVERED] })
     open({ resume: RESUMED })

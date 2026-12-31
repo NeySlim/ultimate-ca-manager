@@ -6,6 +6,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { accountService, authService, casService, userCertificatesService } from '../services'
+import { warnChainGap } from '../lib/chainGap'
 import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas, withLevels } from '../lib/caSelection'
 import { HiddenCasToggle } from '../components/cas/HiddenCasToggle'
 import { useAuth, useNotification, useInspector } from '../contexts'
@@ -601,6 +602,7 @@ export default function AccountPage() {
       })
       downloadBlob(blob, `${certName || 'mtls-cert'}.p12`)
       showSuccess(t('userCertificates.exportSuccess'))
+      warnChainGap(blob, t, showWarning)
     } catch (error) {
       showError(error.message || t('userCertificates.exportError'))
     } finally {
@@ -974,6 +976,7 @@ export default function AccountPage() {
         keyAlgorithm={exportCert?.keyAlgorithm}
         defaultFormat="pem"
         onExport={handleExportCert}
+        chainVariantsFor={exportCert ? { type: 'user_certificate', id: exportCert.id } : undefined}
       />
     </>
   )

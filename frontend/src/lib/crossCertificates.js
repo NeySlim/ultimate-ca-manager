@@ -1,13 +1,8 @@
-import { casService, certificatesService } from '../services'
+import { casService, certificatesService, userCertificatesService } from '../services'
 
 // Helpers for cross-certificates (#400)
 
-// The CN of an RFC 4514 distinguished name, or the whole name when it has none
-export function commonNameOf(dn) {
-  if (!dn) return ''
-  const match = /(?:^|,)\s*CN=((?:\\.|[^,])+)/i.exec(dn)
-  return match ? match[1].replace(/\\(.)/g, '$1').trim() : dn
-}
+export { commonNameOf } from './distinguishedName'
 
 // A certificate file as PEM text: PEM stays as read, DER is wrapped
 export async function certificateFileToPem(file) {
@@ -61,4 +56,19 @@ export async function fetchChainVariants({ type, id }) {
   } catch {
     return []
   }
+}
+
+// What an export with the chain would hold: { gap, variants }, the gap being that of the default chain
+// (null when complete) and each variant carrying its own chain_gap. Rejects when the lookup fails.
+export async function fetchExportChain({ type, id }) {
+  if (type === 'user_certificate') {
+    const res = await userCertificatesService.getById(id)
+    return { gap: (res?.data ?? res)?.chain_gap || null, variants: [] }
+  }
+  const res = type === 'ca' ? await casService.getChainVariants(id) : await certificatesService.getById(id)
+  const data = res?.data ?? res
+  const variants = type === 'ca' ? data : data?.chain_status?.variants
+  const list = Array.isArray(variants) ? variants : []
+  const gap = type === 'ca' ? list.find((v) => v.default)?.chain_gap : data?.chain_status?.chain_gap
+  return { gap: gap || null, variants: list }
 }

@@ -8,10 +8,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon } from '../../../components/atelier'
+import { Notice } from '../../../components/atelier/Form'
 import { variantLabel } from '../../../components/ChainVariantSelect'
 import { extractData } from '../../../lib/utils'
 import { certificatesService } from '../../../services'
-import { fetchChainVariants } from '../../../lib/crossCertificates'
+import { fetchExportChain } from '../../../lib/crossCertificates'
+import { chainGapText } from '../../../lib/chainGap'
 import { exportPasswordPolicy, isExportPasswordValid, loadExportPasswordPolicy } from '../../../lib/exportPassword'
 import { isExportFormatAllowed } from '../../../lib/keyAlgorithms'
 
@@ -49,7 +51,7 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
   const [password, setPassword] = useState('')
   const [legacy, setLegacy] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [variants, setVariants] = useState([])
+  const [chain, setChain] = useState({ gap: null, variants: [] })
   const [variant, setVariant] = useState('auto')
   const [relatedHasKey, setRelatedHasKey] = useState(null)
   const [policy, setPolicy] = useState(exportPasswordPolicy())
@@ -71,10 +73,13 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
   useEffect(() => {
     if (!chainVariantsFor?.id) return undefined
     let cancelled = false
-    fetchChainVariants(chainVariantsFor).then((v) => { if (!cancelled) setVariants(Array.isArray(v) ? v : []) }).catch(() => {})
+    fetchExportChain(chainVariantsFor).then((found) => { if (!cancelled) setChain(found) }).catch(() => {})
     return () => { cancelled = true }
   }, [chainVariantsFor?.type, chainVariantsFor?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const { variants } = chain
+  // What the chain chosen lacks, said before the file leaves
+  const gap = variant === 'auto' ? chain.gap : variants.find((v) => v.id === variant)?.chain_gap
   const withKey = format === 'pkcs12' || format === 'jks'
   const keyOnly = format === 'key'
   const bundle = format === 'hybrid-bundle'
@@ -149,6 +154,11 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
             </select>
             <small>{t('chainVariant.exportHint')}</small>
           </label>
+        )}
+        {carriesChain && includeChain && gap && (
+          <Notice id="export-chain-gap" role="status" tone={gap.position === 'direct' ? 'warn' : undefined}>
+            <span title={gap.missing_issuer}>{chainGapText(gap, t)}</span>
+          </Notice>
         )}
         {carriesChain && includeChain && entityType === 'certificate' && check('export-root', includeRoot, setIncludeRoot, t('export.includeRoot'), t('export.includeRootDesc'))}
         {keyOffered && carriesKey && !withKey && !keyOnly && check('export-key', includeKey, setIncludeKey, t('export.includeKey'))}

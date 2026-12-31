@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const mocks = vi.hoisted(() => ({
-  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(),
+  getClientOrder: vi.fn(), finalizeOrder: vi.fn(), renewOrder: vi.fn(), checkOrderStatus: vi.fn(), apiGet: vi.fn(), downloadBlob: vi.fn(), copy: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(), exportCert: vi.fn(),
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, values) => (values?.key ? `${key}:${values.key}` : key), i18n: { language: 'en' } }),
@@ -26,7 +26,7 @@ vi.mock('../../../hooks/useClipboard', () => ({ useClipboard: () => ({ copy: moc
 vi.mock('../../../services', () => ({
   apiClient: { get: mocks.apiGet },
   policiesService: { getEffective: vi.fn().mockResolvedValue({ data: {} }) },
-  certificatesService: {},
+  certificatesService: { export: (...a) => mocks.exportCert(...a) },
   acmeService: { getClientOrder: mocks.getClientOrder, finalizeOrder: mocks.finalizeOrder, renewOrder: mocks.renewOrder, checkOrderStatus: mocks.checkOrderStatus },
 }))
 vi.mock('../../../lib/utils', async () => ({ ...(await vi.importActual('../../../lib/utils')), downloadBlob: mocks.downloadBlob }))
@@ -60,6 +60,18 @@ const saved = async () => {
 }
 
 beforeEach(() => { Object.values(mocks).forEach((m) => m.mockReset()) })
+
+describe('the download of the certificate of an order', () => {
+  it.each([['acme.downloadCert', false], ['acme.downloadWithKey', true]])('%s asks for the chain, and for the key when it says so', async (label, includeKey) => {
+    const gap = { position: 'upper', missing_issuer: 'CN=Example Root' }
+    mocks.exportCert.mockResolvedValue(Object.assign(new Blob(['pem']), { chainGap: gap }))
+    await open(order({ status: 'issued', certificate_id: 9 }))
+    fireEvent.click(await screen.findByRole('button', { name: label }))
+    // The names certificatesService.export reads: the ones of the API were ignored
+    await waitFor(() => expect(mocks.exportCert).toHaveBeenCalledWith(9, 'pem', { includeKey, includeChain: true }))
+    await waitFor(() => expect(mocks.showWarning).toHaveBeenCalledWith('export.chainGap.upper'))
+  })
+})
 
 describe('the key and the CSR of an order', () => {
   it('shows the key type, where the key comes from, and the CSR to copy and download', async () => {

@@ -10,6 +10,7 @@ import { ActionMenu, Icon, Btn, Facts, FactsGroup } from '../../components/ateli
 import { usePermission } from '../../hooks'
 import { useEntityActions } from '../../hooks/useEntityActions'
 import { casService, certificatesService, crlService } from '../../services'
+import { warnChainGap } from '../../lib/chainGap'
 import { downloadExport } from '../../lib/exportDownload'
 import { useNotification } from '../../contexts'
 import { extractData, formatDate } from '../../lib/utils'
@@ -97,7 +98,7 @@ function useStickyHeight(ref) {
 export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick, onIssue, onCleared, onCreated, asideRef, onDetach, idPrefix = '' }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { showSuccess, showError } = useNotification()
+  const { showSuccess, showError, showWarning } = useNotification()
   const { canRead, canWrite, hasPermission, canOnCa } = usePermission()
   const readCrl = canRead('crl')
   // Its certificates are read, and issued, on this CA's own scope (#464)
@@ -138,8 +139,9 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
 
   const downloadChain = async () => {
     try {
-      await downloadExport(casService.export(ca.id, 'pem', { includeChain: true }), { format: 'pem', name: `${name}-chain` })
+      const blob = await downloadExport(casService.export(ca.id, 'pem', { includeChain: true }), { format: 'pem', name: `${name}-chain` })
       showSuccess(t('cas.side.chainDownloaded'))
+      warnChainGap(blob, t, showWarning)
     } catch (error) {
       showError(error?.status ? error.message : t('messages.errors.exportFailed.generic'))
     }

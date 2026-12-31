@@ -7916,7 +7916,11 @@
     "previewKeyEncrypted": "clave privada, cifrada con la contraseña",
     "previewRelated": "certificado asociado del par híbrido",
     "noPrivateKey": "Clave privada ausente",
-    "noKeyPermissionShort": "Exportación de la clave no permitida"
+    "noKeyPermissionShort": "Exportación de la clave no permitida",
+    "chainGap": {
+      "direct": "UCM does not have {{name}}, the CA that issued this certificate: the file holds no chain. To complete it, import this CA under {{page}}.",
+      "upper": "The chain stops below {{name}}, a CA UCM does not have. A server does not need it if it is the root. To add it, import this CA under {{page}}."
+    }
   },
   "userCertificates": {
     "title": "Certificados de Usuario",

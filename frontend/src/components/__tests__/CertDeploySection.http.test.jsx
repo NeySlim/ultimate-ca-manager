@@ -66,4 +66,18 @@ describe('CertDeploySection with an HTTP target', () => {
     render(<CertDeploySection certificate={{ id: 42, descr: 'app', has_private_key: true }} />)
     expect(await screen.findByText('deploy.httpBinding')).toBeInTheDocument()
   })
+
+  it.each([
+    ['direct', { status: 'delivered', detail: { chain_incomplete: { position: 'direct', missing_issuer: 'CN=Example Issuing CA' } } }, true],
+    ['nothing when complete', { status: 'delivered', detail: {} }, false],
+  ])('says what the chain of the last push lacked: %s', async (_name, last_delivery, told) => {
+    mocks.getBindings.mockResolvedValue({ data: [{ id: 5, target_id: 1, target_name: 'web', enabled: true, fullchain_path: '/etc/ssl/full.pem', last_delivery }] })
+    render(<CertDeploySection certificate={{ id: 42, descr: 'app', has_private_key: true }} />)
+    await screen.findByText('web')
+    const said = screen.queryByTestId('binding-chain-gap')
+    if (told) {
+      expect(said).toHaveTextContent('export.chainGap.direct')
+      expect(said).toHaveAttribute('title', 'CN=Example Issuing CA')
+    } else expect(said).toBeNull()
+  })
 })
