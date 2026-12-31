@@ -208,7 +208,7 @@ Database migrations run automatically at startup.
 - `POST /api/v2/certificates/import` answers `400` (`several_certificates`) when no private key, or one that fits several certificates, says which to keep, or above 100 certificates or 10 keys. Use `POST /api/v2/import/execute`.
 - A file starting with a CA then its certificate imports the certificate. Import CAs with `POST /api/v2/cas/import`.
 - An older certificate no longer replaces a newer one: `409`, `newer_certificate_held`.
-- A file above 5 MB answers `400`, here and on `POST /api/v2/cas/import`: split it.
+- A `file` above 5 MB answers `400`, here and on `POST /api/v2/cas/import`: split it. `pem_content` keeps its limit of about 500 KB (`413`).
 - `message` may end with a warning: compare status codes.
 - Exports and the HTTPS chain may include more CAs. UCM's own chain loses a CA too weak for its TLS listener.
 - Revocation answers list in `previous_unpublished` the previous versions no CRL carries yet.

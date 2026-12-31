@@ -1648,7 +1648,7 @@ certificate, by its serial, and the previous versions the request names.
 
 The answer names those the caller may read (`id`, `serial_number`):
 - `previous_revoked`: revoked, and their CA says so;
-- `previous_unpublished`: revoked in UCM, but no CRL or OCSP answer says so yet;
+- `previous_unpublished`: revoked in UCM, but not yet on the CRL of their CA, nor in its OCSP answers when it has no CRL;
 - `previous_not_revoked`: the revocation failed. With `retried` `true`, UCM tries again every five minutes.
 
 **`same_key_certificates`**, after a revocation for `keyCompromise`, names the certificates still valid on the same

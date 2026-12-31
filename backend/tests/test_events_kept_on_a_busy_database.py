@@ -2,6 +2,7 @@
 
 Another sqlite3 connection really writes, as in tests/test_sent_once_on_a_busy_database.py.
 """
+import errno
 import json
 import os
 import uuid
@@ -204,6 +205,21 @@ def test_a_file_that_does_not_read_is_set_aside_and_said_once(bound, folder, cap
     assert _files(folder) == [] and [f for f in os.listdir(folder) if f.endswith('.bad')] == [
         f'{0:020d}-webhook-{0:032x}.json.bad']
     assert len(_errors(caplog)) == 1 and 'set aside' in _errors(caplog)[0]
+
+
+def test_an_event_the_disk_does_not_give_now_is_tried_again(bound, folder, monkeypatch):
+    """A passing fault (EMFILE, EIO) is not a damaged file: the event stays and leaves at a later pass."""
+    _hold_one(bound)
+    read = kept._read
+
+    def fault(path):
+        raise OSError(errno.EMFILE, 'Too many open files')
+    monkeypatch.setattr(kept, '_read', fault)
+    _pass(bound.app)
+    assert bound.sent == [] and len(_files(folder)) == 1
+    monkeypatch.setattr(kept, '_read', read)
+    _pass(bound.app)
+    assert [body['event'] for body in bound.sent] == ['csr.rejected'] and _files(folder) == []
 
 
 def test_the_files_set_aside_are_bounded(bound, folder):
