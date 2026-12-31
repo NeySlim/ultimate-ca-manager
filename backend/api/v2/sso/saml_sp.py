@@ -21,7 +21,7 @@ from utils.key_codec import load_pem_bytes
 from utils.kept_keys import key_kept
 from utils.datetime_utils import utc_now
 from utils.public_endpoints import get_admin_base_url, get_admin_canonical_origin
-from utils.session_store import ANONYMOUS_LIFETIME
+from utils.session_store import SIGN_IN_LIFETIME
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ BINDING_POST = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST'
 BINDING_REDIRECT = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect'
 
 REQUEST_COOKIE = 'ucm_saml_request'
-REQUEST_TTL = ANONYMOUS_LIFETIME
+REQUEST_TTL = SIGN_IN_LIFETIME
 MAX_MESSAGE_ID_LENGTH = 256
 
 

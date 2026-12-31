@@ -121,16 +121,16 @@ def carries_lock(session):
     return is_locked(session)
 
 
-# A sign-in begun at an identity provider, until its return: Keycloak's default login timeout, which leaves
-# time to enroll a second factor there. OpenID Connect Core sets no bound for the state and the nonce
-ANONYMOUS_LIFETIME = timedelta(minutes=30)
+# A sign-in not finished: begun at an identity provider, or awaiting its second factor. Keycloak's default
+# login timeout, which leaves time to enroll a second factor there; OpenID Connect Core sets no bound
+SIGN_IN_LIFETIME = timedelta(minutes=30)
 
 
 def lifetime_of(session, configured):
-    """How long the store keeps ``session``: ``configured``, less for one that names no account."""
-    if session.get('user_id') or session.get('pending_2fa_user_id') or carries_lock(session):
+    """How long the store keeps ``session``: ``configured``, less until an account is signed in."""
+    if session.get('user_id') or carries_lock(session):
         return configured
-    return min(configured, ANONYMOUS_LIFETIME)
+    return min(configured, SIGN_IN_LIFETIME)
 
 
 # A move leaves this long, under the store prefix + MOVED_PREFIX + the old identifier, the new
