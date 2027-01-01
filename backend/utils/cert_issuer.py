@@ -314,6 +314,19 @@ def ca_signed(ca, cert: x509.Certificate) -> bool:
     return ca_signature_verdict(ca, cert) is True
 
 
+def stored_ca_signed(ca, cert: x509.Certificate) -> bool:
+    """``ca_signed`` for a certificate UCM holds under *ca*: a stored CA whose key verifies nothing new
+    (``key_refusal``) is checked all the same, or what it replaced or revoked would pass as unknown."""
+    verdict = ca_signature_verdict(ca, cert)
+    if verdict is not None:
+        return verdict
+    try:
+        cert.verify_directly_issued_by(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)))
+        return True
+    except Exception:
+        return False
+
+
 def signing_ca_candidates(aki, issuer: str) -> list:
     """The stored CAs that may have signed a certificate of this AKI and issuer DN: the AKI's
     first, then those bearing the DN."""
