@@ -17,7 +17,7 @@ import { ActionMenu } from './ActionMenu'
 import { Icon } from './Icon'
 import { HeadingOptionsContext, PanelOptionsContext } from './panelMenu'
 import { dockPage, heightMax, heightMin, listRoom } from './helpers'
-import { DOCK_DEFAULTS, DOCK_PEM_WIDTH, DOCK_WIDTH as WIDTH, DockPemContext, DockSideContext, useDockPreference, widthBeside } from './dockSide'
+import { DOCK_DEFAULTS, DOCK_LIST_WIDTH, DOCK_PEM_WIDTH, DOCK_WIDTH as WIDTH, DockPemContext, DockSideContext, useDockPreference, widthBeside } from './dockSide'
 
 const STEP = 20
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -193,11 +193,10 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
   // Enlarged over the page, for as long as the panel is open
   const [grown, setGrown] = useState(false)
   const [drag, setDrag] = useState(null)
-  // A PEM shown, or to come (`pem`), widens the default for as long as the panel is open; a width the user chose stays
+  // Without a width set by the user, a PEM shown, or to come (`pem`), widens the panel for as long as it is open
   const [showsPem, setShowsPem] = useState(false)
   const makePemRoom = useCallback(() => setShowsPem(true), [])
-  const chosen = Number(storedW) || DOCK_DEFAULTS.width
-  const wanted = (pem || showsPem) && chosen === DOCK_DEFAULTS.width ? DOCK_PEM_WIDTH : chosen
+  const wanted = Number(storedW) || (pem || showsPem ? DOCK_PEM_WIDTH : DOCK_LIST_WIDTH)
   // What the page's list leaves the bottom dock (listRoom); the stored height is held to it on screen, never rewritten
   const [room, setRoom] = useState(Infinity)
   const beside = widthBeside(stage)

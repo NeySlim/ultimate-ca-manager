@@ -100,6 +100,20 @@ describe('one dock preference for every page', () => {
     expect(saved.calls.at(-1).inspector).toEqual({ position: 'right', height: 278, width: 460 })
   })
 
+  it('saves a width only once the user set one, even the one they already see', async () => {
+    setAuthenticated(true)
+    applyServerPreferences({})
+    render(<App page={<ModulePage id="rbac" />} />)
+    const last = async () => { await act(async () => { await Promise.resolve() }); return JSON.parse(JSON.stringify(saved.calls.at(-1).inspector)) }
+    pick('inspector.dockBottom')
+    pick('inspector.dockRight')
+    expect(await last()).toEqual({ position: 'right', height: 278 })
+    expect(JSON.parse(localStorage.getItem('ucm-inspector-prefs'))).toEqual({ position: 'right', height: 278 })
+    fireEvent.keyDown(grip(), { key: 'ArrowLeft' })
+    fireEvent.keyDown(grip(), { key: 'ArrowRight' })
+    expect(await last()).toEqual({ position: 'right', height: 278, width: 460 })
+  })
+
   it('keeps the fold from page to page; opening another object unfolds it', () => {
     const { rerender } = render(<App page={<ModulePage id="policies" />} />)
     pick('inspector.dockBottom')

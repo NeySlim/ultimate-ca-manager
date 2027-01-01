@@ -17,7 +17,7 @@ vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile
 import { Dock, DockBody } from '../Dock'
 import { PemFrame } from '../PemFrame'
 import { Zone } from '../Zone'
-import { DOCK_DEFAULTS, DockPreferenceContext, LIST_MIN, widthBeside } from '../dockSide'
+import { DOCK_DEFAULTS, DOCK_LIST_WIDTH, DockPreferenceContext, LIST_MIN, widthBeside } from '../dockSide'
 
 const frame = () => new Promise((r) => requestAnimationFrame(r))
 const sections = [['overview', 'Aperçu'], ['chain', 'Chaîne'], ['history', 'Historique']]
@@ -98,7 +98,14 @@ describe('the width of a panel that shows a PEM', () => {
     rerender(at(700))
     expect(width()).toBe('700')
     const restore = stage(LIST_MIN + 16 + 500)
-    try { rerender(at(DOCK_DEFAULTS.width)); expect(width()).toBe('500') } finally { restore() }
+    try { rerender(at(undefined)); expect(width()).toBe('500') } finally { restore() }
+  })
+  it('keeps the width the user chose where it is the one of a panel without a PEM', () => {
+    const at = (w) => <DockPreferenceContext.Provider value={{ ...DOCK_DEFAULTS, width: w, setGeometry: () => {}, collapsed: false, setCollapsed: () => {} }}>{panel(PEM)}</DockPreferenceContext.Provider>
+    const { rerender } = render(at(DOCK_LIST_WIDTH))
+    expect(width()).toBe('460')
+    rerender(at(undefined))
+    expect(width()).toBe('584')
   })
   it('is reached by the keyboard, under its name, only where its text runs past it', () => {
     const observers = []
