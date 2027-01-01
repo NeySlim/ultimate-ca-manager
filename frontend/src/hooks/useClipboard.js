@@ -10,7 +10,8 @@
  *
  * `copyLater(load, key)` copies a secret still to be fetched: the write starts within the click, as Safari
  * asks, on the promise `load()` returns. It resolves to a boolean, throws what `load` throws, and
- * never falls back to a field of the page: without the clipboard API nothing is fetched.
+ * never falls back to a field of the page: without the clipboard API nothing is fetched. Any copy started
+ * after it, anywhere on the page, or its component gone, gives it up: it then resolves to null.
  *
  * `copy(text, key)` resolves to a boolean; `isCopied(key)` drives the
  * transient "Copied!" badge, whose reset timer the hook owns and cancels on
@@ -18,14 +19,34 @@
  */
 import { useState, useCallback, useRef, useEffect } from 'react'
 
+// One clipboard for the page: the secret still awaited, and the write the browser already holds
+let awaited = null
+let writing = null
+
+const giveUpAwaited = () => awaited?.abort()
+
+/** Resolves once no earlier write can land after the one to come. */
+async function myTurn() {
+  while (writing) await writing
+}
+
+/** Holds the writes to come until *write* settles. */
+function hold(write) {
+  const held = write.then(() => {}, () => {}).then(() => { if (writing === held) writing = null })
+  writing = held
+  return write
+}
+
 export function useClipboard(timeout = 2000) {
   const [copiedKey, setCopiedKey] = useState(null)
   const timerRef = useRef(null)
+  const ownRef = useRef(null)
 
   // The reset timer belongs to the component: closing a detail panel right
   // after a copy would otherwise fire setCopiedKey on a tree that is gone.
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current)
+    ownRef.current?.abort()
   }, [])
 
   const mark = useCallback((key) => {
@@ -35,9 +56,11 @@ export function useClipboard(timeout = 2000) {
   }, [timeout])
 
   const copy = useCallback(async (text, key = '_default') => {
+    giveUpAwaited()
     try {
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(String(text))
+        if (writing) await myTurn()
+        await hold(navigator.clipboard.writeText(String(text)))
       } else {
         // Fallback for non-secure contexts
         const textarea = document.createElement('textarea')
@@ -63,20 +86,45 @@ export function useClipboard(timeout = 2000) {
 
   const copyLater = useCallback(async (load, key = '_default') => {
     if (!navigator.clipboard || !window.isSecureContext) return false
-    const text = Promise.resolve(load())
+    giveUpAwaited()
+    const run = new AbortController()
+    const { signal } = run
+    awaited = run
+    ownRef.current = run
+    const givenUp = new Promise((_, reject) => { signal.addEventListener('abort', () => reject(signal.reason), { once: true }) })
+    givenUp.catch(() => {})
+    // A copy the user makes with the keyboard or the browser's menu counts as one
+    for (const type of ['copy', 'cut']) document.addEventListener(type, () => run.abort(), { signal })
+    const text = Promise.race([load(), givenUp])
+    let write
+    // The last check before the browser holds the text: past it, a later copy waits for this one
+    const handOver = async () => {
+      const value = await text
+      await myTurn()
+      signal.throwIfAborted()
+      return value
+    }
     try {
       if (navigator.clipboard.write && window.ClipboardItem) {
-        const blob = text.then((value) => new Blob([value], { type: 'text/plain' }))
+        const blob = handOver().then((value) => { hold(write); return new Blob([value], { type: 'text/plain' }) })
         blob.catch(() => {}) // told below, whatever the browser does with the item
-        await navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': blob })])
+        write = navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': blob })])
       } else {
-        await navigator.clipboard.writeText(await text)
+        write = handOver().then((value) => hold(navigator.clipboard.writeText(value)))
       }
+      await Promise.race([write, givenUp])
       mark(key)
       return true
     } catch {
-      await text // a refusal of the server comes before the browser's
-      return false
+      try {
+        await text // a refusal of the server comes before the browser's
+      } catch (error) {
+        if (!signal.aborted) throw error
+      }
+      return signal.aborted ? null : false
+    } finally {
+      if (awaited === run) awaited = null
+      run.abort() // its listeners go with it
     }
   }, [mark])
 

@@ -24,7 +24,7 @@ export default function OrderCertificate({ order, certificate, canExportKey, onD
     copying.current = true
     try {
       const done = await copyLater(() => certificatesService.exportKeyPem(order.certificate_id), 'key')
-      if (!done) showError(t(window.isSecureContext ? 'acme.copyKeyRefused' : 'acme.copyKeyNeedsHttps'))
+      if (done === false) showError(t(window.isSecureContext ? 'acme.copyKeyRefused' : 'acme.copyKeyNeedsHttps'))
     } catch (error) {
       showError(error.message || t('acme.copyKeyRefused'))
     } finally {

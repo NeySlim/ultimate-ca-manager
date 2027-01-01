@@ -170,6 +170,21 @@ describe('the key of an issued order', () => {
     await waitFor(() => expect(written).toEqual([KEY]))
   })
 
+  it('gives way to the PEM copied meanwhile, without a word, and can be copied again', async () => {
+    let answer
+    mocks.keyPem.mockReturnValueOnce(new Promise((done) => { answer = done }))
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: 'acme.copyKey' }))
+    fireEvent.click(button('details.copyPem'))
+    await waitFor(() => expect(written).toEqual([LEAF]))
+    await act(async () => { answer(KEY); await new Promise((done) => setTimeout(done, 30)) })
+    expect(written).toEqual([LEAF])
+    expect(button('acme.copyKey')).not.toBeNull()
+    expect(mocks.showError).not.toHaveBeenCalled()
+    fireEvent.click(button('acme.copyKey'))
+    await waitFor(() => expect(written).toEqual([LEAF, KEY]))
+  })
+
   const KEY_BUTTONS = ['acme.copyKey', 'acme.downloadWithKey']
 
   it.each([
