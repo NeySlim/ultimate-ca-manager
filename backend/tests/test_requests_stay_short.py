@@ -291,15 +291,26 @@ def elements_read(monkeypatch):
     return seen
 
 
-def test_the_mac_of_a_pkcs12_full_of_small_elements_is_refused(elements_read):
+SHA1, PBMAC1 = bytes.fromhex('06052b0e03021a'), bytes.fromhex('06092a864886f70d01050e')
+
+
+@pytest.mark.parametrize('certificate', [CERT, None], ids=['encrypted layer', 'key alone'])
+@pytest.mark.parametrize('algorithm', [PBMAC1 + FULL, SHA1 + _tlv(0x04, b'x' * 5000), PBMAC1 + _tlv(0x04, b'x')],
+                         ids=['small elements', 'large', 'unreadable'])
+def test_a_mac_that_cannot_be_priced_is_refused(elements_read, monkeypatch, algorithm, certificate):
+    """Of a file without an encrypted layer too, whose MAC only the library verifies."""
     pfx = asn1_pkcs12.Pfx.load(pkcs12.serialize_key_and_certificates(
-        b'k', KEY, None, None, serialization.BestAvailableEncryption(PASSWORD.encode())))
-    pfx['mac_data']['mac']['digest_algorithm'] = algos.DigestAlgorithm.load(
-        _tlv(0x30, bytes.fromhex('06092a864886f70d01050e') + FULL))
-    assert pkcs12_layers.mac_cost(pfx) == (0, 0)
-    with pytest.raises(pkcs12_layers.LayerUnsupported, match='out of proportion'):
+        b'k', KEY, certificate, None, serialization.BestAvailableEncryption(PASSWORD.encode())))
+    assert bool(pkcs12_layers.encrypted_layers(pfx)) is bool(certificate)
+    pfx['mac_data']['mac']['digest_algorithm'] = algos.DigestAlgorithm.load(_tlv(0x30, algorithm))
+    with pytest.raises(pkcs12_layers.LayerUnsupported):
+        pkcs12_layers.mac_cost(pfx)
+    with pytest.raises(pkcs12_layers.LayerUnsupported):
         pkcs12_layers._mac(pfx)
-    assert len(elements_read) < 1000
+    monkeypatch.setattr(parser, 'load_key_and_certificates', lambda *_: pytest.fail('given to the library'))
+    with pytest.raises(parser.PasswordNotTried):
+        parser.open_pkcs12(pfx.dump(), PASSWORD)
+    assert len(elements_read) < 2000
 
 
 # ---- objects, sizes ---------------------------------------------------------------------
