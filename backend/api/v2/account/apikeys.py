@@ -204,6 +204,8 @@ def create_api_key():
 
         if isinstance(perm, str) and ':' in perm:
             category, resource = perm.split(':', 1)
+            if perm == profiles.PERMISSION:
+                return error_response('The API key that signs code is created from its code signing profile', 400)
             if category not in valid_categories and category not in ['*']:
                 return error_response(f'Invalid permission category: {category}', 400)
             if resource not in valid_resources and resource not in ['*']:
