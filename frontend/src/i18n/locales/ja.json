@@ -3031,7 +3031,7 @@
     "useAsDefault": "デフォルトの CA として使用",
     "accountKeyFixed": "このアカウントには既に鍵があります。登録後は、メニューの「鍵を変更」で置き換えられます。",
     "changeKey": "鍵を変更",
-    "changeKeyText": "UCM が新しい鍵を作成し、CA が現在の鍵と置き換えます。アカウント、注文、証明書はそのまま残ります。",
+    "changeKeyText": "UCM が新しい鍵を作成し、CA が現在の鍵と置き換えます。アカウント、オーダー、証明書はそのまま残ります。",
     "newKeyType": "新しい鍵の種類",
     "keyChange": "鍵の変更",
     "keyChangePending": "{{name}} へ変更中、CA の確認待ち: UCM が自動で完了します",

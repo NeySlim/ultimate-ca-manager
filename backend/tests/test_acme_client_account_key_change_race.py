@@ -79,7 +79,7 @@ def _hold(monkeypatch, name, reached, go, thread):
 
 def test_an_order_being_stored_makes_the_change_wait_then_refuse(app, account_id, ca, monkeypatch):
     reached, go, runs = threading.Event(), threading.Event(), _Runs(app)
-    _hold(monkeypatch, 'order_may_be_stored', reached, go, 'order')
+    _hold(monkeypatch, 'same_keys', reached, go, 'order')
     before = _keys(account_id)
     db.session.rollback()
     runs.start('order', _order(account_id))
