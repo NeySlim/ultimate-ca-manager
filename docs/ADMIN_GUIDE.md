@@ -449,7 +449,7 @@ A restore **replaces** the instance with the archive: for every section the arch
 - An archive written by an older version is repaired as the migrations repaired the source: legacy EAB keys, dead and `ldap_*` settings, SAML providers, group permissions, duplicated ACME renewal orders.
 - ACME client orders: a merge keeps the order here when it is further along, was renewed or is being finalized since the archive was taken; a replacement restores the archived one and names the certificate it gives up.
 - Revocations: a merge never lowers a revocation made here, final or a suspension, of a certificate or a CA, with or without its revocation record; the certificate of a CA that a merge replaces by a later one of the archive is kept among its replaced certificates; an archive that revokes it for good replaces a suspension, and between two revocations of the same weight the earlier date stays.
-- Other revocations: a merge also keeps what was revoked or ended here after the archive was taken, whatever the archive says: SSH certificates (so the KRL still lists them), SSH hosts (renewals stay ended), cross-certificates, replaced CA certificates, API keys, authentication certificates, deactivated ACME accounts, EAB credentials (revoked or consumed: a credential used here stays bound to its account) and DNS UPDATE keys. An archive can still revoke them; a credential used here and revoked in the archive comes back revoked and still bound. Key recovery requests recovered, rejected or cancelled here keep that state: a recovered key is not handed out again; an approval keeps the earlier of its two deadlines, here and in the archive, and one expired here stays expired. Approval requests approved, rejected, expired or cancelled here, and SCEP requests approved or rejected here, keep that state too, with the certificate an approval issued: a merge never makes them pending again, so they are never approved a second time. An ACME account keeps the key it has here: a key changed after the archive was taken (RFC 8555 §7.3.5) is never replaced by the archived one. Only final states are kept: a state that can be switched back here, such as a disabled user account or WebAuthn key, follows the archive. A merge keeps no trace of a deletion either: a row deleted here (a revoked API key, a used EAB credential) comes back from the archive as it was there.
+- Other revocations: a merge also keeps what was revoked or ended here after the archive was taken, whatever the archive says: SSH certificates (so the KRL still lists them), SSH hosts (renewals stay ended), cross-certificates, replaced CA certificates, API keys, authentication certificates, deactivated ACME accounts, EAB credentials (revoked or consumed: a credential used here stays bound to its account) and DNS UPDATE keys. An archive can still revoke them; a credential used here and revoked in the archive comes back revoked and still bound. Key recovery requests recovered, rejected or cancelled here keep that state: a recovered key is not handed out again; an approval keeps the earlier of its two deadlines, here and in the archive, and one expired here stays expired. Approval requests approved, rejected, expired or cancelled here, and SCEP requests approved or rejected here, keep that state too, with the certificate an approval issued: a merge never makes them pending again, so they are never approved a second time. An ACME account keeps the key it has here: a key changed after the archive was taken (RFC 8555 §7.3.5) is never replaced by the archived one. A disabled code signing profile stays disabled. Any other state that can be switched back here, such as a disabled user account or WebAuthn key, follows the archive. A merge keeps no trace of a deletion either: a row deleted here (a revoked API key, a used EAB credential) comes back from the archive as it was there.
 - Every session is revoked and a restart is requested: no session begun before the restore is accepted after it, the restoring operator's included, on every node and whatever the session store (files, database or Redis). A restore is refused (409) while a backend migration, another restore or a backup is running.
 - In HA mode the other nodes refuse writes for the whole restore and restart in turn after it: see [HA.md](HA.md#restoring-a-backup).
 
@@ -956,7 +956,7 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
    POST /api/v2/code-signing/profiles
    {"name": "Releases", "certificate_refid": "...", "program_name": "My Program"}
    ```
-4. Create the key of the CI, shown once, and store it among the secrets of the CI:
+4. Create the key of the CI, shown once, and store it among the secrets of the CI. Note its `key_reference`:
    ```http
    POST /api/v2/code-signing/profiles/1/keys
    {"name": "Release pipeline", "expires_days": 90, "allowed_networks": ["192.0.2.0/24"], "password": "your password"}
@@ -971,15 +971,19 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
    ```
    Check the result on Windows, or with `osslsigncode verify` and the CA certificate. Before 2.14, `attach-signature` also asks for the CA and CRL files.
 
-**Who signs.** Only an API key created from a profile, with that profile. A session does not sign, an administrator's included.
+**Who signs.** Only an API key created from a profile, with that profile. That key does nothing else. A session does not sign, an administrator's included.
 
-**The private key is reserved.** As long as a profile names the certificate, no route gives its key out, and the certificate is not deleted. A copy exported before the profile still works elsewhere: heed the `key_exported` warning. Deleting the profile lifts the reservation: an administrator can undo it, and the audit log says so.
+**Timestamp.** Each signature carries one, or is refused. A profile with `"timestamp": false` never asks for one: its signatures stop being valid when the certificate expires.
+
+**The private key is reserved.** As long as a profile names the certificate, no route gives its key out, and the certificate is not deleted. A copy exported before the profile still works elsewhere: heed the `key_exported` warning. An administrator can export the key again after deleting the profile or giving it another certificate, unless another profile holds that key. The audit log names the certificate.
 
 **Renewal.** Renew the certificate in place: the profile follows it. An expired or revoked certificate signs nothing.
 
-**If a key of the CI leaks.** Revoke it, or set the profile to `"enabled": false`. Then search the journal (`GET /api/v2/code-signing/signatures?key=...&since=...`) for what it signed. If a file should not have been signed, revoke the certificate: the answer says how many files it signed, and since when.
+**If a key of the CI leaks.** Revoke it, or set the profile to `"enabled": false`. Then search the journal for what it signed, by its `key_reference`: `GET /api/v2/code-signing/signatures?key=...&since=...`. Its name can have changed, and two keys can share one; its reference never changes. If a file should not have been signed, revoke the certificate: the answer says how many files it signed, how many more it may have, and since when.
 
-**Journal.** Every signature has a line, recorded before UCM returns it. A `pending` line means a signature may have been made and was not returned. The journal is never purged, and a restore never removes a line.
+**Journal.** Every signature has a line, recorded before UCM returns it. A `pending` line means a signature may have been made and was not returned. The journal is never purged, and a restore never removes nor changes a line.
+
+**After a restore.** A merge keeps a profile disabled here and a key revoked here as they are; one deleted here comes back. A full replacement puts the profiles and keys back as they were in the backup, even those disabled or revoked since: check them.
 
 The calls and their errors are in the [API reference](API_REFERENCE.md#code-signing).
 

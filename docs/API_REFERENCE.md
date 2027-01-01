@@ -1658,7 +1658,7 @@ key, or on that of the related certificate revoked with it, which must be revoke
 whole batch, and an approved revocation gives it in `certificate`.
 
 **`code_signatures`**: what was [signed](#code-signing) with the revoked certificate and the previous versions revoked
-with it: `count`, `pending`, `first_at`, `last_at`. `null` when nothing was; the bulk revocation then leaves it out. An approved revocation gives it in
+with it: `count` signed files, `pending` more that may have been, `first_at`, `last_at`. `null` when nothing was; the bulk revocation then leaves it out. An approved revocation gives it in
 `certificate`.
 
 A certificate carrying noRevAvail (`no_rev_avail`) is revoked without a CRL: the row says revoked, an
@@ -2864,16 +2864,17 @@ DELETE /api/v2/code-signing/profiles/{profile_id}
 | `digest_algorithms` | list of `sha256`, `sha384`, `sha512` | `["sha256"]` |
 | `file_types` | list of `pe` (EXE, DLL), `msi` | both |
 | `program_name`, `program_url` | shown by Windows; 256 characters at most, an http or https URL; `null` for none | `null` |
-| `timestamp_required` | refuse to sign without a timestamp of UCM's [TSA](#time-stamping-tsa), which then needs a dedicated RSA or ECDSA certificate | `true` |
+| `timestamp` | `true`: every signature carries a timestamp of UCM's [TSA](#time-stamping-tsa), which needs a dedicated RSA or ECDSA certificate, or is refused. `false`: none does, and a signature stops being valid when the certificate expires | `true` |
 | `hourly_quota` | signatures in any 60 minutes, 1 to 3600 | `60` |
 | `enabled` | `false` refuses every signature at once | `true` |
 
 - `PUT` changes only the fields sent.
-- The answer adds `certificate` (with `problem` when it cannot sign now), `keys`, `signed_last_hour` and `warnings` (`code`, `message`): `key_exported`, `key_deployed`, `key_imported`, `rsa_2048`, `timestamp_unavailable`. `key_exported` comes from the audit log: an export older than its retention is not seen.
-- `400` when the certificate cannot sign, with the cause in `details.reason`. `409` for a name already taken, for the certificate of UCM's own HTTPS, and in HA while a node runs a version older than 3.17.
-- `DELETE` revokes the keys of the profile. Its signatures stay in the journal.
+- The answer adds `certificate` (with `problem` when it cannot sign now), `keys`, `quota_used` (places taken over the last 60 minutes, `pending` lines included) and `warnings` (`code`, `message`): `key_exported`, `key_deployed`, `key_imported`, `rsa_2048`, `timestamp_unavailable`, `no_timestamp`.
+- `key_exported`, `key_deployed` and `key_imported` also look at the other certificates, requests and CAs of the same key. `key_exported` comes from the audit log: an export older than its retention is not seen, nor that of a copy deleted since.
+- `400` when the certificate cannot sign, with the cause in `details.reason`. `409` for a name already taken, for the certificate of UCM's own HTTPS or another of its key, and in HA while a node runs a version older than 3.17.
+- `DELETE` revokes the keys of the profile. Its signatures stay in the journal. The key of its certificate can then be exported again, as after a change of certificate, unless another profile holds it: the audit log says which.
 
-**The private key is reserved.** While a profile names a certificate, enabled or not, its private key leaves UCM by no route: export, key recovery, deployment, mTLS, HTTPS, SAML and ACME reuse answer `403`, an import over it and its deletion `409`. The same holds for every record with the same key, earlier versions included. Encrypted backups still carry it.
+**The private key is reserved.** While a profile names a certificate, enabled or not, its private key leaves UCM by no route: export, key recovery, a CA taken offline to a file, deployment, mTLS, HTTPS, SAML and ACME reuse answer `403`, an import over it and its deletion `409`. The same holds for every record with the same key, earlier versions included. The SQL dump leaves it out. Encrypted backups still carry it.
 
 ### Code Signing API Keys
 ```http
@@ -2883,9 +2884,12 @@ Content-Type: application/json
 {"name": "Release pipeline", "expires_days": 90, "allowed_networks": ["192.0.2.0/24"], "password": "your password"}
 ```
 
-Creates an API key bound to the profile, with `sign:code_signing` only, and returns `key` once. From a session only, with the [holder's proof](#confirming-it-is-you). `expires_days` is required, 1 to 365. The key belongs to the account that creates it: it stops when that account is disabled or loses `sign:code_signing`.
+Creates an API key bound to the profile, with `sign:code_signing` only, and returns `key` once, with its `key_reference`. From a session only, with the [holder's proof](#confirming-it-is-you). `expires_days` is required, 1 to 365. The key belongs to the account that creates it: it stops when that account is disabled or loses `sign:code_signing`.
 
-Only such a key signs. `POST /api/v2/account/apikeys` does not give this right, and a `*` key does not sign. [Regenerated](#api-keys) by a session or by itself, a key stays bound; another API key gets `403`.
+- `key_reference` names the key for good in `keys`, the journal and the audit log: renaming or regenerating the key keeps it, and no other key receives it.
+- Only such a key signs. `POST /api/v2/account/apikeys` does not give this right, and a `*` key does not sign.
+- It does nothing else: every other route answers `403`, those of its own account included.
+- [Renaming, regenerating and revoking](#api-keys) it takes a session, of its owner or, to revoke it, of an administrator. Any API key gets `403`. Regenerated, it stays bound.
 
 ### Sign a File Digest
 ```http
@@ -2914,7 +2918,7 @@ Returns `signature` (base64 of the PKCS#7 to attach to the file), `id` (its jour
 | `503` | `timestamp_disabled`, `timestamp_not_configured`, `timestamp_algorithm`, `timestamp_failed`... | no timestamp, so no signature |
 | `503` | `journal` | the signature could not be recorded, so none is returned |
 
-A refusal costs no quota, except `journal` and a `500`: their line may stay open and counts. Refusals are audited (`code_signing_refused`), once every five minutes per key and reason on each web process.
+A refusal costs no quota, except `journal` and a `500`: their line may stay open and counts. Refusals are audited (`code_signing_refused`), once every five minutes per `key_reference` and reason on each web process.
 
 ### Code Signing Journal
 ```http
@@ -2922,7 +2926,7 @@ GET /api/v2/code-signing/signatures
 GET /api/v2/code-signing/signatures/{signature_id}
 ```
 
-One line per signature, newest first, [paginated](#response-format). Filters: `digest` (of the file, hexadecimal), `profile` (name), `certificate` (refid, serial or SHA-256), `key` (name or prefix), `state`, `since`, `until` (ISO 8601; a date in `until` is included). Another filter answers `400`.
+One line per signature, newest first, [paginated](#response-format). Filters: `digest` (of the file, hexadecimal), `profile` (name), `certificate` (refid, serial or SHA-256), `key` (`key_reference` or name), `state`, `since`, `until` (ISO 8601; a date in `until` is included). Another filter answers `400`.
 
 `state` is `signed`, or `pending` when UCM opened the line and could not complete it: a signature may have been made, and was not returned. A line keeps the names of its profile and key after they are deleted. The audit retention never removes it.
 
@@ -4371,7 +4375,7 @@ Permission `read:settings`. Returns `size_mb`, `counts` (`cas`, `certificates`, 
 ```http
 GET /api/v2/system/database/export
 ```
-Permission `admin:system`. Downloads a SQL dump (`application/sql`). Only a SQLite database can be dumped; on PostgreSQL the call fails.
+Permission `admin:system`. Downloads a SQL dump (`application/sql`). Only a SQLite database can be dumped; on PostgreSQL the call fails. The private keys that never leave UCM (a SCEP RA's, a [code signing profile](#code-signing)'s) are left out, and the first line says how many.
 
 ```http
 POST /api/v2/system/database/optimize
