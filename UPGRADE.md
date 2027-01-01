@@ -187,8 +187,9 @@ Nothing to do in most cases. UCM now limits what one request may contain; what i
 
 | If you use | What changes | What to do |
 |---|---|---|
-| **Imports with many RSA keys** | At most one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 keys at once | Split the import |
+| **Imports with many RSA keys** | At most one RSA-8192, 16 RSA-4096, about 37 RSA-3072 or 128 RSA-2048 keys at once | Split the import |
 | **Imports of thousands of certificates** | Those inside PKCS#7 and PKCS#12 files count towards the 5,000 objects; 1,000 entries per PKCS#12 file, 64 MB of chains, 19 new CAs of one name | Split the import |
+| **Imports under a CA renewed several times** | At most 3,000 certificates at once when UCM holds two CAs of that name, 1,500 with three | Split the import |
 | **OPNsense import** | At most 1,000 items | Select fewer |
 | **Convert** and **Match keys** | 1 MB per request | Split the input |
 | **ACME server and proxy** | At most 250 names per order, 10 contacts per account, 512 KB per request | Split the certificate |
