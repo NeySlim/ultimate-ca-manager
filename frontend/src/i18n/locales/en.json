@@ -2607,6 +2607,7 @@
     "pendingChallenge": "Pending Challenge",
     "dnsRecordName": "Record Name",
     "dnsRecordValue": "Record Value",
+    "copyZoneRecords": "Copy the records (BIND format)",
     "http01Hint": "Forward /.well-known/acme-challenge/ from port 80 of the domain to UCM's HTTP port (8080 by default), or publish the file below yourself. Then click Verify Challenge.",
     "http01NotReadyTitle": "Challenge file not reachable",
     "http01NotReadyConfirmDesc": "UCM could not fetch the challenge file for: {{domains}}. The CA will likely refuse and the order will have to be recreated. Force verification anyway?",

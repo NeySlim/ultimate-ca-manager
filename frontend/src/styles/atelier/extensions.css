@@ -72,7 +72,7 @@
   background:linear-gradient(90deg,var(--bg) 50%,transparent) 0 0/36px 100% no-repeat local,linear-gradient(270deg,var(--bg) 50%,transparent) 100% 0/36px 100% no-repeat local,
     linear-gradient(90deg,var(--shade),transparent) 0 0/16px 100% no-repeat scroll,linear-gradient(270deg,var(--shade),transparent) 100% 0/16px 100% no-repeat scroll,var(--bg)}
 /* In a section, a field after the facts, and facts after a sentence, stand apart as a notice does */
-.atl .module-detail>section>:not(.section-title)+.field,.atl .module-detail>section>p+:is(.kv,.acme-challenge),.atl .acme-challenge+.acme-challenge{margin-top:14px}
+.atl .module-detail>section>:not(.section-title)+.field,.atl .module-detail>section>p+:is(.kv,.acme-challenge,.row-actions),.atl .row-actions+.acme-challenge,.atl .acme-challenge+.acme-challenge{margin-top:14px}
 /* Sections holding one share a row only where each holds its lines; the CSR of an order goes under its facts, beside the certificate. */
 .atl .module-detail:has(.pem-frame){grid-template-columns:repeat(auto-fit,minmax(min(100%,532px),1fr))}
 .atl .module-detail>.order-certificate{grid-row:span 2}
