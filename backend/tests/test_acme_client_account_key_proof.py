@@ -348,6 +348,17 @@ def test_an_order_is_not_kept_when_a_request_sent_meanwhile_had_no_answer(app, a
         assert _keys(account_id) == both
 
 
+def test_an_order_that_holds_a_change_left_unfinished_is_told(app, auth_client, ca, account):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id)
+    with app.app_context():
+        _order_row(account_id, ca)
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 409 and '1 order(s)' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        assert _keys(account_id) == both
+
+
 # ------------------------------------------------------------------ rows and session
 
 def test_an_entry_of_the_same_account_under_another_directory_gets_the_key(app, auth_client, ca, account):
@@ -363,6 +374,23 @@ def test_an_entry_of_the_same_account_under_another_directory_gets_the_key(app, 
     assert _change(auth_client, account_id, 'RS256').status_code == 200
     with app.app_context():
         assert _keys(twin_id) == _keys(account_id)
+
+
+@pytest.mark.parametrize('at', [(NEW_ACCOUNT,), (KEY_CHANGE,), (KEY_CHANGE, NEW_ACCOUNT)],
+                         ids=['before', 'sending', 'after'])
+def test_an_account_deleted_during_its_change(app, auth_client, ca, account, monkeypatch, at):
+    account_id, left = account(), list(at)
+
+    def delete_first(url, _jws, _on):
+        if left and url == left[0]:
+            left.pop(0)
+            if left:
+                return
+            AcmeClientAccount.query.filter_by(id=account_id).delete(synchronize_session=False)
+            db.session.commit()
+    _between(ca, monkeypatch, delete_first)
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 404, r.get_json()
 
 
 # ------------------------------------------------------------------ FIPS mode

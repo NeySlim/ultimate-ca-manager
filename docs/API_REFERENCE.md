@@ -5896,6 +5896,7 @@ POST /api/v2/acme/client/accounts/{account_id}/register
 | Status | Meaning |
 |---|---|
 | `400` | The account is not registered, the CA offers no key change, or the type is unknown or refused by FIPS mode |
+| `404` | No such account, or it was deleted during the change |
 | `409` | Orders of the account await validation (the message counts them), or another change is running |
 | `502` | The CA refused, and the present key stays; or it did not confirm, and UCM finishes the change by itself |
 

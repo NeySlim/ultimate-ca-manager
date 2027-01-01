@@ -47,6 +47,7 @@ NO_KEY_CHANGE = ('This CA does not offer key changes (no keyChange in its direct
                  'To use another key, add a new account')
 UNCONFIRMED = ('The CA did not confirm the new key{why}. The account keeps working: UCM finds out which key the CA '
                'holds, and finishes the change by itself')
+GONE = 'This account was deleted while its key was being changed'
 UNDECIDED = ('The key of this account is being changed and the CA has not said which key it holds: nothing was '
              'registered, which could open another account. Try again once the CA answers; if it no longer has this '
              'account, add a new one')
@@ -215,7 +216,9 @@ def _stage(account_id, old_pem, new_key, past, username):
                                     serialization.NoEncryption()).decode()
     lock_accounts()  # an order is stored under the same lock: the later of the two sees the other
     rows = _same_account(account_id)
-    if not rows or plain(rows[0].account_key) != old_pem:
+    if not rows:
+        raise KeyChangeRefused(GONE, 404)
+    if plain(rows[0].account_key) != old_pem:
         raise KeyChangeRefused(MOVED, 409)
     if any(row.next_account_key for row in rows):
         raise KeyChangeRefused(BUSY, 409)
@@ -232,17 +235,19 @@ def _stage(account_id, old_pem, new_key, past, username):
 
 
 def _claim(account_id, new_pem, past):
-    """Take over a change left unfinished: (new token, when it was last asked); (None, None) when it ended,
-    or when an order came first."""
+    """Take over a change left unfinished: (new token, when it was last asked, orders that came first). No
+    token when such an order holds it, or when it ended."""
     lock_accounts()
     rows = [row for row in _same_account(account_id) if plain(row.next_account_key) == new_pem]
-    if rows and any(order.id not in past for order in _open_orders(rows)):
-        rows = []
-    token, before = cluster_utc_now(), rows[0].key_change_at if rows else None
+    came = len([order for order in _open_orders(rows) if order.id not in past]) if rows else 0
+    if came or not rows:
+        db.session.commit()
+        return None, None, came
+    token, before = cluster_utc_now(), rows[0].key_change_at
     for row in rows:
         row.key_change_at = token
     db.session.commit()
-    return (token, before) if rows else (None, None)
+    return token, before, 0
 
 
 def _promote(account_id, old_pem, new_pem, username):
@@ -309,29 +314,34 @@ def settle(account_id, directory=None, finish=False, username='system'):
 
     *finish*: when it still holds the present one, ask for the change again, so that both sides end on the
     same key. Never raises: what fails is left for the next use."""
+    return _settle(account_id, directory, finish, username)[0]
+
+
+def _settle(account_id, directory, finish, username):
+    """``settle``, and the number of orders that hold the change back."""
     new_pem = None
     try:
         account = db.session.get(AcmeClientAccount, account_id)
         old_pem, new_pem, _at = read_keys(account) if account is not None else (None, None, None)
         if not (old_pem and new_pem):
-            return None
+            return None, 0
         new = _client(account, new_pem, directory)
         if _accepted(new)[0]:
-            return _taken(account_id, old_pem, new_pem, username)
+            return _taken(account_id, old_pem, new_pem, username), 0
         if not (finish and account.account_url):
-            return old_pem
+            return old_pem, 0
         old = _client(account, old_pem, new.directory)
         if not _accepted(old)[0]:
-            return old_pem
+            return old_pem, 0
         waiting, past = _awaiting(old, _same_account(account_id))
         if waiting:
-            return old_pem
-        token, before = _claim(account_id, new_pem, past)
+            return old_pem, waiting
+        token, before, came = _claim(account_id, new_pem, past)
         if token is None:
-            return None
+            return None, came
         refused, why, judged = _send(old, new_pem)
         if _accepted(new)[0]:
-            return _taken(account_id, old_pem, new_pem, username)
+            return _taken(account_id, old_pem, new_pem, username), 0
         # An earlier request without an answer may still be taken, unless the CA judged the key itself
         drop = refused and (judged or before is not None and before < token - LATE) and bool(_accepted(old)[0])
         # Kept as no longer on its way: nobody is sending
@@ -339,11 +349,11 @@ def settle(account_id, directory=None, finish=False, username='system'):
         _end(account_id, new_pem, token, drop, since=since,
              audit=(lambda row: _audit(row, 'acme_ca_account_key_change', old_pem, new_pem, username, False, why))
              if drop else None)
-        return old_pem
+        return old_pem, 0
     except Exception as exc:
         db.session.rollback()
         logger.error('ACME CA account %s: unfinished key change not settled: %s', account_id, type(exc).__name__)
-        return None
+        return None, 0
 
 
 def _taken(account_id, old_pem, new_pem, username):
@@ -404,17 +414,35 @@ def finish_left_changes():
         AcmeClientAccount.id.in_(left), AcmeClientAccount.next_account_key.isnot(None)).count() if left else 0
 
 
+def change_key(account_id, key_type=None, username=None):
+    """Replace the key of a registered account by a new one of *key_type*, by default the present type."""
+    if db.session.get(AcmeClientAccount, account_id) is None:
+        raise KeyChangeRefused('ACME account not found', 404)
+    try:
+        _change_key(account_id, key_type, username)
+    except KeyChangeRefused:
+        raise
+    except Exception:
+        db.session.rollback()
+        if _deleted(account_id):
+            raise KeyChangeRefused(GONE, 404) from None
+        raise
+    if _deleted(account_id):
+        raise KeyChangeRefused(GONE, 404)
+
+
+def _deleted(account_id):
+    return not db.session.query(AcmeClientAccount.id).filter(AcmeClientAccount.id == account_id).count()
+
+
 def _unconfirmed(why):
     return KeyChangeRefused(UNCONFIRMED.format(why=f' ({why})' if why else ''), 502)
 
 
-def change_key(account_id, key_type=None, username=None):
-    """Replace the key of a registered account by a new one of *key_type*, by default the present type."""
+def _change_key(account_id, key_type, username):
     from services.acme.acme_client_service import ACCOUNT_KEY_TYPES, account_key_type_refusal
 
     account = db.session.get(AcmeClientAccount, account_id)
-    if account is None:
-        raise KeyChangeRefused('ACME account not found', 404)
     if not account.is_registered():
         raise KeyChangeRefused('Account is not registered with the CA: register it first', 400)
     refusal = account_key_type_refusal(key_type) if key_type is not None else None
@@ -424,8 +452,10 @@ def change_key(account_id, key_type=None, username=None):
         if _may_be_sent(account.key_change_at):
             raise KeyChangeRefused(BUSY, 409)
         coming, asked_for = plain(account.next_account_key), account.next_key_algorithm()
-        settle(account_id, finish=True, username=username)
+        waiting = _settle(account_id, None, True, username)[1]
         present, left, _at = read_keys(account)
+        if left and waiting:
+            _refuse_awaiting(waiting)
         if left:
             raise _unconfirmed('')
         if present == coming and key_type in (None, asked_for):
