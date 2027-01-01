@@ -3425,7 +3425,7 @@ POST /api/v2/users/password-strength
 - `DELETE sso-identities/{identity_id}` detaches that provider; the account's other providers keep opening it. When the last one goes the account becomes local, and one without password must set one (`force_password_change`); `409` while a local account already uses its e-mail (e-mail is unique among local accounts). Audit action `user_sso_detach`; `404` for an attachment of another account.
 - Attaching, resetting and detaching close the account's sessions (the caller's own session stays) and give their count in `meta.other_sessions_closed` (`null` when the session store cannot count them); API keys, security keys and mTLS certificates are kept. They need `write:users`, a permission reserved to the administrator role (`403` otherwise), and an API key cannot use them on its owner's account.
 - `bulk/delete` needs `delete:users` and an admin caller, and takes `{"ids": [...]}` (a non-empty list of at most 100). Each user is deleted with the mTLS certificates it enrolled. The result lists `success` ids, `failed` entries (`{id, error}`: own account, last active admin, not found) and `unrevoked` certificates left valid.
-- `password-policy` and `password-strength` are public: the first returns the password requirements, the second takes `{"password": "..."}` and returns its strength.
+- `password-policy` and `password-strength` are public: the first returns the password requirements, the second takes `{"password": "..."}`, 4,096 characters at most (`400` above), and returns its strength.
 
 ### User mTLS Certificates (admin)
 ```http
@@ -5429,9 +5429,9 @@ Content-Type: application/json
 
 It needs `write:certificates`, as the import does. One import holds at most 1000 private keys and 5000 objects, those inside a PKCS#7 or PKCS#12 included (413 above). Its RSA keys are limited by what checking them costs: one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 (413 above); a larger key is refused. The analysis applies the same limits, but only the import checks that the primes of an RSA key are prime. Chains that would hold more than 64 MB of PEM, a CA counted in each of its chains, are refused with 413. So is an import of more than 3,000 certificates, counted once per CA of their issuer's name after the first, a CA counted 8 times. A PKCS#12 with a key derivation of more than 2,000,000 iterations, or whose derivations add up to more than 4,000,000, is not opened, and its entry says so. All the derivations of one request share about 2 seconds, counted beforehand, and what comes after is not opened: in one PKCS#12, two layers of 1,000,000 iterations open when its MAC has at most 2,000,000 iterations (AES, SHA-256) or 200,000 (3DES, SHA-1).
 
-Also refused with 413: a PKCS#12 of more than 1,000 containers and bags (5,000 in one import), a certificate or a request over 128 KB, and RSA public keys that would take too long to verify with (more than 5,000 RSA-4096 or 625 RSA-16384, fewer with a large exponent).
+Also refused with 413: a PKCS#12 of more than 1,000 containers and bags (5,000 in one import), a certificate or a request over 128 KB, and public keys that would take too long to verify with (more than 625 RSA-16384, 2,600 brainpoolP512 or 3,900 DSA-3072, fewer RSA keys with a large exponent).
 
-On every route that takes a private key, a DH key, a key over 16 KB and a key with a number larger than its size allows are refused (400; an entry with an `error` here). An RSA key with a public exponent over 256 bits verifies no signature (FIPS 186-5, section 5.1).
+On every route that takes a private key, a DH key, a key over 16 KB and a key with a number larger than its size allows are refused (400; an entry with an `error` here). An RSA key with a public exponent over 256 bits (FIPS 186-5, section 5.1) or a DSA key over 3072 bits (FIPS 186-4, section 4.2) verifies no signature.
 
 With `"include_pem": true` each `certificate` object of `data.objects` also carries its `pem`, and each `private_key` object its unencrypted PKCS#8 `pem` once the password opened it (a key still sealed has none). Without it no object has a `pem`.
 

@@ -11,20 +11,23 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- Import and tools: header lines in a PEM private key no longer make its reading grow with the square of the file size; a 1 MB file took over 30 seconds.
+- Import and tools: a PEM private key is read in one pass, its header lines included.
 - Import and tools: private keys are checked once, only when stored, and refused beforehand (`413`) past one RSA-8192, 16 RSA-4096 or 128 RSA-2048 per import.
 - Import and tools: password derivations are limited to about 2 seconds per request, and **Convert** and **Match keys** read 1 MB at most (`413`).
-- Private keys: DSA keys with a number out of proportion and DH keys are refused before they are read; a 300 KB key took up to 29 seconds.
-- RSA keys with a public exponent over 256 bits (FIPS 186-5) no longer verify a signature, in certificates, requests, CRLs and JWK; importing 900 such certificates took 132 seconds.
-- PKCS#12: a file holds at most 1,000 containers and bags, counted before it is read; 190,000 empty containers took 10 seconds.
-- Certificates, requests and SCEP messages with an oversized ASN.1 tag or object identifier are refused at once; 300 KB took 11 seconds, for SCEP without signing in.
-- SAML sign-in and Windows enrollment: a signature may only ask for standard canonicalization, a few times; a message of a few kilobytes took 26 seconds, without signing in.
-- Import: certificates sharing a serial number are compared once; 950 of them took 23 seconds.
+- Private keys: DSA keys with a number out of proportion and DH keys are refused before they are read.
+- RSA keys with a public exponent over 256 bits (FIPS 186-5) and DSA keys over 3072 bits (FIPS 186-4) no longer verify a signature; stored CAs with such a key keep their chain.
+- PKCS#12: a file holds at most 1,000 containers and bags, counted before it is read.
+- Certificates, requests and SCEP messages with an oversized ASN.1 tag or object identifier are refused at once.
+- SAML sign-in and Windows enrollment: a signature may only ask for standard canonicalization, a few times.
+- Import: certificates sharing a serial number are compared once.
 - Certificates and requests over 128 KB, and SSH certificates over 32 KB in **Verify**, are refused; an OPNsense import takes at most 1,000 items.
-- Import: the stored CAs are read once for all the CAs without a known parent; importing 900 of them took 67 seconds.
+- Import: the stored CAs are read once for all the CAs without a known parent.
 - Import analysis: issuers are searched once by exact name in the CAs and the trust store, and certificates inside PKCS#7 and PKCS#12 files count towards the 5,000 limit.
-- Import: a file whose certificates would be verified with too many CAs of the same name, 20 such CAs for instance, is refused (`413`).
-- ACME server and proxy: an order takes at most 250 names; larger ones could occupy UCM for tens of seconds.
+- Import: a file whose certificates would be verified with too many CAs of the same name is refused (`413`).
+- ACME server and proxy: an order takes at most 250 names, an account 10 contacts and a request 512 KB (`413`).
+- OCSP: a request takes at most 100 certificates, and the CAs are searched once per issuer.
+- Passwords: the strength check refuses more than 4,096 characters, and a reset checks the link before it reads the new password.
+- SSH host agent: the 64 KB limit of a request applies whether or not it announces its length.
 
 ## [3.15] - 2026-12-31
 

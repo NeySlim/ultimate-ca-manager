@@ -183,6 +183,8 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.16
 
+These limits apply to what UCM receives. What it already holds is still listed, exported, backed up and restored.
+
 | If you use | What changes | What to do |
 |---|---|---|
 | **Imports with many RSA keys** | At most one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 keys at once (`413`, `400` outside the Smart Import) | Split the import; other key types are not affected |
@@ -191,17 +193,17 @@ Database migrations run automatically at startup.
 | **Imports under an issuer name that several CAs share** | At most 19 new CAs of one name, or 3,000 certificates counted once per CA of that name after the first (`413`) | Split the import |
 | **Files with strong password protection** | About 2 seconds of key derivation per request, counted beforehand; the rest is not opened | A PKCS#12 with two layers of 1,000,000 iterations still opens. Import these files one by one |
 | **DH private keys, or a private key over 16 KB** | Refused (`400`) | No certificate holds a DH key |
-| **RSA keys with a public exponent over 256 bits** | Signatures made with them are refused: certificates, requests, CRLs, JWK, SSH | Use a key with the usual exponent, 65537 |
-| **Imports with RSA-16384 certificates** | At most 625 per import, fewer with a large exponent (`413`) | Split the file |
+| **RSA keys with a public exponent over 256 bits, DSA keys over 3072 bits** | They verify no signature: certificates, requests, CRLs, JWK, SSH | Use an ordinary key |
+| **Imports with very large public keys** | At most 625 RSA-16384, 2,600 brainpoolP512 or 3,900 DSA-3072 certificates (`413`) | Split the file |
 | **PKCS#12 files with many entries** | 1,000 containers and bags per file, 5,000 per import (`413`, `400` outside the Smart Import) | Split the file |
 | **Certificates or requests over 128 KB** | Refused (`400` or `413`) | Use fewer names |
 | **OPNsense import** | At most 1,000 items (`413`) | Select fewer |
 | **SSH certificate verification** | 32 KB per certificate (`400`), as the import | None below that size |
-| **SAML sign-in** | Responses of 1 MB at most; a signature with an XPath or XSLT transform, or more than 4 transforms or references, is refused | None: SAML does not allow them |
+| **SAML sign-in** | Responses of 1 MB at most; a signature with an XPath or XSLT transform, or more than 4 transforms or references, is refused | None: SAML advises against them |
 | **Windows enrollment** | A signed request with an XPath or XSLT transform, or more than 16 transforms or references, is refused | None: Windows sends neither |
 | **Convert** and **Match keys** | 1 MB per request (`413`) | Split the input |
-| **Restoring an offline CA** | A key above RSA-8192 is refused (`400`) | None below that size |
-| **ACME orders** | 250 names at most, server and proxy | Split the certificate |
+| **ACME server and proxy** | At most 250 names per order, 10 contacts of 500 characters per account, 512 KB per request | Split the certificate |
+| **OCSP requests for several certificates** | At most 100 per request (`malformedRequest`) | Split the request |
 
 ### Upgrading to v3.15
 
