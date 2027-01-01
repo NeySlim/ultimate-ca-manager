@@ -414,6 +414,25 @@ def test_an_administrator_creates_an_mldsa_account(app, client, auth_client, alg
     assert next(a['key_type'] for a in listed if a['account_id'] == account_id) == alg
 
 
+@pytest.mark.parametrize('change', [{'x': 'AKP', 'alg': ['a']}, {'alg': {'kty': 'AKP'}}, {'crv': ['P-256']}])
+def test_a_strange_member_never_breaks_the_list_of_accounts(client, auth_client, change):
+    key = AccountKey('RS256')
+    r = AcmeCaller(client, key).post('/acme/new-account', {'termsOfServiceAgreed': True}, jwk={**key.jwk, **change})
+    assert r.status_code == 201, r.get_json()
+    account_id = r.headers['Location'].rsplit('/', 1)[1]
+    r = auth_client.get('/api/v2/acme/accounts?per_page=100')
+    assert r.status_code == 200
+    assert {a['account_id']: a['key_type'] for a in r.get_json()['data']}[account_id] == 'RSA-2048'
+
+
+@pytest.mark.parametrize('text', ['{"kty": "AKP"', '["AKP"]', '"AKP"', 'null', '{"kty": "AKP"}',
+                                  '{"kty": "AKP", "alg": ["ML-DSA-44"]}', '{"kty": "AKP", "alg": {}}',
+                                  '{"kty": ["RSA"]}', '{"kty": "RSA", "n": 5}', '{"kty": "EC", "crv": ["P-256"]}'])
+def test_an_unreadable_stored_key_has_no_name(text):
+    from api.v2.acme.accounts import _jwk_key_label
+    assert _jwk_key_label(text) is None
+
+
 def _offered(auth_client):
     return auth_client.get('/api/v2/acme/settings').get_json()['data']['account_key_types']
 

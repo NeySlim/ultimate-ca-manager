@@ -1,6 +1,6 @@
 """Registered ACME problem types for verify_jws failures (RFC 8555 §6.7)."""
 from services.acme.account_requests import CLOSED_ACCOUNT
-from utils.acme_jwk import accepted_algs
+from utils.acme_jwk import PRIVATE_MEMBER, accepted_algs
 
 UNKNOWN_ACCOUNT = "No account matches the JWS kid"
 # Boulder's wording: acme.sh retries on this text, not on the problem type
@@ -24,7 +24,9 @@ def problem_members(error_type: str) -> dict:
 
 def jws_problem(error_type: str, detail: str, status: int):
     """(type, status) for a problem, refining the 'malformed' verify_jws reports."""
-    # An EAB error describes the inner JWS, never the request's own nonce or key
+    if error_type == 'malformed' and (detail or '').startswith(f'{_EAB_ERROR}: {PRIVATE_MEMBER}'):
+        return 'badPublicKey', status
+    # Any other EAB error describes the inner JWS, never the request's own nonce or key
     if error_type != 'malformed' or not detail or detail.startswith(_EAB_ERROR):
         return error_type, status
     if detail.endswith(_NOT_PERMITTED):

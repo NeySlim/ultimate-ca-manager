@@ -407,8 +407,29 @@ def test_acme_unapproved_account_key(session):
     for name, jwk in (('pq-client', {'kty': 'AKP', 'alg': 'ML-DSA-65', 'pub': 'AA'}),
                       ('ec-client', {'kty': 'EC', 'crv': 'P-256', 'x': 'AA', 'y': 'AA'})):
         session.add(AcmeAccount(account_id=name, jwk=json.dumps(jwk), jwk_thumbprint=name, status='valid'))
+    for status in ('deactivated', 'revoked'):  # closed: its key signs nothing any more
+        session.add(AcmeAccount(account_id=f'pq-{status}', jwk=json.dumps({'kty': 'AKP', 'alg': 'ML-DSA-65', 'pub': 'AA'}),
+                                jwk_thumbprint=status, status=status))
     session.flush()
     _assert_found('acme.unapproved_account_key', 3, 'acme.client.account_key_type: ML-DSA-44', 'pq-ca', 'pq-client')
+
+
+@pytest.mark.skipif(not mldsa_supported(), reason='this build has no ML-DSA')
+def test_acme_account_keys_are_read_not_searched_for_a_word(session):
+    """Only kty AKP with a known alg is an ML-DSA key; a strange JWK never hides the next ones."""
+    from models import AcmeAccount
+    rsa_jwk = {'kty': 'RSA', 'e': 'AQAB', 'n': 'AA', 'x': 'AKP'}
+    akp = {'kty': 'AKP', 'pub': 'AA'}
+    strange = [{**rsa_jwk, 'alg': ['a']}, {**rsa_jwk, 'alg': 'ML-DSA-44'}, akp, {**akp, 'alg': ['ML-DSA-44']},
+               {**akp, 'alg': {}}, {**akp, 'alg': None}, {**akp, 'alg': 'ML-DSA-99'}, ['AKP'], 'AKP']
+    texts = [json.dumps(jwk) for jwk in strange] + ['{"kty": "AKP"', '"AKP"}']
+    for i, stored in enumerate(texts):
+        session.add(AcmeAccount(account_id=f'strange-{i}', jwk=stored, jwk_thumbprint=f'strange-{i}', status='valid'))
+    session.flush()
+    session.add(AcmeAccount(account_id='pq-last', jwk=json.dumps({**akp, 'alg': 'ML-DSA-65'}),
+                            jwk_thumbprint='pq-last', status='valid'))
+    session.flush()
+    _assert_found('acme.unapproved_account_key', 1, 'pq-last')
 
 
 @pytest.mark.skipif(not mldsa_supported(), reason='this build has no ML-DSA')

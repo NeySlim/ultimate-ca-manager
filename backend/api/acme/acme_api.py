@@ -33,7 +33,8 @@ from config.settings import Config
 import logging
 import re
 from utils.acme_jwk import (
-    JWS_ALGORITHMS, ML_DSA_ALGS, accepted_algs, jws_alg_for_key, jws_signature_valid, mldsa_public_key)
+    JWS_ALGORITHMS, ML_DSA_ALGS, accepted_algs, jws_alg_for_key, jws_signature_valid, mldsa_public_key,
+    private_member_error)
 from utils.datetime_utils import utc_now
 from utils.acme_public_url import get_acme_public_origin, get_acme_expected_urls
 from utils.signature_check import LARGE_EXPONENT, MAX_EXPONENT_BITS
@@ -281,7 +282,7 @@ def _jws_url_error(protected: Dict[str, Any], expected_urls: list,
 
 def _verify_jws_signature(protected: Dict[str, Any], signing_input: bytes,
                           signature_b64: str, key_to_verify: Optional[Dict],
-                          expected_urls: list) -> Optional[str]:
+                          expected_urls: list, stored_key: bool = False) -> Optional[str]:
     """Verify one JWS layer. Returns an error message, or None when it is good.
 
     Every JWS UCM accepts goes through here — the outer JWS of any ACME
@@ -290,6 +291,9 @@ def _verify_jws_signature(protected: Dict[str, Any], signing_input: bytes,
     josepy calls, which skipped the algorithm allowlist and the key-type
     check, and compared its ``url`` against the canonical origin instead of
     the set of origins the outer JWS is allowed to use.
+
+    ``stored_key`` is for the key of an account; any other comes from the
+    request and must carry no private member.
 
     Nonce handling stays with the caller: a nonce is consumed once, by the
     outer JWS, and an inner JWS carries none (RFC 8555 §7.3.5).
@@ -306,6 +310,9 @@ def _verify_jws_signature(protected: Dict[str, Any], signing_input: bytes,
 
     if not isinstance(key_to_verify, dict):
         return f"Key is not a dict, it's a {type(key_to_verify)}"
+    private = None if stored_key else private_member_error(key_to_verify)
+    if private:
+        return private
     try:
         public_key = _jwk_public_key(key_to_verify)
     except ValueError as e:
@@ -438,7 +445,7 @@ def verify_jws(jws_data: Dict[str, Any], expected_url: str, account_key: Optiona
             signing_input = (jws_data['protected'] + '.' + jws_data['payload']).encode('utf-8')
             error = _verify_jws_signature(
                 protected, signing_input, jws_data.get('signature', ''),
-                key_to_verify, expected_urls,
+                key_to_verify, expected_urls, stored_key=not jwk,
             )
             if error:
                 return False, None, None, error
@@ -2109,6 +2116,8 @@ def key_change():
         # algorithm allowlist, account key types only, real signature check. The
         # nonce is deliberately not re-validated — the outer JWS consumed it.
         inner_payload_b64 = outer_payload['payload']
+        if not isinstance(inner_payload_b64, str) or not inner_payload_b64.isascii():
+            return acme_error('malformed', 'Inner JWS payload is not base64url-encoded')
         inner_error = _verify_jws_signature(
             inner_protected,
             f"{inner_protected_b64}.{inner_payload_b64}".encode('ascii'),
@@ -2126,11 +2135,13 @@ def key_change():
             inner_payload = json.loads(base64.urlsafe_b64decode(inner_payload_b64_padded))
         except Exception as e:
             return acme_error('malformed', f'Invalid inner JWS payload: {e}')
+        if not isinstance(inner_payload, dict):
+            return acme_error('malformed', 'Inner JWS payload must be a JSON object')
         
         account_url = inner_payload.get('account', '')
         old_key = inner_payload.get('oldKey', {})
         
-        account_id = account_url.rstrip('/').split('/')[-1] if account_url else None
+        account_id = account_url.rstrip('/').split('/')[-1] if isinstance(account_url, str) else None
         if not account_id:
             return acme_error('malformed', 'Inner payload missing account URL')
         

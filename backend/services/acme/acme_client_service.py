@@ -118,7 +118,7 @@ CERT_KEY_TYPES = {
     # Certificate keys only: an ACME account key has no Brainpool JWS algorithm
     'EC-BP256': lambda: key_algorithms.generate('EC-BP256'),
     'EC-BP384': lambda: key_algorithms.generate('EC-BP384'),
-    # Certificate keys only, registered when this build has ML-DSA; FIPS mode refuses them
+    # Registered when this build has ML-DSA; FIPS mode takes those its module approves
     **{label: (lambda label=label: key_algorithms.generate(label))
        for label in key_algorithms.labels('ML-DSA')},
 }

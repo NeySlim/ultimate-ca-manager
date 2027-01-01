@@ -84,6 +84,20 @@ def public_jwk(public_key) -> Dict[str, str]:
             'x': _uint(numbers.x, spec.size), 'y': _uint(numbers.y, spec.size)}
 
 
+_PRIVATE_MEMBERS = ('d', 'p', 'q', 'dp', 'dq', 'qi', 'oth')  # RFC 7518 §6.2.2 and §6.3.2
+PRIVATE_MEMBER = "Invalid JWK: a public key must not carry "
+
+
+def private_member_error(jwk) -> Optional[str]:
+    """Why a key someone presents is refused when it carries part of its private half, or None. Never
+    for a stored key: an account of before this rule keeps signing."""
+    if isinstance(jwk, dict) and jwk.get('kty') in ('RSA', 'EC'):
+        for name in _PRIVATE_MEMBERS:
+            if name in jwk:
+                return f"{PRIVATE_MEMBER}'{name}'"
+    return None
+
+
 def mldsa_public_key(jwk: Dict[str, Any]):
     """The ML-DSA public key of an AKP JWK (RFC 9964 §3); ValueError says what is wrong with it,
     never repeating a member."""

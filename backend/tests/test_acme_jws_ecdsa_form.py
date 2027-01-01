@@ -12,6 +12,7 @@ from tests.test_acme_security_paths import _nonce
 
 PATH = '/acme/new-account'
 CURVES = {'P-256': (ec.SECP256R1, 32), 'P-384': (ec.SECP384R1, 48), 'P-521': (ec.SECP521R1, 66)}
+SIZES = {'ES256': 32, 'ES384': 48, 'ES512': 66}
 HASHES = {'ES256': hashes.SHA256, 'ES384': hashes.SHA384, 'ES512': hashes.SHA512}
 
 
@@ -33,6 +34,8 @@ def _new_account(client, alg, crv, form='raw'):
         signature = der
     else:
         r, s = decode_dss_signature(der)
+        if form == 'padded':
+            size = max(size, SIZES[alg])
         signature = r.to_bytes(size, 'big') + s.to_bytes(size, 'big')
         if form == 'short':
             signature = signature[1:]
@@ -56,7 +59,11 @@ def test_a_signature_one_byte_short_is_refused(client):
     assert _new_account(client, 'ES256', 'P-256', form='short').status_code == 400
 
 
-@pytest.mark.parametrize('alg,crv', [('ES256', 'P-384'), ('ES384', 'P-256'), ('ES512', 'P-384')])
-def test_a_key_on_another_curve_than_the_alg_names_is_refused(client, alg, crv):
-    r = _new_account(client, alg, crv)
+@pytest.mark.parametrize('form', ['raw', 'padded'])
+@pytest.mark.parametrize('alg,crv', [('ES256', 'P-384'), ('ES256', 'P-521'), ('ES384', 'P-256'), ('ES384', 'P-521'),
+                                     ('ES512', 'P-256'), ('ES512', 'P-384')])
+def test_a_key_on_another_curve_than_the_alg_names_is_refused(client, alg, crv, form):
+    """Padded: the digest and the length are those of the alg, so the curve alone refuses."""
+    r = _new_account(client, alg, crv, form)
     assert r.status_code == 400, r.get_json()
+    assert f"Key curve does not match algorithm '{alg}'" in r.get_json()['detail']

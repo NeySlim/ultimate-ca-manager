@@ -257,6 +257,13 @@ def test_fips_offers_and_makes_what_the_module_approves(app, auth_client, create
               auth_client.patch(f"{ACCOUNTS}/{free['id']}", json={'account_key_algorithm': 'ML-DSA-44'}),
               _register(auth_client, held), _register(auth_client, pending)):
         assert r.status_code == 400 and 'not available in FIPS mode' in r.get_json()['message'], r.get_json()
+    # The administrator reads which account it is, where a client of the proxy does not
+    whole = f"ML-DSA-44 key of the ACME account {held['label']} not available in FIPS mode"
+    for r in (_register(auth_client, held), auth_client.post(f"{ACCOUNTS}/{held['id']}/deactivate"),
+              auth_client.post('/api/v2/acme/client/request', json={
+                  'domains': ['admin.example.com'], 'email': 'ops@example.com', 'acme_account_id': held['id'],
+                  'challenge_type': 'http-01'})):
+        assert r.status_code >= 400 and whole in r.get_json()['message'], r.get_json()
     assert len(ca.seen) == calls, 'a request was signed with a key FIPS mode refuses'
     assert create(account_key_algorithm='ML-DSA-65').status_code == 201
     assert create(account_key_pem=approved_pem).status_code == 201
