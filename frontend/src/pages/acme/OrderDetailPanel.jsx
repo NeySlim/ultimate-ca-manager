@@ -1,8 +1,8 @@
 /**
  * The dock of an order of the ACME client: domains, order facts, the pending challenge (the TXT
  * record, or the HTTP-01 URL and file), the error, and every action the order allows (verify,
- * check, finalize, view, download, renew, automatic renewal, delete); its key, the CSR sent, and
- * another key once the CA refused that CSR.
+ * check, finalize, view, download, renew, automatic renewal, delete); its key, its certificate, the
+ * CSR sent, and another key once the CA refused that CSR.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +15,8 @@ import { copyRow, fact } from '../../components/atelier/facts'
 import { http01Url } from '../protocols/protocolStates'
 import { keyTypeName } from '../../lib/keyAlgorithms'
 import { environmentLabel } from './environmentLabel'
-import { isCsrRefused, orderState } from './orderState'
+import { isCsrRefused, makesKeyLater, orderState } from './orderState'
+import OrderCertificate from './OrderCertificate'
 import OrderCsr from './OrderCsr'
 import { useOrderCsr } from './useOrderCsr'
 import ChangeOrderKeyDialog from './ChangeOrderKeyDialog'
@@ -28,7 +29,7 @@ const KEY_ORIGINS = { generate: 'acme.keyOriginGenerate', reuse: 'acme.keyOrigin
 const problemName = (type) => String(type || '').replace('urn:ietf:params:acme:error:', '')
 
 export default function OrderDetailPanel({ order, onClose, onDownloadCert, onViewCertificate, onRenewCertificate, onVerifyChallenge, onCheckOrderStatus,
-  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, defaultKeyType, canWrite = false, canDelete = false, canExportKey = false }) {
+  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, defaultKeyType, canWrite = false, canDelete = false, canExportKey = false, certificate = null }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const name = order.primary_domain || order.domains?.[0] || t('common.unknown')
@@ -53,7 +54,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
 
   return (
     <Dock label={t('atelier.detailOf', { name: t('acme.letsEncryptOrders') })} tabsLabel={t('atelier.openItem')} activeKey={order.id}
-      tabs={[{ key: order.id, title: name, icon: 'refresh' }]} onClose={onClose}>
+      tabs={[{ key: order.id, title: name, icon: 'refresh' }]} onClose={onClose} pem>
       <DockBody icon="refresh" title={name} badge={pill} section="order" onSection={() => {}}
         sectionsLabel={t('atelier.sectionsOf', { name })} sections={[['order', t('acme.orderInfo')]]}
         actions={<>
@@ -138,16 +139,8 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
               ))}
             </Section>
           )}
-          <OrderCsr csr={csr} name={name} />
-          {order.certificate_id && (
-            <Section title={t('acme.certificateActions')}>
-              <div className="copy-url">
-                <Btn icon="download" onClick={() => onDownloadCert(order, 'pem', false)}>{t('acme.downloadCert')}</Btn>{' '}
-                <Btn icon="key" disabled={!canExportKey || undefined} title={canExportKey ? undefined : t('export.noKeyPermission')}
-                  onClick={() => onDownloadCert(order, 'pem', true)}>{t('acme.downloadWithKey')}</Btn>
-              </div>
-            </Section>
-          )}
+          {order.certificate_id && <OrderCertificate key={order.certificate_id} order={order} certificate={certificate} canExportKey={canExportKey} onDownloadCert={onDownloadCert} />}
+          <OrderCsr csr={csr} name={name} madeLater={csr === null && makesKeyLater(order)} />
         </div>
         {choosing && <ChangeOrderKeyDialog order={order} name={name} defaultKeyType={defaultKeyType} onClose={() => setChoosing(false)}
           onSubmit={async (body) => { if (await onChangeKey(order, body)) setChoosing(false) }} />}

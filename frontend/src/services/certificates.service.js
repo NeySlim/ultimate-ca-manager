@@ -96,6 +96,11 @@ export const certificatesService = {
     }, { responseType: 'blob' })
   },
 
+  /** The private key alone, as text: for the clipboard, never kept. Same route, right and audit entry as its download. */
+  async exportKeyPem(id) {
+    return apiClient.post(`/certificates/${id}/export`, { format: 'key' })
+  },
+
   async exportAll(format = 'pem', options = {}) {
     return apiClient.post(`/certificates/export`, {
       format,

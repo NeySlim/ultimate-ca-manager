@@ -105,3 +105,47 @@ describe('useClipboard timer ownership', () => {
     expect(clearSpy.mock.calls.map(([id]) => id)).toContain(timerId)
   })
 })
+
+describe('useClipboard copyLater: a secret still to be fetched', () => {
+  const realItem = window.ClipboardItem
+  const setClipboard = (value) => Object.defineProperty(navigator, 'clipboard', { value, configurable: true, writable: true })
+  afterEach(() => { setClipboard(undefined); window.ClipboardItem = realItem })
+  const later = async (load) => {
+    const { result } = renderHook(() => useClipboard())
+    let answered
+    await act(async () => { answered = await result.current.copyLater(load, 'k') })
+    return { answered, flagged: result.current.isCopied('k') }
+  }
+
+  it('fetches nothing without the clipboard API, and borrows no field', async () => {
+    setClipboard({ writeText: vi.fn() })
+    document.execCommand = vi.fn(() => true)
+    const load = vi.fn()
+    expect(await later(load)).toEqual({ answered: false, flagged: false })
+    expect(load).not.toHaveBeenCalled()
+    expect(document.execCommand).not.toHaveBeenCalled()
+  })
+
+  it('writes the text once read where the browser has no clipboard item', async () => {
+    setSecureContext(true)
+    window.ClipboardItem = undefined
+    const writeText = vi.fn(async () => {})
+    setClipboard({ writeText })
+    expect(await later(async () => 'secret')).toEqual({ answered: true, flagged: true })
+    expect(writeText).toHaveBeenCalledWith('secret')
+  })
+
+  it('throws the refusal of the server, not the one the browser makes of it', async () => {
+    setSecureContext(true)
+    window.ClipboardItem = class { constructor(parts) { this.parts = parts } }
+    setClipboard({ write: vi.fn(async ([item]) => { await item.parts['text/plain'].catch(() => { throw new DOMException('no data', 'DataError') }) }) })
+    await expect(later(async () => { throw new Error('kept key') })).rejects.toThrow('kept key')
+  })
+
+  it('answers false when the browser refuses the write', async () => {
+    setSecureContext(true)
+    window.ClipboardItem = class {}
+    setClipboard({ write: vi.fn(async () => { throw new DOMException('denied', 'NotAllowedError') }) })
+    expect(await later(async () => 'secret')).toEqual({ answered: false, flagged: false })
+  })
+})

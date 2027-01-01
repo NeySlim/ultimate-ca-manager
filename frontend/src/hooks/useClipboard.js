@@ -8,6 +8,10 @@
  * refused, so callers can choose between their success and failure wording
  * instead of announcing a copy that never happened.
  *
+ * `copyLater(load, key)` copies a secret still to be fetched: the write starts within the click, as Safari
+ * asks, on the promise `load()` returns. It resolves to a boolean, throws what `load` throws, and
+ * never falls back to a field of the page: without the clipboard API nothing is fetched.
+ *
  * `copy(text, key)` resolves to a boolean; `isCopied(key)` drives the
  * transient "Copied!" badge, whose reset timer the hook owns and cancels on
  * unmount.
@@ -23,6 +27,12 @@ export function useClipboard(timeout = 2000) {
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current)
   }, [])
+
+  const mark = useCallback((key) => {
+    setCopiedKey(key)
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => setCopiedKey(null), timeout)
+  }, [timeout])
 
   const copy = useCallback(async (text, key = '_default') => {
     try {
@@ -44,18 +54,35 @@ export function useClipboard(timeout = 2000) {
         textarea.remove()
         if (!copiedByFallback) return false
       }
-      setCopiedKey(key)
-      if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = setTimeout(() => setCopiedKey(null), timeout)
+      mark(key)
       return true
     } catch {
       return false
     }
-  }, [timeout])
+  }, [mark])
+
+  const copyLater = useCallback(async (load, key = '_default') => {
+    if (!navigator.clipboard || !window.isSecureContext) return false
+    const text = Promise.resolve(load())
+    try {
+      if (navigator.clipboard.write && window.ClipboardItem) {
+        const blob = text.then((value) => new Blob([value], { type: 'text/plain' }))
+        blob.catch(() => {}) // told below, whatever the browser does with the item
+        await navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': blob })])
+      } else {
+        await navigator.clipboard.writeText(await text)
+      }
+      mark(key)
+      return true
+    } catch {
+      await text // a refusal of the server comes before the browser's
+      return false
+    }
+  }, [mark])
 
   const isCopied = useCallback((key = '_default') => {
     return copiedKey === key
   }, [copiedKey])
 
-  return { copy, isCopied, copied: copiedKey !== null }
+  return { copy, copyLater, isCopied, copied: copiedKey !== null }
 }

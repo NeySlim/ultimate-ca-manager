@@ -66,7 +66,7 @@ const saved = async () => {
   return { name, bytes: [...new Uint8Array(buffer)] }
 }
 
-beforeEach(() => { Object.values(mocks).forEach((m) => m.mockReset()) })
+beforeEach(() => { Object.values(mocks).forEach((m) => m.mockReset()); mocks.getCert.mockResolvedValue({ data: null }) })
 
 describe('the download of the certificate of an order', () => {
   it.each([['acme.downloadCert', false], ['acme.downloadWithKey', true]])('%s asks for the chain, and for the key when it says so', async (label, includeKey) => {
@@ -88,7 +88,6 @@ describe('the download of the certificate of an order', () => {
     fireEvent.click(withKey)
     expect(mocks.exportCert).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'acme.downloadCert' })).toBeEnabled()
-    expect(mocks.getCert).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -134,7 +133,8 @@ describe('the key and the CSR of an order', () => {
   })
 
   it('shows nothing empty on an order from before', async () => {
-    await open(order(), { ...order(), csr: null })
+    const before = order({ status: 'issued', certificate_id: 9 })
+    await open(before, { ...before, csr: null })
     expect(screen.queryByTestId('order-csr')).toBeNull()
     expect(screen.queryByText('acme.orderCsr')).toBeNull()
   })

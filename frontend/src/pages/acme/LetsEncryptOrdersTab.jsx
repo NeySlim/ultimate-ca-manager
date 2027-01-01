@@ -24,7 +24,7 @@ const SORT_KEYS = ['name', 'account', 'env', 'method', 'created', 'failures', 's
 
 export default function LetsEncryptOrdersTab({
   clientOrders = [], partial = null, selectedClientOrder, onSelectOrder, onRefresh, onCheckOrderStatus, onVerifyChallenge, onFinalizeOrder,
-  onViewCertificate, onDownloadCertificate, onRenewCertificate, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, defaultKeyType, canDelete = false, canWrite = false, canExportKey = false, loading = false, empty,
+  onViewCertificate, onDownloadCertificate, onRenewCertificate, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, readOrder, onChangeKey, defaultKeyType, canDelete = false, canWrite = false, canExportKey = false, certificate = null, loading = false, empty,
 }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
@@ -97,7 +97,7 @@ export default function LetsEncryptOrdersTab({
             onViewCertificate={onViewCertificate} onRenewCertificate={onRenewCertificate} onVerifyChallenge={onVerifyChallenge}
             onCheckOrderStatus={onCheckOrderStatus} onFinalizeOrder={onFinalizeOrder} onDeleteOrder={onDeleteOrder}
             onToggleRenewal={onToggleRenewal} dnsProviders={dnsProviders} onChangeDnsProvider={onChangeDnsProvider}
-            readOrder={readOrder} onChangeKey={onChangeKey} defaultKeyType={defaultKeyType} canWrite={canWrite} canDelete={canDelete} canExportKey={canExportKey} />
+            readOrder={readOrder} onChangeKey={onChangeKey} defaultKeyType={defaultKeyType} canWrite={canWrite} canDelete={canDelete} canExportKey={canExportKey} certificate={certificate} />
         )}
       </SlotDock>
       {choosing && <ChangeDnsProviderDialog items={pickedOrders.map((o) => ({ id: o.id, name: name(o) }))} providers={dnsProviders}
