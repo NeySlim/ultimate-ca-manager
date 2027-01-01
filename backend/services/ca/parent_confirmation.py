@@ -5,6 +5,8 @@ A signature that verifies links on its own; one that does not verify is never li
 the unverifiable case is proposed, and the confirmation checks all of it again when given.
 """
 import base64
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from cryptography import x509
@@ -14,7 +16,7 @@ from utils.cert_issuer import (
     signature_verdict,
 )
 from utils.datetime_utils import utc_now
-from utils.dn_match import same_name
+from utils.dn_match import prepared_name, same_name
 
 
 @dataclass(frozen=True)
@@ -85,17 +87,44 @@ def _certificate(ca):
         return None
 
 
+# A list that holds the reading once made, None outside ``one_reading``
+_readings = ContextVar('stored CAs by subject', default=None)
+
+
+def _read_by_name():
+    """The stored CAs and their certificates, in the order of their ids, by prepared subject."""
+    from models import CA
+    rows = {}
+    for row in CA.query.filter(CA.crt.isnot(None), CA.crt != '').order_by(CA.id).all():
+        cert = _certificate(row)
+        if cert is not None:
+            rows.setdefault(prepared_name(cert.subject), []).append((row, cert))
+    return rows
+
+
+@contextmanager
+def one_reading():
+    """The stored CAs are read once, at the first need, for all the proposals made inside, where the
+    certificate of none of them may change."""
+    outer = _readings.get()
+    token = _readings.set([] if outer is None else outer)
+    try:
+        yield
+    finally:
+        _readings.reset(token)
+
+
 def _namesakes(cert, exclude_id):
     """Stored CAs whose subject is *cert*'s issuer (RFC 5280 §7.1) and whose SKI is its AKI when both exist."""
-    from models import CA
     aki = authority_key_identifier_hex(cert)
-    found = {}
-    for row in CA.query.filter(CA.crt.isnot(None), CA.crt != '').order_by(CA.id).all():
-        if row.id == exclude_id or (aki and row.ski and row.ski.upper() != aki):
-            continue
-        parent_cert = _certificate(row)
-        if parent_cert is not None and same_name(parent_cert.subject, cert.issuer):
-            found[row.id] = (row, parent_cert)
+    readings = _readings.get()
+    if readings is None:
+        readings = []
+    if not readings:
+        readings.append(_read_by_name())
+    [by_name] = readings
+    found = {row.id: (row, parent_cert) for row, parent_cert in by_name.get(prepared_name(cert.issuer), ())
+             if row.id != exclude_id and not (aki and row.ski and row.ski.upper() != aki)}
     return [(row, found[row.id][1]) for row in self_signed_first([row for row, _ in found.values()])]
 
 
@@ -125,6 +154,11 @@ def proposal(ca):
 
 def notices(cas):
     """What an import reports for each of *cas* left without a parent for this reason."""
+    with one_reading():
+        return _notices(cas)
+
+
+def _notices(cas):
     out = []
     for ca in cas:
         found = proposal(ca)

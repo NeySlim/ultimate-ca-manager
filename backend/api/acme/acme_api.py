@@ -20,6 +20,7 @@ from services.acme.account_requests import (
 from services.acme.devices.identifier import loggable as loggable_identifier
 from services.acme.caa_identities import directory_caa_identities
 from services.acme.mixins.issuance import SERVER_FAILURE_DETAIL
+from api.acme.routing_problems import refuse_large_body
 from services.acme.jws_problems import BAD_NONCE, UNKNOWN_ACCOUNT, jws_problem
 from models.acme_models import (
     AcmeAccount,
@@ -32,6 +33,7 @@ import logging
 import re
 from utils.datetime_utils import utc_now
 from utils.acme_public_url import get_acme_public_origin, get_acme_expected_urls
+from utils.signature_check import LARGE_EXPONENT, MAX_EXPONENT_BITS
 
 logger = logging.getLogger(__name__)
 
@@ -182,11 +184,16 @@ def require_jose_content_type():
     return None
 
 
+acme_bp.before_request(refuse_large_body)
+
+
 # Identifier syntax is judged in `services/acme/identifiers.py`, which the
 # ACME proxy calls too: it takes the same unauthenticated `identifiers` array
 # and used to forward it unexamined. Re-exported here because this module is
 # where callers and tests have always imported it from.
 from services.acme.identifiers import (  # noqa: E402
+    MAX_ORDER_IDENTIFIERS,
+    TOO_MANY_IDENTIFIERS,
     validate_acme_identifier,
 )
 
@@ -298,6 +305,8 @@ def _verify_jws_signature(protected: Dict[str, Any], signing_input: bytes,
             return f"Unsupported key type: {kty}"
     except Exception:
         return 'Invalid JWK: malformed public key parameters'
+    if kty == 'RSA' and public_key.key.public_numbers().e.bit_length() > MAX_EXPONENT_BITS:
+        return f'Invalid JWK: {LARGE_EXPONENT}'
 
     try:
         signature_bytes = base64.urlsafe_b64decode(
@@ -1068,6 +1077,8 @@ def new_order():
         
         if not isinstance(identifiers, list):
             return acme_error('malformed', 'Identifiers must be an array')
+        if len(identifiers) > MAX_ORDER_IDENTIFIERS:
+            return acme_error('malformed', TOO_MANY_IDENTIFIERS)
 
         if account.device_attestation:
             from api.acme.device_api import new_device_order

@@ -399,6 +399,7 @@ def issuing_ca_for(cert: x509.Certificate) -> Optional[CA]:
         if ca_cert is None:
             continue
         try:
+            # Whatever the key of a stored CA: a client it revoked must not pass as one of an unknown authority
             cert.verify_directly_issued_by(ca_cert)
             return ca
         except Exception:

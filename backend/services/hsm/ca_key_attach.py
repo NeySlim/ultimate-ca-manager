@@ -17,6 +17,7 @@ from services.hsm import HsmService, key_binding, provider_guard
 from services.hsm.key_binding import spki_of_pem
 from services.hsm.base_provider import HsmError, HsmSecretUnreadable, HsmWrongKey
 from utils.datetime_utils import utc_now
+from utils.signature_check import crl_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +155,7 @@ def _prove(ca, cert, key_row):
     except Exception as e:
         logger.warning(f"HSM key {key_row.label!r} could not sign the attachment proof: {e}")
         raise AttachRefused('The HSM key did not produce a signature the CA certificate verifies')
-    if not proof.is_signature_valid(cert.public_key()):
+    if not crl_signature_valid(proof, cert.public_key()):
         raise AttachRefused('The HSM key did not produce a signature the CA certificate verifies')
 
 

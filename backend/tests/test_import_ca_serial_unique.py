@@ -81,7 +81,7 @@ def test_smart_import_never_shows_the_sql_of_a_unique_violation(app, monkeypatch
         ca, leaf_pem = _smart_import_twice(app)
         try:
             # Without the pre-check the index refuses the row (a concurrent import does the same)
-            monkeypatch.setattr(SmartImporter, '_rows_by_serial', staticmethod(lambda serials: {}))
+            monkeypatch.setattr(SmartImporter, '_read_serials', staticmethod(lambda serials, by_serial: None))
             again = SmartImporter().execute(leaf_pem.decode(), options={'skip_duplicates': False})
             assert not again.success
             text = ' '.join(again.errors)

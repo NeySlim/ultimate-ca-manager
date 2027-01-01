@@ -293,9 +293,10 @@ def weak_ca_key_refusal(key) -> str | None:
     if key is None:
         return None
     if isinstance(key, (bytes, str)):
-        from cryptography.hazmat.primitives import serialization
+        from utils.key_codec import load_private_key_any
+        from utils.key_cost import READ, KeyBudget
         try:
-            key = serialization.load_pem_private_key(key.encode() if isinstance(key, str) else key, None)
+            key = load_private_key_any(key, budget=KeyBudget(READ))
         except Exception:
             return 'The private key could not be read (encrypted or malformed); it cannot be admitted for a CA'
     public = key.public_key() if hasattr(key, 'public_key') else key

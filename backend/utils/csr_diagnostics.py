@@ -13,6 +13,8 @@ HashAlgorithm=sha256. EST and WSTEP each carried a byte-identical copy of this;
 it lives here so every enrollment door can say the same thing.
 """
 
+from utils.signature_check import key_refusal
+
 WEAK_CSR_HASH_ALGORITHMS = {'md5', 'sha1'}
 
 
@@ -30,7 +32,9 @@ def weak_csr_hash_algorithm(csr):
 
 
 def weak_csr_hash_error(csr):
-    """The refusal every enrollment door gives a CSR signed with a weak hash, else None."""
+    """The refusal every enrollment door gives a CSR signed with a weak hash or a key that verifies nothing, else None."""
+    if key_refusal(csr.public_key()):
+        return f'CSR key refused: {key_refusal(csr.public_key())}'
     weak = weak_csr_hash_algorithm(csr)
     if weak is None:
         return None

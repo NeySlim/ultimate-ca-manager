@@ -78,6 +78,7 @@ def file_contents(file_data, filename, password=None, first_only=False):
     from cryptography.hazmat.primitives.serialization import pkcs7
     from services.import_service import KeyPasswordError
     from services.smart_import.parser import PasswordNotTried, open_pkcs12
+    from utils.key_cost import RequestTooCostly
     if b'-----BEGIN' in file_data:
         certs = []
         if b'-----BEGIN PKCS7-----' in file_data:
@@ -101,7 +102,7 @@ def file_contents(file_data, filename, password=None, first_only=False):
         refuse_pkcs12_import()
         try:
             key, cert, more = open_pkcs12(file_data, password.encode() if password else None)
-        except PasswordNotTried as e:
+        except (PasswordNotTried, RequestTooCostly) as e:
             raise KeyPasswordError(str(e)) from e
         except UnsupportedForKeyAlgorithm:
             raise
@@ -166,11 +167,12 @@ def _is_ca(cert):
 def _pem_keys(file_data, password):
     """``(keys, first error, blocks)`` of the private keys of a PEM."""
     from services.import_service import KeyPasswordError, load_import_private_key
+    from services.smart_import.parser import Attempts
     blocks = _distinct_blocks(file_data, is_private_key, MAX_KEYS, 'private keys')
-    keys, error = [], None
+    keys, error, attempts = [], None, Attempts()
     for block in blocks:
         try:
-            keys.append(load_import_private_key(block, password))
+            keys.append(load_import_private_key(block, password, attempts))
         except FipsRestricted:
             raise
         except (MalformedKey, KeyPasswordError) as e:

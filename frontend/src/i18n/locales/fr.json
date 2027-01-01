@@ -3978,6 +3978,7 @@
           "pending_refused": "Non installée sur {{target}}",
           "cross_certificate_refused": "Certificat croisé refusé",
           "weak_key": "Clé trop faible",
+          "key_refused": "Clé privée refusée",
           "compromised_key": "Clé révoquée comme compromise",
           "duplicate_serial": "Un autre certificat de numéro de série {{serial}} est déjà enregistré sous cette AC",
           "held_meanwhile": "{{target}} a reçu ce certificat pendant l’import",

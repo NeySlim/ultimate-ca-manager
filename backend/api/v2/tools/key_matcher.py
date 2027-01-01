@@ -8,14 +8,17 @@ from cryptography.hazmat.primitives.asymmetric import rsa, ec
 from cryptography.hazmat.backends import default_backend
 
 from auth.unified import require_auth
-from services.smart_import.parser import PasswordNotTried, inspected_key
+from services.smart_import.parser import Attempts, PasswordNotTried, inspected_key
 from utils import key_algorithms
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 from utils.dn_parse import most_specific_common_name
 from utils.key_codec import MalformedKey, load_private_key_any
+from utils.key_cost import READ, RequestTooCostly
 from utils.response import success_response, error_response
 
 from . import tools_bp, get_public_key_bytes, logger, _csr_signature_valid, TOOL_KEY_SCOPES
+from .converter import MAX_TOOL_BYTES
+from .decoder import _check_size
 
 
 @tools_bp.route('/match-keys', methods=['POST'])
@@ -30,6 +33,9 @@ def match_keys():
 
     if not any([cert_pem, key_pem, csr_pem]):
         return error_response('At least one of certificate, private_key, or csr is required', 400)
+    err = _check_size(cert_pem, key_pem, csr_pem, limit=MAX_TOOL_BYTES)
+    if err:
+        return err
 
     results = {
         'items': [],
@@ -55,7 +61,8 @@ def match_keys():
             raw = base64.b64decode(data[7:])
         else:
             raw = data if '-----BEGIN' in data else f"-----BEGIN PRIVATE KEY-----\n{data}\n-----END PRIVATE KEY-----"
-        return load_private_key_any(*inspected_key(raw, pwd_bytes))
+        attempts = Attempts(use=READ)
+        return load_private_key_any(*inspected_key(raw, pwd_bytes, attempts), budget=attempts.keys)
 
     def load_csr_any_format(data):
         """Load CSR from PEM or DER"""
@@ -113,6 +120,8 @@ def match_keys():
                 })
             except PasswordNotTried as e:
                 return error_response(str(e), 400)
+            except RequestTooCostly as e:
+                return error_response(str(e), 413)
             except (UnsupportedForKeyAlgorithm, MalformedKey) as e:
                 results['items'].append({'type': 'private_key', 'valid': False, 'error': str(e)})
             except Exception as e:

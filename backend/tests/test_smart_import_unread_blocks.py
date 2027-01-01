@@ -356,7 +356,7 @@ def test_the_password_budget_spans_the_parts(monkeypatch):
     """Each part is parsed apart, under one budget: more parts do not buy more key derivations."""
     tries = []
 
-    def refused(data, password=None):
+    def refused(data, password=None, **_budget):
         if password is not None:
             tries.append(password)
             raise ValueError('Bad decrypt. Incorrect password?')

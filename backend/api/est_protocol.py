@@ -36,6 +36,7 @@ from cryptography.hazmat.backends import default_backend
 import re
 
 from cryptography.hazmat.primitives import serialization as _crypto_serialization
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -571,26 +572,26 @@ def _validate_est_csr(csr):
         logger.warning("EST: rejecting enrollment key: %s", key_err)
         return False, Response(key_err, status=400)
     try:
-        signature_valid = csr.is_signature_valid
+        signature_valid = csr_signature_valid(csr)
     except Exception as e:
         logger.warning("EST: CSR self-signature check raised: %s", e)
         return False, Response('CSR signature invalid', status=400)
 
     if not signature_valid:
+        from utils.csr_diagnostics import weak_csr_hash_error
         weak_algo = _weak_csr_hash_algorithm(csr)
         if weak_algo:
             logger.warning(
                 "EST: CSR signed with weak hash algorithm %s (subject=%s)",
                 weak_algo, csr.subject.rfc4514_string(),
             )
-            from utils.csr_diagnostics import weak_csr_hash_error
             return False, Response(weak_csr_hash_error(csr), status=400)
         logger.warning(
             "EST: CSR self-signature invalid (subject=%s)",
             csr.subject.rfc4514_string(),
         )
         return False, Response(
-            'CSR signature invalid (proof of possession failed)',
+            weak_csr_hash_error(csr) or 'CSR signature invalid (proof of possession failed)',
             status=400,
         )
 

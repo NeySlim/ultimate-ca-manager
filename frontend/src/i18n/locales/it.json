@@ -4056,6 +4056,7 @@
           "pending_refused": "Non installato su {{target}}",
           "cross_certificate_refused": "Certificato incrociato rifiutato",
           "weak_key": "Chiave troppo debole",
+          "key_refused": "Chiave privata rifiutata",
           "compromised_key": "Chiave revocata come compromessa",
           "duplicate_serial": "Un altro certificato con numero di serie {{serial}} è già salvato sotto questa CA",
           "held_meanwhile": "{{target}} ha ricevuto questo certificato durante l'importazione",

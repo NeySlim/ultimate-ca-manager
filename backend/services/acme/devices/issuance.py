@@ -15,6 +15,7 @@ from services.acme.devices import config as device_config
 from services.acme.devices.identifier import TYPE, identifier_of, permanent_identifier_name
 from utils.datetime_utils import utc_now
 from utils.spki_digest import public_key_sha256
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +98,7 @@ def csr_refusal(order, csr) -> Optional[str]:
         held = None
     if len(attested) != 1 or not attested[0] or held != attested[0]:
         return "The CSR's key is not the key the device attested"
-    if not csr.is_signature_valid:
+    if not csr_signature_valid(csr):
         return 'CSR signature is invalid (proof-of-possession failed)'
     try:
         asked = requested_san(csr)

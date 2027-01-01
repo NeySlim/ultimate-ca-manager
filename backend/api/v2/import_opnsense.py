@@ -18,7 +18,9 @@ from models import db, CA, Certificate
 from models.ca_parent_lock import PARENT_GONE, ParentGone
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import DEADLOCK_RETRY, is_deadlock, safe_commit
-from utils.key_codec import store_pem_bytes
+from utils.cooperative import give_turn
+from utils.key_codec import MalformedKey, load_pem_bytes, load_private_key_any, store_pem_bytes
+from utils.key_cost import PREVIEWED, READ, KeyBudget, RequestTooCostly, check_rsa
 from fips_mode import FipsRestricted
 from utils.key_type import weak_ca_key_refusal
 from utils.certificate_readability import stored_pem_refusal
@@ -38,6 +40,8 @@ bp = Blueprint('import_opnsense', __name__)
 # How long a call to the appliance may take. Named rather than inline so a
 # test can reach an unreachable host without waiting the full ten seconds.
 REQUEST_TIMEOUT_SECONDS = 10
+# CAs and certificates one import stores
+MAX_ITEMS = 1000
 
 
 def _clean(value):
@@ -83,6 +87,28 @@ def _decoded_private_key(row):
         except ValueError:
             return row['prv']
     return row.get('prv_payload') or None
+
+
+def _refused_key(row, new_ca):
+    """Why the private key of an appliance row is not taken, None without one or for one the row's own
+    checks judge. The primes of the key of a *new_ca* are checked here, once, before the import writes
+    anything: the later readings of a key skip them."""
+    key = _decoded_private_key(row)
+    if not key:
+        return None
+    give_turn()
+    try:
+        loaded = load_private_key_any(key, budget=KeyBudget(PREVIEWED))
+    except (MalformedKey, RequestTooCostly) as e:
+        return str(e)
+    except Exception:  # unreadable or encrypted
+        return None
+    if new_ca:
+        try:
+            check_rsa(loaded, KeyBudget())
+        except ValueError:
+            return 'Invalid private key'
+    return None
 
 
 def _signing_parent(ca):
@@ -141,9 +167,7 @@ def _keep_attached_key(ca, entry, name, stats):
         note('cross_key_unavailable', f"{label} is offline, HSM-bound or awaiting its certificate")
         return
     try:
-        from cryptography.hazmat.primitives import serialization
-        from utils.key_codec import load_pem_bytes
-        loaded = serialization.load_pem_private_key(load_pem_bytes(key), password=None)
+        loaded = load_private_key_any(load_pem_bytes(key), budget=KeyBudget(READ))
     except Exception:
         note('cross_key_unreadable', f"{label}: the key could not be read")
         return
@@ -823,6 +847,9 @@ def import_items():
         if not selected_ids:
             selected_ids = {_item_id(row) for row in ca_rows + cert_rows if _item_id(row)}
 
+        if len(selected_ids) > MAX_ITEMS:
+            return error_response(f'Too many items: at most {MAX_ITEMS} per import, select fewer', 413)
+
         all_cas = {}
         all_certs = {}
 
@@ -835,6 +862,19 @@ def import_items():
         ca_selected = any(item_id in all_cas for item_id in selected_ids)
         if ca_selected and not has_permission('write:cas', g.permissions):
             return error_response('write:cas permission required to import CAs', 403)
+
+        for kind, rows, skipped in (('ca', all_cas, 'cas_skipped'), ('certificate', all_certs, 'certs_skipped')):
+            for item_id in selected_ids & rows.keys():
+                new_ca = kind == 'ca' and CA.query.filter_by(refid=_refid(rows[item_id])).first() is None
+                refused = _refused_key(rows[item_id], new_ca)
+                if refused:
+                    label = _display_name(rows[item_id], item_id)
+                    stats[skipped] += 1
+                    stats['messages'].append(_message(
+                        'refused', kind, label, 'key_refused',
+                        f"{'CA' if kind == 'ca' else 'Certificate'} '{label}' not imported: {refused}",
+                        {'reason': refused}))
+                    del rows[item_id]
 
         # Import CAs first so certificate caref links can resolve in the same transaction;
         # self-signed ones before their cross-certificates, which attach to them.

@@ -34,8 +34,11 @@ from fips_mode import FipsRestricted
 from utils.ha import HaRestricted
 from services.ca_service import CAService
 from services.ca import labels as ca_labels, tags as ca_tags
+from services.ca.parent_confirmation import one_reading
 from services.audit_service import AuditService
 from services.smart_import.parser import PasswordNotTried, inspected_key
+from utils.key_codec import MalformedKey, load_private_key_any
+from utils.key_cost import READ, KeyBudget, RequestTooCostly
 import compliance_profiles
 from services.ca.signature_scheme import ca_pss_refusal, normalize_signature_scheme, pss_refusal
 from services.deletion_blockers import MAX_BULK_IDS, ca_deletion_blockers, first_blocker
@@ -397,21 +400,22 @@ def list_cas():
     by_issuer = None
     certificates = ca_scope.scope_of('read:certificates')
     result = []
-    for ca in paginated_cas:
-        ca_dict = ca.to_dict(prefetched=prefetched)
-        # Count certificates by refid first, then by issuer CN
-        cert_count = ca_dict['certs']
-        if certificates is not ca_scope.ALL:
-            # Only what the caller reads: the issuer CN fallback counts rows of no CA of its scope
-            cert_count = cert_count if ca_scope.covers(certificates, ca.id) else 0
-        elif cert_count == 0 and ca_dict.get('common_name'):
-            if by_issuer is None:
-                by_issuer = list_prefetch.issuer_counts()
-            cert_count = list_prefetch.count_by_issuer_cn(by_issuer, ca_dict['common_name'])
-        ca_dict['certs'] = cert_count
-        if not ca_scope.covers(readable, ca.id):
-            ca_dict = {name: ca_dict[name] for name in _PICKER_FIELDS if name in ca_dict}
-        result.append(ca_dict)
+    with one_reading():
+        for ca in paginated_cas:
+            ca_dict = ca.to_dict(prefetched=prefetched)
+            # Count certificates by refid first, then by issuer CN
+            cert_count = ca_dict['certs']
+            if certificates is not ca_scope.ALL:
+                # Only what the caller reads: the issuer CN fallback counts rows of no CA of its scope
+                cert_count = cert_count if ca_scope.covers(certificates, ca.id) else 0
+            elif cert_count == 0 and ca_dict.get('common_name'):
+                if by_issuer is None:
+                    by_issuer = list_prefetch.issuer_counts()
+                cert_count = list_prefetch.count_by_issuer_cn(by_issuer, ca_dict['common_name'])
+            ca_dict['certs'] = cert_count
+            if not ca_scope.covers(readable, ca.id):
+                ca_dict = {name: ca_dict[name] for name in _PICKER_FIELDS if name in ca_dict}
+            result.append(ca_dict)
 
     return success_response(
         data=result,
@@ -1897,9 +1901,9 @@ def restore_ca(ca_id):
     except PasswordNotTried as e:
         return error_response(str(e), 400)
     try:
-        load = (serialization.load_pem_private_key if key_data == encrypted_pem
-                else serialization.load_der_private_key)
-        priv = load(key_data, password=key_password, backend=default_backend())
+        priv = load_private_key_any(key_data, key_password, KeyBudget(READ))
+    except (MalformedKey, RequestTooCostly) as e:
+        return error_response(str(e), 400)
     except (ValueError, TypeError) as e:
         # cryptography raises ValueError on bad password / malformed PEM
         logger.warning(f"restore_ca: password rejected for CA {ca_id}: {e}")

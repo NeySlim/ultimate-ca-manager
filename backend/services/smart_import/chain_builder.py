@@ -17,7 +17,14 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from utils.cooperative import give_turn
 from utils.cert_issuer import UnsupportedIssuerKey, find_ca_by_ski, verify_certificate_signature
 
+from utils.key_cost import RequestTooCostly
+
 from .parser import ParsedObject, ObjectType
+
+# Certificates above a leaf that a chain follows
+MAX_DEPTH = 10
+# PEM of the certificates of all the chains, a shared one counted in each: every chain is answered whole
+MAX_CHAINS_SIZE = 64 * 1024 * 1024
 
 
 @dataclass
@@ -85,13 +92,14 @@ class ChainBuilder:
         if not certs:
             return []
         
-        # Build subject -> cert mapping
-        subject_map: Dict[str, List[ParsedObject]] = {}
+        # Subject -> certificates, the one to prefer first and one per serial: a walk, which skips the serials it
+        # went through, then reads a few of them whatever their number
+        by_name: Dict[str, Dict[str, ParsedObject]] = {}
+        for cert in sorted(certs, key=lambda c: (not c.is_ca, not (c.is_ca and c.is_self_signed))):
+            by_name.setdefault(cert.subject, {}).setdefault(cert.serial_number, cert)
+        subject_map = {subject: list(serials.values()) for subject, serials in by_name.items()}
         ski_map: Dict[str, ParsedObject] = {}  # SKI → cert for AKI→SKI matching
         for cert in certs:
-            if cert.subject not in subject_map:
-                subject_map[cert.subject] = []
-            subject_map[cert.subject].append(cert)
             # At equal SKI the self-signed certificate stands for the key, not its cross-certificates
             if cert.ski and not (cert.ski in ski_map and ski_map[cert.ski].is_self_signed):
                 ski_map[cert.ski] = cert
@@ -127,10 +135,14 @@ class ChainBuilder:
             chain.is_complete = bool(roots)
             chains.append(chain)
         
-        # Validate each chain
+        if sum(len(c.raw_pem) for chain in chains for c in chain.get_ordered_chain()) > MAX_CHAINS_SIZE:
+            raise RequestTooCostly('The certificate chains of this file are too large: import it in several parts')
+
+        # Validate each chain; a link two chains share is verified once
+        verified = {}
         for chain in chains:
             give_turn()
-            self._validate_chain(chain)
+            self._validate_chain(chain, verified)
         
         return chains
     
@@ -161,15 +173,10 @@ class ChainBuilder:
                     issuer_cert = candidate
             
             if not issuer_cert:
-                issuer_certs = subject_map.get(current.issuer, [])
-                issuer_certs = [
-                    c for c in issuer_certs 
-                    if c.serial_number not in visited and c.serial_number != current.serial_number
-                ]
-                if not issuer_certs:
+                issuer_cert = next((c for c in subject_map.get(current.issuer, [])
+                                    if c.serial_number not in visited), None)
+                if not issuer_cert:
                     break
-                issuer_cert = next((c for c in issuer_certs if c.is_ca and c.is_self_signed),
-                                   next((c for c in issuer_certs if c.is_ca), issuer_certs[0]))
             
             visited.add(issuer_cert.serial_number)
             
@@ -189,14 +196,15 @@ class ChainBuilder:
                 depth += 1
             
             # Safety limit
-            if depth > 10:
+            if depth > MAX_DEPTH:
                 chain.errors.append("Chain depth exceeds limit (possible loop)")
                 break
         
         return chain
     
-    def _validate_chain(self, chain: ChainInfo) -> None:
-        """Validate signatures in the chain"""
+    def _validate_chain(self, chain: ChainInfo, verified: Optional[Dict] = None) -> None:
+        """Validate signatures in the chain; *verified* keeps the outcome of each (child, parent)"""
+        verified = {} if verified is None else verified
         ordered = chain.get_ordered_chain()
         
         if len(ordered) < 2:
@@ -209,30 +217,32 @@ class ChainBuilder:
             child = ordered[i]
             parent = ordered[i + 1]
             
-            try:
-                # Load certificates
-                child_cert = x509.load_pem_x509_certificate(
-                    child.raw_pem.encode(), default_backend()
-                )
-                parent_cert = x509.load_pem_x509_certificate(
-                    parent.raw_pem.encode(), default_backend()
-                )
-                
-                # Verify signature
-                self._verify_signature(child_cert, parent_cert.public_key())
-
-            except (UnsupportedIssuerKey, UnsupportedAlgorithm) as e:
+            link = (id(child), id(parent))
+            if link not in verified:
+                verified[link] = self._signature_failure(child, parent)
+            e = verified[link]
+            if isinstance(e, (UnsupportedIssuerKey, UnsupportedAlgorithm)):
                 chain.is_valid = False
                 chain.verifiable = False
                 chain.errors.append(
                     f"Signature not verifiable: {child.subject} signed by {parent.subject}: {e}"
                 )
-            except Exception as e:
+            elif e is not None:
                 chain.is_valid = False
                 chain.errors.append(
                     f"Signature verification failed: {child.subject} signed by {parent.subject}: {str(e)}"
                 )
     
+    def _signature_failure(self, child: ParsedObject, parent: ParsedObject) -> Optional[Exception]:
+        """Why *parent*'s key does not verify *child*, None when it does."""
+        try:
+            child_cert = x509.load_pem_x509_certificate(child.raw_pem.encode(), default_backend())
+            parent_cert = x509.load_pem_x509_certificate(parent.raw_pem.encode(), default_backend())
+            self._verify_signature(child_cert, parent_cert.public_key())
+        except Exception as e:  # noqa: BLE001  # sorted by the caller
+            return e
+        return None
+
     def _verify_signature(self, cert: x509.Certificate, issuer_public_key) -> bool:
         """Verify certificate signature (raises on failure)"""
         verify_certificate_signature(cert, issuer_public_key)

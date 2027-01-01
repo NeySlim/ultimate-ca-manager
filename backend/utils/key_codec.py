@@ -39,6 +39,8 @@ from typing import Optional, Union
 
 import fips_mode
 from security.encryption import decrypt_private_key, encrypt_private_key
+from utils import key_cost
+from utils.key_cost import MalformedKey
 
 logger = logging.getLogger(__name__)
 
@@ -294,10 +296,6 @@ SEEDLESS_MLDSA = (
 _MLDSA_SK_BYTES = {'ML-DSA-44': 2560, 'ML-DSA-65': 4032, 'ML-DSA-87': 4896}
 
 
-class MalformedKey(ValueError):
-    """A key whose encoding UCM reads but whose content is inconsistent; the message says why."""
-
-
 def _decrypt_pkcs8(der: bytes, password: bytes) -> Optional[bytes]:
     """Inner PKCS#8 of an EncryptedPrivateKeyInfo under PBES2 with PBKDF2 and AES-CBC (OpenSSL's
     default) or DES-EDE3-CBC; None for any other scheme or a wrong password."""
@@ -367,6 +365,8 @@ def _mldsa_from_layout(der: bytes):
     from pyasn1.error import PyAsn1Error
     from pyasn1_modules import rfc5958
     from utils import key_algorithms
+    if len(der) > key_cost.MAX_KEY_DER:
+        return None
     try:
         info, rest = decoder.decode(der, asn1Spec=rfc5958.OneAsymmetricKey())
     except PyAsn1Error:
@@ -382,11 +382,13 @@ def _mldsa_from_layout(der: bytes):
     if inner[0] != 0x30:
         return None
     try:
-        both, rest = decoder.decode(inner)
-        seed, expanded = bytes(both[0]), bytes(both[1])
-    except (PyAsn1Error, IndexError, TypeError):
+        _, start, end = _der_tlv(inner, 0)
+        seed_tag, seed_at, seed_end = _der_tlv(inner, start)
+        expanded_tag, expanded_at, expanded_end = _der_tlv(inner, seed_end)
+    except (ValueError, IndexError):
         raise MalformedKey(f'Malformed {label} private key') from None
-    if rest or len(seed) != 32:
+    seed, expanded = inner[seed_at:seed_end], inner[expanded_at:expanded_end]
+    if (end, expanded_end) != (len(inner), end) or (seed_tag, expanded_tag) != (0x04, 0x04) or len(seed) != 32:
         raise MalformedKey(f'Malformed {label} private key')
     size = _MLDSA_SK_BYTES.get(label)
     if size is not None and len(expanded) != size:
@@ -401,32 +403,118 @@ def _mldsa_from_layout(der: bytes):
     return key
 
 
-def load_private_key_any(data, password=None):
+_KEY_LABELS = (b'PRIVATE KEY', b'ENCRYPTED PRIVATE KEY', b'RSA PRIVATE KEY', b'EC PRIVATE KEY', b'DSA PRIVATE KEY')
+_NO_PASSWORD = 'Password was not given but private key is encrypted'  # as pyca says it
+_WRONG_PASSWORD = 'Incorrect password, could not decrypt key'
+UNINSPECTED = 'The encryption of the private key is not one UCM can inspect'
+
+
+def _holds_pem(data: bytes) -> bool:
+    """Whether *data* is a PEM, text before it included (RFC 7468 section 2: the Bag Attributes of openssl pkcs12)."""
+    try:
+        tag, _, end = _der_tlv(data, 0)
+    except (IndexError, ValueError):
+        tag = end = 0
+    return b'-----BEGIN ' in data and (tag, end) != (0x30, len(data))
+
+
+def _key_block(data: bytes):
+    """(label, header lines, DER) of the private key pyca reads in a PEM: the first of a label it knows."""
+    for label, body in _labelled_blocks(data):
+        if label in _KEY_LABELS:
+            lines = body.replace(b'\r', b'\n').split(b'\n')
+            headers = [line for line in lines if b':' in line]
+            return label, headers, base64.b64decode(b''.join(b''.join(l for l in lines if b':' not in l).split()))
+    raise ValueError('No private key could be read in the PEM')
+
+
+def _open_rfc1421(headers, data: bytes, password: bytes) -> bytes:
+    """The DER of a key encrypted as RFC 1421 says, under the three ciphers pyca reads."""
+    from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
+    from cryptography.hazmat.primitives import hashes, padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    ciphers = {b'AES-128-CBC': (algorithms.AES, 16), b'AES-256-CBC': (algorithms.AES, 32),
+               b'DES-EDE3-CBC': (TripleDES, 24)}
+    info = next((line.partition(b':')[2] for line in headers if line.startswith(b'DEK-Info:')), b'')
+    name, _, iv = info.strip().partition(b',')
+    if name not in ciphers:
+        raise ValueError('Key encrypted with unknown cipher.')
+    iv, (cipher, size) = bytes.fromhex(iv.decode('ascii')), ciphers[name]
+    key = part = b''
+    while len(key) < size:  # EVP_BytesToKey, one round
+        digest = hashes.Hash(hashes.MD5())
+        digest.update(part + password + iv[:8])
+        part = digest.finalize()
+        key += part
+    try:
+        decryptor = Cipher(cipher(key[:size]), modes.CBC(iv)).decryptor()
+        unpadder = padding.PKCS7(cipher.block_size).unpadder()
+        return unpadder.update(decryptor.update(data) + decryptor.finalize()) + unpadder.finalize()
+    except ValueError:
+        raise ValueError(_WRONG_PASSWORD) from None
+
+
+def _opened_key(label, headers, der: bytes, password: Optional[bytes]):
+    """(label, the DER of the key once decrypted) of a PEM block, or of a DER when *label* is None. Whatever this
+    cannot open is refused: the library is given no key that was not priced."""
+    from asn1crypto import keys as asn1_keys
+    from utils import pkcs12_layers
+    if any(line.startswith(b'Proc-Type:') and b'ENCRYPTED' in line for line in headers):
+        if not password:
+            raise TypeError(_NO_PASSWORD)
+        opened = _open_rfc1421(headers, der, password)
+        if opened[:1] != b'\x30':
+            raise ValueError(_WRONG_PASSWORD)
+        return label, opened
+    if label not in (None, b'ENCRYPTED PRIVATE KEY'):
+        return label, der
+    try:
+        info = asn1_keys.EncryptedPrivateKeyInfo.load(der, strict=True)
+        info['encryption_algorithm']['algorithm'].native, info['encrypted_data'].native
+    except (ValueError, TypeError, KeyError):
+        if label:
+            raise ValueError('Could not deserialize key data') from None
+        return None, der
+    if not password:
+        raise TypeError(_NO_PASSWORD)
+    try:
+        return label and b'PRIVATE KEY', pkcs12_layers.open_key(info, password)
+    except pkcs12_layers.LayerUnsupported:
+        raise MalformedKey(UNINSPECTED) from None
+
+
+def load_private_key_any(data, password=None, budget=None):
     """Private key from PEM or DER, as pyca reads it; an ML-DSA key in OpenSSL's "both"
     layout, encrypted or not, is read from its seed, a seedless one refused
     (UnsupportedForKeyAlgorithm), one whose expanded key fails the checks of
     _mldsa_from_layout raises MalformedKey. A password given for a key that is
-    not encrypted is ignored."""
+    not encrypted is ignored. The library is given the very DER that was priced: what the loading costs
+    is spent on *budget* (a KeyBudget) before it runs, RequestTooCostly past it."""
     from cryptography.hazmat.primitives import serialization
     if isinstance(data, str):
         data = data.encode('utf-8')
-    data = bytes(data)
-    pem = data.lstrip().startswith(b'-----')
-    load = serialization.load_pem_private_key if pem else serialization.load_der_private_key
+    data, budget = bytes(data), budget or key_cost.KeyBudget()
+    label, headers, der = _key_block(data) if _holds_pem(data) else (None, [], data)
+    label, der = _opened_key(label, headers, der, password)
+    budget.spend(key_cost.price_private_key(der, stored=budget.use == key_cost.READ))
+    load = serialization.load_der_private_key
+    if label:
+        load, data = serialization.load_pem_private_key, _armoured(label, der)
+    else:
+        data = der
     try:
-        return load(data, password=password)
-    except TypeError as e:
-        if password is None or 'not encrypted' not in str(e):
-            raise
-        return load_private_key_any(data, password=None)
-    except ValueError as e:
-        if 'Incorrect password' in str(e):  # pyca's verdict on the password stands
-            raise
-        der = _pkcs8_der(data, password)
-        key = _mldsa_from_layout(der) if der else None
+        key = load(data, password=None, unsafe_skip_rsa_key_validation=True)
+    except ValueError:
+        key = _mldsa_from_layout(der)
         if key is None:
             raise
         return key
+    key_cost.check_rsa(key, budget)
+    return key
+
+
+def _armoured(label: bytes, der: bytes) -> bytes:
+    return b'-----BEGIN %b-----\n%b-----END %b-----\n' % (label, base64.encodebytes(der), label)
 
 
 def normalize_private_key_pem(data):

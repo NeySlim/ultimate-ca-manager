@@ -70,6 +70,7 @@ from services.scep.response_builder import (
     build_crl_rep_success,
     build_error_response,
 )
+from utils.signature_check import csr_signature_valid, verify_directly_issued_by
 
 logger = logging.getLogger(__name__)
 DECIDED_MEANWHILE = 'The request was decided meanwhile; the certificate was not issued'
@@ -572,7 +573,7 @@ class SCEPService:
                     self.FAIL_BAD_REQUEST, key_err,
                     transaction_id=transaction_id, recipient_nonce=sender_nonce,
                 ), 200
-            if not csr.is_signature_valid:
+            if not csr_signature_valid(csr):
                 logger.warning(
                     f"SCEP: CSR self-signature invalid "
                     f"(subject={csr.subject.rfc4514_string()})"
@@ -1252,7 +1253,7 @@ class SCEPService:
         try:
             # The signer cert MUST have been issued by this CA.
             try:
-                signer_cert.verify_directly_issued_by(self.ca_cert)
+                verify_directly_issued_by(signer_cert, self.ca_cert)
             except Exception:
                 logger.warning(
                     f"SCEP renewal: signer cert not issued by this CA "

@@ -124,6 +124,14 @@ describe('OperationsPage: OPNsense import result and preview', () => {
     expect(within(dialog).queryByText(/countCompleted/)).toBeNull()
   })
 
+  it('says why the private key of a row was refused', async () => {
+    const reason = 'Diffie-Hellman private keys are not supported'
+    const row = { ...refused, code: 'key_refused', params: { reason }, text: `CA 'Bad row' not imported: ${reason}` }
+    const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 1, errors: [row.text], messages: [row] })
+    expect(within(dialog).getByText(new RegExp('codes\\.key_refused'))).toBeTruthy()
+    expect(within(dialog).getByText(reason)).toBeTruthy()
+  })
+
   it('does not repeat the row name in its link or its motif', async () => {
     const same = { ...held[0], name: 'Same CA [OPNsense]', held: { id: 7, name: 'Same CA' } }
     const self = { ...refused, name: 'Waiting CA' }

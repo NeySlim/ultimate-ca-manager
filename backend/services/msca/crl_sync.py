@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 # directions speak the same reason vocabulary.
 from services.crl._constants import REASON_MAP
 from utils.revocation_reasons import REVOCATION_REASONS
+from utils.signature_check import crl_signature_valid
 # Reverse map over the canonical names only: REASON_MAP also carries alias
 # spellings (snake_case, legacy CACompromise) that must never be written back
 # to a certificate (#334)
@@ -289,7 +290,7 @@ class MicrosoftCACRLSyncMixin:
         except Exception as e:
             raise ValueError(f'CA certificate is not parseable: {e}')
 
-        if not crl.is_signature_valid(ca_cert.public_key()):
+        if not crl_signature_valid(crl, ca_cert.public_key()):
             raise ValueError('CRL signature verification failed against the CA certificate')
 
 
