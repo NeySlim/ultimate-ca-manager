@@ -21,6 +21,7 @@ from services.audit.staging import stage_audit_entry
 from services.scheduler_leader import cluster_utc_now
 from utils import key_algorithms
 from utils.acme_jwk import jws_alg_for_key, public_jwk
+from utils.db_transaction import only_read
 
 logger = logging.getLogger(__name__)
 
@@ -309,26 +310,34 @@ def _send(client, new_pem):
             _member(resp, 'type') in _KEY_JUDGED)
 
 
+def _nothing_pending():
+    """Whether the session holds nothing of the caller: a commit or a rollback here is then only ours."""
+    session = db.session()
+    return not (session.new or session.dirty or session.deleted) and only_read()
+
+
 def settle(account_id, directory=None, finish=False, username='system'):
     """Find out which of the two stored keys the CA holds, and the PEM to sign with; None without a next key.
 
     *finish*: when it still holds the present one, ask for the change again, so that both sides end on the
-    same key. Never raises: what fails is left for the next use."""
+    same key. For a caller with changes of its own in the session, it only tells the key: nothing is
+    written, committed or rolled back. Never raises: what fails is left for the next use."""
     return _settle(account_id, directory, finish, username)[0]
 
 
 def _settle(account_id, directory, finish, username):
     """``settle``, and the number of orders that hold the change back."""
-    new_pem = None
+    new_pem, ours = None, False
     try:
+        ours = _nothing_pending()
         account = db.session.get(AcmeClientAccount, account_id)
         old_pem, new_pem, _at = read_keys(account) if account is not None else (None, None, None)
         if not (old_pem and new_pem):
             return None, 0
         new = _client(account, new_pem, directory)
         if _accepted(new)[0]:
-            return _taken(account_id, old_pem, new_pem, username), 0
-        if not (finish and account.account_url):
+            return (_taken(account_id, old_pem, new_pem, username) if ours else new_pem), 0
+        if not (finish and ours and account.account_url):
             return old_pem, 0
         old = _client(account, old_pem, new.directory)
         if not _accepted(old)[0]:
@@ -351,7 +360,8 @@ def _settle(account_id, directory, finish, username):
              if drop else None)
         return old_pem, 0
     except Exception as exc:
-        db.session.rollback()
+        if ours:
+            db.session.rollback()
         logger.error('ACME CA account %s: unfinished key change not settled: %s', account_id, type(exc).__name__)
         return None, 0
 

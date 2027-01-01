@@ -393,6 +393,37 @@ def test_an_account_deleted_during_its_change(app, auth_client, ca, account, mon
     assert r.status_code == 404, r.get_json()
 
 
+@pytest.mark.parametrize('written', [False, True], ids=['not sent', 'sent to the database'])
+@pytest.mark.parametrize('how', ['not received', 'answer lost'])
+def test_the_callers_own_changes_are_neither_committed_nor_lost(app, auth_client, ca, account, how, written):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, how)
+    held = both[how == 'answer lost']
+    with app.app_context():
+        row = _row(account_id)
+        label, row.label = row.label, 'changed by the caller'
+        if written:
+            db.session.flush()
+        client = AcmeClientService(account=row)
+        assert client._build_jwk(client._get_account_key()) == held       # the key the CA holds
+        account_key_change.finish_before_order(row)
+        assert row.label == 'changed by the caller'
+        db.session.rollback()
+        assert _row(account_id).label == label and _keys(account_id) == both
+        _works_with_one_key(account_id, ca)
+
+
+def test_a_change_not_yet_sent_to_the_database_is_not_committed_either(app, auth_client, ca, account):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, 'answer lost')
+    with app.app_context():
+        row = _row(account_id)
+        label, row.label = row.label, 'changed by the caller'
+        assert account_key_change.settle(account_id, finish=True)
+        db.session.rollback()
+        assert _row(account_id).label == label and _keys(account_id) == both
+
+
 # ------------------------------------------------------------------ FIPS mode
 
 def test_a_cut_request_is_not_taken_for_a_refusal(app, auth_client, ca, account, monkeypatch):
