@@ -3,7 +3,7 @@
  * section of the side panel: RFC 5280 constraints, X.509 extensions, fingerprints, PEM, metadata.
  * Each section is typed rows (Facts): digests and key identifiers in hex chips, URLs in url chips.
  */
-import { CodeValue, Facts, Icon } from '../../components/atelier'
+import { CodeValue, Facts, Icon, PemFrame } from '../../components/atelier'
 import { SideFold } from '../../components/cas/SideField'
 import { useClipboard } from '../../hooks/useClipboard'
 import { extensionRows, isOctets } from '../../lib/certificateDetail'
@@ -72,7 +72,7 @@ export function CASideDetails({ ca, t }) {
       )}
       {ca.pem && (
         <SideFold id={`ca-pem-${ca.id}`} title={t('details.pemCertificate')} testId="ca-pem">
-          <pre className="code-preview">{ca.pem}</pre>
+          <PemFrame>{ca.pem}</PemFrame>
           <div className="ca-side-tools">
             <button type="button" className="btn" onClick={() => copy(ca.pem, 'pem')}>
               <Icon name={isCopied('pem') ? 'check' : 'copy'} />{isCopied('pem') ? t('common.copied') : t('details.copyPem')}

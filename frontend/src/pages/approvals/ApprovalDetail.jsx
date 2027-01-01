@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, Dock, DockBody, Facts, Icon, Pill, RecordList, RecordRow, Section } from '../../components/atelier'
+import { Btn, Dock, DockBody, Facts, Icon, Pill, RecordList, RecordRow, Section, PemFrame } from '../../components/atelier'
 import { usePermission } from '../../hooks'
 import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { formatDate } from '../../lib/utils'
@@ -154,7 +154,7 @@ export function ApprovalRequestPanel({ req, read }) {
         )}
       </Section>
       <NamesSection req={req} read={read} />
-      {s.csr && <Section title={t('approvals.summaryCsr')}><pre className="code-preview">{s.csr}</pre></Section>}
+      {s.csr && <Section title={t('approvals.summaryCsr')}><PemFrame>{s.csr}</PemFrame></Section>}
       {!pending && (
         <Section title={t('approvals.work.detail.decision')}>
           <Facts items={[

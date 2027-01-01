@@ -15,6 +15,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile: size.isMobile }) }))
 
 import { Dock, DockBody } from '../Dock'
+import { PemFrame } from '../PemFrame'
 import { Zone } from '../Zone'
 import { DOCK_DEFAULTS, DockPreferenceContext, LIST_MIN, widthBeside } from '../dockSide'
 
@@ -69,6 +70,39 @@ describe('the width of the panel', () => {
     expect(widthBeside(needs + 360)).toBe(360)
     expect(widthBeside(needs + 500)).toBe(500)
     expect(widthBeside(3000)).toBe(720)
+  })
+})
+
+describe('the width of a panel that shows a PEM', () => {
+  const panel = (content, more = {}) => <Zone dock={<Dock label="d" tabsLabel="t" tabs={[{ key: 1, title: 'vpn', icon: 'cert' }]} activeKey={1} onClose={() => {}} {...more}>{content}</Dock>}><p>list</p></Zone>
+  const width = () => screen.getByRole('separator').getAttribute('aria-valuenow')
+  const PEM = <PemFrame testId="pem">-----BEGIN CERTIFICATE-----</PemFrame>
+
+  it('makes room for its lines, and keeps it while the panel is open', () => {
+    const { rerender } = render(panel(<p>facts</p>))
+    expect(width()).toBe('460')
+    rerender(panel(PEM))
+    expect(screen.getByTestId('pem')).toHaveClass('code-preview')
+    expect(width()).toBe('584')
+    rerender(panel(<p>facts</p>))
+    expect(width()).toBe('584')
+  })
+  it('has it from the start where one is to come', () => {
+    render(panel(<p>facts</p>, { pem: true }))
+    expect(width()).toBe('584')
+  })
+  it('follows the width the user chose, and the room beside the list', () => {
+    const at = (w) => <DockPreferenceContext.Provider value={{ ...DOCK_DEFAULTS, width: w, setGeometry: () => {}, collapsed: false, setCollapsed: () => {} }}>{panel(PEM)}</DockPreferenceContext.Provider>
+    const { rerender } = render(at(400))
+    expect(width()).toBe('400')
+    rerender(at(700))
+    expect(width()).toBe('700')
+    const restore = stage(LIST_MIN + 16 + 500)
+    try { rerender(at(DOCK_DEFAULTS.width)); expect(width()).toBe('500') } finally { restore() }
+  })
+  it('draws the frame outside any panel too', () => {
+    render(PEM)
+    expect(screen.getByTestId('pem')).toHaveTextContent('BEGIN CERTIFICATE')
   })
 })
 

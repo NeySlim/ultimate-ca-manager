@@ -17,7 +17,7 @@ import { ActionMenu } from './ActionMenu'
 import { Icon } from './Icon'
 import { HeadingOptionsContext, PanelOptionsContext } from './panelMenu'
 import { dockPage, heightMax, heightMin, listRoom } from './helpers'
-import { DOCK_DEFAULTS, DOCK_WIDTH as WIDTH, DockSideContext, useDockPreference, widthBeside } from './dockSide'
+import { DOCK_DEFAULTS, DOCK_PEM_WIDTH, DOCK_WIDTH as WIDTH, DockPemContext, DockSideContext, useDockPreference, widthBeside } from './dockSide'
 
 const STEP = 20
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -180,9 +180,10 @@ function OpenTabs({ tabs, activeKey, onSelect, onClose, label, moreTitle, hidden
  * @param {() => void} p.onClose
  * @param {() => void} [p.onDetach]  opens the active object in a detached window
  * @param {boolean} [p.kept] @param {() => void} [p.onKeep]  the active object stays open when another opens
+ * @param {boolean} [p.pem]  a PEM comes once read: its width from the start
  * @param {import('react').ReactNode} p.children  a DockBody
  */
-export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTab, onClose, onDetach, kept = false, onKeep, children }) {
+export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTab, onClose, onDetach, kept = false, onKeep, pem = false, children }) {
   const { t } = useTranslation()
   const { isMobile } = useMobile()
   const setZoneSide = useContext(DockSideContext)
@@ -192,6 +193,11 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
   // Enlarged over the page, for as long as the panel is open
   const [grown, setGrown] = useState(false)
   const [drag, setDrag] = useState(null)
+  // A PEM shown, or to come (`pem`), widens the default for as long as the panel is open; a width the user chose stays
+  const [showsPem, setShowsPem] = useState(false)
+  const makePemRoom = useCallback(() => setShowsPem(true), [])
+  const chosen = Number(storedW) || DOCK_DEFAULTS.width
+  const wanted = (pem || showsPem) && chosen === DOCK_DEFAULTS.width ? DOCK_PEM_WIDTH : chosen
   // What the page's list leaves the bottom dock (listRoom); the stored height is held to it on screen, never rewritten
   const [room, setRoom] = useState(Infinity)
   const beside = widthBeside(stage)
@@ -201,7 +207,7 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
   const bottom = !atRight && !cover && !isMobile
   const folded = collapsed && bottom
   const height = clamp(drag ?? (Number(stored) || DOCK_DEFAULTS.height), heightMin(room), heightMax(room))
-  const width = clamp(drag ?? (Number(storedW) || DOCK_DEFAULTS.width), WIDTH[0], beside || WIDTH[1])
+  const width = clamp(drag ?? wanted, WIDTH[0], beside || WIDTH[1])
   const side = cover ? 'cover' : right ? 'right' : null
   const opener = useRef(typeof document !== 'undefined' ? document.activeElement : null)
   const active = useRef(activeKey)
@@ -385,7 +391,7 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
           {tool('close-dock', 'close', 'inspector.close', () => close.current?.())}
         </div>
       </div>
-      {!folded && <PanelOptionsContext.Provider value={{ label: t('inspector.display'), items, claim }}>{children}</PanelOptionsContext.Provider>}
+      {!folded && <DockPemContext.Provider value={makePemRoom}><PanelOptionsContext.Provider value={{ label: t('inspector.display'), items, claim }}>{children}</PanelOptionsContext.Provider></DockPemContext.Provider>}
     </aside>
   )
 }
