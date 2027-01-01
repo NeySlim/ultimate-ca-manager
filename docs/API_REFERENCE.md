@@ -2874,6 +2874,8 @@ Content-Type: application/json
 }
 ```
 
+At most 1,000 items per import (`413`). A key out of proportion, or a DH key, leaves its row out, in `errors`.
+
 ---
 
 ## Certificate Tools
@@ -3094,10 +3096,20 @@ Limits of one import:
 | 5 MB, 1,000 certificates, keys and requests, those inside a PKCS#7 or PKCS#12 included | `413` |
 | One RSA-8192 key, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 | `413` |
 | 64 MB of PEM for all the chains, a CA counted in each of its chains | `413` |
-| Import only: 3,000 certificates, counted once per CA of their issuer's name after the first, a CA counted 8 times | `413` |
-| 2,000,000 iterations per key derivation, 4,000,000 in all | The object is not opened, its entry says so |
+| Import only: 1,000 certificates, counted once per CA of their issuer's name after the first, a CA counted 8 times | `413` |
+| 1,000 containers and bags per PKCS#12, 5,000 in all | `413` |
+| 128 KB for one certificate or request | `413` |
+| 625 certificates of an RSA-16384 key, fewer with a large exponent | `413` |
+| 2,000,000 iterations per key derivation, about 2 seconds of derivation in all, counted beforehand | The object is not opened, its entry says so |
+
+In one PKCS#12, two layers of 1,000,000 iterations open when its MAC has at most 2,000,000 iterations (AES, SHA-256) or
+200,000 (3DES, SHA-1).
 
 The analysis does not check that the primes of an RSA key are prime; the import does.
+
+On every route that takes a private key, a DH key, a key over 16 KB and a key with a number larger than its size allows
+are refused (`400`; an entry with an `error` here). An RSA key with a public exponent over 256 bits verifies no signature
+(FIPS 186-5, section 5.1).
 
 ### List Supported Formats
 ```http

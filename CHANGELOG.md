@@ -13,9 +13,16 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Imports and tools: the time to find the PEM blocks of a file grew with the square of its size; it now grows with the size, and certificate and CA imports stop at 5 MB.
 - Import and tools: private keys are checked once, only when stored, and refused beforehand (`413`) past one RSA-8192, 16 RSA-4096 or 128 RSA-2048 per import.
-- Import and tools: password derivations are limited to 4 million iterations per request, and **Convert** and **Match keys** read 1 MB at most (`413`).
+- Import and tools: password derivations are limited to about 2 seconds per request, and **Convert** and **Match keys** read 1 MB at most (`413`).
+- Private keys: DSA keys with a number out of proportion and DH keys are refused before they are read; a 300 KB key took up to 29 seconds.
+- RSA keys with a public exponent over 256 bits (FIPS 186-5) no longer verify a signature, in certificates, requests, CRLs and JWK; importing 900 such certificates took 16 seconds.
+- PKCS#12: a file holds at most 1,000 containers and bags, counted before it is read; 190,000 empty containers took 6 seconds.
+- Certificates, requests and SCEP messages with an oversized ASN.1 tag or object identifier are refused at once; 300 KB took 11 seconds, for SCEP without signing in.
+- SAML sign-in and Windows enrollment: a signature may only ask for standard canonicalization, a few times; a message of a few kilobytes took 26 seconds, without signing in.
+- Import: certificates sharing a serial number are compared once; 950 of them took 55 seconds.
+- Certificates and requests over 128 KB, and SSH certificates over 32 KB in **Verify**, are refused; an OPNsense import takes at most 1,000 items.
 - Import: one file holds at most 1,000 objects; issuers are searched once by exact name in the CAs and the trust store, and pending requests are read once.
-- Import: a file whose certificates would be verified with too many CAs of the same name, 20 such CAs for instance, is refused (`413`).
+- Import: a file whose certificates would be verified with too many CAs of the same name, 12 such CAs for instance, is refused (`413`).
 - ACME server and proxy: an order takes at most 250 names; larger ones could occupy UCM for tens of seconds.
 - HSM: `POST /api/v2/hsm/keys/<id>/sign` checks each signature with the public key UCM holds for the key before giving it out, so an entry out of date no longer signs with the key of a CA.
 - HSM: deleting a key entry could destroy the key of a CA held under another entry, provider or version of the same name; UCM now compares it with the CAs stored, again right before the deletion, and answers `409` on a match or a doubt.
