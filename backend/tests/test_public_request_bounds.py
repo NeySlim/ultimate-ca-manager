@@ -1,6 +1,8 @@
 """What anyone may send without signing in costs a bounded time, and the answer says why it is refused."""
 import base64
+import hashlib
 import secrets
+from datetime import timedelta
 
 import pytest
 from asn1crypto import ocsp as asn1_ocsp
@@ -9,8 +11,11 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509 import ocsp
 
 import api.ocsp_routes as ocsp_routes
-from models import CA, db
+from models import CA, User, db
+from security import password_policy
+from security.password_policy import MAX_PASSWORD_CHARS, PasswordPolicy, validate_password
 from tests.test_ocsp_service import _build_asn1_request
+from utils.datetime_utils import utc_now
 
 
 # ---- OCSP ---------------------------------------------------------------------------------
@@ -74,3 +79,53 @@ def test_an_ocsp_request_for_two_cas_stops_at_the_second(client, issuers, search
     ids = [_cert_id(issuers[0], 1), _cert_id(issuers[1], 1), _cert_id(issuers[0], 1, hashes.SHA256())]
     assert _ask(client, ids).response_status == ocsp.OCSPResponseStatus.UNAUTHORIZED
     assert len(searches) == 2
+
+
+# ---- Passwords ----------------------------------------------------------------------------
+
+def test_the_strength_of_a_password_too_long_is_not_computed(client, monkeypatch):
+    def send(password):
+        return client.post('/api/v2/users/password-strength', json={'password': password})
+    assert send('Ab1!' * (MAX_PASSWORD_CHARS // 4)).status_code == 200
+    assert send(None).get_json()['data']['score'] == 0
+    for refused in ('a' * (MAX_PASSWORD_CHARS + 1), ['a'] * 9):
+        r = send(refused)
+        assert r.status_code == 400 and str(MAX_PASSWORD_CHARS) in r.get_json()['message']
+
+
+def test_a_password_over_the_limit_of_the_policy_is_read_no_further(monkeypatch):
+    read = []
+    monkeypatch.setattr(password_policy, '_has_repeated_chars', lambda *a: read.append(a) or False)
+    policy = PasswordPolicy(max_length=20)
+    valid, errors = validate_password('aaaa' * 6, policy)
+    assert not valid and [e['key'] for e in errors] == ['password_policy.maxLength'] and not read
+    assert validate_password('Xk9!' * 5, policy) == (True, []) and read
+
+
+@pytest.fixture
+def reset_token(app):
+    token, name = secrets.token_hex(16), f'reset-{secrets.token_hex(4)}'
+    with app.app_context():
+        user = User(username=name, email=f'{name}@example.test', role='viewer', active=True,
+                    password_reset_token=hashlib.sha256(token.encode()).hexdigest(),
+                    password_reset_expires=utc_now() + timedelta(hours=1))
+        user.set_password('Unused-Passw0rd!')
+        db.session.add(user)
+        db.session.commit()
+    yield token
+    with app.app_context():
+        User.query.filter_by(username=name).delete()
+        db.session.commit()
+
+
+def test_the_new_password_is_read_only_for_a_valid_reset_token(client, reset_token, monkeypatch):
+    from api.v2 import auth
+    read, real = [], auth.validate_password
+    monkeypatch.setattr(auth, 'validate_password', lambda p: read.append(p) or real(p))
+
+    def send(token, password):
+        return client.post('/api/v2/auth/reset-password', json={'token': token, 'password': password})
+    r = send('unknown', 'short')
+    assert r.status_code == 400 and 'token' in r.get_json()['message'] and not read
+    assert send(reset_token, 'short').status_code == 400 and read == ['short']
+    assert send(reset_token, 'Kept-Passw0rd!7').status_code == 200  # the refusal left the token valid

@@ -17,6 +17,9 @@ from dataclasses import dataclass, field
 
 logger = logging.getLogger(__name__)
 
+# The longest password read, at sign-in as here (OWASP)
+MAX_PASSWORD_CHARS = 4096
+
 
 @dataclass
 class PasswordPolicy:
@@ -113,11 +116,12 @@ def validate_password(
         })
 
     if len(password) > policy.max_length:
-        errors.append({
+        # Nothing below reads a password of any length
+        return False, [{
             'key': 'password_policy.maxLength',
             'values': {'max_length': policy.max_length},
             'message': f"Password must be at most {policy.max_length} characters"
-        })
+        }]
 
     # Character class checks
     if policy.require_uppercase and not re.search(r'[A-Z]', password):
