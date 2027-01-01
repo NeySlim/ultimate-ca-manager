@@ -323,3 +323,4 @@ tests/test_import_audit_chain.py
 tests/test_sso_strict_bodies.py
 tests/test_discovery_inventory_link.py
 tests/test_hostile_encodings.py
+tests/test_public_request_bounds.py
