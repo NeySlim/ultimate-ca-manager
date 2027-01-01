@@ -34,6 +34,7 @@ LEASE_DURATION = timedelta(minutes=10)
 LATE = timedelta(days=1)
 # An order in one of these may still have a challenge to answer, whose proof is made from the key (§8.1)
 _MAY_AWAIT = ('pending', 'processing', 'validating', 'error')
+_ORDER_STATUSES = ('pending', 'ready', 'processing', 'valid', 'invalid')  # §7.1.6
 # Time one try spends reading orders at the CA; those left count as awaiting, the next try reads them
 READ_FOR_SECONDS = 30
 _clock = time.monotonic
@@ -176,18 +177,32 @@ def _same_account(account_id):
     return [row, *twins]
 
 
+def _order_at_ca(client, order):
+    """The status of the order at the CA; 'gone' when the CA itself says so, by a problem (§6.7). None for
+    any answer that is not an order (§7.1.3): it says nothing of this one."""
+    resp = client._post(order.order_url, '')  # POST-as-GET
+    if resp.status_code in (404, 410) and _refused(resp):
+        return 'gone'
+    try:
+        answer = resp.json() if resp.status_code == 200 else None
+    except ValueError:
+        answer = None
+    is_order = isinstance(answer, dict) and isinstance(answer.get('identifiers'), list)
+    return answer['status'] if is_order and answer.get('status') in _ORDER_STATUSES else None
+
+
 def _awaiting(client, rows):
     """(number of orders of the account that await a validation, ids read at the CA as past it). An order the
     CA ended is recorded so: however many there are, the next try has fewer to read."""
     past, waiting, ended, until = set(), 0, [], _clock() + READ_FOR_SECONDS
     for order in _open_orders(rows):
-        state = 'pending'
+        state = None
         if _clock() < until:
             try:
-                state = client.fetch_order_state(order)
+                state = _order_at_ca(client, order)
             except Exception as exc:
                 logger.warning('ACME order %s not read before a key change: %s', order.id, str(exc)[:_SAID])
-        if state == 'pending':
+        if state in (None, 'pending'):
             waiting += 1
             continue
         past.add(order.id)

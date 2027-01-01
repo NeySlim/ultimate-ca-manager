@@ -17,6 +17,7 @@ from utils.datetime_utils import utc_now
 NEW_ACCOUNT = f'{StrictCa.BASE}/newAccount'
 PAGE = Answer('<html>Please sign in to the network</html>')
 GATEWAY = Answer('<html>Bad gateway</html>', 502)
+NO_ORDER = Answer({'type': f'{ERROR}malformed', 'detail': 'No order for ID 7'}, 404)
 
 
 def _between(ca, monkeypatch, answer):
@@ -40,9 +41,9 @@ def _is_question(url, jws):
     return (url == NEW_ACCOUNT and 'onlyReturnExisting' in _payload(jws)) or '/acct/' in url
 
 
-def _staged(app, auth_client, ca, account_id, how='not received'):
+def _staged(app, auth_client, ca, account_id, how='not received', alg='RS256'):
     ca.how = how
-    assert _change(auth_client, account_id, 'RS256').status_code == 502
+    assert _change(auth_client, account_id, alg).status_code == 502
     ca.how = None
     with app.app_context():
         both = _keys(account_id)
@@ -354,10 +355,28 @@ def test_dead_orders_however_many_do_not_hold_the_account(app, auth_client, ca, 
         dead = [_order_row(account_id, ca, at_ca='invalid', is_proxy_order=True) for _ in range(40)]
         gone = _order_row(account_id, ca, is_proxy_order=True)
         gone_url = db.session.get(AcmeClientOrder, gone).order_url
-    _between(ca, monkeypatch, lambda url, *_a: Answer('', 404) if url == gone_url else None)
+    _between(ca, monkeypatch, lambda url, *_a: NO_ORDER if url == gone_url else None)
     assert _change(auth_client, account_id, 'RS256').status_code == 200
     with app.app_context():
         assert {db.session.get(AcmeClientOrder, n).status for n in (*dead, gone)} == {'invalid'}
+
+
+@pytest.mark.parametrize('proxy', [False, True], ids=['client', 'proxy'])
+@pytest.mark.parametrize('said', [
+    Answer('', 404), Answer('<html>Not found</html>', 404), Answer({'error': 'no route'}, 410), Answer({'hello': 1}),
+    Answer({'status': 'ok'}), Answer({'status': 'invalid'}), Answer({'status': 'valid'}), PAGE],
+    ids=['empty 404', 'page 404', 'json 410', 'no status', 'other status', 'only invalid', 'only valid', 'page'])
+def test_an_order_is_over_only_on_the_word_of_the_ca(app, auth_client, ca, account, monkeypatch, said, proxy):
+    """Another answer closes no order, and the change waits for it."""
+    account_id = account()
+    with app.app_context():
+        order_id = _order_row(account_id, ca, is_proxy_order=proxy)
+    _between(ca, monkeypatch, lambda url, *_a: said if '/order/' in url else None)
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 409 and '1 order(s)' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        order = db.session.get(AcmeClientOrder, order_id)
+        assert (order.status, order.error_message) == ('pending', None)
 
 
 def test_orders_read_slowly_are_read_to_the_end_over_several_tries(app, auth_client, ca, account, monkeypatch):
