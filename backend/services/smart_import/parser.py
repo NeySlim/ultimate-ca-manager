@@ -15,17 +15,21 @@ from typing import List, Dict, Any, Optional, Tuple
 from dataclasses import dataclass, field
 from enum import Enum
 from cryptography import x509
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.serialization import pkcs7
 from cryptography.hazmat.backends import default_backend
 from cryptography.x509.oid import ExtensionOID
 
 from fips_mode import FipsRestricted
+from utils.certificate_size import MAX_CERTIFICATE_BYTES, TOO_LARGE
 from utils.csr_extensions import csr_extensions
 from utils.key_codec import MalformedKey, load_private_key_any, normalize_private_key_pem
-from utils.key_cost import MAX_UNINSPECTED, STORED, KeyBudget, RequestTooCostly, loading_cost
+from utils.key_cost import STORED, KeyBudget, RequestTooCostly, price_private_key
+from utils.signature_check import verification_cost
 from utils import pkcs12_layers
-from utils.pkcs12_import import load_key_and_certificates, looks_like_pkcs12, refuse_pkcs12_import
+from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
+from utils.pkcs12_import import UNREADABLE_KEY, load_key_and_certificates, looks_like_pkcs12, refuse_pkcs12_import
 
 WRONG_PASSWORD = 'Private key could not be decrypted with any of the passwords given'
 NOT_TRIED = 'Password not tried: this import already made too many password attempts'
@@ -37,13 +41,21 @@ _THROUGH = (FipsRestricted, RequestTooCostly)
 MAX_PASSWORD_ATTEMPTS = 64
 # Far above what OpenSSL and pyca produce: a costlier derivation is refused, never run
 MAX_KDF_ITERATIONS = 2_000_000
-# Iterations one request may run, over all its passwords and encrypted objects: about two seconds
-MAX_REQUEST_ITERATIONS = 4_000_000
+# Microseconds of derivation one request may run, over all its passwords and encrypted objects, at the costs of
+# ``pkcs12_layers``: each derivation of a PKCS#12 runs here, then in the library
+MAX_DERIVATION_COST = 2_100_000
+TOO_LONG = ('Password not tried: the key derivations of this request would take more than about 2 seconds in all; '
+            'import this file alone, or export it again with fewer iterations')
+# Containers and bags of the PKCS#12 files of one request
+MAX_REQUEST_PARTS = 5 * pkcs12_layers.MAX_PARTS
 # Encrypted keys of PKCS#12 files whose derivation one request may price
 MAX_PRICED_KEYS = 1000
 # What one request may hold, the certificates inside a PKCS#7 or a PKCS#12 counted; ``utils.key_cost`` bounds RSA keys
 MAX_OBJECTS = 1000
 TOO_MANY_OBJECTS = f'Too many objects: at most {MAX_OBJECTS} certificates, keys and CSRs at once'
+# ``verification_cost`` of the public keys of one import: 625 RSA-16384 with the usual exponent
+MAX_VERIFICATION_COST = 40_000
+TOO_LARGE_PUBLIC_KEYS = 'The RSA public keys of this import are too large, or have too large an exponent, for one request'
 
 _PBES2 = '1.2.840.113549.1.5.13'
 _PBKDF2 = '1.2.840.113549.1.5.12'
@@ -59,12 +71,12 @@ class PasswordNotTried(Exception):
 
 
 class Attempts:
-    """What is left to one request: key derivations, their iterations, the cost of its private keys, its objects."""
+    """What is left to one request: key derivations, their cost, that of its private keys, its objects."""
 
     def __init__(self, left: int = MAX_PASSWORD_ATTEMPTS, use: str = STORED):
-        self.left, self.iterations = left, MAX_REQUEST_ITERATIONS
-        self.priced, self.objects = MAX_PRICED_KEYS, MAX_OBJECTS
-        self.keys = KeyBudget(use)
+        self.left, self.derivation_cost = left, MAX_DERIVATION_COST
+        self.priced, self.objects, self.parts = MAX_PRICED_KEYS, MAX_OBJECTS, MAX_REQUEST_PARTS
+        self.keys, self.verifications = KeyBudget(use), MAX_VERIFICATION_COST
 
     def spend(self, count: int = 1) -> None:
         """Spend *count* derivations, or none and refuse when fewer are left."""
@@ -72,21 +84,31 @@ class Attempts:
             raise PasswordNotTried(NOT_TRIED)
         self.left -= count
 
-    def spend_iterations(self, count: int) -> None:
-        """Spend *count* iterations before they run, or none and refuse when fewer are left."""
-        if count > self.iterations:
-            raise PasswordNotTried(NOT_TRIED)
-        self.iterations -= count
+    def spend_cost(self, cost: float, then: float = 0) -> None:
+        """Spend the *cost* of derivations before they run, or nothing and refuse when less is left for them
+        and for those that follow them (*then*, not spent yet)."""
+        if cost + then > self.derivation_cost:
+            raise PasswordNotTried(TOO_LONG)
+        self.derivation_cost -= cost
+
+    def spend_parts(self, count: int) -> None:
+        if count > self.parts:
+            raise RequestTooCostly(f'Too many containers and bags in the PKCS#12 files: at most {MAX_REQUEST_PARTS}')
+        self.parts -= count
 
     def price(self, count: int) -> None:
         if count > self.priced:
             raise PasswordNotTried(NOT_TRIED)
         self.priced -= count
 
-    def one_object(self) -> None:
+    def one_object(self, holder=None) -> None:
+        """Count one object, and what the signatures checked with its key cost when it is a certificate or a CSR."""
         if not self.objects:
             raise RequestTooCostly(TOO_MANY_OBJECTS)
         self.objects -= 1
+        self.verifications -= verification_cost(holder) if holder is not None else 0
+        if self.verifications < 0:
+            raise RequestTooCostly(TOO_LARGE_PUBLIC_KEYS)
 
 
 def _is_wrong_password(exc: Exception) -> bool:
@@ -155,7 +177,7 @@ def inspected_key(data, password, attempts: Optional[Attempts] = None):
     refusal = kdf_refusal(sealed)
     if refusal:
         raise PasswordNotTried(refusal)
-    (attempts or Attempts()).spend_iterations(_kdf_cost(sealed)[0])
+    (attempts or Attempts()).spend_cost(pkcs12_layers.opening_cost(sealed)[0])
     return raw, password
 
 
@@ -254,12 +276,12 @@ def _load_key(data, password, attempts: Attempts):
     candidates = _candidates(password)
     if candidates[0] is not None and (refusal := kdf_refusal(sealed)):
         raise PasswordNotTried(refusal)
-    iterations = _kdf_cost(sealed)[0]
+    cost = pkcs12_layers.opening_cost(sealed)[0]
     failure = None
     for pwd in candidates:
         if pwd is not None:
             attempts.spend()
-            attempts.spend_iterations(iterations)
+            attempts.spend_cost(cost)
         try:
             return load_private_key_any(data, password=pwd, budget=attempts.keys)
         except (*_THROUGH, MalformedKey):
@@ -269,44 +291,52 @@ def _load_key(data, password, attempts: Attempts):
     raise failure
 
 
-def _iterations_of(algorithm_der: bytes) -> int:
-    """What one secret costs under the encryption an AlgorithmIdentifier names."""
-    return _kdf_cost(algorithm_der)[0] * pkcs12_layers.derivations(algorithm_der)
+def _both_costs(sealed) -> Tuple[float, float]:
+    """(the cost here, the cost in the library) of opening each (algorithm, ciphertext) with one secret."""
+    costs = [pkcs12_layers.opening_cost(algorithm.dump(), len(content.native or b'')) for algorithm, content in sealed]
+    return sum(here for here, _ in costs), sum(library for _, library in costs)
 
 
 def _spend_pkcs12_key(sealed, bare, password, attempts: Attempts) -> None:
     """Price the private key pyca loads with a PKCS#12, in a call nothing interrupts: the costliest one it holds."""
-    costs = [loading_cost(key.untag().dump()) for key in bare]
+    ders = [key.untag().dump() for key in bare]
     for key in sealed:
         try:
-            costs.append(loading_cost(pkcs12_layers.open_key(key, password)))
+            ders.append(pkcs12_layers.open_key(key, password))
         except pkcs12_layers.WrongPassword:  # nor does pyca open it
             continue
         except pkcs12_layers.LayerUnsupported:
-            if len(key['encrypted_data'].native) > MAX_UNINSPECTED:
-                raise PasswordNotTried(UNINSPECTED_KEY) from None
-    attempts.keys.spend(max(costs, default=0))
+            raise PasswordNotTried(UNINSPECTED_KEY) from None
+    try:
+        attempts.keys.spend(max((price_private_key(der, primes=True) for der in ders), default=0))
+    except (MalformedKey, RequestTooCostly):
+        raise
+    except (UnsupportedAlgorithm, ValueError) as e:  # nor would the library load it
+        raise UnsupportedForKeyAlgorithm(UNREADABLE_KEY, export_format='PKCS#12') from e
 
 
 def _load_pkcs12(data: bytes, password, attempts: Attempts):
     """load_key_and_certificates with each candidate password; the last failure when none opens it.
     The MAC, the encryptedData layers and the keys are opened here first, so what pyca derives and
     loads is priced before it runs; every derivation spends an attempt, those of the keys here excepted."""
-    from asn1crypto import core
     from asn1crypto import pkcs12 as asn1_pkcs12
     if not looks_like_pkcs12(data):  # pyca would refuse it before deriving anything
         raise ValueError('Not a PKCS#12')
+    try:
+        pfx = asn1_pkcs12.Pfx.load(bytes(data))
+        attempts.spend_parts(pkcs12_layers.count_parts(pfx))  # an unreadable AuthenticatedSafe refuses here
+    except RequestTooCostly:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise ValueError('Unreadable PKCS#12') from e
     refusal = pkcs12_kdf_refusal(data, attempts)
     if refusal:
         raise PasswordNotTried(refusal)
     try:
-        pfx = asn1_pkcs12.Pfx.load(bytes(data))
-        # an unreadable AuthenticatedSafe refuses here
-        layers = sum(_iterations_of(layer['content_encryption_algorithm'].dump())
-                     for layer in pkcs12_layers.encrypted_layers(pfx))
-        mac, mac_data = 0, pfx['mac_data']
-        if not isinstance(mac_data, core.Void):
-            mac = mac_data['iterations'].native + _kdf_cost(mac_data['mac']['digest_algorithm'].dump())[0]
+        layers, library_layers = _both_costs(
+            (layer['content_encryption_algorithm'], layer['encrypted_content'])
+            for layer in pkcs12_layers.encrypted_layers(pfx))
+        mac, library_mac = pkcs12_layers.mac_cost(pfx)
         plain = pkcs12_layers.plain_safe_contents(pfx)
         sealed, bare = _keys_in(plain)
     except pkcs12_layers.LayerUnsupported as e:
@@ -317,7 +347,11 @@ def _load_pkcs12(data: bytes, password, attempts: Attempts):
     for pwd in _candidates(password):
         try:
             # the MAC, tried without then with an empty password when none is given; the layers without a MAC
-            attempts.spend_iterations((mac or layers) * (1 if pwd else 2))
+            tries = 1 if pwd else 2
+            # and what follows a good password: the layers after a MAC here, then all of it in the library
+            rest = (layers if mac else 0) + library_mac * tries + library_layers
+            attempts.spend_cost((mac or layers) * tries, then=rest + sum(_both_costs(
+                (key['encryption_algorithm'], key['encrypted_data']) for key in sealed)))
             opened = pkcs12_layers.open_pfx(pfx, pwd, attempts.spend)
             more_sealed, more_bare = _keys_in(opened.contents)
         except pkcs12_layers.LayerUnsupported as e:
@@ -326,13 +360,13 @@ def _load_pkcs12(data: bytes, password, attempts: Attempts):
             failure = e
             continue
         attempts.price(len(more_sealed))
-        shrouded = [key['encryption_algorithm'].dump() for key in sealed + more_sealed]
-        refusal = next((r for r in map(kdf_refusal, shrouded) if r), None)
+        refusal = next((r for key in more_sealed if (r := kdf_refusal(key['encryption_algorithm'].dump()))), None)
         if refusal:
             raise PasswordNotTried(refusal)
-        attempts.spend(opened.derivations + sum(map(pkcs12_layers.derivations, shrouded)))
-        # the layers after a MAC, then both in pyca; each key here and in pyca
-        attempts.spend_iterations(mac + layers * (2 if mac else 1) + 2 * sum(map(_iterations_of, shrouded)))
+        shrouded = [(key['encryption_algorithm'], key['encrypted_data']) for key in sealed + more_sealed]
+        attempts.spend(opened.derivations + sum(pkcs12_layers.derivations(algorithm) for algorithm, _ in shrouded))
+        attempts.spend_parts(opened.parts)
+        attempts.spend_cost(rest + sum(_both_costs(shrouded)))
         _spend_pkcs12_key(sealed + more_sealed, bare + more_bare, pwd, attempts)
         try:
             return load_key_and_certificates(data, pwd)
@@ -616,6 +650,8 @@ class SmartParser:
                 return objects
         except _THROUGH:
             raise
+        except MalformedKey as e:
+            return [self._malformed_der_key(data, e)]
         except PasswordNotTried as e:
             return [self._sealed_der_key(data, str(e))]
         except Exception:
@@ -739,7 +775,9 @@ class SmartParser:
                 pem_block = match.group(0)
                 try:
                     csr = x509.load_pem_x509_csr(pem_block.encode(), default_backend())
-                    self._attempts.one_object()
+                    if len(csr.tbs_certrequest_bytes) > MAX_CERTIFICATE_BYTES:
+                        raise RequestTooCostly(f'The CSR cannot be imported: {TOO_LARGE}')
+                    self._attempts.one_object(csr)
                     obj = ParsedObject(
                         type=ObjectType.CSR,
                         raw_pem=pem_block,
@@ -794,7 +832,9 @@ class SmartParser:
     
     def _parse_x509_cert(self, cert: x509.Certificate) -> ParsedObject:
         """Convert x509.Certificate to ParsedObject"""
-        self._attempts.one_object()
+        if len(cert.tbs_certificate_bytes) > MAX_CERTIFICATE_BYTES:
+            raise RequestTooCostly(f'The certificate cannot be imported: {TOO_LARGE}')
+        self._attempts.one_object(cert)
         obj = ParsedObject(type=ObjectType.CERTIFICATE)
         
         obj.subject = cert.subject.rfc4514_string()
@@ -898,6 +938,8 @@ class SmartParser:
                     idx += 1
         except _THROUGH:
             raise
+        except MalformedKey as e:
+            return [self._malformed_der_key(data, e)]
         except PasswordNotTried as e:
             return [self._sealed_der_key(data, str(e))]
         except Exception:

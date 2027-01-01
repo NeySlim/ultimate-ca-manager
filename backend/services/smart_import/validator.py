@@ -19,6 +19,7 @@ from .parser import ParsedObject, ObjectType
 from .chain_builder import ChainInfo, find_ca_by_ski
 from utils.cert_issuer import verify_certificate_signature
 from utils.key_type import unsignable_csr_key
+from utils.signature_check import csr_signature_valid
 
 
 def _compute_cert_fingerprint(pem_or_b64: Optional[str]) -> Optional[str]:
@@ -45,9 +46,34 @@ def _compute_cert_fingerprint(pem_or_b64: Optional[str]) -> Optional[str]:
         return None
 
 
+class SameSerial:
+    """The stored rows of one serial. Each certificate is hashed once, however many imported objects carry the
+    serial: a request may hold thousands of them, and the database as many."""
+
+    def __init__(self, rows=()):
+        self.rows, self.carefs = [], set()
+        self._unhashed, self._by_fingerprint, self._unreadable = [], {}, []
+        for row in rows:
+            self.take(row)
+
+    def take(self, row):
+        self.rows.append(row)
+        self.carefs.add(getattr(row, 'caref', None))
+        self._unhashed.append(row)
+
+    def holding(self, fingerprint: str) -> list:
+        """The rows whose certificate has this fingerprint, then those whose certificate cannot be read."""
+        for row in self._unhashed:
+            found = _compute_cert_fingerprint(getattr(row, 'crt', None))
+            (self._unreadable if found is None else self._by_fingerprint.setdefault(found, [])).append(row)
+        self._unhashed = []
+        return self._by_fingerprint.get(fingerprint, []) + self._unreadable
+
+
 def find_existing_cert_by_identity(model_cls, serial_number: Optional[str],
-                                   issuer: Optional[str], new_pem: Optional[str]):
-    """Find an existing cert/CA record matching the given identity.
+                                   issuer: Optional[str], new_pem: Optional[str], candidates=None):
+    """Find an existing cert/CA record matching the given identity, among *candidates* (the
+    SameSerial of this serial) when the caller read them already.
 
     Strategy (issue #85):
       1. Pre-filter on serial_number (fast, indexed). Per RFC 5280, serial+issuer
@@ -59,24 +85,28 @@ def find_existing_cert_by_identity(model_cls, serial_number: Optional[str],
     """
     if not serial_number:
         return None
-    candidates = model_cls.query.filter_by(serial_number=serial_number).all()
-    if not candidates:
+    if candidates is None:
+        candidates = SameSerial(model_cls.query.filter_by(serial_number=serial_number))
+    if not candidates.rows:
         return None
 
     new_fp = _compute_cert_fingerprint(new_pem) if new_pem else None
 
-    for rec in candidates:
+    for rec in candidates.rows if new_fp is None else candidates.holding(new_fp):
         # Filter by issuer DN if both sides have it (RFC 5280 narrowing)
         rec_issuer = getattr(rec, 'issuer', None)
         if issuer and rec_issuer and rec_issuer != issuer:
             continue
-        # Confirm with fingerprint when possible
-        if new_fp is None:
-            return rec
-        existing_fp = _compute_cert_fingerprint(getattr(rec, 'crt', None))
-        if existing_fp is None or existing_fp == new_fp:
-            return rec
+        return rec
     return None
+
+
+def same_serial(found: dict, model_cls, serial_number: Optional[str]) -> SameSerial:
+    """The stored rows of *serial_number*, read once into *found*."""
+    key = (model_cls, serial_number)
+    if key not in found:
+        found[key] = SameSerial(model_cls.query.filter_by(serial_number=serial_number) if serial_number else ())
+    return found[key]
 
 
 @dataclass
@@ -129,7 +159,7 @@ class ImportValidator:
             ValidationResult with errors and warnings
         """
         result = ValidationResult()
-        self._issuers, self._anchors, self._unnamed = {}, {}, None
+        self._issuers, self._anchors, self._unnamed, self._same_serial = {}, {}, None, {}
         
         for obj in objects:
             self._validate_object(obj, result, check_duplicates)
@@ -238,7 +268,7 @@ class ImportValidator:
             unsignable = unsignable_csr_key(csr)
             if unsignable:
                 result.add_error(f"CSR '{self._get_cn(obj.subject)}' refused: {unsignable}")
-            elif not csr.is_signature_valid:
+            elif not csr_signature_valid(csr):
                 result.add_error(
                     f"CSR '{self._get_cn(obj.subject)}' has invalid signature"
                 )
@@ -340,13 +370,14 @@ class ImportValidator:
         from models import Certificate, CA
 
         existing = find_existing_cert_by_identity(
-            Certificate, obj.serial_number, obj.issuer, obj.raw_pem
+            Certificate, obj.serial_number, obj.issuer, obj.raw_pem,
+            same_serial(self._same_serial, Certificate, obj.serial_number)
         )
         if existing:
             return existing.id
 
         existing_ca = find_existing_cert_by_identity(
-            CA, obj.serial_number, obj.issuer, obj.raw_pem
+            CA, obj.serial_number, obj.issuer, obj.raw_pem, same_serial(self._same_serial, CA, obj.serial_number)
         )
         if existing_ca:
             return existing_ca.id

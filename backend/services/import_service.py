@@ -11,6 +11,7 @@ from utils.cert_issuer import cas_by_ski, is_self_signed
 from utils.foreign_algorithms import describe_public_key, spki_der
 from fips_mode import FipsRestricted
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
+from utils.certificate_size import MAX_CERTIFICATE_BYTES, TOO_LARGE
 from utils.key_codec import MalformedKey, load_private_key_any, private_key_to_pem, refuse_eddsa_key
 from utils.pem_blocks import certificate_blocks, private_key_span
 from utils.pkcs12_import import refuse_pkcs12_import
@@ -142,6 +143,8 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
     
     if not cert:
         raise ValueError('Could not parse certificate. Supported formats: PEM, DER, PKCS12 (.p12, .pfx), PKCS7 (.p7b)')
+    if len(cert.tbs_certificate_bytes) > MAX_CERTIFICATE_BYTES:
+        raise ImportTooLarge(f'The certificate cannot be imported: {TOO_LARGE}')
     
     return cert, private_key, format_type
 

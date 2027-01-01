@@ -113,12 +113,12 @@ def test_a_key_is_matched_without_being_loaded_again(rsa_key, monkeypatch):
 
 def test_the_limit_takes_the_keys_it_announces():
     def cost(bits):
-        return 2 * key_cost._prime_cost(1 << (bits // 2 - 1))
+        return 2 * key_cost._prime_cost(bits // 2)
     for bits, count in ((8192, 1), (4096, 16), (2048, 128)):
         assert count * cost(bits) <= key_cost.MAX_KEY_COST
     assert 2 * cost(8192) > key_cost.MAX_KEY_COST and cost(16384) > key_cost.MAX_KEY_COST
     # Priced on its primes, not on its modulus
-    assert key_cost._prime_cost(1 << 8000) + key_cost._prime_cost(1 << 90) > key_cost.MAX_KEY_COST
+    assert key_cost._prime_cost(8001) + key_cost._prime_cost(91) > key_cost.MAX_KEY_COST
 
 
 def test_the_other_imports_refuse_a_key_too_costly(primes, rsa_key, monkeypatch):
@@ -172,7 +172,7 @@ def test_a_key_that_is_stored_keeps_all_its_checks(rsa_key):
         load_private_key_any(composite)
     # The library itself is told not to check it: a key only read costs nothing
     read = load_private_key_any(composite, None, KeyBudget(READ))
-    assert key_cost.rsa_cost(read) == key_cost._prime_cost(n.p * 3) + key_cost._prime_cost(n.q)
+    assert key_cost.rsa_cost(read) == key_cost._prime_cost((n.p * 3).bit_length()) + key_cost._prime_cost(1024)
     fields = asn1_keys.RSAPrivateKey.load(good)
     fields['coefficient'] = fields['coefficient'].native + 2
     for use in (key_cost.STORED, READ):
@@ -186,12 +186,12 @@ def test_the_prime_of_a_dsa_or_dh_key_is_priced_before_it_is_loaded(oid, wrap):
     prime = (1 << 40_000) - 1
     params = _tlv(0x30, _integer(prime) + _integer((1 << 256) - 1) + _integer(3))
     der = _tlv(0x30, _integer(0) + _tlv(0x30, bytes.fromhex(oid) + params) + _tlv(0x04, _integer((1 << 255) - 1)))
-    with pytest.raises(RequestTooCostly):
+    with pytest.raises((RequestTooCostly, MalformedKey)):
         load_private_key_any(wrap(der))
 
 
-def test_a_large_key_whose_encryption_cannot_be_inspected_is_refused():
-    der = _tlv(0x30, _tlv(0x30, bytes.fromhex('06032a0304') + b'\x05\x00') + _tlv(0x04, b'x' * 2000))
+def test_a_key_whose_encryption_cannot_be_inspected_is_refused():
+    der = _tlv(0x30, _tlv(0x30, bytes.fromhex('06032a0304') + b'\x05\x00') + _tlv(0x04, b'x' * 16))
     with pytest.raises(MalformedKey, match='inspect'):
         load_private_key_any(der, PASSWORD.encode())
 
@@ -210,31 +210,31 @@ def test_the_iterations_of_a_request_are_bounded_over_all_its_keys(monkeypatch):
     ran = []
     monkeypatch.setattr(pkcs12_layers, '_pbkdf2',
                         lambda digest, size, salt, rounds, secret: ran.append(rounds) or b'k' * size)
-    objects = SmartParser().parse(_sealed(1_500_000) * 10, PASSWORD)
-    assert sum(ran) == 3_000_000 <= parser.MAX_REQUEST_ITERATIONS
-    assert [o.error for o in objects].count(parser.NOT_TRIED) == 8
+    objects = SmartParser().parse(_sealed(2_000_000) * 10, PASSWORD)
+    assert ran == [2_000_000] * 7 and .15 * sum(ran) <= parser.MAX_DERIVATION_COST
+    assert [o.error for o in objects].count(parser.TOO_LONG) == 3
 
 
 def test_the_iterations_of_a_pkcs12_are_bounded_with_the_rest(monkeypatch):
     data = pkcs12.serialize_key_and_certificates(b'n', KEY, CERT, None,
                                                  serialization.BestAvailableEncryption(PASSWORD.encode()))
     pfx = asn1_pkcs12.Pfx.load(data)
-    pfx['mac_data']['iterations'] = 1_500_000
+    pfx['mac_data']['iterations'] = 2_000_000
     ran = []
     monkeypatch.setattr(pkcs12_layers, 'pkcs12_kdf', lambda *a: ran.append(a[2]) or b'k' * a[4])
     objects = SmartParser().parse(_armour('PKCS12', pfx.dump(force=True)) * 10, PASSWORD)
-    assert ran == [1_500_000] * 2
-    assert [o.error for o in objects] == [parser.NOT_TRIED] * 8
+    assert ran == [2_000_000] * 2
+    assert [o.error for o in objects] == [parser.TOO_LONG] * 8
 
 
 def test_the_layers_and_keys_of_a_pkcs12_spend_iterations_too(monkeypatch):
     data = pkcs12.serialize_key_and_certificates(b'n', KEY, CERT, None,
                                                  serialization.BestAvailableEncryption(PASSWORD.encode()))
-    monkeypatch.setattr(parser, 'MAX_REQUEST_ITERATIONS', 100_000)  # pyca: 20 000 for the certificates and the key
+    monkeypatch.setattr(parser, 'MAX_DERIVATION_COST', 15_000)  # 20 000 iterations at .15 here, then in the library
     loaded, real = [], parser.load_key_and_certificates
     monkeypatch.setattr(parser, 'load_key_and_certificates', lambda *a: loaded.append(1) or real(*a))
     objects = SmartParser().parse(_armour('PKCS12', data) * 3, PASSWORD)
-    assert loaded == [1] and [o.error for o in objects].count(parser.NOT_TRIED) == 2
+    assert loaded == [1] and [o.error for o in objects].count(parser.TOO_LONG) == 2
 
 
 def test_the_sealed_keys_of_pkcs12_files_are_counted_before_they_are_priced(monkeypatch):
@@ -245,11 +245,15 @@ def test_the_sealed_keys_of_pkcs12_files_are_counted_before_they_are_priced(monk
 
     def data(content):
         return _tlv(0x30, bytes.fromhex('06092a864886f70d010701') + _tlv(0xa0, _tlv(0x04, content)))
-    pfx = _tlv(0x30, _integer(3) + data(_tlv(0x30, data(_tlv(0x30, bag * 1001)))))
+    pfx = _tlv(0x30, _integer(3) + data(_tlv(0x30, data(_tlv(0x30, bag * 600)))))
     costed, real = [], parser.kdf_refusal
     monkeypatch.setattr(parser, 'kdf_refusal', lambda der: costed.append(der) or real(der))
-    [obj] = SmartParser().parse(_armour('PKCS12', pfx), PASSWORD)
-    assert obj.error == parser.NOT_TRIED and costed == []
+    costs = []
+    for copies in (1, 2):
+        costed.clear()
+        objects = SmartParser().parse(_armour('PKCS12', pfx) * copies, PASSWORD)
+        costs.append(len(costed))
+    assert objects[-1].error == parser.NOT_TRIED and costs[0] == costs[1] == 600
 
 
 # ---- DER full of small elements -------------------------------------------------------
@@ -434,6 +438,13 @@ def test_the_cas_of_one_name_an_import_verifies_are_bounded(app, auth_client, mo
     assert auth_client.post(EXECUTE, json={'content': text}).status_code == 413
     monkeypatch.setattr(importer, 'MAX_NAMESAKES', 3 * 3)
     assert auth_client.post(EXECUTE, json={'content': text}).get_json()['data']['certificates_imported'] == 3
+
+
+def test_the_number_of_new_cas_of_one_name_is_the_documented_one(auth_client, drop_new_cas_and_certificates):
+    cas = [pem(sign('Documented CA', new_key(), ca=True)) for _ in range(12)]
+    assert auth_client.post(EXECUTE, json={'content': ''.join(cas)}).status_code == 413
+    r = auth_client.post(EXECUTE, json={'content': ''.join(cas[:11])})
+    assert r.status_code == 200 and r.get_json()['data']['cas_imported'] == 11
 
 
 def test_the_pending_requests_are_read_once_and_each_is_completed_once(app, auth_client, monkeypatch, drop_new_cas_and_certificates):

@@ -22,6 +22,7 @@ import os
 
 bp = Blueprint('truststore_v2', __name__)
 import logging
+from utils.certificate_size import MAX_CERTIFICATE_BYTES, TOO_LARGE
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
 from utils.trust_pem import (PrivateKeyInEntry, canonical_certificates, holds_private_key, is_der_certificate,
@@ -49,6 +50,8 @@ def parse_certificate(pem_data):
     
     Returns dict with subject, issuer, fingerprints, etc.
     """
+    if len(pem_data) * 3 // 4 > MAX_CERTIFICATE_BYTES:
+        raise ValueError(f'The certificate cannot be imported: {TOO_LARGE}')
     try:
         cert = x509.load_pem_x509_certificate(pem_data.encode(), default_backend())
         

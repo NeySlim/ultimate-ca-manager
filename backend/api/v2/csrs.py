@@ -49,6 +49,8 @@ from utils.cert_status import (
 from services.import_service import KeyPasswordError, load_import_private_key
 from utils.key_codec import MalformedKey, private_key_to_pem
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
+from utils.certificate_size import MAX_CERTIFICATE_BYTES, TOO_LARGE
+from utils.signature_check import csr_signature_valid
 
 bp = Blueprint('csrs_v2', __name__)
 logger = logging.getLogger(__name__)
@@ -515,7 +517,7 @@ def upload_csr():
         if unsignable:
             return error_response(unsignable, 400)
         # RFC 2986 §2.2: verify CSR signature
-        if not csr.is_signature_valid:
+        if not csr_signature_valid(csr):
             return error_response('CSR has invalid signature', 400)
         
         # Extract subject info
@@ -639,12 +641,14 @@ def import_csr():
             csr = x509.load_pem_x509_csr(csr_pem, default_backend())
         except (ValueError, TypeError) as e:
             return error_response(f'Invalid CSR PEM: {e}', 400)
+        if len(csr.tbs_certrequest_bytes) > MAX_CERTIFICATE_BYTES:
+            return error_response(f'The CSR cannot be imported: {TOO_LARGE}', 413)
 
         unsignable = unsignable_csr_key(csr)
         if unsignable:
             return error_response(unsignable, 400)
         # RFC 2986 §2.2: verify CSR signature
-        if not csr.is_signature_valid:
+        if not csr_signature_valid(csr):
             return error_response('CSR has invalid signature', 400)
         
         # Extract subject info

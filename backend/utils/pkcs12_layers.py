@@ -8,7 +8,7 @@ import hashlib
 import hmac
 from collections import namedtuple
 
-from asn1crypto import algos, cms, core
+from asn1crypto import algos, cms, core, parser
 from asn1crypto import pkcs12 as asn1_pkcs12
 from cryptography.hazmat.decrepit.ciphers import algorithms as decrepit
 from cryptography.hazmat.decrepit.ciphers import modes as decrepit_modes
@@ -17,8 +17,13 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
+from utils.key_cost import MAX_KEY_DER, RequestTooCostly
+
 # SafeContents nested in safeContentsBags deeper than this are refused
 MAX_NESTING = 4
+# Containers and bags of one PKCS#12
+MAX_PARTS = 1000
+TOO_MANY_PARTS = f'PKCS#12 refused: more than {MAX_PARTS} containers and bags'
 # RC2 at 40 or 64 effective bits is decrypted in pure Python: larger layers are refused
 MAX_PYTHON_LAYER = 512 * 1024
 # EVP_PBE_scrypt's default maxmem: OpenSSL refuses a costlier scrypt before deriving
@@ -64,8 +69,11 @@ _PBMAC1 = '1.2.840.113549.1.5.14'
 _MAC_DIGESTS = {'1.2.156.10197.1.401': 'sm3', '1.3.36.3.2.1': 'ripemd160'}  # unnamed by asn1crypto
 _MAX_MD_SIZE = 64  # OpenSSL refuses a PBMAC1 keyLength above EVP_MAX_MD_SIZE
 
+_DATA_OID = core.ObjectIdentifier('1.2.840.113549.1.7.1').contents
+_SAFE_CONTENTS_OID = core.ObjectIdentifier('1.2.840.113549.1.12.10.1.6').contents
+
 # What pyca derives again for the MAC and the layers once the password is right
-Opened = namedtuple('Opened', 'contents derivations')
+Opened = namedtuple('Opened', 'contents derivations parts')
 
 
 class LayerUnsupported(ValueError):
@@ -125,6 +133,115 @@ def derivations(algorithm) -> int:
     return 2 if name.startswith('pkcs12_sha1_') and 'rc4' not in name else 1
 
 
+# Microseconds one iteration takes, rounded up from measures: PBKDF2 runs in the library and hashes once per
+# digest length of key; the PKCS#12 derivation and PBKDF1 run in Python here, in the library four times faster
+_PBKDF2_COST = {'sha1': .15, 'sha224': .15, 'sha256': .15, 'sha384': .45, 'sha512': .45, 'sha512_224': .45,
+                'sha512_256': .45, '1.2.840.113549.2.6': .2}
+_SLOW_PBKDF2_COST = .7  # SHA-3
+_PYTHON_KDF_COST = {'sha1': .4, 'sha224': .4, 'sha256': .4, 'sha384': .6, 'sha512': .6}
+_SLOW_PYTHON_COST, _LIBRARY_SHARE, _SCRYPT_COST = .85, .25, .5
+_PYTHON_RC2_COST = 2.5  # for each byte
+
+
+def _pbkdf2_cost(params, size: int) -> float:
+    name = params['prf']['algorithm'].native
+    digest = _PBKDF2_HASHES.get(name, hashes.SHA1)
+    return params['iteration_count'].native * _PBKDF2_COST.get(name, _SLOW_PBKDF2_COST) * -(-size // digest.digest_size)
+
+
+def _python_cost(digest: str, iterations: int) -> tuple:
+    here = max(iterations, 1) * _PYTHON_KDF_COST.get(digest, _SLOW_PYTHON_COST)
+    return here, here * _LIBRARY_SHARE
+
+
+def opening_cost(algorithm, size: int = 0) -> tuple:
+    """(microseconds here, microseconds in the library) of opening *size* bytes sealed under an encryption
+    AlgorithmIdentifier (DER or parsed) with one secret: its derivations, and RC2 when it runs in Python;
+    (0, 0) for one that is never opened."""
+    try:
+        if isinstance(algorithm, (bytes, bytearray)):
+            algorithm = algos.EncryptionAlgorithm.load(bytes(algorithm))
+        name, params = algorithm['algorithm'].native, algorithm['parameters']
+        python = size * _PYTHON_RC2_COST if _runs_python_rc2(name, params) else 0
+        if name == 'pbes2':
+            kdf = params['key_derivation_func']
+            if kdf['algorithm'].dotted == _SCRYPT:
+                p = _ScryptParams.load(kdf['parameters'].dump())
+                work = p['cost_parameter'].native * p['block_size'].native * p['parallelization_parameter'].native
+                return (work * _SCRYPT_COST,) * 2
+            cost = _pbkdf2_cost(kdf['parameters'], 32)
+            return cost + python, cost
+        digest = _PBES1[name][0] if name in _PBES1 else 'sha1'
+        here, library = _python_cost(digest, params['iterations'].native)
+        return here * derivations(algorithm) + python, library * derivations(algorithm)
+    except Exception:  # noqa: BLE001  # parameters nothing here derives from
+        return 0, 0
+
+
+def _runs_python_rc2(name: str, params) -> bool:
+    if name == 'pbes2':
+        scheme = params['encryption_scheme']
+        return (scheme['algorithm'].dotted == _RC2_CBC
+                and _RC2_VERSIONS.get(algos.Rc2Params.load(scheme['parameters'].dump())['rc2_parameter_version'].native) != 128)
+    return name == 'pkcs12_sha1_rc2_40' or _PBES1.get(name, '--')[1] == 'rc2'
+
+
+def mac_cost(pfx: asn1_pkcs12.Pfx) -> tuple:
+    """``opening_cost`` of the MAC of *pfx* for one secret; (0, 0) without a MAC."""
+    mac = pfx['mac_data']
+    if isinstance(mac, core.Void):
+        return 0, 0
+    algorithm = mac['mac']['digest_algorithm']
+    if algorithm['algorithm'].dotted != _PBMAC1:
+        digest = _MAC_DIGESTS.get(algorithm['algorithm'].dotted, algorithm['algorithm'].native)
+        return _python_cost(digest, mac['iterations'].native)
+    try:
+        params = algos.Pbmac1Params.load(algorithm['parameters'].dump())['key_derivation_func']['parameters']
+        return (_pbkdf2_cost(params, min(params['key_length'].native or _MAX_MD_SIZE, _MAX_MD_SIZE)),) * 2
+    except Exception:  # noqa: BLE001  # refused by _mac
+        return 0, 0
+
+
+def _children(data: bytes, limit: int) -> list:
+    """(header, contents, trailer) of the elements *data* holds, by their headers alone; at most *limit* + 1."""
+    found, at = [], 0
+    while at < len(data) and len(found) <= limit:
+        (*_, header, contents, trailer), at = parser._parse(data, len(data), at)
+        found.append((header, contents, trailer))
+    return found
+
+
+def count_bags(safe_contents: bytes, limit: int, depth: int = 0) -> int:
+    """The bags of a SafeContents (DER), nested ones included; counting stops past *limit*."""
+    [(_, contents, _)] = _children(safe_contents, 1)
+    bags = _children(contents, limit)
+    total = len(bags)
+    for _, bag, _ in bags:
+        if total > limit or depth > MAX_NESTING:
+            break
+        kind, *value = _children(bag, 2)
+        if value and kind[1] == _SAFE_CONTENTS_OID:
+            total += count_bags(value[0][1], limit - total, depth + 1)
+    return total
+
+
+def count_parts(pfx: asn1_pkcs12.Pfx) -> int:
+    """The containers of *pfx* and the bags readable without a password, before asn1crypto builds an object for each;
+    refused past MAX_PARTS."""
+    limit = MAX_PARTS
+    containers = _children(pfx.authenticated_safe.contents, limit)
+    total = len(containers)
+    for _, container, _ in containers:
+        if total > limit:
+            break
+        kind, *value = _children(container, 2)
+        if value and kind[1] == _DATA_OID:
+            total += count_bags(core.OctetString.load(value[0][1]).native, limit - total)
+    if total > limit:
+        raise RequestTooCostly(TOO_MANY_PARTS)
+    return total
+
+
 def open_pfx(pfx: asn1_pkcs12.Pfx, password, spend=lambda count: None) -> Opened:
     """The SafeContents DER of every encryptedData of *pfx*, opened the way OpenSSL's
     PKCS12_parse does: the MAC picks the secret (an empty password is tried absent, then
@@ -133,7 +250,7 @@ def open_pfx(pfx: asn1_pkcs12.Pfx, password, spend=lambda count: None) -> Opened
     if not layers:
         # Nothing to open: pyca verifies the MAC, absent then empty for no password
         has_mac = not isinstance(pfx['mac_data'], core.Void)
-        return Opened([], (1 if password else 2) if has_mac else 0)
+        return Opened([], (1 if password else 2) if has_mac else 0, 0)
     mac = _mac(pfx)
     if mac is None:
         secret, tries = password or None, 0
@@ -144,8 +261,12 @@ def open_pfx(pfx: asn1_pkcs12.Pfx, password, spend=lambda count: None) -> Opened
                 break
         else:
             raise WrongPassword('Invalid password or PKCS12 data')
-    contents = [_open(scheme, [secret], spend) for scheme in layers]
-    return Opened(contents, tries + sum(scheme.derivations for scheme in layers))
+    contents, left = [], MAX_PARTS - count_parts(pfx)
+    before = left
+    for scheme in layers:
+        contents.append(_open(scheme, [secret], spend, left))
+        left -= count_bags(contents[-1], left)
+    return Opened(contents, tries + sum(scheme.derivations for scheme in layers), before - left)
 
 
 def open_layer(layer: cms.EncryptedContentInfo, password, spend=lambda count: None) -> bytes:
@@ -157,6 +278,8 @@ def open_layer(layer: cms.EncryptedContentInfo, password, spend=lambda count: No
 def open_key(info, password) -> bytes:
     """The PKCS#8 an EncryptedPrivateKeyInfo (a shrouded key bag) holds, decrypted with *password* as
     ``open_layer`` does; WrongPassword when it does not open, LayerUnsupported when it cannot be."""
+    if len(info['encrypted_data'].native) > MAX_KEY_DER + 16:
+        raise LayerUnsupported(f'An encrypted private key of more than {MAX_KEY_DER // 1024} KB is not opened')
     scheme = _scheme(info['encryption_algorithm'], info['encrypted_data'].native)
     for secret in dict.fromkeys(map(scheme.encode, [password] if password else [None, b''])):
         try:
@@ -171,7 +294,7 @@ def open_key(info, password) -> bytes:
 _Scheme = namedtuple('_Scheme', 'encode derive decrypt block derivations ciphertext')
 
 
-def _open(scheme: _Scheme, secrets: list, spend) -> bytes:
+def _open(scheme: _Scheme, secrets: list, spend, left: int = MAX_PARTS) -> bytes:
     tried = []
     for secret in secrets:
         encoded = scheme.encode(secret)
@@ -181,9 +304,11 @@ def _open(scheme: _Scheme, secrets: list, spend) -> bytes:
         spend(scheme.derivations)
         try:
             plain = _decrypt(scheme, encoded)
-            shrouded_algorithms(plain)  # a wrong password leaves no SafeContents
+            if count_bags(plain, left) > left:  # a wrong password leaves no SafeContents
+                raise RequestTooCostly(TOO_MANY_PARTS)
+            shrouded_algorithms(plain)
             return plain
-        except LayerUnsupported:
+        except (LayerUnsupported, RequestTooCostly):
             raise
         except Exception:  # noqa: BLE001  # padding or structure, both the password's
             continue

@@ -80,8 +80,8 @@ def _is_ca_import_target(obj: ParsedObject) -> bool:
 
 
 # Verifications one import runs with the CAs that share the name of an issuer, the first of each name not counted;
-# a CA is verified several times with each: 19 of one name
-MAX_NAMESAKES = 3000
+# a CA is verified several times with each: 11 of one name
+MAX_NAMESAKES = 1000
 CA_WEIGHT = 8
 
 
@@ -376,6 +376,8 @@ class SmartImporter:
         # Map old subject to new refid for parent linking
         subject_to_refid: Dict[str, str] = {}
         ski_to_refid: Dict[str, str] = {}
+        from services.smart_import.validator import find_existing_cert_by_identity, same_serial
+        same_serials = {}
         bundle_roots = [o for o in ca_objects if o.is_self_signed and o.ski]
         unverified_ids = []
         from services.import_service import new_ca_refusal, relink_parent_caref  # imported late: import_service imports this package
@@ -411,10 +413,9 @@ class SmartImporter:
                     if existing is None and not ca_obj.is_self_signed and same_ski:
                         existing = same_ski[0]
                 if not existing and ca_obj.serial_number:
-                    from services.smart_import.validator import find_existing_cert_by_identity
                     existing = find_existing_cert_by_identity(
-                        CA, ca_obj.serial_number, ca_obj.issuer, ca_obj.raw_pem
-                    )
+                        CA, ca_obj.serial_number, ca_obj.issuer, ca_obj.raw_pem,
+                        same_serial(same_serials, CA, ca_obj.serial_number))
                 if existing:
                     result.warnings.append(f"Skipped duplicate CA: {self._get_cn(ca_obj.subject)}")
                     subject_to_refid[ca_obj.subject] = existing.refid
@@ -474,6 +475,8 @@ class SmartImporter:
             
             db.session.add(ca)
             db.session.flush()
+            if (CA, ca.serial_number) in same_serials:
+                same_serials[CA, ca.serial_number].take(ca)
             
             subject_to_refid[ca_obj.subject] = refid
             if ca_obj.ski:
@@ -548,15 +551,16 @@ class SmartImporter:
         # Get leaf certificates (not CAs)
         cert_objects = [o for o in objects if o.type == ObjectType.CERTIFICATE and not _is_ca_import_target(o)]
         from services.import_service import pending_csrs_by_key
+        from services.smart_import.validator import find_existing_cert_by_identity, same_serial
         waiting = pending_csrs_by_key() if cert_objects else {}
+        same_serials = {}
         
         for cert_obj in cert_objects:
             # Check duplicate via (serial_number, issuer) + SHA-256 fingerprint (#85)
             if skip_duplicates:
-                from services.smart_import.validator import find_existing_cert_by_identity
                 existing = find_existing_cert_by_identity(
-                    Certificate, cert_obj.serial_number, cert_obj.issuer, cert_obj.raw_pem
-                )
+                    Certificate, cert_obj.serial_number, cert_obj.issuer, cert_obj.raw_pem,
+                    same_serial(same_serials, Certificate, cert_obj.serial_number))
                 if existing:
                     result.warnings.append(f"Skipped duplicate certificate: {self._get_cn(cert_obj.subject)}")
                     continue
@@ -586,6 +590,8 @@ class SmartImporter:
             if pending_csr is not None:
                 if pending_csr.prv and key_pem is None:
                     result.keys_matched += 1
+                if (Certificate, cert_obj.serial_number) in same_serials:
+                    same_serials[Certificate, cert_obj.serial_number].take(pending_csr)
                 result.certificates_imported += 1
                 result.imported_ids["certificates"].append(pending_csr.id)
                 # Staged, not committed: it rides the bundle's own commit,
@@ -632,6 +638,8 @@ class SmartImporter:
             
             db.session.add(cert)
             db.session.flush()
+            if (Certificate, cert.serial_number) in same_serials:
+                same_serials[Certificate, cert.serial_number].take(cert)
             
             result.certificates_imported += 1
             result.imported_ids["certificates"].append(cert.id)
