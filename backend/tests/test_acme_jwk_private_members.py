@@ -12,6 +12,9 @@ import pytest
 from models import db
 from models.acme_models import AcmeAccount, AcmeEabCredential
 from tests.acme_jose_support import ERROR, AccountKey, AcmeCaller, b64json, b64u
+from utils import key_algorithms
+
+needs_mldsa = pytest.mark.skipif(not key_algorithms.mldsa_supported(), reason='this build has no ML-DSA')
 
 KEY_CHANGE = '/acme/key-change'
 PATHS = ['/acme/new-account', '/acme/revoke-cert', KEY_CHANGE, '/acme/proxy/new-account', '/acme/proxy/revoke-cert']
@@ -103,8 +106,8 @@ def eab_kid(app):
 
 
 @pytest.mark.parametrize('root', ['/acme', '/acme/proxy'])
-@pytest.mark.parametrize('alg', ['RS256', 'ES256'])
-@pytest.mark.parametrize('name', ['d', *WITHOUT_D])
+@pytest.mark.parametrize('alg, name', [*((a, n) for a in ('RS256', 'ES256') for n in ('d', *WITHOUT_D)),
+                                       pytest.param('ML-DSA-44', 'priv', marks=needs_mldsa)])
 def test_nor_is_the_key_of_an_external_account_binding(app, client, caplog, eab_kid, root, alg, name):
     who, before = AcmeCaller(client, AccountKey(alg), root), _rows(app)
 

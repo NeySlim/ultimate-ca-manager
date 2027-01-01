@@ -91,10 +91,12 @@ PRIVATE_MEMBER = "Invalid JWK: a public key must not carry "
 def private_member_error(jwk) -> Optional[str]:
     """Why a key someone presents is refused when it carries part of its private half, or None. Never
     for a stored key: an account of before this rule keeps signing."""
-    if isinstance(jwk, dict) and jwk.get('kty') in ('RSA', 'EC'):
-        for name in _PRIVATE_MEMBERS:
-            if name in jwk:
-                return f"{PRIVATE_MEMBER}'{name}'"
+    if not isinstance(jwk, dict):
+        return None
+    kty = jwk.get('kty')
+    for name in ('priv',) if kty == 'AKP' else _PRIVATE_MEMBERS if kty in ('RSA', 'EC') else ():  # RFC 9964 §3
+        if name in jwk:
+            return f"{PRIVATE_MEMBER}'{name}'"
     return None
 
 
