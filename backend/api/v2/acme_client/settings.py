@@ -19,7 +19,7 @@ from services.settings_registry import SETTINGS, effective, stored_id
 from utils.request_fields import (
     BOOL, CHECKED, Body, accepts, nullable, text, whole_number)
 from services.acme.acme_client_service import (
-    ACCOUNT_KEY_TYPES, CERT_KEY_TYPES, fips_key_type_refusal, get_stored_tls_alpn_port,
+    CERT_KEY_TYPES, account_key_type_refusal, account_key_types, fips_key_type_refusal, get_stored_tls_alpn_port,
 )
 from services.acme.acme_proxy_account import lock_accounts
 from services.acme.dns_selfcheck import dns_propagation_delay, dns_propagation_timeout
@@ -146,6 +146,7 @@ def get_settings():
         'key_type': ((key_type_cfg.value if key_type_cfg else '')
                      or issuance_defaults.DEFAULT_ACME_CLIENT_CERT_KEY_TYPE),
         'account_key_type': acct_key_type_cfg.value if acct_key_type_cfg else 'ES256',
+        'account_key_types': account_key_types(),
         'acme_public_base_url': get_acme_public_base(request),
         'acme_proxy_public_base_url': get_acme_proxy_public_base(request),
         'dns_update_port': stored_dns_port,
@@ -192,7 +193,7 @@ def _upstream_urls_refusal(data):
 }, read_only=(
     'has_staging_account', 'has_production_account', 'proxy_email', 'proxy_registered', 'proxy_account_url',
     'proxy_account_registered', 'proxy_eab_hmac_key_set', 'eab_hmac_key_set', 'acme_public_base_url',
-    'acme_proxy_public_base_url', 'dns_update_port_effective', 'dns_update_port_env', 'dns_update_listening')))
+    'acme_proxy_public_base_url', 'account_key_types', 'dns_update_port_effective', 'dns_update_port_env', 'dns_update_listening')))
 def update_settings():
     """Update ACME client settings"""
     data = request.json
@@ -419,9 +420,9 @@ def update_settings():
         updates.append('key_type')
 
     if 'account_key_type' in data:
-        valid_acct_types = list(ACCOUNT_KEY_TYPES)
-        if data['account_key_type'] not in valid_acct_types:
-            return error_response(f'Account key type must be one of: {", ".join(valid_acct_types)}', 400)
+        refusal = account_key_type_refusal(data['account_key_type'])
+        if refusal:
+            return error_response(f'Invalid account key type: {refusal}', 400)
         _set_config('acme.client.account_key_type', data['account_key_type'], 'Account key algorithm')
         updates.append('account_key_type')
 

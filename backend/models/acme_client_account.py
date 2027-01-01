@@ -29,7 +29,7 @@ class AcmeClientAccount(db.Model):
     email = db.Column(db.String(255), nullable=False)
     account_url = db.Column(db.String(500), nullable=True)  # populated after registration
     account_key = db.Column(db.Text, nullable=True)  # PEM, encrypted at rest (ENC:...)
-    account_key_algorithm = db.Column(db.String(20), nullable=False, default='ES256')  # RS256/ES256/ES384
+    account_key_algorithm = db.Column(db.String(20), nullable=False, default='ES256')  # RS256/ES256/ES384/ML-DSA-*
     eab_kid = db.Column(db.String(255), nullable=True)
     _eab_hmac_key = db.Column('eab_hmac_key', db.Text, nullable=True)
     is_default = db.Column(db.Boolean, default=False, nullable=False)
@@ -109,17 +109,13 @@ class AcmeClientAccount(db.Model):
         if not self.account_key:
             return None
         from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric import ec, rsa
         from security.encryption import decrypt_text
+        from utils.acme_jwk import jws_alg_for_key
         try:
             key = serialization.load_pem_private_key(decrypt_text(self.account_key).encode(), password=None)
         except Exception:
             return self.account_key_algorithm
-        if isinstance(key, rsa.RSAPrivateKey):
-            return 'RS256'
-        if isinstance(key, ec.EllipticCurvePrivateKey) and isinstance(key.curve, ec.SECP384R1):
-            return 'ES384'
-        return 'ES256'
+        return jws_alg_for_key(key) or self.account_key_algorithm
 
     def to_dict(self, include_secrets: bool = False) -> dict:
         d = {

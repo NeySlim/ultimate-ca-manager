@@ -397,6 +397,31 @@ def test_acme_client_unapproved_key_type(session):
     _assert_found('acme_client.unapproved_key_type', 2, 'acme.client.key_type', 'reuse.example')
 
 
+@pytest.mark.skipif(not mldsa_supported(), reason='this build has no ML-DSA')
+def test_acme_unapproved_account_key(session):
+    from models import AcmeAccount, AcmeClientAccount
+    _config('acme.client.account_key_type', 'ML-DSA-44')
+    for label, alg in (('pq-ca', 'ML-DSA-87'), ('ec-ca', 'ES256')):
+        session.add(AcmeClientAccount(directory_url=f'https://{label}.example/directory', label=label,
+                                      email='a@example.test', account_key_algorithm=alg))
+    for name, jwk in (('pq-client', {'kty': 'AKP', 'alg': 'ML-DSA-65', 'pub': 'AA'}),
+                      ('ec-client', {'kty': 'EC', 'crv': 'P-256', 'x': 'AA', 'y': 'AA'})):
+        session.add(AcmeAccount(account_id=name, jwk=json.dumps(jwk), jwk_thumbprint=name, status='valid'))
+    session.flush()
+    _assert_found('acme.unapproved_account_key', 3, 'acme.client.account_key_type: ML-DSA-44', 'pq-ca', 'pq-client')
+
+
+@pytest.mark.skipif(not mldsa_supported(), reason='this build has no ML-DSA')
+def test_acme_mldsa_account_keys_pass_a_module_that_approves_them(session, monkeypatch):
+    from models import AcmeClientAccount
+    monkeypatch.setattr(fips_mode, 'switch_approves', lambda alg: True)
+    _config('acme.client.account_key_type', 'ML-DSA-44')
+    session.add(AcmeClientAccount(directory_url='https://pq.example/directory', label='pq-ca',
+                                  email='a@example.test', account_key_algorithm='ML-DSA-87'))
+    session.flush()
+    assert 'acme.unapproved_account_key' not in {f['id'] for f in fips_preflight.run()['findings']}
+
+
 def _csr_pem(key):
     csr = (x509.CertificateSigningRequestBuilder()
            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'csr.example')]))

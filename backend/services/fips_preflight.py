@@ -24,7 +24,7 @@ from flask import current_app
 
 import fips_mode
 from models import (CA, Certificate, CertificatePolicy, CertificateTemplate, DeployTarget,
-                    DnsProvider, AcmeClientOrder, HsmKey, HsmProvider, MicrosoftCA,
+                    DnsProvider, AcmeAccount, AcmeClientAccount, AcmeClientOrder, HsmKey, HsmProvider, MicrosoftCA,
                     SSHCertificate, SSHCertificateAuthority, SystemConfig, User,
                     WindowsEnrollmentProfile, db)
 from security import encryption
@@ -39,6 +39,7 @@ from services.preflight_core import (BLOCKER, INFO, MAX_EXAMPLES, SEVERITIES, WA
                                      run_detectors)
 from services.tsa_service import tsa_is_enabled
 from utils import key_algorithms
+from utils.acme_jwk import ML_DSA_ALGS
 from utils.datetime_utils import utc_now
 from utils.db_url import postgres_gssenc_problem, postgres_tls_problem
 from utils.key_codec import eddsa_key_name
@@ -403,6 +404,26 @@ def _acme_client():
             name = order.key_type
         if name:
             found.append(_named(order.primary_domain, order.id, name))
+    return found
+
+
+@detector('acme.unapproved_account_key', WARNING,
+          'ACME accounts with an ML-DSA key FIPS mode refuses',
+          'Add the CA account again with an RSA or ECDSA key. Clients of the ACME server change the key of their account.')
+def _acme_account_keys():
+    found = []
+    setting = SystemConfig.query.filter_by(key='acme.client.account_key_type').first()
+    refused = {alg for alg in ML_DSA_ALGS if not stored_label_approved(alg)}
+    if setting and setting.value in refused:
+        found.append(f'acme.client.account_key_type: {setting.value}')
+    for acct in (AcmeClientAccount.query.filter(AcmeClientAccount.account_key_algorithm.in_(refused))
+                 .order_by(AcmeClientAccount.id)):
+        found.append(_named(acct.label, acct.id, acct.account_key_algorithm))
+    for acct in (AcmeAccount.query.filter(AcmeAccount.status == 'valid', AcmeAccount.jwk.like('%"AKP"%'))
+                 .order_by(AcmeAccount.id)):
+        alg = json.loads(acct.jwk).get('alg')
+        if alg in refused:
+            found.append(_named(acct.account_id, acct.id, alg))
     return found
 
 

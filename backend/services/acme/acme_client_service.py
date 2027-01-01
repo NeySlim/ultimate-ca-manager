@@ -17,8 +17,8 @@ from typing import Dict, Any, Optional, Tuple, List, Union, TYPE_CHECKING
 
 import requests
 from sqlalchemy.exc import SQLAlchemyError
-from cryptography.hazmat.primitives import serialization, hashes
-from cryptography.hazmat.primitives.asymmetric import rsa, ec, padding, utils as asym_utils
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa, ec
 from cryptography.hazmat.backends import default_backend
 from cryptography import x509
 from cryptography.x509.oid import NameOID
@@ -30,6 +30,7 @@ from services.acme.dns_selfcheck import acme_allow_loopback_upstream
 from services.acme.jwk_thumbprint import jwk_thumbprint
 from services.acme import outbound
 from utils.safe_requests import create_session
+from utils.acme_jwk import ML_DSA_ALGS, accepted_algs, jws_alg_for_key, jws_sign, public_jwk
 from utils.acme_csr import b64url_der_to_pem, csr_key_label, extract_domains_from_csr
 from utils.acme_ip import (
     extract_ip_from_csr_san,
@@ -58,15 +59,32 @@ AUTHZ_INVALID_USER_MSG = (
     'Authorization is invalid for this order. Delete it and request a new certificate.'
 )
 
-# Supported key types for account keys and certificate keys
+# Account key types: the JWS algorithm of each, and the key UCM generates for it
 ACCOUNT_KEY_TYPES = {
-    'RS256': {'alg': 'RS256', 'generate': lambda: key_algorithms.generate('RSA-2048')},
-    'ES256': {'alg': 'ES256', 'generate': lambda: key_algorithms.generate('EC-P256')},
-    'ES384': {'alg': 'ES384', 'generate': lambda: key_algorithms.generate('EC-P384')},
+    'RS256': 'RSA-2048',
+    'ES256': 'EC-P256',
+    'ES384': 'EC-P384',
+    # Registered when this build has ML-DSA; account_key_types() leaves out those FIPS mode refuses
+    **{label: label for label in key_algorithms.labels('ML-DSA')},
 }
+
+
+def account_key_types():
+    """The account key types an account can be created with here and now."""
+    accepted = accepted_algs()
+    return [alg for alg in ACCOUNT_KEY_TYPES if alg in accepted]
+
+
+def account_key_type_refusal(key_type):
+    """Why no account key of type *key_type* can be made (unknown, or refused in FIPS mode), or None."""
+    if not isinstance(key_type, str) or key_type not in ACCOUNT_KEY_TYPES:
+        return f'must be one of: {", ".join(account_key_types())}'
+    return fips_key_type_refusal(ACCOUNT_KEY_TYPES[key_type])
+
 
 ACME_ERROR = 'urn:ietf:params:acme:error:'
 BAD_CSR = AcmeClientOrder.BAD_CSR
+BAD_SIGNATURE_ALGORITHM = f'{ACME_ERROR}badSignatureAlgorithm'
 # How CAs refuse the CSR of a finalize request: ZeroSSL answers malformed to a key type it does not take
 CSR_REFUSALS = frozenset({BAD_CSR, f'{ACME_ERROR}malformed', f'{ACME_ERROR}badPublicKey'})
 
@@ -107,7 +125,7 @@ CERT_KEY_TYPES = {
 
 
 def fips_key_type_refusal(label):
-    """Why FIPS mode refuses the certificate key type *label*, or None."""
+    """Why FIPS mode refuses the key type *label*, or None."""
     alg = key_algorithms.get(label)
     if alg is not None and not alg.fips_approved and fips_mode.enabled():
         return f'{alg.display} keys not available in FIPS mode'
@@ -360,7 +378,7 @@ class AcmeClientService:
 
         email = effective('acme.client.email')
         alg_cfg = SystemConfig.query.filter_by(key='acme.client.account_key_type').first()
-        algorithm = (alg_cfg.value if alg_cfg and alg_cfg.value in ACCOUNT_KEY_TYPES else 'ES256')
+        algorithm = (alg_cfg.value if alg_cfg and alg_cfg.value in (*ACCOUNT_KEY_TYPES, *ML_DSA_ALGS) else 'ES256')
 
         # Labels are unique (migration 124): an operator's account may hold this one.
         from utils.unique_names import first_free
@@ -647,7 +665,7 @@ class AcmeClientService:
     # =========================================================================
     
     def _get_account_key(self):
-        """Load or create account private key (RSA or EC based on settings)"""
+        """Load or create the account private key, of the type the account asks for"""
         if self.account_key:
             return self.account_key
 
@@ -655,20 +673,22 @@ class AcmeClientService:
             # Stored value may be encrypted (ENC:...) or legacy plain PEM —
             # decrypt_text() is transparent for both cases.
             from security.encryption import decrypt_text
-            self.account_key = serialization.load_pem_private_key(
+            key = serialization.load_pem_private_key(
                 decrypt_text(self.account.account_key).encode(),
                 password=None,
                 backend=default_backend()
             )
+            key_algorithms.refuse_unapproved_mldsa([key], f'the ACME account {self.account.label}')
+            self.account_key = key
             return self.account_key
 
         # Generate new key for this account
-        # One default for an unknown label, not two disagreeing ones: the line
-        # above already guarantees membership, so the `.get` fallback to RS256
-        # was unreachable and said the opposite of the ES256 it followed.
-        acct_alg = self.account.account_key_algorithm if self.account.account_key_algorithm in ACCOUNT_KEY_TYPES else 'ES256'
-        key_info = ACCOUNT_KEY_TYPES[acct_alg]
-        self.account_key = key_info['generate']()
+        # One default for an unknown label; an ML-DSA key this build or the FIPS module cannot
+        # make is refused, never replaced by an ECDSA one
+        acct_alg = self.account.account_key_algorithm
+        if acct_alg not in ACCOUNT_KEY_TYPES and acct_alg not in ML_DSA_ALGS:
+            acct_alg = 'ES256'
+        self.account_key = key_algorithms.generate(ACCOUNT_KEY_TYPES.get(acct_alg, acct_alg))
         from models.generated_key import remember_generated_key
         remember_generated_key(self.account_key.public_key())  # a key pair UCM generated (BR 6.1.1.3)
 
@@ -694,16 +714,10 @@ class AcmeClientService:
     
     def _detect_key_algorithm(self, key) -> str:
         """Detect the JWS algorithm for a given key"""
-        if isinstance(key, rsa.RSAPrivateKey):
-            return 'RS256'
-        elif isinstance(key, ec.EllipticCurvePrivateKey):
-            curve = key.curve
-            if isinstance(curve, ec.SECP256R1):
-                return 'ES256'
-            elif isinstance(curve, ec.SECP384R1):
-                return 'ES384'
-        # Account keys are generated or imported as RSA, P-256 or P-384 only
-        raise ValueError(f'Unsupported ACME account key: {type(key).__name__}')
+        alg = jws_alg_for_key(key)
+        if alg not in ACCOUNT_KEY_TYPES:
+            raise ValueError(f'Unsupported ACME account key: {type(key).__name__}')
+        return alg
     
     def _get_account_url(self) -> Optional[str]:
         """Get stored account URL"""
@@ -728,7 +742,7 @@ class AcmeClientService:
     # =========================================================================
     
     def _jwk_thumbprint(self, key) -> str:
-        """Calculate JWK thumbprint (RFC 7638) for RSA or EC key
+        """Calculate the JWK thumbprint (RFC 7638) of an account key
 
         Takes a key object rather than a JWK dict, which is why it stays here:
         it has to derive the JWK first. The canonicalization that follows is
@@ -739,63 +753,18 @@ class AcmeClientService:
 
 
     def _build_jwk(self, key) -> dict:
-        """Build JWK dict for a key (RFC 7517)"""
-        def b64url(data: bytes) -> str:
-            return base64.urlsafe_b64encode(data).rstrip(b'=').decode()
-        
-        if isinstance(key, rsa.RSAPrivateKey):
-            public = key.public_key()
-            numbers = public.public_numbers()
-            n_bytes = (numbers.n.bit_length() + 7) // 8
-            return {
-                "kty": "RSA",
-                # RFC 7518 §6.3.1.2: minimum number of octets
-                "e": b64url(numbers.e.to_bytes((numbers.e.bit_length() + 7) // 8, byteorder='big')),
-                "n": b64url(numbers.n.to_bytes(n_bytes, byteorder='big')),
-            }
-        elif isinstance(key, ec.EllipticCurvePrivateKey):
-            public = key.public_key()
-            numbers = public.public_numbers()
-            curve = key.curve
-            if isinstance(curve, ec.SECP256R1):
-                crv, coord_len = "P-256", 32
-            elif isinstance(curve, ec.SECP384R1):
-                crv, coord_len = "P-384", 48
-            else:
-                raise ValueError(f"Unsupported EC curve: {curve.name}")
-            return {
-                "kty": "EC",
-                "crv": crv,
-                "x": b64url(numbers.x.to_bytes(coord_len, byteorder='big')),
-                "y": b64url(numbers.y.to_bytes(coord_len, byteorder='big')),
-            }
-        raise ValueError(f"Unsupported key type: {type(key)}")
+        """Public JWK of an account key"""
+        return public_jwk(key.public_key())
     
     def _sign_data(self, key, data: bytes) -> bytes:
-        """Sign data with RSA or EC key, returning the signature bytes"""
-        if isinstance(key, rsa.RSAPrivateKey):
-            return key.sign(data, padding.PKCS1v15(), hashes.SHA256())
-        elif isinstance(key, ec.EllipticCurvePrivateKey):
-            curve = key.curve
-            if isinstance(curve, ec.SECP256R1):
-                hash_alg = hashes.SHA256()
-                coord_len = 32
-            elif isinstance(curve, ec.SECP384R1):
-                hash_alg = hashes.SHA384()
-                coord_len = 48
-            else:
-                raise ValueError(f"Unsupported EC curve: {curve.name}")
-            # EC signature is DER-encoded; ACME needs raw r||s (RFC 7518 §3.4)
-            der_sig = key.sign(data, ec.ECDSA(hash_alg))
-            r, s = asym_utils.decode_dss_signature(der_sig)
-            return r.to_bytes(coord_len, byteorder='big') + s.to_bytes(coord_len, byteorder='big')
-        raise ValueError(f"Unsupported key type: {type(key)}")
+        """The JWS signature of data by an account key"""
+        return jws_sign(key, data)
     
     def _sign_jws(self, url: str, payload: Any, use_jwk: bool = False,
                   nonce: Optional[str] = None) -> Dict[str, str]:
         """
         Sign payload as JWS (JSON Web Signature) per RFC 7515.
-        Supports RS256, ES256, ES384 based on account key type.
+        The account key decides the algorithm.
 
         Args:
             url: Target URL (included in protected header)
@@ -953,16 +922,32 @@ class AcmeClientService:
         return parsed
 
     @staticmethod
+    def _refuses_signature_algorithm(resp) -> bool:
+        try:
+            body = resp.json()
+        except Exception:
+            return False
+        return isinstance(body, dict) and body.get('type') == BAD_SIGNATURE_ALGORITHM
+
+    @staticmethod
+    def _accepted_by_ca(problem: dict) -> str:
+        """The algorithms a badSignatureAlgorithm problem lists (RFC 8555 §6.2), '' without any."""
+        listed = problem.get('algorithms') if problem.get('type') == BAD_SIGNATURE_ALGORITHM else None
+        names = [a[:20] for a in listed if isinstance(a, str) and a][:12] if isinstance(listed, list) else []
+        return f' (the CA accepts {", ".join(names)})' if names else ''
+
+    @staticmethod
     def _problem_detail(resp) -> str:
         """Detail of an error response; a body that is no problem document is named by its status."""
         try:
             body = resp.json()
         except Exception:
             body = None
+        accepted = AcmeClientService._accepted_by_ca(body) if isinstance(body, dict) else ''
         if isinstance(body, dict) and body.get('detail'):
-            return str(body['detail'])
+            return str(body['detail']) + accepted
         retry = (getattr(resp, 'headers', None) or {}).get('Retry-After')
-        return f"HTTP {resp.status_code}" + (f" (Retry-After: {retry})" if retry else '')
+        return f"HTTP {resp.status_code}" + (f" (Retry-After: {retry})" if retry else '') + accepted
 
     @staticmethod
     def _parse_retry_after(value: Optional[str]) -> Optional[datetime]:
@@ -1128,7 +1113,11 @@ class AcmeClientService:
                  logger.info(f"ACME account {status}: {account_url}")
                  return True, f"Account {status} successfully", account_url
             else:
-                return False, f"Account registration failed: {self._problem_detail(resp)}", None
+                message = f"Account registration failed: {self._problem_detail(resp)}"
+                if self._refuses_signature_algorithm(resp):
+                    # The account key is made already and its type cannot change
+                    message += '. Add the account again with an account key type this CA accepts'
+                return False, message, None
                 
         except Exception as e:
             logger.error(f"Account registration error: {e}")
@@ -1165,11 +1154,7 @@ class AcmeClientService:
                     logger.info(f"ACME account deactivated: {account_url}")
                     return True, 'Account deactivated'
                 return False, f"ACME server acknowledged the request but account status is {status!r}"
-            try:
-                detail = (resp.json() or {}).get('detail') or f'HTTP {resp.status_code}'
-            except ValueError:
-                detail = f'HTTP {resp.status_code}'
-            return False, f'Account deactivation failed: {detail}'
+            return False, f'Account deactivation failed: {self._problem_detail(resp)}'
         except Exception as e:
             logger.error(f"ACME account deactivation error: {e}")
             return False, str(e)

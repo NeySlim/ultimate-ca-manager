@@ -3030,6 +3030,8 @@
     "eabHmacKeyKeepPlaceholder": "Leave blank to keep the current key",
     "useAsDefault": "Use as default CA",
     "accountKeyFixed": "The account key already exists: its algorithm cannot change",
+    "accountKeyPostQuantum": "{{name}} (post-quantum)",
+    "accountKeyMldsaSupport": "Of the ML-DSA keys, Let's Encrypt accepts only ML-DSA-44. Check what your CA accepts.",
     "defaultChooseAnother": "This is the default account: choose another account as default to change it",
     "caTimingSettings": "Validation timing",
     "caOrderPollTimeout": "Order poll timeout (seconds)",
@@ -3048,7 +3050,7 @@
     "confirmDeactivateCaAccount": "Deactivate this account at the CA? This is permanent: the CA will refuse any further use, and UCM removes its record.",
     "caAccountDeactivated": "Account deactivated at the CA and removed",
     "importAccountKey": "Import existing account key (optional)",
-    "importAccountKeyHelper": "Unencrypted RSA or ECDSA private key of an existing ACME account, in PEM (PKCS#8, SEC1 or PKCS#1).",
+    "importAccountKeyHelper": "Unencrypted RSA, ECDSA or ML-DSA private key of an existing ACME account, in PEM (PKCS#8, SEC1 or PKCS#1).",
     "registrationFailed": "Registration failed",
     "profiles": "Certificate profiles",
     "profilesDesc": "Issuance policies an ACME client can choose from when it orders. Empty: none is advertised.",
@@ -5267,6 +5269,10 @@
         "acme_client_unapproved_key_type": {
           "title": "ACME client settings or renewing orders that use a key type FIPS mode refuses",
           "remedy": "Set the ACME client key type to RSA or ECDSA and re-create these orders with a new key."
+        },
+        "acme_unapproved_account_key": {
+          "title": "ACME accounts with an ML-DSA key FIPS mode refuses",
+          "remedy": "Add the CA account again with an RSA or ECDSA key. Clients of the ACME server change the key of their account."
         },
         "hsm_softhsm": {
           "title": "SoftHSM providers: SoftHSM is not a validated module, keys on it are not FIPS protected",

@@ -17,6 +17,7 @@ from services.acme import AcmeService, profiles as acme_profiles
 from services.protocol_activity import protocol_activity
 
 from . import bp, logger
+from .accounts import account_key_types
 from services.acme import dns_persist as acme_dns_persist
 from services.acme.terms import terms_of_service
 
@@ -165,6 +166,8 @@ def get_acme_settings():
         'profiles': acme_profiles.get_profiles(),
         # Fallback signing digest for orders without a profile (#303)
         'default_digest': acme_profiles.get_default_digest(),
+        # Key types an account created by hand can have
+        'account_key_types': account_key_types(),
         # Profile for orders that name none; '' keeps the historical defaults
         'default_profile': acme_profiles.get_default_profile(),
         # dns-persist-01 (draft-ietf-acme-dns-persist) — opt-in persistent
@@ -192,7 +195,7 @@ _TERMS_BODY = Body({'title': nullable(text()), 'body': nullable(text())})
     'require_approval': Field('false: a policy decides which orders wait for approval', lambda v: v is False),
 }, read_only=(
     'validity_days', 'issuing_ca_name', 'signing_ca', 'provider', 'contact_email', 'acme_public_base_url',
-    'superseded_count', 'dns_persist_issuer_domains', 'revoked_count')))
+    'superseded_count', 'dns_persist_issuer_domains', 'revoked_count', 'account_key_types')))
 def update_acme_settings():
     """Update ACME configuration"""
     data = request.json

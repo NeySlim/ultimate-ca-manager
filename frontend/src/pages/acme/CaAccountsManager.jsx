@@ -7,6 +7,8 @@ import { SlotDock } from '../protocols/dockSlot'
 import { copyRow, fact } from '../../components/atelier/facts'
 import DnsUpdateKeysPanel from './DnsUpdateKeysPanel'
 import { environmentLabel } from './environmentLabel'
+import { accountKeyOptions } from './accountKeyTypes'
+import { isPostQuantum } from '../../lib/keyAlgorithms'
 
 const EMPTY_FORM = {
   label: '',
@@ -48,6 +50,7 @@ export default function CaAccountsManager({
   onDeactivate,
   onSetDefault,
   onRegister,
+  accountKeyTypes,
   creating = false,
   onCreating,
 }) {
@@ -127,6 +130,9 @@ export default function CaAccountsManager({
       setBusy(false)
     }
   }
+
+  // An imported key brings its own type
+  const imported = !!form.account_key_pem?.trim()
 
   // The page head's button opens the form
   useEffect(() => { if (creating) openCreate() }, [creating])
@@ -221,16 +227,13 @@ export default function CaAccountsManager({
               placeholder="https://acme.example.com/directory" disabled={!!editingId} helperText={editingId ? t('acme.directoryUrlImmutable') : t('acme.directoryUrlHelper')} />
             <Select id="acme-ca-key" label={t('acme.accountKeyType')} full value={form.account_key_algorithm}
               onChange={(val) => setForm(p => ({ ...p, account_key_algorithm: val }))}
-              options={[
-                { value: 'ES256', label: 'ECDSA P-256 (ES256)' },
-                { value: 'ES384', label: 'ECDSA P-384 (ES384)' },
-                { value: 'RS256', label: 'RSA 2048 (RS256)' },
-              ]}
-              disabled={editingId ? true : !!form.account_key_pem.trim()} helperText={editingId ? t('acme.accountKeyFixed') : undefined} />
+              options={accountKeyOptions(accountKeyTypes, form.account_key_algorithm, t)}
+              disabled={editingId ? true : imported} hintMode={editingId ? undefined : 'inline'}
+              helperText={editingId ? t('acme.accountKeyFixed') : !imported && isPostQuantum(form.account_key_algorithm) ? t('acme.accountKeyMldsaSupport') : undefined} />
             {!editingId && (
               <Textarea id="acme-ca-key-pem" label={t('acme.importAccountKey')} mono rows={4} spellCheck={false} value={form.account_key_pem}
                 onChange={(e) => setForm(p => ({ ...p, account_key_pem: e.target.value }))}
-                placeholder="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----" helperText={t('acme.importAccountKeyHelper')} />
+                placeholder={'-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----'} helperText={t('acme.importAccountKeyHelper')} />
             )}
             <Input id="acme-ca-eab-kid" label={t('acme.eabKid')} value={form.eab_kid} onChange={(e) => setForm(p => ({ ...p, eab_kid: e.target.value }))}
               placeholder="key-id-from-ca" helperText={t('acme.eabKidHelper')} />

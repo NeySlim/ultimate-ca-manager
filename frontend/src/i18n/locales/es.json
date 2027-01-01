@@ -3030,6 +3030,8 @@
     "eabHmacKeyKeepPlaceholder": "Dejar en blanco para conservar la clave actual",
     "useAsDefault": "Usar como CA predeterminada",
     "accountKeyFixed": "La clave de la cuenta ya existe: su algoritmo no puede cambiar",
+    "accountKeyPostQuantum": "{{name}} (poscuántica)",
+    "accountKeyMldsaSupport": "De las claves ML-DSA, Let's Encrypt solo acepta ML-DSA-44. Compruebe qué acepta su CA.",
     "defaultChooseAnother": "Esta es la cuenta predeterminada: elija otra cuenta como predeterminada para cambiarla",
     "caTimingSettings": "Tiempos de validación",
     "caOrderPollTimeout": "Tiempo de espera de poll de la orden (segundos)",
@@ -3048,7 +3050,7 @@
     "confirmDeactivateCaAccount": "¿Desactivar esta cuenta en la CA? Es permanente: la CA rechazará cualquier uso posterior y UCM elimina su registro.",
     "caAccountDeactivated": "Cuenta desactivada en la AC y eliminada",
     "importAccountKey": "Importar clave de cuenta existente (opcional)",
-    "importAccountKeyHelper": "Clave privada RSA o ECDSA sin cifrar de una cuenta ACME existente, en PEM (PKCS#8, SEC1 o PKCS#1).",
+    "importAccountKeyHelper": "Clave privada RSA, ECDSA o ML-DSA sin cifrar de una cuenta ACME existente, en PEM (PKCS#8, SEC1 o PKCS#1).",
     "registrationFailed": "Error de registro",
     "profiles": "Perfiles de certificado",
     "profilesDesc": "Políticas de emisión que un cliente ACME puede elegir al hacer un pedido. Vacío: no se anuncia ninguna.",
@@ -5268,6 +5270,10 @@
         "acme_client_unapproved_key_type": {
           "title": "Ajustes del cliente ACME u órdenes con renovación que usan un tipo de clave que el modo FIPS rechaza",
           "remedy": "Establezca el tipo de clave del cliente ACME en RSA o ECDSA y vuelva a crear estas órdenes con una clave nueva."
+        },
+        "acme_unapproved_account_key": {
+          "title": "Cuentas ACME con una clave ML-DSA que el modo FIPS rechaza",
+          "remedy": "Vuelva a añadir la cuenta de la CA con una clave RSA o ECDSA. Los clientes del servidor ACME cambian la clave de su cuenta."
         },
         "hsm_softhsm": {
           "title": "Proveedores SoftHSM: SoftHSM no es un módulo validado, las claves en él no están protegidas por FIPS",

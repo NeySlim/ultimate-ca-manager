@@ -41,7 +41,6 @@ import SSHCAsPage from '../../pages/SSHCAsPage'
 import SSHCertificatesPage from '../../pages/SSHCertificatesPage'
 import { TemplateForm } from '../../pages/TemplatesPage'
 import ChangeOrderKeyDialog from '../../pages/acme/ChangeOrderKeyDialog'
-import CreateAccountForm from '../../pages/acme/CreateAccountForm'
 import RequestCertificateForm from '../../pages/acme/RequestCertificateForm'
 import ClientSettingsView from '../../pages/acme/client/ClientSettingsView'
 import { CreateCAModal } from '../../pages/cas/CreateCAModal'
@@ -128,7 +127,6 @@ const FORMS = {
 // Lists no policy can take a key from
 const SAFE = {
   'pages/PoliciesPage.jsx': 'boxes of allowed keys: it writes the policy, and sends no key',
-  'pages/acme/CreateAccountForm.jsx': 'RSA and NIST curves only, which every FIPS module approves: checked below',
 }
 const WITHDRAWN = /ml-?dsa|ed25519/i
 
@@ -173,14 +171,5 @@ describe('a form that offers a list of keys', () => {
     // A form may keep the key it had, shown as such; else nothing of it leaves
     if (shown === picked) expect(JSON.stringify(http.sent)).toMatch(WITHDRAWN)
     else expect(JSON.stringify(http.sent)).not.toMatch(WITHDRAWN)
-  })
-
-  it('loses no key to FIPS mode: the ACME account', async () => {
-    show(<CreateAccountForm onSubmit={send} onCancel={() => {}} />)
-    const options = () => [...screen.getByLabelText('common.keyType').options].map((o) => o.value)
-    const before = options()
-    answer()
-    await new Promise((r) => setTimeout(r, 20))
-    expect(options()).toEqual(before)
   })
 })

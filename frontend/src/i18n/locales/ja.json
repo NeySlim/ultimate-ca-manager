@@ -3030,6 +3030,8 @@
     "eabHmacKeyKeepPlaceholder": "現在のキーを保持する場合は空欄のままにします",
     "useAsDefault": "デフォルトの CA として使用",
     "accountKeyFixed": "アカウントキーは既に存在するため、アルゴリズムは変更できません",
+    "accountKeyPostQuantum": "{{name}}（耐量子）",
+    "accountKeyMldsaSupport": "ML-DSA 鍵のうち、Let's Encrypt が受け付けるのは ML-DSA-44 のみです。お使いの CA が受け付けるものを確認してください。",
     "defaultChooseAnother": "これはデフォルトのアカウントです。変更するには、別のアカウントをデフォルトに選択してください",
     "caTimingSettings": "検証タイミング",
     "caOrderPollTimeout": "オーダーポールタイムアウト（秒）",
@@ -3048,7 +3050,7 @@
     "confirmDeactivateCaAccount": "このアカウントを CA で無効化しますか？これは元に戻せません: CA は以後の使用を拒否し、UCM は記録を削除します。",
     "caAccountDeactivated": "アカウントを CA で無効化し、削除しました",
     "importAccountKey": "既存のアカウントキーをインポート（任意）",
-    "importAccountKeyHelper": "既存の ACME アカウントの暗号化されていない RSA または ECDSA 秘密鍵（PEM: PKCS#8、SEC1、PKCS#1）。",
+    "importAccountKeyHelper": "既存の ACME アカウントの暗号化されていない RSA、ECDSA または ML-DSA 秘密鍵（PEM: PKCS#8、SEC1、PKCS#1）。",
     "registrationFailed": "登録に失敗しました",
     "profiles": "証明書プロファイル",
     "profilesDesc": "ACME クライアントがオーダー時に選べる発行ポリシー。空なら何も公開しません。",
@@ -5267,6 +5269,10 @@
         "acme_client_unapproved_key_type": {
           "title": "FIPS モードが拒否する鍵タイプを使う ACME クライアント設定または更新中のオーダー",
           "remedy": "ACME クライアントの鍵タイプを RSA または ECDSA に設定し、これらのオーダーを新しい鍵で作り直してください。"
+        },
+        "acme_unapproved_account_key": {
+          "title": "FIPS モードが拒否する ML-DSA 鍵を使う ACME アカウント",
+          "remedy": "CA アカウントを RSA または ECDSA の鍵で追加し直してください。ACME サーバーのクライアントは自分のアカウントの鍵を変更します。"
         },
         "hsm_softhsm": {
           "title": "SoftHSM プロバイダー：SoftHSM は検証済みモジュールではなく、その上の鍵は FIPS で保護されません",

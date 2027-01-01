@@ -6,7 +6,6 @@ from flask import request
 from models import db, AcmeAccount, AcmeOrder, AcmeAuthorization, AcmeChallenge, SystemConfig
 from models.acme_models import AcmeClientOrder
 from services.audit_service import AuditService
-from cryptography.hazmat.primitives.asymmetric import rsa, ec
 from cryptography.hazmat.primitives import serialization
 from auth.unified import require_auth
 from utils.response import success_response, error_response
@@ -14,45 +13,31 @@ from utils.issuance_defaults import DEFAULT_ACME_ACCOUNT_KEY_TYPE
 from utils.db_transaction import safe_commit
 from utils.datetime_utils import utc_isoformat
 from utils.pagination import parse_request_pagination, parse_request_sort, rank_of
-from services.acme.acme_client_service import CERT_KEY_TYPES
+from services.acme.acme_client_service import CERT_KEY_TYPES, fips_key_type_refusal
 from services.acme.jwk_thumbprint import jwk_thumbprint
 from utils import key_algorithms
+from utils.acme_jwk import JWS_ALGORITHMS, ML_DSA_ALGS, public_jwk
 
 from . import bp, logger, resolve_acme_account
 
-# RFC 7518 §6.2.1.1 curve names, keyed by the pyca curve name.
-_JWK_CURVES = {'secp256r1': 'P-256', 'secp384r1': 'P-384', 'secp521r1': 'P-521'}
-
-
-def _b64url_uint(value: int, length: int) -> str:
-    return base64.urlsafe_b64encode(value.to_bytes(length, byteorder='big')).rstrip(b'=').decode()
+_JWK_CURVES = {spec.curve for spec in JWS_ALGORITHMS.values() if spec.curve}
 
 
 def _has_jwk(label) -> bool:
-    """Whether a key of *label* has a JWK form (RSA, or an EC curve RFC 7518 names)."""
+    """Whether a key of *label* has a JWK form: RSA, an EC curve RFC 7518 names, or ML-DSA."""
     alg = key_algorithms.get(label)
-    return alg is not None and (alg.family == 'RSA' or bool(set(alg.curve_names) & set(_JWK_CURVES)))
+    return alg is not None and (alg.family == 'RSA' or alg.label in ML_DSA_ALGS
+                                or bool(set(alg.curve_names) & _JWK_CURVES))
+
+
+def account_key_types() -> list:
+    """The key types an account can be created with here and now."""
+    return [k for k in CERT_KEY_TYPES if _has_jwk(k) and not fips_key_type_refusal(k)]
 
 
 def _public_jwk(private_key) -> dict:
-    """RFC 7517 public JWK of an RSA or NIST EC key; ValueError for anything else."""
-    public_key = private_key.public_key()
-    if isinstance(public_key, rsa.RSAPublicKey):
-        numbers = public_key.public_numbers()
-        return {
-            'kty': 'RSA',
-            'e': _b64url_uint(numbers.e, 3),
-            'n': _b64url_uint(numbers.n, (public_key.key_size + 7) // 8),
-        }
-    if isinstance(public_key, ec.EllipticCurvePublicKey):
-        crv = _JWK_CURVES.get(public_key.curve.name)
-        if crv is None:
-            raise ValueError(f'No JWK curve name for {public_key.curve.name}')
-        numbers = public_key.public_numbers()
-        size = (public_key.curve.key_size + 7) // 8
-        return {'kty': 'EC', 'crv': crv,
-                'x': _b64url_uint(numbers.x, size), 'y': _b64url_uint(numbers.y, size)}
-    raise ValueError(f'Unsupported ACME account key: {type(public_key).__name__}')
+    """Public JWK of an account key; ValueError for a key no JWS algorithm of UCM takes."""
+    return public_jwk(private_key.public_key())
 
 
 def _jwk_key_label(jwk_text):
@@ -63,6 +48,8 @@ def _jwk_key_label(jwk_text):
             n = base64.urlsafe_b64decode(jwk['n'] + '=' * (-len(jwk['n']) % 4))
             bits = int.from_bytes(n, 'big').bit_length()
             return f'RSA-{bits}' if bits else None
+        if jwk.get('kty') == 'AKP':
+            return jwk['alg'] if jwk['alg'] in ML_DSA_ALGS else None
         # A crv names a key only under the kty that allows it (RFC 7518 6.2, RFC 8037)
         families = {'EC': ('EC',), 'OKP': ('ED25519', 'ED448')}.get(jwk.get('kty'))
         alg = key_algorithms.get(jwk.get('crv')) if families else None
@@ -143,9 +130,10 @@ def create_acme_account():
     # this route did not know fell through to P-256 while the JWK went on to
     # say P-256, and every other label fell through to the RSA branch, where
     # the bit count came from the label itself with no ceiling.
-    account_types = [k for k in CERT_KEY_TYPES if _has_jwk(k)]
+    account_types = account_key_types()
     if key_type not in account_types:
-        return error_response(f'Key type must be one of: {", ".join(account_types)}', 400)
+        refusal = fips_key_type_refusal(key_type) if key_type in CERT_KEY_TYPES and _has_jwk(key_type) else None
+        return error_response(refusal or f'Key type must be one of: {", ".join(account_types)}', 400)
 
     # Same address = one whole element of the stored JSON contact list, in any case,
     # on both engines; `_` and `%` in it are literal, not wildcards

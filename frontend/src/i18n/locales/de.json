@@ -3030,6 +3030,8 @@
     "eabHmacKeyKeepPlaceholder": "Leer lassen, um den aktuellen Schlüssel zu behalten",
     "useAsDefault": "Als Standard-CA verwenden",
     "accountKeyFixed": "Der Kontoschlüssel existiert bereits: Sein Algorithmus kann nicht geändert werden",
+    "accountKeyPostQuantum": "{{name}} (Post-Quanten)",
+    "accountKeyMldsaSupport": "Von den ML-DSA-Schlüsseln akzeptiert Let's Encrypt nur ML-DSA-44. Prüfen Sie, was Ihre CA akzeptiert.",
     "defaultChooseAnother": "Dies ist das Standardkonto: Wählen Sie ein anderes Konto als Standard, um es zu ändern",
     "caTimingSettings": "Validierungszeit",
     "caOrderPollTimeout": "Order-Poll-Timeout (Sekunden)",
@@ -3048,7 +3050,7 @@
     "confirmDeactivateCaAccount": "Dieses Konto bei der CA deaktivieren? Dies ist endgültig: Die CA lehnt jede weitere Nutzung ab, und UCM entfernt seinen Eintrag.",
     "caAccountDeactivated": "Konto bei der CA deaktiviert und entfernt",
     "importAccountKey": "Vorhandenen Kontoschlüssel importieren (optional)",
-    "importAccountKeyHelper": "Unverschlüsselter RSA- oder ECDSA-Private-Key eines vorhandenen ACME-Kontos im PEM-Format (PKCS#8, SEC1 oder PKCS#1).",
+    "importAccountKeyHelper": "Unverschlüsselter RSA-, ECDSA- oder ML-DSA-Private-Key eines vorhandenen ACME-Kontos im PEM-Format (PKCS#8, SEC1 oder PKCS#1).",
     "registrationFailed": "Registrierung fehlgeschlagen",
     "profiles": "Zertifikatsprofile",
     "profilesDesc": "Ausstellungsrichtlinien, die ein ACME-Client bei der Bestellung wählen kann. Leer: Es wird keine angekündigt.",
@@ -5267,6 +5269,10 @@
         "acme_client_unapproved_key_type": {
           "title": "ACME-Client-Einstellungen oder Erneuerungsaufträge mit einem Schlüsseltyp, den der FIPS-Modus ablehnt",
           "remedy": "Den ACME-Client-Schlüsseltyp auf RSA oder ECDSA setzen und diese Aufträge mit einem neuen Schlüssel neu erstellen."
+        },
+        "acme_unapproved_account_key": {
+          "title": "ACME-Konten mit einem ML-DSA-Schlüssel, den der FIPS-Modus ablehnt",
+          "remedy": "Das CA-Konto mit einem RSA- oder ECDSA-Schlüssel neu hinzufügen. Clients des ACME-Servers ändern den Schlüssel ihres Kontos."
         },
         "hsm_softhsm": {
           "title": "SoftHSM-Provider: SoftHSM ist kein validiertes Modul, Schlüssel darauf sind nicht FIPS-geschützt",

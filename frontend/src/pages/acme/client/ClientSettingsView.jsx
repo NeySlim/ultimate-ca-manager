@@ -2,9 +2,10 @@
 import { useTranslation } from 'react-i18next'
 import { SettingsView } from '../../../components/atelier'
 import { usePermission } from '../../../hooks'
-import { ACME_CLIENT_LABELS, groupedOptions, isBrainpool, keyTypeName, listAlgorithms } from '../../../lib/keyAlgorithms'
+import { ACME_CLIENT_LABELS, groupedOptions, isBrainpool, isPostQuantum, keyTypeName, listAlgorithms } from '../../../lib/keyAlgorithms'
 import { useKeyPlatform } from '../../../lib/policyAlgorithms'
 import { Notice, soleLegendsOff } from '../../protocols/atelierParts'
+import { accountKeyOptions } from '../accountKeyTypes'
 import { useClientSettingsForm } from './useClientSettingsForm'
 
 export default function ClientSettingsView({ settings, onSaved }) {
@@ -45,8 +46,9 @@ export default function ClientSettingsView({ settings, onSaved }) {
       groups: [{ legend: t('acme.keysAndTransport'), fields: [
         { key: 'key_type', label: t('acme.keyType'), disabled: off,
           options: [...groupedOptions(keys, t).map((o) => [o.value, o.label, o.group]), ...(keyGone ? [[draft.key_type, keyTypeName(draft.key_type)]] : [])] },
-        { key: 'account_key_type', label: t('acme.accountKeyType'), hint: t('acme.accountKeyTypeHelper'), disabled: off,
-          options: [['ES256', 'ECDSA P-256 (ES256)'], ['ES384', 'ECDSA P-384 (ES384)'], ['RS256', 'RSA 2048 (RS256)']] },
+        { key: 'account_key_type', label: t('acme.accountKeyType'), disabled: off,
+          ...(isPostQuantum(draft.account_key_type) ? { hint: t('acme.accountKeyMldsaSupport'), hintMode: 'inline' } : { hint: t('acme.accountKeyTypeHelper') }),
+          options: accountKeyOptions(settings.account_key_types, draft.account_key_type, t).map((o) => [o.value, o.label]) },
         { key: 'tls_alpn_port', label: t('acme.tlsAlpnPort'), hint: t('acme.tlsAlpnPortHelper'), numeric: true, short: true, disabled: off },
         { key: 'debug_logging', label: t('acme.debugLogging'), hint: t('acme.debugLoggingDesc'), checkbox: true, disabled: off },
         { key: 'allow_loopback_upstream', label: t('acme.allowLoopbackUpstream'), hint: t('acme.allowLoopbackUpstreamDesc'), checkbox: true, disabled: off },

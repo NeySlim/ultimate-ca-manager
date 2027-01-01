@@ -3030,6 +3030,8 @@
     "eabHmacKeyKeepPlaceholder": "留空以保留当前密钥",
     "useAsDefault": "用作默认 CA",
     "accountKeyFixed": "账户密钥已存在：其算法无法更改",
+    "accountKeyPostQuantum": "{{name}}（后量子）",
+    "accountKeyMldsaSupport": "在 ML-DSA 密钥中，Let's Encrypt 仅接受 ML-DSA-44。请确认您的 CA 接受哪些类型。",
     "defaultChooseAnother": "这是默认账户：如需更改，请先选择另一个账户作为默认",
     "caTimingSettings": "验证时序",
     "caOrderPollTimeout": "订单轮询超时（秒）",
@@ -3048,7 +3050,7 @@
     "confirmDeactivateCaAccount": "在 CA 处停用此账户？此操作不可撤销：CA 将拒绝其今后的任何使用，UCM 会删除其记录。",
     "caAccountDeactivated": "账户已在 CA 处停用并已删除",
     "importAccountKey": "导入现有账户密钥（可选）",
-    "importAccountKeyHelper": "现有 ACME 账户的未加密 RSA 或 ECDSA 私钥，PEM 格式 (PKCS#8、SEC1 或 PKCS#1)。",
+    "importAccountKeyHelper": "现有 ACME 账户的未加密 RSA、ECDSA 或 ML-DSA 私钥，PEM 格式 (PKCS#8、SEC1 或 PKCS#1)。",
     "registrationFailed": "注册失败",
     "profiles": "证书配置文件",
     "profilesDesc": "ACME 客户端下单时可选的签发策略。留空：不公布任何配置文件。",
@@ -5267,6 +5269,10 @@
         "acme_client_unapproved_key_type": {
           "title": "使用 FIPS 模式所拒绝密钥类型的 ACME 客户端设置或续期订单",
           "remedy": "请将 ACME 客户端密钥类型设为 RSA 或 ECDSA，并使用新密钥重新创建这些订单。"
+        },
+        "acme_unapproved_account_key": {
+          "title": "使用 FIPS 模式所拒绝的 ML-DSA 密钥的 ACME 账户",
+          "remedy": "请使用 RSA 或 ECDSA 密钥重新添加该 CA 账户。ACME 服务器的客户端需更换其账户密钥。"
         },
         "hsm_softhsm": {
           "title": "SoftHSM 提供商：SoftHSM 不是经过验证的模块，其上的密钥不受 FIPS 保护",

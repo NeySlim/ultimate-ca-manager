@@ -40,7 +40,7 @@ export default function CaAccountsView({ data, creating, onCreating }) {
   if (loading && !accounts.length) return <SkeletonPanel label={t('common.loading')} />
   return (
     <CaAccountsManager accounts={accounts} proxyPublicBase={publicBaseUrl(settings.acme_proxy_public_base_url, '/acme/proxy')}
-      dnsUpdatePort={effectiveDnsUpdatePort(settings)} canWrite={canWrite('acme')} canDelete={canDelete('acme')} creating={creating} onCreating={onCreating}
+      dnsUpdatePort={effectiveDnsUpdatePort(settings)} accountKeyTypes={settings.account_key_types} canWrite={canWrite('acme')} canDelete={canDelete('acme')} creating={creating} onCreating={onCreating}
       onCreate={(body) => save(() => acmeService.createCaAccount(body), 'acme.caAccountCreated')}
       onUpdate={(id, body) => save(() => acmeService.updateCaAccount(id, body), 'acme.caAccountUpdated')}
       onRegister={register}

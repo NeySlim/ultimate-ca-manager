@@ -750,7 +750,7 @@
     "exportDER": "Експортувати DER",
     "pkcs12Password": "Пароль PKCS#12",
     "includeChain": "Включити ланцюжок сертифікатів",
-    "sanPlaceholder": "DNS:example.com\\nDNS:www.example.com\\nIP:192.168.1.1",
+    "sanPlaceholder": "DNS:example.com\nDNS:www.example.com\nIP:192.168.1.1",
     "subtitle": "{{count}} сертифікатів",
     "renewPendingMsca": "Запит на поновлення надіслано до ЦС Microsoft: очікує на схвалення",
     "certType": "Тип сертифіката",
@@ -3160,6 +3160,8 @@
     "eabHmacKeyKeepPlaceholder": "Залиште порожнім, щоб зберегти поточний ключ",
     "useAsDefault": "Використовувати як стандартний ЦС",
     "accountKeyFixed": "Ключ облікового запису вже існує: його алгоритм змінити не можна",
+    "accountKeyPostQuantum": "{{name}} (постквантовий)",
+    "accountKeyMldsaSupport": "Із ключів ML-DSA Let's Encrypt приймає лише ML-DSA-44. Перевірте, що приймає ваш ЦС.",
     "defaultChooseAnother": "Це обліковий запис за замовчуванням: щоб його змінити, оберіть за замовчуванням інший обліковий запис",
     "caTimingSettings": "Час валідації",
     "caOrderPollTimeout": "Таймаут опитування замовлення (секунди)",
@@ -3178,7 +3180,7 @@
     "confirmDeactivateCaAccount": "Деактивувати цей обліковий запис у ЦС? Це назавжди: ЦС відхилятиме будь-яке подальше використання, а UCM видалить його запис.",
     "caAccountDeactivated": "Обліковий запис деактивовано в ЦС і видалено",
     "importAccountKey": "Імпортувати наявний ключ облікового запису (необов'язково)",
-    "importAccountKeyHelper": "Незашифрований приватний ключ RSA або ECDSA наявного облікового запису ACME у PEM (PKCS#8, SEC1 або PKCS#1).",
+    "importAccountKeyHelper": "Незашифрований приватний ключ RSA, ECDSA або ML-DSA наявного облікового запису ACME у PEM (PKCS#8, SEC1 або PKCS#1).",
     "registrationFailed": "Помилка реєстрації",
     "profiles": "Профілі сертифікатів",
     "profilesDesc": "Політики випуску, з яких клієнт ACME може вибрати під час замовлення. Порожньо: жодна не оголошується.",
@@ -5479,6 +5481,10 @@
         "acme_client_unapproved_key_type": {
           "title": "Налаштування клієнта ACME або замовлення з поновленням, що використовують тип ключа, який режим FIPS відхиляє",
           "remedy": "Встановіть для клієнта ACME тип ключа RSA або ECDSA і створіть ці замовлення заново з новим ключем."
+        },
+        "acme_unapproved_account_key": {
+          "title": "Облікові записи ACME з ключем ML-DSA, який режим FIPS відхиляє",
+          "remedy": "Додайте обліковий запис ЦС знову з ключем RSA або ECDSA. Клієнти сервера ACME змінюють ключ свого облікового запису."
         },
         "hsm_softhsm": {
           "title": "Провайдери SoftHSM: SoftHSM не є валідованим модулем, ключі на ньому не захищені відповідно до FIPS",

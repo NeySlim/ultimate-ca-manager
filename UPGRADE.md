@@ -181,6 +181,14 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.17
+
+| If you use | What changes | What to do |
+|---|---|---|
+| **High availability**, or you may go back to 3.16 | ACME account keys can be ML-DSA; 3.16 cannot use them | Create no ML-DSA account before every node runs 3.17, nor while you may go back |
+
+On 3.16, ACME clients with an ML-DSA account key are refused, and the orders of a CA account that holds one fail. A CA account set to ML-DSA that has no key yet gets an ES256 key there.
+
 ### Upgrading to v3.16
 
 Nothing to do in most cases. UCM now limits what one request may contain; what it already holds is still listed, exported, backed up and restored.
