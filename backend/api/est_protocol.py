@@ -578,20 +578,20 @@ def _validate_est_csr(csr):
         return False, Response('CSR signature invalid', status=400)
 
     if not signature_valid:
+        from utils.csr_diagnostics import weak_csr_hash_error
         weak_algo = _weak_csr_hash_algorithm(csr)
         if weak_algo:
             logger.warning(
                 "EST: CSR signed with weak hash algorithm %s (subject=%s)",
                 weak_algo, csr.subject.rfc4514_string(),
             )
-            from utils.csr_diagnostics import weak_csr_hash_error
             return False, Response(weak_csr_hash_error(csr), status=400)
         logger.warning(
             "EST: CSR self-signature invalid (subject=%s)",
             csr.subject.rfc4514_string(),
         )
         return False, Response(
-            'CSR signature invalid (proof of possession failed)',
+            weak_csr_hash_error(csr) or 'CSR signature invalid (proof of possession failed)',
             status=400,
         )
 

@@ -645,6 +645,14 @@ def test_a_request_with_a_large_exponent_is_refused(auth_client, large_exponent,
         assert r.status_code == 400
 
 
+def test_an_enrollment_refusal_names_the_exponent(app, large_exponent):
+    from api.est_protocol import _validate_est_csr
+    from services.wstep.wstep_service import _validate_csr
+    with app.app_context():
+        assert b'exponent' in _validate_est_csr(_request(large_exponent))[1].data
+        assert 'exponent' in _validate_csr(_request(large_exponent))
+
+
 def test_an_acme_account_key_with_a_large_exponent_is_refused(client, large_exponent):
     numbers = large_exponent.public_key().public_numbers()
     number = lambda n: base64.urlsafe_b64encode(n.to_bytes(256, 'big').lstrip(b'\0')).rstrip(b'=').decode()  # noqa: E731
@@ -867,7 +875,8 @@ def test_a_certificate_or_request_too_large_to_be_listed_is_refused(auth_client,
     names = [f'{i:05d}.{"n" * 50}.example.test' for i in range(2100)]
     cert = pem(_certificate(KEY, names=names))
     csr = _request(KEY, names).public_bytes(serialization.Encoding.PEM).decode()
-    for path, text, status in (('/api/v2/certificates/import', cert, 400), ('/api/v2/csrs/import', csr, 413)):
+    for path, text, status in (('/api/v2/certificates/import', cert, 400), ('/api/v2/truststore/import', cert, 400),
+                               ('/api/v2/csrs/import', csr, 413)):
         r = _file(auth_client, path, text)
         assert r.status_code == status and '128 KB' in r.get_json()['message'], r.get_json()
     for text in (cert, csr):
