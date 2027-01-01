@@ -867,8 +867,8 @@ export const helpContent = {
         icon: Clock,
         items: [
           { label: 'Search', text: 'By the digest of the file first, then by profile, key, certificate, state and date' },
-          { label: 'File', text: 'The name the CI declared: UCM never sees the file, so it does not verify it' },
-          { label: 'Maybe signed', text: 'A signature may have been made, and UCM did not return it: it is not counted as signed' },
+          { label: 'File', text: 'The name the CI declared. UCM never sees the file, so it does not verify it' },
+          { label: 'Maybe signed', text: 'A signature may have been made, but UCM did not return it. It is not counted as signed' },
         ]
       },
     ],
@@ -877,7 +877,7 @@ export const helpContent = {
       'Give each CI its own key, limited to its addresses',
     ],
     warnings: [
-      'If a key leaks: revoke it, search what it signed, and revoke the certificate if a file should not have been signed',
+      'If a key leaks, revoke it, then search what it signed',
     ],
     related: ['Certificates', 'TSA', 'My Account']
   },

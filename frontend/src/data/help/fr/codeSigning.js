@@ -17,8 +17,8 @@ export default {
         title: 'Signatures',
         items: [
           { label: 'Recherche', text: 'Par l’empreinte du fichier d’abord, puis par profil, clé, certificat, état et date' },
-          { label: 'Fichier', text: 'Le nom déclaré par la CI : UCM ne voit jamais le fichier, il ne le vérifie donc pas' },
-          { label: 'Peut-être signé', text: 'Une signature a pu être faite, et UCM ne l’a pas rendue : elle n’est pas comptée comme signée' },
+          { label: 'Fichier', text: 'Le nom déclaré par la CI. UCM ne voit jamais le fichier, il ne le vérifie donc pas' },
+          { label: 'Peut-être signé', text: 'Une signature a pu être faite, mais UCM ne l’a pas rendue. Elle n’est pas comptée comme signée' },
         ]
       },
     ],
@@ -27,7 +27,7 @@ export default {
       'Donnez à chaque CI sa propre clé, limitée à ses adresses',
     ],
     warnings: [
-      'Si une clé fuit : révoquez-la, cherchez ce qu’elle a signé, et révoquez le certificat si un fichier n’aurait pas dû être signé',
+      'Si une clé fuit, révoquez-la, puis cherchez ce qu’elle a signé',
     ],
     related: ['Certificats', 'TSA', 'Mon compte']
   },
@@ -50,7 +50,7 @@ La CI a besoin d’\`osslsigncode\` 2.17 et de \`jq\`.
 
 ## Profils
 
-- **Qui signe** : seulement une clé d’API créée depuis le profil. Une session ne signe pas, même celle d’un administrateur
+- **Qui signe** : seulement une clé d’API créée depuis le profil. Une session ne signe jamais, même celle d’un administrateur
 - **Clé réservée** : tant qu’un profil désigne le certificat, aucun export, recouvrement ni déploiement ne donne sa clé privée
 - **Ne peut pas signer** : le panneau du profil dit pourquoi, par exemple un certificat expiré
 - **Options** : les types de fichiers, les empreintes, l’horodatage et le nombre de signatures par heure
@@ -60,15 +60,15 @@ La CI a besoin d’\`osslsigncode\` 2.17 et de \`jq\`.
 
 Chaque signature est consignée avant qu’UCM ne la rende. Le journal n’est jamais purgé.
 
-- Cherchez d’abord par l’empreinte envoyée par la CI : \`osslsigncode verify\` l’affiche, ce n’est pas celle du fichier entier
+- Cherchez d’abord par l’empreinte envoyée par la CI : \`osslsigncode verify\` l’affiche. Celle du fichier complet ne correspond pas
 - Le nom du fichier est celui que la CI a déclaré, **non vérifié**
-- **Peut-être signé** : une signature a pu être faite et n’a pas été rendue. Elle n’est jamais comptée comme signée
+- **Peut-être signé** : une signature a pu être faite, mais UCM ne l’a pas rendue. Elle n’est jamais comptée comme signée
 
 ## Si une clé fuit
 
 1. Révoquez la clé, ou **désactivez** le profil : l’effet est immédiat
 2. Dans **Signatures**, filtrez sur la clé et les dates
-3. Si un fichier n’aurait pas dû être signé, révoquez le certificat : la fenêtre dit combien de fichiers il a signés, et depuis quand
+3. Si un fichier n’aurait pas dû être signé, révoquez le certificat. La fenêtre dit combien de fichiers il a signés, et depuis quand
 `
   }
 }

@@ -963,15 +963,15 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
    ```
    Check the result on Windows, or with `osslsigncode verify` and the CA certificate. Before 2.14, `attach-signature` also asks for the CA and CRL files.
 
-**Who signs.** Only an API key created from a profile, with that profile. A session does not sign, an administrator's included.
+**Who signs.** Only an API key created from a profile, with that profile. A session never signs, not even an administrator's.
 
-**The private key is reserved.** As long as a profile names the certificate, no route gives its key out, and the certificate is not deleted. A copy exported before the profile still works elsewhere: heed the `key_exported` warning. Deleting the profile lifts the reservation: an administrator can undo it, and the audit log says so.
+**The private key is reserved.** As long as a profile names the certificate, no route gives its key out, and the certificate is not deleted. A copy exported before the profile still works elsewhere: heed the `key_exported` warning. An administrator can lift the reservation by deleting the profile. The audit log records it.
 
 **Renewal.** Renew the certificate in place: the profile follows it. An expired or revoked certificate signs nothing.
 
-**If a key of the CI leaks.** Revoke it, or **Disable** the profile: both take effect at once. Then open **Its signatures** beside the key for what it signed. If a file should not have been signed, revoke the certificate: the dialog says how many files it signed, and since when.
+**If a key of the CI leaks.** Revoke it, or **Disable** the profile: both take effect at once. Then open **Its signatures** beside the key for what it signed. If a file should not have been signed, revoke the certificate. The dialog says how many files it signed, and since when.
 
-**Journal.** Every signature has a line, recorded before UCM returns it. **Maybe signed** (`pending` in the API) means a signature may have been made and was not returned: it is never counted as signed. The journal is never purged, and a restore never removes a line.
+**Journal.** Every signature has a line, recorded before UCM returns it. **Maybe signed** (`pending` in the API) means a signature may have been made, but UCM did not return it. It is never counted as signed. The journal is never purged, and a restore never removes a line.
 
 The calls and their errors are in the [API reference](API_REFERENCE.md#code-signing).
 

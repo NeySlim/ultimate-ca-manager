@@ -341,7 +341,7 @@ Open **Enrollment** > **Timestamping**. The RFC 3161 time stamp authority: the p
 
 ### Code Signing
 
-Open **Enrollment** > **Code Signing**. A CI signs Windows programs with a certificate of UCM, without ever holding its private key. The page leads through the first steps: the certificate, the timestamping service, the profile. Each profile then lists its API keys, with **New key**, **Disable** and why it cannot sign. The **Signatures** tab finds what was signed, by the digest of the file first. See [Code Signing](ADMIN_GUIDE.md#code-signing).
+Open **Enrollment** > **Code Signing**. A CI signs Windows programs with a certificate of UCM, without ever holding its private key. The page leads through the first steps: the certificate, the timestamping service, the profile. Open a profile to create a key, to disable the profile, or to see why it cannot sign. The **Signatures** tab finds what was signed from the digest of the file. See [Code Signing](ADMIN_GUIDE.md#code-signing).
 
 ### Approvals on protocols
 
