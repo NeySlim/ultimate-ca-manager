@@ -348,6 +348,35 @@ def test_an_order_is_not_kept_when_a_request_sent_meanwhile_had_no_answer(app, a
         assert _keys(account_id) == both
 
 
+def test_dead_orders_however_many_do_not_hold_the_account(app, auth_client, ca, account, monkeypatch):
+    account_id = account()
+    with app.app_context():
+        dead = [_order_row(account_id, ca, at_ca='invalid', is_proxy_order=True) for _ in range(40)]
+        gone = _order_row(account_id, ca, is_proxy_order=True)
+        gone_url = db.session.get(AcmeClientOrder, gone).order_url
+    _between(ca, monkeypatch, lambda url, *_a: Answer('', 404) if url == gone_url else None)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert {db.session.get(AcmeClientOrder, n).status for n in (*dead, gone)} == {'invalid'}
+
+
+def test_orders_read_slowly_are_read_to_the_end_over_several_tries(app, auth_client, ca, account, monkeypatch):
+    """What one try has not the time to read counts as awaiting; what it read is not read again."""
+    account_id, clock = account(), [0.0]
+    with app.app_context():
+        for _ in range(5):
+            _order_row(account_id, ca, at_ca='invalid', is_proxy_order=True)
+
+    def slow(url, _jws, _on):
+        if '/order/' in url:
+            clock[0] += account_key_change.READ_FOR_SECONDS / 2
+    _between(ca, monkeypatch, slow)
+    monkeypatch.setattr(account_key_change, '_clock', lambda: clock[0])
+    said = [_change(auth_client, account_id, 'RS256') for _ in range(3)]
+    assert [r.status_code for r in said] == [409, 409, 200]
+    assert ['3 order(s)' in said[0].get_json()['message'], '1 order(s)' in said[1].get_json()['message']] == [True, True]
+
+
 def test_an_order_that_holds_a_change_left_unfinished_is_told(app, auth_client, ca, account):
     account_id = account()
     both = _staged(app, auth_client, ca, account_id)

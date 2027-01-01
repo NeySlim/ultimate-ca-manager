@@ -6,10 +6,12 @@ stored beside the present one before the CA is told; while both are, whoever nee
 which one it holds (``settle``). No database lock is held during a request.
 """
 import logging
+import time
 from datetime import datetime, timedelta
 
 from cryptography.hazmat.primitives import serialization
 from sqlalchemy import and_, false, inspect as sa_inspect, or_
+from sqlalchemy.exc import SQLAlchemyError
 
 from models import db
 from models.acme_client_account import AcmeClientAccount
@@ -31,8 +33,9 @@ LEASE_DURATION = timedelta(minutes=10)
 LATE = timedelta(days=1)
 # An order in one of these may still have a challenge to answer, whose proof is made from the key (§8.1)
 _MAY_AWAIT = ('pending', 'processing', 'validating', 'error')
-# Orders read at the CA to tell those that await a validation; the others count as awaiting one
-_READ_LIMIT = 25
+# Time one try spends reading orders at the CA; those left count as awaiting, the next try reads them
+READ_FOR_SECONDS = 30
+_clock = time.monotonic
 # What is kept of a text of the CA, for an answer or the audit
 _SAID = 300
 _PROBLEM = 'urn:ietf:params:acme:error:'
@@ -171,18 +174,33 @@ def _same_account(account_id):
 
 
 def _awaiting(client, rows):
-    """(number of orders of the account that await a validation, ids read at the CA as past it)."""
-    past, waiting = set(), 0
-    for number, order in enumerate(_open_orders(rows)):
-        try:
-            state = client.fetch_order_state(order) if number < _READ_LIMIT else 'pending'
-        except Exception as exc:
-            logger.warning('ACME order %s not read before a key change: %s', order.id, exc)
-            state = 'pending'
+    """(number of orders of the account that await a validation, ids read at the CA as past it). An order the
+    CA ended is recorded so: however many there are, the next try has fewer to read."""
+    past, waiting, ended, until = set(), 0, [], _clock() + READ_FOR_SECONDS
+    for order in _open_orders(rows):
+        state = 'pending'
+        if _clock() < until:
+            try:
+                state = client.fetch_order_state(order)
+            except Exception as exc:
+                logger.warning('ACME order %s not read before a key change: %s', order.id, str(exc)[:_SAID])
         if state == 'pending':
             waiting += 1
-        else:
-            past.add(order.id)
+            continue
+        past.add(order.id)
+        if state in ('invalid', 'gone'):
+            ended.append((order, state))
+    try:
+        for order, state in ended:
+            if state == 'invalid':
+                client.write_order_status(order, state)
+        db.session.commit()
+        for order, state in ended:
+            if state == 'gone':
+                client._record_order_gone(order)
+    except SQLAlchemyError as exc:  # an order deleted meanwhile, or a busy database: read again next time
+        db.session.rollback()
+        logger.warning('ACME orders ended at the CA not recorded: %s', type(exc).__name__)
     return waiting, past
 
 
