@@ -88,13 +88,13 @@ def refuse_erasure_of_name(provider, key_identifier):
 
 def refuse_erasure(key, just_made=False):
     """HsmKeyBound unless the module can delete *key* without the key of a CA. The module says which key it is
-    by now, except for one the caller has *just_made*."""
+    by now, except for one the caller has *just_made*. Returns what reads the CAs again, to call right before
+    the deletion: the module may take seconds to answer."""
     from services.hsm import HsmService
     from services.hsm.base_provider import HsmConnectionError, HsmError
     refuse_erasure_of_name(key.provider, key.key_identifier)
-    others = list(_on_the_same_service(key.provider))
-    if just_made or not others or key.key_type != 'asymmetric':
-        return
+    if just_made or key.key_type != 'asymmetric' or not list(_on_the_same_service(key.provider)):
+        return lambda: _refuse_bound(key, None, just_made)
     try:
         with HsmService._get_provider_instance(key.provider) as hsm:
             spki = _of_key(hsm.get_public_key(key.key_identifier))
@@ -105,7 +105,17 @@ def refuse_erasure(key, just_made=False):
     if spki is None:
         raise HsmKeyBound("Cannot delete key: the module gives no public key for it, and UCM cannot tell it from the key "
                           "of a CA. Sync the keys if it is gone, else delete it with the tools of the module")
-    held = [_name(ca) for ca, row, _provider, _kind in others if _same_key(spki, ca, row)]
+    return lambda: _refuse_bound(key, spki)
+
+
+def _refuse_bound(key, spki, just_made=False):
+    """HsmKeyBound when, by the CAs stored now, *key* (public key *spki*, None when the module was not asked)
+    is the key of one or goes with it."""
+    refuse_erasure_of_name(key.provider, key.key_identifier)
+    others = [] if just_made else list(_on_the_same_service(key.provider))
+    if others and spki is None and key.key_type == 'asymmetric':
+        raise HsmKeyBound("Cannot delete key: a CA was created on this HSM meanwhile. Try again")
+    held = [_name(ca) for ca, row, _provider, _kind in others if row.id == key.id or _same_key(spki, ca, row)]
     if held:
         raise HsmKeyBound(f"Cannot delete key: in the module, it is the key of the {summary(held)}")
 

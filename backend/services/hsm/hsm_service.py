@@ -597,10 +597,11 @@ class HsmService:
         label = key.label
         
         try:
-            refuse_erasure(key, just_made)
+            refuse_bound_now = refuse_erasure(key, just_made)
             # Delete from HSM
             hsm = cls._get_provider_instance(provider)
             with hsm:
+                refuse_bound_now()
                 hsm.delete_key(key.key_identifier)
             
             # Delete from database

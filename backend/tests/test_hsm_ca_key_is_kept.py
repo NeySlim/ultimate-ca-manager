@@ -126,6 +126,42 @@ def test_nor_does_the_service_delete_the_row_of_the_ca_itself(rows):
     assert Module.deleted == []
 
 
+def _meanwhile(app, rows, monkeypatch, method, key_id):
+    """A CA is created on *key_id* by another request while the module answers *method*."""
+    names, real = [], getattr(Module, method)
+
+    def create():
+        with app.app_context():
+            names.append(rows.ca(key_id))
+
+    def answering(self, *args):
+        if not names:
+            other = threading.Thread(target=create)
+            other.start()
+            other.join()
+        return real(self, *args)
+    monkeypatch.setattr(Module, method, answering)
+    return names
+
+
+def test_a_ca_created_while_the_module_names_the_key_keeps_it(app, auth_client, rows, monkeypatch):
+    rows.bound()
+    Module.keys['c3d4'] = ec_key()
+    key_id, same = (rows.key(rows.provider(), 'c3d4', Module.keys['c3d4']) for _ in range(2))
+    names = _meanwhile(app, rows, monkeypatch, 'get_public_key', same)
+    refused(auth_client, key_id, 'Cannot delete key')
+    assert names
+
+
+def test_a_first_ca_created_while_the_module_opens_keeps_the_key(app, auth_client, rows, monkeypatch):
+    """No CA was there, so the module was not asked which key it is: it cannot be told from the one of the new CA."""
+    Module.keys['c3d4'], Module.keys['e5f6'] = ec_key(), ec_key()
+    key_id, other = (rows.key(rows.provider(), i, Module.keys[i]) for i in ('c3d4', 'e5f6'))
+    names = _meanwhile(app, rows, monkeypatch, 'connect', other)
+    refused(auth_client, key_id, 'meanwhile')
+    assert names and auth_client.delete(f'/api/v2/hsm/keys/{key_id}').status_code == 204
+
+
 def test_a_ca_being_created_on_the_row_is_waited_for(app, auth_client, rows):
     """Its creation holds the lock of the row until its commit; the deletion reads the CAs after."""
     if db.engine.dialect.name != 'postgresql':
