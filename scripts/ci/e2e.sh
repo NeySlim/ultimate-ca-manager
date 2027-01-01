@@ -66,8 +66,8 @@ echo "== starting UCM on $BASE_URL (data in $WORK/data)"
     DATA_DIR="$WORK/data" HOST=127.0.0.1 HTTPS_PORT="$PORT" HTTP_PROTOCOL_PORT=0 HTTP_REDIRECT=false \
     UCM_LOG_FILE="$WORK/logs/ucm.log" UCM_LOG_DIR="$WORK/logs" \
     ACCESS_LOG="$WORK/logs/access.log" ERROR_LOG="$WORK/logs/error.log" \
-    SECRET_KEY="$SECRET" INITIAL_ADMIN_PASSWORD="$PASSWORD" FQDN=ucm-e2e.test \
-    setsid "$PY" -m gunicorn -c gunicorn_config.py wsgi:app) > "$WORK/console.log" 2>&1 &
+    UCM_E2E_REQUEST_LOG="$WORK/logs/requests.log" SECRET_KEY="$SECRET" INITIAL_ADMIN_PASSWORD="$PASSWORD" FQDN=ucm-e2e.test \
+    setsid "$PY" -m gunicorn -c "$ROOT/scripts/ci/e2e_gunicorn.py" wsgi:app) > "$WORK/console.log" 2>&1 &
 PID=$!
 
 dump_logs() {
@@ -80,6 +80,17 @@ dump_logs() {
   grep -h -E -A30 ' (ERROR|CRITICAL) |Traceback \(most recent call last\)' \
     "$WORK/logs/ucm.log" "$WORK/logs/error.log" "$WORK/console.log" 2>/dev/null | tail -n 400 || true
   grep -h -E '" 5[0-9]{2} ' "$WORK/logs/access.log" 2>/dev/null | tail -n 50 || true
+}
+
+# The whole logs, beside the traces of the failed tests (the CI keeps that directory); the run's own
+# password and key are taken out. UCM_E2E_KEEP_LOGS=1 keeps them after a run that passed.
+keep_logs() {
+  local out="$ROOT/frontend/test-results/server" f
+  mkdir -p "$out" || return 0
+  for f in "$WORK/console.log" "$WORK/guard.log" "$WORK"/logs/*.log; do
+    [ -f "$f" ] && sed -e "s/$PASSWORD/[REDACTED]/g" -e "s/$SECRET/[REDACTED]/g" "$f" > "$out/$(basename "$f")"
+  done
+  return 0
 }
 
 wait_healthy() {
@@ -110,6 +121,7 @@ EOF
 if ! wait_healthy "$BASE_URL/api/v2/health" || ! kill -0 "$PID" 2>/dev/null; then
   echo "e2e: the instance did not become healthy" >&2
   dump_logs
+  keep_logs
   exit 2
 fi
 
@@ -122,4 +134,5 @@ npx playwright install chromium || { echo "e2e: browser download failed" >&2; ex
 UCM_E2E_MANAGED=1 UCM_E2E_DB="$WORK/data/ucm.db" UCM_E2E_BASE_URL="$BASE_URL" UCM_E2E_ADMIN_PASSWORD="$PASSWORD" UCM_E2E_PYTHON="$PY" npx playwright test "$@"
 RC=$?
 if [ "$RC" -ne 0 ]; then dump_logs; fi
+if [ "$RC" -ne 0 ] || [ "${UCM_E2E_KEEP_LOGS:-}" = 1 ]; then keep_logs; fi
 exit "$RC"

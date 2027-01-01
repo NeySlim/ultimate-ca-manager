@@ -224,7 +224,7 @@ Without `UCM_E2E_MANAGED=1`, which only `scripts/ci/e2e.sh` sets, and always wit
 
 ## CI/CD Integration
 
-The "End-to-end (browser)" job of `tests.yml` runs on pull requests, on each push of `dev`, and on a manual run with `full`. It installs the backend and frontend dependencies and the browser libraries, then calls `scripts/ci/e2e.sh`; on failure the Playwright report and the traces are kept as the `e2e-report` artifact. `backend/tests/test_workflow_e2e.py` pins when the job runs and what it runs.
+The "End-to-end (browser)" job of `tests.yml` runs on pull requests, on each push of `dev`, and on a manual run with `full`. It installs the backend and frontend dependencies and the browser libraries, then calls `scripts/ci/e2e.sh`; on failure the Playwright report, the traces and the server's whole logs are kept as the `e2e-report` artifact. `backend/tests/test_workflow_e2e.py` pins when the job runs and what it runs.
 
 ## Troubleshooting
 
@@ -235,3 +235,15 @@ The "End-to-end (browser)" job of `tests.yml` runs on pull requests, on each pus
 ### A test fails in the CI only
 
 Download the `e2e-report` artifact and open a trace with `npx playwright show-trace <trace.zip>`; the console log of the job also holds the accessibility tree of the page at the failure.
+
+### A request stays without an answer
+
+`test-results/server/requests.log`, in the same artifact, gives the server's side of the trace, in UTC:
+
+| Line | Meaning |
+|------|---------|
+| `accept`, `tls`, `close` | A connection, named by the browser's port |
+| `req`, then `end` | A request received, then its status and duration; `req` alone was never answered |
+| `stall` | The server ran nothing for more than half a second, with the code it was in |
+
+A request of the trace with no `req` line never reached the server. `UCM_E2E_KEEP_LOGS=1` keeps these logs after a run that passed.
