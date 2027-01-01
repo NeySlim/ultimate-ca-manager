@@ -22,7 +22,6 @@ from services.import_service import KeyPasswordError, load_import_private_key, p
 from services.smart_import.parser import MAX_KDF_ITERATIONS, UNINSPECTED_KEY, inspected_key
 from tests.conftest import get_json
 from tests.test_smart_import_kdf_budget import RIGHT, _key_sealed_in_a_layer, _pkcs12, _with_iterations
-from utils import key_cost
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -263,10 +262,6 @@ def test_restoring_a_ca_from_a_costly_key_file_is_refused_unloaded(auth_client, 
     assert r.status_code == 400, r.data
     assert COSTLY in get_json(r)['message']
     assert loads == []
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(key_cost, 'MAX_KEY_COST', 1)  # an RSA key is priced before its primes are checked
-        r = restore(export.data)
-        assert r.status_code == 400 and key_cost.TOO_COSTLY in get_json(r)['message']
     r = restore(export.data)
     assert r.status_code == 200, r.data
     assert get_json(r)['data']['offline'] is False

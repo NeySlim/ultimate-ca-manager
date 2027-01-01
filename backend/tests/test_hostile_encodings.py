@@ -885,6 +885,11 @@ def _stored_ca(app, key, cert, **fields):
                         prv=_b64(key_pem(key)), **fields)
 
 
+def _sealed_pem(key):
+    return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                             serialization.BestAvailableEncryption(PASSWORD.encode())).decode()
+
+
 @pytest.fixture(scope='module')
 def dsa_4096():
     return dsa.generate_private_key(4096)
@@ -923,6 +928,46 @@ def test_a_stored_ca_whose_key_verifies_nothing_is_still_read_and_exported(
         assert r.status_code == 200, r.data
         held, _, others = pkcs12.load_key_and_certificates(r.data, PASSWORD.encode())
         assert held is not None and len(others) == (0 if 'cas' in path else 2)
+
+
+@pytest.mark.parametrize('mode', ['password_protected', 'file_exported'])
+@pytest.mark.parametrize('kind', ['exponent', 'over the budget of an import'])
+def test_an_offline_ca_comes_back_whatever_its_key(
+        app, auth_client, monkeypatch, large_exponent, drop_new_cas_and_certificates, mode, kind):
+    key = large_exponent if kind == 'exponent' else rsa.generate_private_key(65537, 2048)
+    if kind != 'exponent':
+        monkeypatch.setattr(key_cost, 'MAX_KEY_COST', 1)  # an RSA-2048 key costs 8, as RSA-16384 passes the real one
+    row = _stored_ca(app, key, _certificate(key, ca=True, cn=f'Offline {kind}'), offline=True, offline_mode=mode)
+    with app.app_context():
+        db.session.get(CA, row).prv = _b64(_sealed_pem(key)) if mode == 'password_protected' else None
+        db.session.commit()
+
+    def bring_back(sealed):
+        if mode == 'password_protected':
+            return auth_client.post(f'/api/v2/cas/{row}/restore', json={'password': PASSWORD})
+        return auth_client.post(f'/api/v2/cas/{row}/restore', content_type='multipart/form-data', data={
+            'password': PASSWORD, 'key_file': (io.BytesIO(sealed.encode()), 'ca.key')})
+    if mode == 'file_exported':
+        assert bring_back(_sealed_pem(KEY)).status_code == 400  # still the key of the certificate
+    r = bring_back(_sealed_pem(key))
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        ca = db.session.get(CA, row)
+        assert not ca.offline and ca.prv
+
+
+def test_an_offline_key_whose_numbers_disagree_does_not_come_back(app, auth_client, drop_new_cas_and_certificates):
+    n = rsa.generate_private_key(65537, 2048).private_numbers()
+    wrong = rsa.RSAPrivateNumbers(n.p, n.q, n.d, n.dmp1 - 2, n.dmq1, n.iqmp, n.public_numbers).private_key(
+        unsafe_skip_rsa_key_validation=True)
+    good = n.private_key()
+    row = _stored_ca(app, good, _certificate(good, ca=True, cn='Offline, altered'), offline=True,
+                     offline_mode='file_exported')
+    r = auth_client.post(f'/api/v2/cas/{row}/restore', content_type='multipart/form-data', data={
+        'password': PASSWORD, 'key_file': (io.BytesIO(_sealed_pem(wrong).encode()), 'ca.key')})
+    assert r.status_code == 401, r.data
+    with app.app_context():
+        assert db.session.get(CA, row).offline
 
 
 def test_the_uploaded_crl_of_a_backup_comes_back_whatever_the_key_of_its_ca(large_exponent, dsa_4096):

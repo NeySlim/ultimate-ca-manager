@@ -487,7 +487,7 @@ def load_private_key_any(data, password=None, budget=None):
     data, budget = bytes(data), budget or key_cost.KeyBudget()
     label, headers, der = _key_block(data) if data.lstrip().startswith(b'-----') else (None, [], data)
     label, der = _opened_key(label, headers, der, password)
-    budget.spend(key_cost.price_private_key(der))
+    budget.spend(key_cost.price_private_key(der, stored=budget.use == key_cost.READ))
     load = serialization.load_der_private_key
     if label:
         load, data = serialization.load_pem_private_key, _armoured(label, der)
