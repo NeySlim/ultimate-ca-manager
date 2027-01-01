@@ -520,7 +520,7 @@ def regenerate_api_key(key_id):
         resource_type='api_key',
         resource_id=str(key_id),
         resource_name=api_key.name,
-        details=f'Regenerated API key: {api_key.name}'
+        details=f'Regenerated API key: {api_key.name}' + profiles.reference_suffix(api_key)
                 + (f' by API key {caller.id}' if caller and not by_itself else '')
                 + created_suffix(ended),
         success=True

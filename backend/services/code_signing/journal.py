@@ -15,7 +15,7 @@ from services.scheduler_leader import cluster_utc_now
 logger = logging.getLogger(__name__)
 
 WINDOW = timedelta(hours=1)
-# One audit entry per caller and reason over this many seconds, in each process
+# One audit entry per key and reason over this many seconds, in each process
 REFUSAL_INTERVAL = 300
 _MAX_REFUSALS = 1024
 _refused = {}
@@ -57,7 +57,8 @@ def _signed_since(profile_id, since):
         .order_by(CodeSignature.requested_at)).scalars())
 
 
-def signed_last_hour(profile_id) -> int:
+def quota_used(profile_id) -> int:
+    """The places taken over the last hour, unfinished lines included."""
     return len(_signed_since(profile_id, cluster_utc_now() - WINDOW))
 
 
@@ -125,11 +126,11 @@ def forget_refusals():
     _refused.clear()
 
 
-def audit_refusal(caller, reason, message, profile_name=None) -> None:
-    """Audit a refusal, once per *caller* and reason every REFUSAL_INTERVAL: a stolen key that insists
-    does not fill the audit trail. The next entry says how many were left out."""
+def audit_refusal(mark, caller, reason, message, profile_name=None) -> None:
+    """Audit a refusal, once per *mark* and reason every REFUSAL_INTERVAL: a stolen key that insists, renamed
+    or not, does not fill the audit trail. The next entry says how many were left out."""
     from services.audit_service import AuditService
-    now, mark = _clock(), (caller, reason)
+    now, mark = _clock(), (mark, reason)
     since, left_out = _refused.get(mark, (None, 0))
     if since is not None and now - since < REFUSAL_INTERVAL:
         _refused[mark] = (since, left_out + 1)
@@ -145,6 +146,7 @@ def audit_refusal(caller, reason, message, profile_name=None) -> None:
 
 def reach(certificate_ids):
     """What the revocation of these certificates reaches: {count, pending, first_at, last_at}, or None.
+    ``count`` is what was signed, ``pending`` what may have been: lines opened and never completed.
 
     Counted by the digest of the certificate: a renewal in place keeps the refid of the earlier one."""
     from cryptography import x509
@@ -160,19 +162,24 @@ def reach(certificate_ids):
     if not digests:
         return None
     from utils.datetime_utils import utc_isoformat
-    count, first, last = db.session.query(
+    opened, first, last = db.session.query(
         db.func.count(CodeSignature.id), db.func.min(CodeSignature.requested_at),
         db.func.max(CodeSignature.requested_at)).filter(CodeSignature.certificate_sha256.in_(digests)).one()
-    if not count:
+    if not opened:
         return None
     pending = CodeSignature.query.filter(CodeSignature.certificate_sha256.in_(digests),
                                          CodeSignature.state == PENDING).count()
-    return {'count': count, 'pending': pending, 'first_at': utc_isoformat(first), 'last_at': utc_isoformat(last)}
+    return {'count': opened - pending, 'pending': pending, 'first_at': utc_isoformat(first), 'last_at': utc_isoformat(last)}
 
 
 def reach_sentence(reached) -> str:
     """``reach`` in words, to follow the message of the revocation."""
     if not reached:
         return ''
-    files = '1 file was' if reached['count'] == 1 else f"{reached['count']} files were"
-    return f". {files} signed with it since {reached['first_at'][:10]}: see the code signing journal"
+    signed, maybe = reached['count'], reached['pending']
+    since = f"since {reached['first_at'][:10]}: see the code signing journal"
+    if not signed:
+        return f". {maybe} file{'s' if maybe > 1 else ''} may have been signed with it {since}"
+    files = '1 file was' if signed == 1 else f'{signed} files were'
+    more = f', and {maybe} more may have been,' if maybe else ''
+    return f'. {files} signed with it{more} {since}'

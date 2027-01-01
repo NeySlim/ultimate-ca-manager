@@ -56,7 +56,7 @@ def revoke_or_delete(api_key, action_prefix, details):
     refused = profiles.session_only(api_key)
     if refused:
         return None, refused
-    key_id, key_name = api_key.id, api_key.name
+    key_id, key_name, reference = api_key.id, api_key.name, profiles.reference_suffix(api_key)
     usable = api_key.is_active and not api_key.is_expired
     # A key only revokes: the inactive row of a retired secret stays, or a merged archive revives it
     if not usable and getattr(g, 'auth_method', None) == 'api_key':
@@ -78,7 +78,7 @@ def revoke_or_delete(api_key, action_prefix, details):
         resource_type='api_key',
         resource_id=str(key_id),
         resource_name=key_name,
-        details=details(verb.capitalize(), key_name) + created_suffix(ended),
+        details=details(verb.capitalize(), key_name) + reference + created_suffix(ended),
         success=True,
     )
     return verb, None

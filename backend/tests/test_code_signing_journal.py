@@ -79,7 +79,7 @@ def test_names_outlive_the_profile_and_the_key(app, api, signer):
     again = api.profile(made['certificate']['refid'], 'Profile')
     line, = api.journal()
     assert (line['profile_name'], line['key_name'], line['profile_id']) == ('Profile', 'CI', None)
-    assert again['signed_last_hour'] == 0
+    assert again['quota_used'] == 0
 
 
 def test_the_audit_retention_never_empties_it(app, api, signer):
@@ -126,6 +126,25 @@ def test_a_refusal_costs_nothing(app, api, signer, monkeypatch):
     with app.app_context():
         _configure(tsa_enabled='true')
     assert api.sign(key, made).status_code == 200
+
+
+@pytest.mark.parametrize('change', ['enabled', 'certificate_refid'])
+def test_a_profile_changed_since_it_was_read_signs_nothing(app, api, signer, tsa, monkeypatch, change):  # noqa: F811
+    """Each guard under the lock: the request read the profile before the change, and would sign after it."""
+    made, key = signer
+    value = {'enabled': False, 'certificate_refid': tsa['p384']}[change]
+    checked = code_signing.timestamp_authority
+
+    def then_changed():
+        with db.engine.connect() as other:
+            other.execute(CodeSigningProfile.__table__.update().values({change: value}))
+            other.commit()
+        return checked()
+    monkeypatch.setattr(code_signing, 'timestamp_authority', then_changed)
+    monkeypatch.setattr(code_signing, 'sign_code', lambda *a, **k: pytest.fail('it signed'))
+    r = api.sign(key, made)
+    assert r.status_code == 409 and _reason(r) == 'profile_changed'
+    assert api.journal() == []
 
 
 def test_a_timestamp_that_fails_after_the_signature_gives_the_place_back(api, signer, monkeypatch):
@@ -290,14 +309,18 @@ def _refusals(app):
         return [row.details for row in AuditLog.query.filter_by(action='code_signing_refused').order_by(AuditLog.id)]
 
 
-def test_a_refusal_is_audited_once_for_a_key_that_insists(app, api, signer, monkeypatch):
-    made, key = signer
+def test_a_refusal_is_audited_once_for_a_key_that_insists(app, api, tsa, monkeypatch):  # noqa: F811
+    made = api.profile(tsa['p256'])
+    created = api.key(made)
+    key = created['key']
     api.update(made, enabled=False)
     start = len(_refusals(app))
-    for _ in range(6):
+    for number in range(6):
         assert api.sign(key, made).status_code == 403
+        # Limited by the reference of the key: another name is not another key
+        api.call('PATCH', f"/api/v2/account/apikeys/{created['id']}", {'name': f'name {number}'})
     new = _refusals(app)[start:]
-    assert len(new) == 1 and 'profile_disabled' in new[0]
+    assert len(new) == 1 and 'profile_disabled' in new[0] and created['key_ref'] in new[0]
     # Another reason is another entry; later, the same one is written again with what was left out
     api.sign(key, 'Nobody')
     assert 'not_linked' in _refusals(app)[-1]
@@ -325,8 +348,29 @@ def test_a_revocation_says_how_many_files_it_reaches(app, api, tsa):  # noqa: F8
     r = api.call('POST', f'/api/v2/certificates/{cert_id}/revoke', {'reason': 'keyCompromise'})
     assert r.status_code == 200, r.data
     told = r.get_json()['data']['code_signatures']
-    assert told['count'] == 2 and told['first_at'] < told['last_at']
-    assert '2 files were signed with it since' in r.get_json()['message']
+    assert (told['count'], told['pending']) == (2, 0) and told['first_at'] < told['last_at']
+    assert '2 files were signed with it since' in r.get_json()['message'] and 'may' not in r.get_json()['message']
+
+
+@pytest.mark.parametrize('signed, maybe, said', [
+    (1, 1, '1 file was signed with it, and 1 more may have been, since'),
+    (0, 2, '2 files may have been signed with it since')])
+def test_an_unfinished_line_is_not_a_signed_file(app, api, tsa, signed, maybe, said):  # noqa: F811
+    with app.app_context():
+        refid = _row(tsa)
+        cert_id = Certificate.query.filter_by(refid=refid).one().id
+    made = api.profile(refid)
+    key = api.key(made)['key']
+    for number in range(signed + maybe):
+        undo = _fails_on(app, 'UPDATE CODE_SIGNATURES') if number >= signed else lambda: None
+        try:
+            api.sign(key, made)
+        finally:
+            undo()
+    assert api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['quota_used'] == signed + maybe
+    r = api.call('POST', f'/api/v2/certificates/{cert_id}/revoke', {'reason': 'superseded'}).get_json()
+    assert (r['data']['code_signatures']['count'], r['data']['code_signatures']['pending']) == (signed, maybe)
+    assert said in r['message'], r['message']
 
 
 def test_an_approved_revocation_says_it_too(app, api, tsa, create_user, scoped):  # noqa: F811
