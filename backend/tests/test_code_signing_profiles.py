@@ -1,6 +1,7 @@
 """Code signing profiles, the API key bound to one, and who can sign (#537)."""
 import base64
 import json
+import re
 from datetime import timedelta
 
 import pytest
@@ -164,13 +165,68 @@ def test_a_linked_key_signs_and_does_nothing_else(app, api, refid):
     signer, _certs, token = _check_signature(
         base64.b64decode(data['signature']), authenticode.read_signing_request(request_of()))
     assert token is not None and data['certificate_serial'] and data['timestamp_time']
-    for path in (f'{BASE}/profiles', f'{BASE}/signatures', '/api/v2/certificates', '/api/v2/account/apikeys'):
-        assert api.call('GET', path, key=key['key']).status_code == 403, path
-    assert api.call('POST', '/api/v2/account/apikeys', {'name': 'x', 'permissions': ['sign:code_signing']},
-                    key=key['key']).status_code == 403
     listed = api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['keys']
     assert [(k['id'], k['name'], k['usable']) for k in listed] == [(key['id'], 'CI', True)]
     assert 'key' not in listed[0] and 'key_hash' not in json.dumps(listed)
+
+
+def test_every_other_route_refuses_a_linked_key(app, api, refid):
+    """By default: each route that signs an account in, those of its own account and /auth/verify included."""
+    from auth.unified import has_permission
+    made = api.profile(refid)
+    key = api.key(made)
+    mine = f"/api/v2/account/apikeys/{key['id']}"
+    for method, path, body in (
+            ('GET', '/api/v2/account/apikeys', None), ('GET', mine, None), ('PATCH', mine, {'name': 'taken'}),
+            ('POST', f'{mine}/regenerate', {}), ('DELETE', mine, None),
+            ('POST', '/api/v2/account/apikeys', {'name': 'x', 'permissions': ['sign:code_signing']}),
+            ('GET', '/api/v2/auth/verify', None), ('GET', f'{BASE}/profiles', None)):
+        r = api.call(method, path, body, key=key['key'])
+        assert r.status_code == 403 and 'only signs' in r.get_json()['message'], (method, path, r.data)
+    refused, guarded = [], 0
+    for rule in app.url_map.iter_rules():
+        view = app.view_functions[rule.endpoint]
+        if not hasattr(view, 'key_scopes') or rule.endpoint == 'code_signing_v2.sign':
+            continue
+        guarded += 1
+        path = rule.rule
+        for name in rule.arguments:
+            path = re.sub(rf'<[^<>]*\b{name}>', '1', path)
+        method = sorted(rule.methods - {'HEAD', 'OPTIONS'})[0]
+        r = api.call(method, path, None, key=key['key'])
+        if r.status_code != 403 or 'only signs' not in r.get_data(as_text=True):
+            refused.append((method, path, r.status_code))
+    assert guarded > 500 and refused == []
+    with app.app_context():
+        row = db.session.get(APIKey, key['id'])
+        assert (row.name, row.is_active, row.last_used_at) == ('CI', True, None)
+    assert api.sign(key['key'], made).status_code == 200
+
+
+def test_its_owner_and_an_administrator_manage_it_from_a_session_only(app, api, refid, drop_new_users):
+    made = api.profile(refid)
+    key = api.key(made)
+    mine = f"/api/v2/account/apikeys/{key['id']}"
+    star = api.call('POST', '/api/v2/account/apikeys', {
+        'name': 'star', 'permissions': ['*'], 'password': PASSWORD}).get_json()['data']
+    try:
+        for method, path, body in (('PATCH', mine, {'name': 'taken'}), ('POST', f'{mine}/regenerate', {}),
+                                   ('DELETE', mine, None)):
+            r = api.call(method, path, body, key=star['key'])
+            assert r.status_code == 403 and 'code signing profile' in r.get_json()['message'], (method, r.data)
+        assert api.call('PATCH', mine, {'name': 'renamed'}).status_code == 200
+        r = api.call('POST', f'{mine}/regenerate', {'password': PASSWORD})
+        assert r.status_code == 201, r.data
+        assert api.sign(r.get_json()['data']['key'], made).status_code == 200
+        _owned_by(app, key['id'])  # now another account's, which the administrator manages
+        with app.app_context():
+            theirs = f"/api/v2/users/{User.query.filter_by(username='cs-owner').one().id}/apikeys/{key['id']}"
+        assert api.call('DELETE', theirs, key=star['key']).status_code == 403
+        assert api.call('DELETE', theirs).status_code == 200
+        assert api.sign(r.get_json()['data']['key'], made).status_code == 401
+    finally:
+        _drop_key(api, star['id'])
+        clear(app)
 
 
 @pytest.mark.parametrize('fields', [{'expires_days': None}, {'expires_days': 0}, {'expires_days': 366},
@@ -286,9 +342,6 @@ def test_a_wide_key_does_not_take_the_link_by_regenerating(app, api, refid):
         r = api.call('POST', f"/api/v2/account/apikeys/{key['id']}/regenerate", {}, key=star['key'])
         assert r.status_code == 403 and 'key' not in (r.get_json().get('data') or {})
         assert api.sign(key['key'], made).status_code == 200
-        # By itself it may, as any key does, for the same lifetime
-        r = api.call('POST', f"/api/v2/account/apikeys/{key['id']}/regenerate", {}, key=key['key'])
-        assert r.status_code == 201 and r.get_json()['data']['expires_at'] == key['expires_at']
     finally:
         _drop_key(api, star['id'])
 

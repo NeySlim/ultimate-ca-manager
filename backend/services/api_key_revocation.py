@@ -52,6 +52,10 @@ def revoke_or_delete(api_key, action_prefix, details):
     verb is 'revoked' or 'deleted', and the error response is None unless the
     commit failed or an API key asks to delete.
     """
+    from services.code_signing import profiles
+    refused = profiles.session_only(api_key)
+    if refused:
+        return None, refused
     key_id, key_name = api_key.id, api_key.name
     usable = api_key.is_active and not api_key.is_expired
     # A key only revokes: the inactive row of a retired secret stays, or a merged archive revives it
@@ -62,7 +66,6 @@ def revoke_or_delete(api_key, action_prefix, details):
         api_key.is_active = False
         verb, suffix = 'revoked', 'revoke'
     else:
-        from services.code_signing import profiles
         profiles.drop_links([api_key.key_hash])
         db.session.delete(api_key)
         verb, suffix = 'deleted', 'delete'

@@ -121,8 +121,24 @@ def linked_profile_id(key):
     return link.profile_id if link else None
 
 
-def is_linked(key) -> bool:
-    return linked_profile_id(key) is not None
+def signs_code(key) -> bool:
+    """Whether *key* was made for a profile, bound to it still or not (a restore may drop the link)."""
+    try:
+        made_for_it = PERMISSION in json.loads(key.permissions or '[]')
+    except (TypeError, ValueError):
+        made_for_it = False
+    return made_for_it or linked_profile_id(key) is not None
+
+
+def session_only(key):
+    """403 when another API key asks to change *key*, which signs code: its owner or an administrator
+    does it, signed in (#537). None otherwise."""
+    from flask import g
+    from utils.response import error_response
+    if getattr(g, 'auth_method', None) != 'api_key' or not signs_code(key):
+        return None
+    return error_response('Only a signed-in session regenerates, renames or revokes the key of a code signing '
+                          'profile', 403)
 
 
 def _certificate(refid):
