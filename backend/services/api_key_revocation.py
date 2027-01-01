@@ -62,6 +62,8 @@ def revoke_or_delete(api_key, action_prefix, details):
         api_key.is_active = False
         verb, suffix = 'revoked', 'revoke'
     else:
+        from services.code_signing import profiles
+        profiles.drop_links([api_key.key_hash])
         db.session.delete(api_key)
         verb, suffix = 'deleted', 'delete'
     ok, err = safe_commit(logger, f'Failed to {suffix} API key')

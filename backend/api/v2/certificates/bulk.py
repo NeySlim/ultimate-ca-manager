@@ -28,6 +28,7 @@ from services.cert.related_pair import revocation_partner
 from api.v2.certificates.cert_lifecycle import _related_choice_refusal
 from utils.export_options import json_boolean
 from services.audit_service import AuditService
+from services.code_signing import journal
 from services.compromised_keys import told
 from services.deletion_blockers import (
     MAX_EXPORT_IDS, certificate_deletion_blockers, first_blocker, parse_bulk_ids,
@@ -164,6 +165,9 @@ def bulk_revoke_certificates():
     left = same_key.still_valid(results['success'])
     if left:
         results['same_key_certificates'] = left
+    signed = journal.reach([*results['success'], *(vid for vid, _serial, revoked in previous_outcome if revoked)])
+    if signed:
+        results['code_signatures'] = signed
 
     AuditService.log_action(
         action='certificates_bulk_revoked',
@@ -178,7 +182,7 @@ def bulk_revoke_certificates():
     if unpublished:
         message += ''.join(f'. {len(group["ids"])} not published: {group["message"]}' for group in unpublished)
     message = message.rstrip('.') + versions.outcome_sentence(
-        {field: rows for field, rows in results.items() if field != 'previous_revoked'}) + same_key.sentence(left)
+        {field: rows for field, rows in results.items() if field != 'previous_revoked'}) + same_key.sentence(left) + journal.reach_sentence(signed)
     return success_response(data=results, message=message)
 
 

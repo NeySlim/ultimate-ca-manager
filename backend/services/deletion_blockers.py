@@ -179,6 +179,9 @@ def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlo
             'it. Revoke and delete them first.',
             f'{issued_certs} certificate(s) issued by it',
         )
+    if tree:
+        yield from _signing_profile_blockers(
+            Certificate.caref == ca.refid, 'Cannot delete a certificate this CA issued')
     # Bindings that name the authority by foreign key: PostgreSQL refuses the
     # delete outright, SQLite would leave them pointing at nothing.
     from models.scep import ScepProfile
@@ -321,6 +324,22 @@ def _ca_setting_blockers(ca) -> Iterator[DeletionBlocker]:
         )
 
 
+def _signing_profile_blockers(which, refusal) -> Iterator[DeletionBlocker]:
+    """The code signing profiles (#537) that name a certificate matching *which*."""
+    from models.code_signing import CodeSigningProfile
+    names = sorted(n for (n,) in db.session.query(CodeSigningProfile.name).join(
+        Certificate, Certificate.refid == CodeSigningProfile.certificate_refid).filter(which))
+    if names:
+        shown = f' ({", ".join(names)})' if _may_read('read:code_signing') else ''
+        yield DeletionBlocker(
+            409,
+            f'{refusal}: a code signing profile signs with it{shown}. '
+            'Give the profile another certificate or delete it first.',
+            f'A code signing profile signs with it{shown}',
+            _named(names, 'read:code_signing'), len(names),
+        )
+
+
 def certificate_deletion_blockers(cert, memo=None) -> Iterator[DeletionBlocker]:
     """Why this certificate may not be deleted.
 
@@ -340,6 +359,8 @@ def certificate_deletion_blockers(cert, memo=None) -> Iterator[DeletionBlocker]:
                 'CRL and OCSP responder reflect the change.',
                 'Cannot delete a valid certificate: revoke it first',
             )
+    yield from _signing_profile_blockers(
+        Certificate.refid == cert.refid, 'Cannot delete this certificate')
     # RFC 9608 leaves its revocation off any CRL: while valid, the row is what OCSP answers from
     if cert.crt and (not cert.valid_to or cert.valid_to >= utc_now()) and answered_without_record(cert, memo):
         yield DeletionBlocker(

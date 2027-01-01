@@ -73,6 +73,9 @@ _KINDS = {
 }
 
 
+KINDS = tuple(_KINDS)
+
+
 def _digest_algorithm(name):
     return _seq(_oid(DIGESTS[name][0]), _NULL)
 
@@ -101,7 +104,7 @@ def read_signing_request(data: bytes) -> FileDigest:
     raise ContentRefused('content', 'Not the Authenticode digest of a PE or MSI file')
 
 
-def _program_name(text):
+def check_program_name(text) -> bytes:
     # BMPString: two octets per character, nothing above U+FFFF and no surrogate
     if not 0 < len(text) <= MAX_TEXT_CHARS or any(
             ord(c) < 0x20 or ord(c) > 0xFFFF or 0xD800 <= ord(c) <= 0xDFFF for c in text):
@@ -109,7 +112,7 @@ def _program_name(text):
     return _tlv(0xA0, _tlv(0x80, text.encode('utf-16-be')))
 
 
-def _program_url(text):
+def check_program_url(text) -> bytes:
     if len(text) > MAX_TEXT_CHARS or not text.startswith(('https://', 'http://')) or any(
             not 0x21 <= ord(c) <= 0x7E for c in text):
         raise ContentRefused('program_url', 'The program URL must be an ASCII http or https URL')
@@ -122,9 +125,9 @@ def signed_attributes(digest: FileDigest, program_name=None, program_url=None) -
     header = 2 if content[1] < 0x80 else 2 + (content[1] & 0x7F)
     opus = []
     if program_name is not None:
-        opus.append(_program_name(program_name))
+        opus.append(check_program_name(program_name))
     if program_url is not None:
-        opus.append(_program_url(program_url))
+        opus.append(check_program_url(program_url))
     return _set(
         _seq(_oid(OID_CONTENT_TYPE), _set(_oid(OID_INDIRECT_DATA))),
         _seq(_oid(OID_MESSAGE_DIGEST), _set(_tlv(0x04, hashlib.new(digest.algorithm, content[header:]).digest()))),

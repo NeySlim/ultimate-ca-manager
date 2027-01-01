@@ -481,6 +481,7 @@ The web worker stays near 0.25 GB and the gunicorn master near 0.22 GB. Size the
 - Users, groups, roles, API keys, client certificates and settings
 - Templates, policies, SSO, HSM, SMTP, notification, deployment, webhook and ACME configuration
 - SSH CAs and certificates, Microsoft CA connections, SCEP profiles and Intune apps, DNS providers, discovery profiles
+- Code signing profiles, their keys and the journal of signatures
 - ACME client orders, with the key of a finalization in progress, approval requests and key recovery requests
 - The HTTPS certificate and key the server presents
 - Settings that name a CA, a certificate or an ACME account carry that row's identity, and are renumbered on restore. One whose row is not on the target is emptied, or left out when the number is in its name (`scep_challenge_<n>`, `ocsp_responder_cert_<n>`, `cert_scts_<n>`), with a warning
@@ -943,6 +944,46 @@ A renewal writes the new certificate into the record, which keeps its identifier
 - **Exposed key.** Do not renew: issue another certificate with a new key, deploy it, then revoke this one with the reason Key compromise. UCM refuses to renew a certificate whose key is recorded as compromised.
 
 Serials an earlier version of UCM revoked at a renewal stay revoked.
+
+## Code Signing
+
+A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file stays on the CI and the private key stays in UCM.
+
+1. Issue a **code signing** certificate, RSA 3072 or ECDSA P-256. UCM must hold its key.
+2. Give the [TSA](API_REFERENCE.md#time-stamping-tsa) a dedicated RSA or ECDSA certificate, and enable it.
+3. Create a profile, with the `refid` of the certificate:
+   ```http
+   POST /api/v2/code-signing/profiles
+   {"name": "Releases", "certificate_refid": "...", "program_name": "My Program"}
+   ```
+4. Create the key of the CI, shown once, and store it among the secrets of the CI:
+   ```http
+   POST /api/v2/code-signing/profiles/1/keys
+   {"name": "Release pipeline", "expires_days": 90, "allowed_networks": ["192.0.2.0/24"], "password": "your password"}
+   ```
+5. On the CI, with `osslsigncode` 2.17 and `jq`:
+   ```bash
+   osslsigncode extract-data -h sha256 -in setup.exe -out setup.req
+   jq -n --rawfile r <(base64 -w0 setup.req) '{profile: "Releases", request: $r, file_name: "setup.exe"}' |
+     curl -sf -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \
+       https://ucm.example.com/api/v2/code-signing/sign | jq -r .data.signature | base64 -d > setup.p7
+   osslsigncode attach-signature -h sha256 -sigin setup.p7 -in setup.exe -out setup-signed.exe
+   ```
+   Check the result on Windows, or with `osslsigncode verify` and the CA certificate. Before 2.14, `attach-signature` also asks for the CA and CRL files.
+
+**Who signs.** Only an API key created from a profile, with that profile. A session does not sign, an administrator's included.
+
+**The private key is reserved.** As long as a profile names the certificate, no route gives its key out, and the certificate is not deleted. A copy exported before the profile still works elsewhere: heed the `key_exported` warning. Deleting the profile lifts the reservation: an administrator can undo it, and the audit log says so.
+
+**Renewal.** Renew the certificate in place: the profile follows it. An expired or revoked certificate signs nothing.
+
+**If a key of the CI leaks.** Revoke it, or set the profile to `"enabled": false`. Then search the journal (`GET /api/v2/code-signing/signatures?key=...&since=...`) for what it signed. If a file should not have been signed, revoke the certificate: the answer says how many files it signed, and since when.
+
+**Journal.** Every signature has a line, recorded before UCM returns it. A `pending` line means a signature may have been made and was not returned. The journal is never purged, and a restore never removes a line.
+
+The calls and their errors are in the [API reference](API_REFERENCE.md#code-signing).
+
+---
 
 ## Short-lived Certificates
 

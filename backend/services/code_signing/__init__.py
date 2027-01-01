@@ -15,7 +15,7 @@ from services.code_signing.signer import load_signer
 from services.code_signing.timestamp import timestamp_authority, timestamp_signature
 
 __all__ = ['CertificateRefused', 'CodeSignature', 'CodeSigningError', 'ContentRefused',
-           'TimestampFailed', 'sign_code']
+           'TimestampFailed', 'load_signer', 'sign_code', 'timestamp_authority']
 
 
 class CodeSignature(NamedTuple):

@@ -186,6 +186,8 @@ Database migrations run automatically at startup.
 | If you use | What changes | What to do |
 |---|---|---|
 | **High availability**, or you may go back to 3.16 | ACME account keys can be ML-DSA; 3.16 cannot use them | Create no ML-DSA account before every node runs 3.17, nor while you may go back |
+| **High availability**, or you may go back to 3.16, with code signing | A 3.16 node still exports the private key of a signing profile | UCM refuses a profile while a node runs 3.16; delete the profiles before going back |
+| **Auditor** role | It also reads code signing profiles and the journal | Nothing |
 
 On 3.16, ACME clients with an ML-DSA account key are refused, and the orders of a CA account that holds one fail. A CA account set to ML-DSA that has no key yet gets an ES256 key there.
 

@@ -712,6 +712,11 @@ class LifecycleMixin:
         certificate = db.session.get(Certificate, cert_id)
         if not certificate:
             return False
+        # The purges and enrolment removals come here without asking the deletion blockers
+        from models.code_signing import CodeSigningProfile
+        if CodeSigningProfile.query.filter_by(certificate_refid=certificate.refid).first() is not None:
+            logger.warning("Certificate %s kept: a code signing profile signs with it", cert_id)
+            return False
 
         staged = LifecycleMixin.stage_certificate_deletion(certificate, username)
         if staged is None:

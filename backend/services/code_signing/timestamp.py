@@ -10,6 +10,7 @@ from asn1crypto import tsp
 from models import SystemConfig
 from services.code_signing.errors import TimestampFailed
 from services.tsa_service import TSAConfigurationError, TSAService, load_configured_signer, tsa_is_enabled
+from utils import key_algorithms
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,10 @@ def timestamp_authority() -> TSAService:
         if configured is None:
             raise TimestampFailed('not_configured', 'The timestamp service has no dedicated signing certificate')
         cert, key, chain = configured
+        if key_algorithms.post_quantum_info(cert.public_key_algorithm_oid) is not None:
+            # Not proven on the Windows versions in service
+            raise TimestampFailed('algorithm', 'The timestamp service signs with a post-quantum key, which '
+                                               'Authenticode does not take: give it an RSA or ECDSA certificate')
         policy = SystemConfig.query.filter_by(key='tsa_policy_oid').first()
         return TSAService(cert, key, policy.value if policy and policy.value else '1.2.3.4.1', chain_certs=chain)
     except TSAConfigurationError as exc:

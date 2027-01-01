@@ -28,7 +28,7 @@ from services.events import kept as kept_events
 from services.scheduler_leader import cluster_utc_now
 from utils.export_options import json_boolean
 from utils.key_codec import load_pem_bytes
-from utils.kept_keys import KEY_KEPT, KeyKeptError, key_kept
+from utils.kept_keys import KeyKeptError, kept_message, key_kept
 from utils.sqlite_wait import is_locked
 from services.deploy import ssh as deploy_ssh
 from services.deploy import http as deploy_http
@@ -95,8 +95,9 @@ class DeployService:
         if binding.cert_path:
             files.append((binding.cert_path, leaf_pem.encode(), MODE_PUBLIC))
         if binding.key_path:
-            if key_kept(certificate):
-                raise ValueError(KEY_KEPT)
+            kept = kept_message(certificate)
+            if kept:
+                raise ValueError(kept)
             if not certificate.prv:
                 raise ValueError(
                     "Binding pushes the private key but UCM does not hold one "
@@ -743,8 +744,9 @@ class DeployService:
         if 'key_pem' in deploy_http.template_names(target) and not certificate.prv:
             raise ValueError("This certificate has no private key in UCM, "
                              "but the target's body template sends one")
-        if 'key_pem' in deploy_http.template_names(target) and key_kept(certificate):
-            raise KeyKeptError(KEY_KEPT)
+        kept = kept_message(certificate) if 'key_pem' in deploy_http.template_names(target) else None
+        if kept:
+            raise KeyKeptError(kept)
 
     @staticmethod
     def create_target(data: dict, username: str) -> DeployTarget:

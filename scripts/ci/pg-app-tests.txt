@@ -327,3 +327,7 @@ tests/test_discovery_inventory_link.py
 tests/test_hostile_encodings.py
 tests/test_public_request_bounds.py
 tests/test_code_signing.py
+tests/test_code_signing_profiles.py
+tests/test_code_signing_journal.py
+tests/test_code_signing_reserved_key.py
+tests/test_code_signing_backup.py

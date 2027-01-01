@@ -110,6 +110,7 @@ from api.v2.discovery import bp as discovery_bp
 from api.v2.msca import bp as msca_bp
 from api.v2.deploy import bp as deploy_bp
 from api.v2.database import bp as database_bp
+from api.v2.code_signing import bp as code_signing_bp
 from api.v2.ssh_cas import bp as ssh_cas_bp
 from api.v2.ssh_certificates import bp as ssh_certificates_bp
 from api.v2.ssh_hosts import bp as ssh_hosts_bp
@@ -128,6 +129,7 @@ API_V2_BLUEPRINTS = [
     ad_connectors_bp,
     windows_profiles_bp,
     tsa_bp,
+    code_signing_bp,
     settings_bp,
     system_bp,
     dashboard_bp,

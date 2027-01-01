@@ -352,7 +352,7 @@ class AuthManager:
         return key, hashlib.sha256(key.encode()).hexdigest(), key[:12]
 
     def create_api_key(self, user_id, name, permissions, expires_days=365, not_after=None,
-                       allowed_networks=None, parent_key_hash=None):
+                       allowed_networks=None, parent_key_hash=None, beside=None):
         """
         Create new API key
 
@@ -365,6 +365,7 @@ class AuthManager:
             not_after: Latest expiry allowed, e.g. that of the key asking.
             allowed_networks: Canonical source networks, None or empty for any address.
             parent_key_hash: Hash of the API key asking, which the new key stops working with.
+            beside: ``beside(key_hash)`` gives a row written in the same transaction as the key.
 
         Returns:
             dict: API key info (key is shown ONLY ONCE!)
@@ -395,6 +396,8 @@ class AuthManager:
         )
 
         db.session.add(api_key)
+        if beside is not None:
+            db.session.add(beside(key_hash))
         if not commit_or_rollback(logger, "Failed to create api_key"):
             raise RuntimeError("Failed to persist API key, see logs")
 

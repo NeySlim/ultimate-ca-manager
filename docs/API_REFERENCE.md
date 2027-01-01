@@ -20,42 +20,43 @@
 10. [SCEP](#scep)
 11. [EST](#est)
 12. [Time Stamping (TSA)](#time-stamping-tsa)
-13. [Windows Enrollment Profiles](#windows-enrollment-profiles)
-14. [Active Directory Connectors](#active-directory-connectors)
-15. [Microsoft CA](#microsoft-ca)
-16. [SSH Certificates](#ssh-certificates)
-17. [Deployment](#deployment)
-18. [Discovery](#discovery)
-19. [Key Recovery](#key-recovery)
-20. [CRL & OCSP](#crl--ocsp)
-21. [AIA CA Issuers](#aia-ca-issuers)
-22. [Users](#users)
-23. [Roles & Permissions (RBAC)](#roles--permissions-rbac)
-24. [Dashboard](#dashboard)
-25. [Audit Logs](#audit-logs)
-26. [Settings](#settings)
-27. [System](#system)
-28. [Import/Export](#importexport)
-29. [Certificate Tools](#certificate-tools)
-30. [Global Search](#global-search)
-31. [User Groups](#user-groups)
-32. [Smart Import](#smart-import)
-33. [DNS Providers](#dns-providers)
-34. [ACME Client (Let's Encrypt)](#acme-client-lets-encrypt)
-35. [ACME Domains](#acme-domains)
-36. [SSO (LDAP/OAuth2/SAML)](#sso-ldapoauth2saml)
-37. [HSM](#hsm)
-38. [WebAuthn](#webauthn)
-39. [Webhooks](#webhooks)
-40. [Certificate Policies & Approvals](#certificate-policies--approvals)
-41. [Reports](#reports)
-42. [WebSocket](#websocket)
-43. [Health](#health)
-44. [Protocol and Health Endpoints](#protocol-and-health-endpoints)
-45. [HTTP Status Codes](#http-status-codes)
-46. [Rate Limiting](#rate-limiting)
-47. [Permissions](#permissions)
-48. [Examples](#examples)
+13. [Code Signing](#code-signing)
+14. [Windows Enrollment Profiles](#windows-enrollment-profiles)
+15. [Active Directory Connectors](#active-directory-connectors)
+16. [Microsoft CA](#microsoft-ca)
+17. [SSH Certificates](#ssh-certificates)
+18. [Deployment](#deployment)
+19. [Discovery](#discovery)
+20. [Key Recovery](#key-recovery)
+21. [CRL & OCSP](#crl--ocsp)
+22. [AIA CA Issuers](#aia-ca-issuers)
+23. [Users](#users)
+24. [Roles & Permissions (RBAC)](#roles--permissions-rbac)
+25. [Dashboard](#dashboard)
+26. [Audit Logs](#audit-logs)
+27. [Settings](#settings)
+28. [System](#system)
+29. [Import/Export](#importexport)
+30. [Certificate Tools](#certificate-tools)
+31. [Global Search](#global-search)
+32. [User Groups](#user-groups)
+33. [Smart Import](#smart-import)
+34. [DNS Providers](#dns-providers)
+35. [ACME Client (Let's Encrypt)](#acme-client-lets-encrypt)
+36. [ACME Domains](#acme-domains)
+37. [SSO (LDAP/OAuth2/SAML)](#sso-ldapoauth2saml)
+38. [HSM](#hsm)
+39. [WebAuthn](#webauthn)
+40. [Webhooks](#webhooks)
+41. [Certificate Policies & Approvals](#certificate-policies--approvals)
+42. [Reports](#reports)
+43. [WebSocket](#websocket)
+44. [Health](#health)
+45. [Protocol and Health Endpoints](#protocol-and-health-endpoints)
+46. [HTTP Status Codes](#http-status-codes)
+47. [Rate Limiting](#rate-limiting)
+48. [Permissions](#permissions)
+49. [Examples](#examples)
 
 ---
 
@@ -1656,6 +1657,10 @@ key, or on that of the related certificate revoked with it, which must be revoke
 `others`, `true` when there are some it may not read. `null` when there is none. The bulk revocation gives one for the
 whole batch, and an approved revocation gives it in `certificate`.
 
+**`code_signatures`**: what was [signed](#code-signing) with the revoked certificate and the previous versions revoked
+with it: `count`, `pending`, `first_at`, `last_at`. `null` when nothing was; the bulk revocation then leaves it out. An approved revocation gives it in
+`certificate`.
+
 A certificate carrying noRevAvail (`no_rev_avail`) is revoked without a CRL: the row says revoked, an
 mTLS sign-in with it is refused and the OCSP responder answers revoked if asked, but no revocation
 record is written, no CRL or delta CRL lists it, and the CRL is not signed again for it. The answer
@@ -1802,7 +1807,8 @@ revocation record), when its CA publishes revocations or it comes from a Microso
 tells that CA); any other certificate of a CA held without its key, or linked to no CA, is deleted
 without revocation: no revocation would reach a relying party. A revoked certificate carrying
 noRevAvail under a CA UCM signs for is refused with `409` until it expires: no CRL lists it and no
-record survives its row, so the OCSP responder answers revoked from that row.
+record survives its row, so the OCSP responder answers revoked from that row. The certificate of a
+[code signing profile](#code-signing) is refused with `409`, whatever its state.
 `POST /api/v2/certificates/bulk/delete` applies the same rule per id. The approval requests about the certificate stay:
 they answer `deleted_certificate` (`serial_number`, `name`) in place of `certificate_id`.
 
@@ -2833,6 +2839,92 @@ GET /api/v2/tsa/stats
 - `signer-candidates` lists the certificates eligible as the dedicated signer.
 - `signer-certificate` (`write:settings` and `write:certificates`) issues a dedicated TSA signing certificate in one step. Optional body: `ca_refid` or `ca_id`, `cn` (a string), `validity_days`, `key_type`, `key_size`, `curve`, and `select` (a boolean: make it the signer; defaults to selecting it when the current signer is not usable).
 - `stats` returns `total`, `successful` and `failed` requests counted from the audit log, with the [last operation and failure](#last-operation-and-last-failure).
+
+---
+
+## Code Signing
+
+Signs Windows files (EXE, DLL, MSI) from a CI without sending the file nor the private key: the tool sends the Authenticode digest, UCM returns the signature. The setup is in the [admin guide](ADMIN_GUIDE.md#code-signing).
+
+`read:code_signing` reads; `write:code_signing`, for administrators only, manages the profiles and their keys. None of the code signing permissions can be limited to some CAs.
+
+### Code Signing Profiles
+```http
+GET    /api/v2/code-signing/profiles
+GET    /api/v2/code-signing/profiles/{profile_id}
+POST   /api/v2/code-signing/profiles
+PUT    /api/v2/code-signing/profiles/{profile_id}
+DELETE /api/v2/code-signing/profiles/{profile_id}
+```
+
+| Field | Value | Default |
+|---|---|---|
+| `name` | unique, 1 to 100 characters | required |
+| `certificate_refid` | a certificate with the codeSigning and digitalSignature usages, an RSA 2048 to 4096, P-256, P-384 or P-521 key held by UCM, issued by a CA in UCM | required |
+| `digest_algorithms` | list of `sha256`, `sha384`, `sha512` | `["sha256"]` |
+| `file_types` | list of `pe` (EXE, DLL), `msi` | both |
+| `program_name`, `program_url` | shown by Windows; 256 characters at most, an http or https URL; `null` for none | `null` |
+| `timestamp_required` | refuse to sign without a timestamp of UCM's [TSA](#time-stamping-tsa), which then needs a dedicated RSA or ECDSA certificate | `true` |
+| `hourly_quota` | signatures in any 60 minutes, 1 to 3600 | `60` |
+| `enabled` | `false` refuses every signature at once | `true` |
+
+- `PUT` changes only the fields sent.
+- The answer adds `certificate` (with `problem` when it cannot sign now), `keys`, `signed_last_hour` and `warnings` (`code`, `message`): `key_exported`, `key_deployed`, `key_imported`, `rsa_2048`, `timestamp_unavailable`. `key_exported` comes from the audit log: an export older than its retention is not seen.
+- `400` when the certificate cannot sign, with the cause in `details.reason`. `409` for a name already taken, for the certificate of UCM's own HTTPS, and in HA while a node runs a version older than 3.17.
+- `DELETE` revokes the keys of the profile. Its signatures stay in the journal.
+
+**The private key is reserved.** While a profile names a certificate, enabled or not, its private key leaves UCM by no route: export, key recovery, deployment, mTLS, HTTPS, SAML and ACME reuse answer `403`, an import over it and its deletion `409`. The same holds for every record with the same key, earlier versions included. Encrypted backups still carry it.
+
+### Code Signing API Keys
+```http
+POST /api/v2/code-signing/profiles/{profile_id}/keys
+Content-Type: application/json
+
+{"name": "Release pipeline", "expires_days": 90, "allowed_networks": ["192.0.2.0/24"], "password": "your password"}
+```
+
+Creates an API key bound to the profile, with `sign:code_signing` only, and returns `key` once. From a session only, with the [holder's proof](#confirming-it-is-you). `expires_days` is required, 1 to 365. The key belongs to the account that creates it: it stops when that account is disabled or loses `sign:code_signing`.
+
+Only such a key signs. `POST /api/v2/account/apikeys` does not give this right, and a `*` key does not sign. [Regenerated](#api-keys) by a session or by itself, a key stays bound; another API key gets `403`.
+
+### Sign a File Digest
+```http
+POST /api/v2/code-signing/sign
+X-API-Key: ucm_ak_...
+Content-Type: application/json
+
+{"profile": "Releases", "request": "MIGUBgkqhkiG...", "file_name": "setup.exe"}
+```
+
+- `profile`: the name (text) or the id (number) of the profile.
+- `request`: base64 of what `osslsigncode extract-data` writes, 512 bytes at most.
+- `file_name`: optional, 255 characters at most, kept in the journal as declared, not verified.
+
+Returns `signature` (base64 of the PKCS#7 to attach to the file), `id` (its journal line), `profile_name`, `file_type`, `digest_algorithm`, `digest`, `certificate_serial`, `certificate_sha256`, `timestamp_serial` and `timestamp_time`.
+
+| Status | `details.reason` | Meaning |
+|---|---|---|
+| `400` | `request`, `content`, `digest_algorithm` | the request is malformed, is not the digest of a PE or MSI file, or does not suit the key |
+| `403` | `api_key_required` | asked from a session |
+| `403` | `not_linked` | the key is not bound to this profile, whether it exists or not |
+| `403` | `profile_disabled`, `file_type`, `digest_algorithm` | the profile does not allow it |
+| `409` | `revoked`, `validity`, `usage`, `key`, `issuer`, `issuer_revoked`... | the certificate cannot sign now |
+| `409` | `profile_changed` | the profile changed meanwhile: try again |
+| `429` | `quota` | quota reached; `Retry-After` says when to come back |
+| `503` | `timestamp_disabled`, `timestamp_not_configured`, `timestamp_algorithm`, `timestamp_failed`... | no timestamp, so no signature |
+| `503` | `journal` | the signature could not be recorded, so none is returned |
+
+A refusal costs no quota, except `journal` and a `500`: their line may stay open and counts. Refusals are audited (`code_signing_refused`), once every five minutes per key and reason on each web process.
+
+### Code Signing Journal
+```http
+GET /api/v2/code-signing/signatures
+GET /api/v2/code-signing/signatures/{signature_id}
+```
+
+One line per signature, newest first, [paginated](#response-format). Filters: `digest` (of the file, hexadecimal), `profile` (name), `certificate` (refid, serial or SHA-256), `key` (name or prefix), `state`, `since`, `until` (ISO 8601; a date in `until` is included). Another filter answers `400`.
+
+`state` is `signed`, or `pending` when UCM opened the line and could not complete it: a signature may have been made, and was not returned. A line keeps the names of its profile and key after they are deleted. The audit retention never removes it.
 
 ---
 
@@ -7202,6 +7294,9 @@ Requests from private (RFC 1918), loopback and link-local addresses are exempt f
 | `read:users` | Read users |
 | `write:users` | Create/update users |
 | `delete:users` | Delete users |
+| `read:code_signing` | Read code signing profiles and the journal of signatures |
+| `write:code_signing` | Manage code signing profiles and their API keys (administrators only) |
+| `sign:code_signing` | Sign, with an API key bound to a profile |
 | `read:audit` | View audit logs |
 | `export:audit` | Generate and download reports, with `read:audit` |
 | `delete:audit` | Cleanup audit logs |

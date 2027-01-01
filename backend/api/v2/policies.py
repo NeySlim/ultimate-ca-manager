@@ -45,6 +45,7 @@ bp = Blueprint('policies_pro', __name__)
 from services import approval_terms
 from services.ca import ca_approval
 from services.cert import same_key, versions
+from services.code_signing import journal
 from utils import signature_watch
 from utils.pending_decision import lock_pending
 from utils.signing_ca import chain_refusal
@@ -509,7 +510,8 @@ def _revoke_approved_certificate(approval, data):
     for row_id, with_id in earlier.items():  # each with the member of the pair it was replaced on
         CertificateService.revoke_earlier(with_id, [_row(Certificate, row_id)], reason, username, invalidity_at,
                                           previous_outcome)
-    previous = {**versions.outcome_fields(previous_outcome), 'same_key_certificates': same_key.still_valid([cert_id]) or None}
+    previous = {**versions.outcome_fields(previous_outcome), 'same_key_certificates': same_key.still_valid([cert_id]) or None,
+                'code_signatures': journal.reach([cert_id, *(vid for vid, _serial, done in previous_outcome if done)])}
     cert = _row(Certificate, cert_id)
     if already:
         return {'id': cert_id, 'cn': data.get('cn'), 'serial_number': cert.serial_number, 'revoked': True,

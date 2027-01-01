@@ -10,6 +10,7 @@ import logging
 from auth import ca_scope
 from auth.unified import require_auth, has_permission
 from utils.response import success_response, error_response
+from utils.kept_keys import refuse_kept_key
 from utils.sanitize import content_disposition
 from utils.datetime_utils import utc_isoformat
 from models import CA, Certificate, db
@@ -244,6 +245,9 @@ def export_ca(ca_id):
 
     # The state of the key is judged after the request is: a bad password answers 400 whatever the CA
     if include_key or export_format in ('pkcs12', 'pfx', 'key', 'jks'):
+        kept = refuse_kept_key(ca)
+        if kept:
+            return kept
         # HSM-backed CAs cannot export their private key — it never leaves the HSM
         if ca.uses_hsm:
             return error_response('Cannot export HSM-backed key', 409)

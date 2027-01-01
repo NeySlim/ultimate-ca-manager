@@ -466,9 +466,10 @@ def _import_file(said, import_chain):
         if existing_cert and not covers_certificate(existing_cert, 'write:certificates'):
             return error_response(NOT_ISSUED_IN_SCOPE, 400)
 
-        from utils.kept_keys import KEY_KEPT_IMPORT, key_kept
-        if existing_cert and update_existing and key_kept(existing_cert):
-            return error_response(KEY_KEPT_IMPORT, 409)
+        from utils.kept_keys import IMPORT, kept_message
+        kept = kept_message(existing_cert, IMPORT) if existing_cert and update_existing else None
+        if kept:
+            return error_response(kept, 409)
 
         if existing_cert:
             if not update_existing:

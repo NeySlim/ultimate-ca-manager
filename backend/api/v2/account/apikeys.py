@@ -12,6 +12,7 @@ from utils.json_body import optional_json_object
 from utils.request_fields import CHECKED, CHECKED_SECRET, Body, accepts, nullable, number, whole_number
 from utils.response import success_response, error_response, created_response
 from utils.db_transaction import safe_commit
+from services.code_signing import profiles
 from services.api_key_revocation import created_suffix, end_descendants, revoke_or_delete
 from auth.session_reverify import confirm_account_holder
 from auth import api_key_networks
@@ -25,6 +26,7 @@ _NARROW_CALLER = 'An API key can only grant the permissions it holds itself'
 _NEEDS_READ = 'An API key needs read:apikeys to list or read the other keys of its account'
 _NEEDS_WRITE = 'An API key needs write:apikeys to create, regenerate, rename or revoke another key'
 _ANCESTOR = 'An API key cannot regenerate a key it descends from'
+_SIGNING_KEY = 'Only a signed-in session, or the key itself, regenerates the key of a code signing profile'
 NAME_MAX = 100
 _BAD_NAME = f'The name must be a text of 1 to {NAME_MAX} characters'
 
@@ -441,6 +443,10 @@ def regenerate_api_key(key_id):
     if caller is not None and not by_itself \
             and api_key.key_hash in {a.key_hash for a in caller.ancestors() or []}:
         return error_response(_ANCESTOR, 403)
+    # Its new secret signs code: a wide key does not get by this route what it cannot do itself (#537)
+    linked = profiles.is_linked(api_key)
+    if linked and caller is not None and not by_itself:
+        return error_response(_SIGNING_KEY, 403)
 
     try:
         perms = json.loads(api_key.permissions)
@@ -498,6 +504,8 @@ def regenerate_api_key(key_id):
         api_key.allowed_networks = json.dumps(networks) if networks else None
         db.session.flush()  # the row leaves the old hash before the retired row takes it
         db.session.add(retired)
+        if linked:
+            profiles.move_link(old_hash, key_hash)
         db.session.commit()
     except Exception as e:
         db.session.rollback()

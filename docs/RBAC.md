@@ -28,6 +28,10 @@ The parent is a custom role, or the built-in **Operator**, **Auditor** or **View
 
 A group grants a set of permissions to every member, on top of their own roles. Create it with **Create Group** on the **Groups** tab of the users page, tick its permissions in the same grid, and add members. A group grants the permissions of the built-in roles other than administration, `read:apikeys` and `write:apikeys` included; it cannot grant `delete:certificates` or `read:private_keys`.
 
+## Code signing
+
+`read:code_signing` (held by **Auditor**) reads the profiles and the journal. `write:code_signing` is kept for administrators. `sign:code_signing` is not enough to sign: only an [API key bound to a profile](ADMIN_GUIDE.md#code-signing) does. They are global: none can be limited to some CAs.
+
 ## How the sources add up
 
 An account holds the union of what its built-in role, each role of its custom role's chain and each of its groups give. There is no deny rule: adding a group or a role never takes a permission away, and the most permissive grant wins. A permission granted on every CA by any source is held on every CA; otherwise it is held on the union of the CAs of the sources that limit it. Changes apply from the account's next request, API keys included.
