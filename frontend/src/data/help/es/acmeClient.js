@@ -111,7 +111,7 @@ export default {
     ],
     warnings: [
       'La validación de dominio es obligatoria: su servidor debe ser accesible o el DNS debe estar configurado',
-      'La clave de una cuenta solo se reemplaza si ninguno de sus pedidos espera una validación: sus desafíos dependen de la clave',
+      'La clave de una cuenta solo se reemplaza si ninguno de sus pedidos espera una validación: los desafíos de un pedido dependen de la clave',
     ],
   },
   helpGuides: {
