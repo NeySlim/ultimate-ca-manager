@@ -5268,6 +5268,10 @@
           "title": "ACME client settings or renewing orders that use a key type FIPS mode refuses",
           "remedy": "Set the ACME client key type to RSA or ECDSA and re-create these orders with a new key."
         },
+        "acme_unapproved_account_key": {
+          "title": "ACME accounts with an ML-DSA key FIPS mode refuses",
+          "remedy": "Add the CA account again with an RSA or ECDSA key. Clients of the ACME server change the key of their account."
+        },
         "hsm_softhsm": {
           "title": "SoftHSM providers: SoftHSM is not a validated module, keys on it are not FIPS protected",
           "remedy": "Move the keys to a validated HSM, or accept SoftHSM as a test setup only."

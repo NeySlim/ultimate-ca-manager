@@ -5268,6 +5268,10 @@
           "title": "Impostazioni del client ACME o ordini in rinnovo che usano un tipo di chiave rifiutato dalla modalità FIPS",
           "remedy": "Imposta il tipo di chiave del client ACME su RSA o ECDSA e ricrea questi ordini con una nuova chiave."
         },
+        "acme_unapproved_account_key": {
+          "title": "Account ACME con una chiave ML-DSA rifiutata dalla modalità FIPS",
+          "remedy": "Aggiungi di nuovo l’account della CA con una chiave RSA o ECDSA. I client del server ACME cambiano la chiave del proprio account."
+        },
         "hsm_softhsm": {
           "title": "Provider SoftHSM: SoftHSM non è un modulo validato, le chiavi al suo interno non sono protette da FIPS",
           "remedy": "Sposta le chiavi su un HSM validato, oppure accetta SoftHSM solo come ambiente di test."

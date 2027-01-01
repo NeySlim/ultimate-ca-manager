@@ -5268,6 +5268,10 @@
           "title": "ACME-Client-Einstellungen oder Erneuerungsaufträge mit einem Schlüsseltyp, den der FIPS-Modus ablehnt",
           "remedy": "Den ACME-Client-Schlüsseltyp auf RSA oder ECDSA setzen und diese Aufträge mit einem neuen Schlüssel neu erstellen."
         },
+        "acme_unapproved_account_key": {
+          "title": "ACME-Konten mit einem ML-DSA-Schlüssel, den der FIPS-Modus ablehnt",
+          "remedy": "Das CA-Konto mit einem RSA- oder ECDSA-Schlüssel neu hinzufügen. Clients des ACME-Servers ändern den Schlüssel ihres Kontos."
+        },
         "hsm_softhsm": {
           "title": "SoftHSM-Provider: SoftHSM ist kein validiertes Modul, Schlüssel darauf sind nicht FIPS-geschützt",
           "remedy": "Die Schlüssel auf ein validiertes HSM verlagern oder SoftHSM nur als Testaufbau akzeptieren."

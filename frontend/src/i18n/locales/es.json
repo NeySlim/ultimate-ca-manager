@@ -5269,6 +5269,10 @@
           "title": "Ajustes del cliente ACME u órdenes con renovación que usan un tipo de clave que el modo FIPS rechaza",
           "remedy": "Establezca el tipo de clave del cliente ACME en RSA o ECDSA y vuelva a crear estas órdenes con una clave nueva."
         },
+        "acme_unapproved_account_key": {
+          "title": "Cuentas ACME con una clave ML-DSA que el modo FIPS rechaza",
+          "remedy": "Vuelva a añadir la cuenta de la CA con una clave RSA o ECDSA. Los clientes del servidor ACME cambian la clave de su cuenta."
+        },
         "hsm_softhsm": {
           "title": "Proveedores SoftHSM: SoftHSM no es un módulo validado, las claves en él no están protegidas por FIPS",
           "remedy": "Traslade las claves a un HSM validado, o acepte SoftHSM solo como entorno de pruebas."

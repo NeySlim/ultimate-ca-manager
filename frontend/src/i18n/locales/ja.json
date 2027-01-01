@@ -5268,6 +5268,10 @@
           "title": "FIPS モードが拒否する鍵タイプを使う ACME クライアント設定または更新中のオーダー",
           "remedy": "ACME クライアントの鍵タイプを RSA または ECDSA に設定し、これらのオーダーを新しい鍵で作り直してください。"
         },
+        "acme_unapproved_account_key": {
+          "title": "FIPS モードが拒否する ML-DSA 鍵を使う ACME アカウント",
+          "remedy": "CA アカウントを RSA または ECDSA の鍵で追加し直してください。ACME サーバーのクライアントは自分のアカウントの鍵を変更します。"
+        },
         "hsm_softhsm": {
           "title": "SoftHSM プロバイダー：SoftHSM は検証済みモジュールではなく、その上の鍵は FIPS で保護されません",
           "remedy": "鍵を検証済みの HSM に移すか、SoftHSM をテスト用の構成としてのみ使用してください。"

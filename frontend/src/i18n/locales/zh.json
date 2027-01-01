@@ -5268,6 +5268,10 @@
           "title": "使用 FIPS 模式所拒绝密钥类型的 ACME 客户端设置或续期订单",
           "remedy": "请将 ACME 客户端密钥类型设为 RSA 或 ECDSA，并使用新密钥重新创建这些订单。"
         },
+        "acme_unapproved_account_key": {
+          "title": "使用 FIPS 模式所拒绝的 ML-DSA 密钥的 ACME 账户",
+          "remedy": "请使用 RSA 或 ECDSA 密钥重新添加该 CA 账户。ACME 服务器的客户端需更换其账户密钥。"
+        },
         "hsm_softhsm": {
           "title": "SoftHSM 提供商：SoftHSM 不是经过验证的模块，其上的密钥不受 FIPS 保护",
           "remedy": "请将密钥迁移到经过验证的 HSM，或仅将 SoftHSM 作为测试环境使用。"
