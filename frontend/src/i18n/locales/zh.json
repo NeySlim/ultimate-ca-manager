@@ -3031,7 +3031,7 @@
     "useAsDefault": "用作默认 CA",
     "accountKeyFixed": "账户密钥已存在：其算法无法更改",
     "accountKeyPostQuantum": "{{name}}（后量子）",
-    "accountKeyMldsaSupport": "Let's Encrypt 仅接受 ML-DSA-44。请确认您的 CA 接受哪些类型。",
+    "accountKeyMldsaSupport": "在 ML-DSA 密钥中，Let's Encrypt 仅接受 ML-DSA-44。请确认您的 CA 接受哪些类型。",
     "defaultChooseAnother": "这是默认账户：如需更改，请先选择另一个账户作为默认",
     "caTimingSettings": "验证时序",
     "caOrderPollTimeout": "订单轮询超时（秒）",

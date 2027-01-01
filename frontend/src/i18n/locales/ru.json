@@ -3161,7 +3161,7 @@
     "useAsDefault": "Использовать как ЦС по умолчанию",
     "accountKeyFixed": "Ключ аккаунта уже создан: его алгоритм изменить нельзя",
     "accountKeyPostQuantum": "{{name}} (постквантовый)",
-    "accountKeyMldsaSupport": "Let's Encrypt принимает только ML-DSA-44. Проверьте, что принимает ваш ЦС.",
+    "accountKeyMldsaSupport": "Из ключей ML-DSA Let's Encrypt принимает только ML-DSA-44. Проверьте, что принимает ваш ЦС.",
     "defaultChooseAnother": "Это аккаунт по умолчанию: чтобы его изменить, выберите другой аккаунт по умолчанию",
     "caTimingSettings": "Время проверки",
     "caOrderPollTimeout": "Тайм-аут опроса заказа (секунды)",

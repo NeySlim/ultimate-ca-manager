@@ -3031,7 +3031,7 @@
     "useAsDefault": "Als Standard-CA verwenden",
     "accountKeyFixed": "Der Kontoschlüssel existiert bereits: Sein Algorithmus kann nicht geändert werden",
     "accountKeyPostQuantum": "{{name}} (Post-Quanten)",
-    "accountKeyMldsaSupport": "Let's Encrypt akzeptiert nur ML-DSA-44. Prüfen Sie, was Ihre CA akzeptiert.",
+    "accountKeyMldsaSupport": "Von den ML-DSA-Schlüsseln akzeptiert Let's Encrypt nur ML-DSA-44. Prüfen Sie, was Ihre CA akzeptiert.",
     "defaultChooseAnother": "Dies ist das Standardkonto: Wählen Sie ein anderes Konto als Standard, um es zu ändern",
     "caTimingSettings": "Validierungszeit",
     "caOrderPollTimeout": "Order-Poll-Timeout (Sekunden)",

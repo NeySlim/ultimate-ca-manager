@@ -658,7 +658,7 @@
     "useAsDefault": "Utiliser comme AC par défaut",
     "accountKeyFixed": "La clé du compte existe déjà : son algorithme ne peut pas changer",
     "accountKeyPostQuantum": "{{name}} (post-quantique)",
-    "accountKeyMldsaSupport": "Let’s Encrypt n’accepte que ML-DSA-44. Vérifiez ce que votre AC accepte.",
+    "accountKeyMldsaSupport": "Parmi les clés ML-DSA, Let’s Encrypt n’accepte que ML-DSA-44. Vérifiez ce que votre AC accepte.",
     "defaultChooseAnother": "C’est le compte par défaut : choisissez un autre compte par défaut pour le modifier",
     "caTimingSettings": "Délais de validation",
     "caOrderPollTimeout": "Timeout de poll commande (secondes)",

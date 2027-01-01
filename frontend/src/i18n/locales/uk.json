@@ -3161,7 +3161,7 @@
     "useAsDefault": "Використовувати як стандартний ЦС",
     "accountKeyFixed": "Ключ облікового запису вже існує: його алгоритм змінити не можна",
     "accountKeyPostQuantum": "{{name}} (постквантовий)",
-    "accountKeyMldsaSupport": "Let's Encrypt приймає лише ML-DSA-44. Перевірте, що приймає ваш ЦС.",
+    "accountKeyMldsaSupport": "Із ключів ML-DSA Let's Encrypt приймає лише ML-DSA-44. Перевірте, що приймає ваш ЦС.",
     "defaultChooseAnother": "Це обліковий запис за замовчуванням: щоб його змінити, оберіть за замовчуванням інший обліковий запис",
     "caTimingSettings": "Час валідації",
     "caOrderPollTimeout": "Таймаут опитування замовлення (секунди)",

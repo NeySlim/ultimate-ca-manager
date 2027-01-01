@@ -3031,7 +3031,7 @@
     "useAsDefault": "Usa come CA predefinita",
     "accountKeyFixed": "La chiave dell'account esiste già: il suo algoritmo non può cambiare",
     "accountKeyPostQuantum": "{{name}} (post-quantistica)",
-    "accountKeyMldsaSupport": "Let's Encrypt accetta solo ML-DSA-44. Verifica cosa accetta la tua CA.",
+    "accountKeyMldsaSupport": "Tra le chiavi ML-DSA, Let's Encrypt accetta solo ML-DSA-44. Verifica cosa accetta la tua CA.",
     "defaultChooseAnother": "Questo è l'account predefinito: scegli un altro account come predefinito per modificarlo",
     "caTimingSettings": "Tempi di validazione",
     "caOrderPollTimeout": "Timeout poll ordine (secondi)",
