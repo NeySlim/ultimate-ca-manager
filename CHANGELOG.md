@@ -9,6 +9,14 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Added
+
+- ACME server, client and proxy: account keys can be post-quantum, ML-DSA-44, ML-DSA-65 or ML-DSA-87 (RFC 9964); see [UPGRADE](UPGRADE.md#upgrading-to-v317) before using one (#539).
+
+### Fixed
+
+- ACME server and proxy: a request signed with an algorithm UCM does not accept is answered `badSignatureAlgorithm` with the accepted ones (RFC 8555 §6.2), no longer `malformed` (#539).
+
 ## [3.16] - 2027-01-01
 
 ### Security

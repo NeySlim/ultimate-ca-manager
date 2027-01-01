@@ -22,7 +22,7 @@ export default {
           { label: 'EAB', text: '支持外部账户绑定，用于需要预注册的 CA（ZeroSSL、HARICA 等）' },
           { label: '密钥类型', text: '证书密钥支持 RSA-2048、RSA-4096、ECDSA P-256、ECDSA P-384、Brainpool P-256 或 P-384、ML-DSA-44、ML-DSA-65 或 ML-DSA-87；不含 ML-DSA 的构建中不提供 ML-DSA，FIPS 模块不批准它时 FIPS 模式下也不提供。已配置但本实例无法生成的默认类型会使订单失败，而不是回退到 RSA-2048 (v2.248)' },
           { label: 'FIPS 模式下重用密钥', text: '当 FIPS 模式不认可源证书的密钥（包括 ML-DSA）时，拒绝重用该密钥 (v2.248)' },
-          { label: '账户密钥', text: 'ACME 账户密钥支持 ES256 (P-256)、ES384 (P-384) 或 RS256 算法' },
+          { label: '账户密钥', text: 'ACME 账户密钥支持 ES256 (P-256)、ES384 (P-384)、RS256 或后量子 ML-DSA-44、65、87 算法。Let\'s Encrypt 仅接受 ML-DSA-44' },
           { label: 'DNS 提供商', text: '配置 DNS-01 挑战提供商（Cloudflare、Route53、Tencent DNSPod、Plesk 等）。Plesk 通过其 XML API；对于自签名面板可关闭 Verify TLS Certificate，并可添加 DNS 传播延迟' },
           { label: '自定义命令', text: '运行主机管理员安装在 /etc/ucm/dns-hooks 中的钩子来创建/删除 TXT 记录的 DNS 提供商类型，记录详情通过 DOMAIN、RECORD_NAME、RECORD_VALUE、TTL、ACTION 环境变量传递。命令先写钩子文件名（不含路径），再写其参数；不经过 shell，超时可配置' },
           { label: '域名', text: '将域名映射到 DNS 提供商以进行自动验证' },
@@ -129,7 +129,7 @@ UCM 也是 ACME 客户端：它从任何符合 RFC 8555 的 CA（Let's Encrypt�
 - **联系邮箱**: 账户注册时必填
 - **自动续期**: 在证书到期前自动续期
 - **证书密钥类型**: RSA-2048、RSA-4096、ECDSA P-256、ECDSA P-384、Brainpool P-256 或 P-384、ML-DSA-44、ML-DSA-65 或 ML-DSA-87。不含 ML-DSA 的构建中不提供 ML-DSA，FIPS 模块不批准它时 FIPS 模式下也不提供。已配置但本实例无法生成的类型会使订单失败，而不是回退到 RSA-2048
-- **账户密钥算法**: ES256、ES384 或 RS256 用于 ACME 账户签名
+- **账户密钥算法**: ES256、ES384、RS256 或后量子 ML-DSA-44、65、87 用于 ACME 账户签名。Let's Encrypt 仅接受 ML-DSA-44
 - **原地续期** (v2.251)：续期保留证书的 id 和 refid，因此其 HTTPS 绑定、部署绑定和 Webhook 会随之更新
 - **续期失败** (v2.251)：订单列表显示失败次数和最后一次错误；计划续期失败 5 次后，订单每天重试一次。选中订单的**自动续期**开关可停止或恢复其续期
 - **订单列表** (v2.251)：加载全部订单，每次四页；重试后仍缺失的页会提示列表不完整

@@ -22,7 +22,7 @@ export default {
           { label: 'EAB', text: 'Prise en charge de la liaison de compte externe pour les AC nécessitant une pré-inscription (ZeroSSL, HARICA, etc.)' },
           { label: 'Types de clés', text: 'RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 ou P-384, ML-DSA-44, ML-DSA-65 ou ML-DSA-87 pour les clés de certificat ; ML-DSA n’est pas proposé sur un build qui ne l’inclut pas, ni en mode FIPS quand le module FIPS ne l’approuve pas. Un défaut configuré que cette instance ne sait pas générer fait échouer la commande au lieu de retomber sur RSA-2048 (v2.248)' },
           { label: 'Clé réutilisée en mode FIPS', text: 'Réutiliser la clé d’un certificat source est refusé quand le mode FIPS n’approuve pas cette clé, ML-DSA compris (v2.248)' },
-          { label: 'Clés de compte', text: 'Algorithmes ES256 (P-256), ES384 (P-384) ou RS256 pour les clés de compte ACME' },
+          { label: 'Clés de compte', text: 'Algorithmes ES256 (P-256), ES384 (P-384), RS256 ou post-quantiques ML-DSA-44, 65 et 87 pour les clés de compte ACME. Let’s Encrypt n’accepte que ML-DSA-44' },
           { label: 'Fournisseurs DNS', text: 'Configurer les fournisseurs de défi DNS-01 (Cloudflare, Route53, Tencent DNSPod, Plesk, etc.). Plesk passe par son API XML ; Verify TLS Certificate peut être désactivé pour un panneau auto-signé et un délai de propagation DNS ajouté' },
           { label: 'Custom Command', text: 'Type de fournisseur DNS exécutant un hook installé par l’administrateur de l’hôte dans /etc/ucm/dns-hooks pour créer/supprimer les TXT, détails de l’enregistrement passés via les variables d’environnement DOMAIN, RECORD_NAME, RECORD_VALUE, TTL, ACTION. La commande nomme le fichier du hook (sans chemin), puis ses arguments ; sans shell, timeout configurable' },
           { label: 'Domaines', text: 'Associer des domaines aux fournisseurs DNS pour la validation automatique' },
@@ -129,7 +129,7 @@ Gérez la configuration de votre client ACME :
 - **E-mail de contact** : Requis pour l’enregistrement du compte
 - **Renouvellement automatique** : Renouveler automatiquement les certificats avant l’expiration
 - **Type de clé de certificat** : RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 ou P-384, ML-DSA-44, ML-DSA-65 ou ML-DSA-87. ML-DSA n’est pas proposé sur un build qui ne l’inclut pas, ni en mode FIPS quand le module FIPS ne l’approuve pas. Un type configuré que cette instance ne sait pas générer fait échouer la commande au lieu de retomber sur RSA-2048
-- **Algorithme de clé de compte** : ES256, ES384 ou RS256 pour la signature du compte ACME
+- **Algorithme de clé de compte** : ES256, ES384, RS256 ou post-quantique ML-DSA-44, 65 et 87 pour la signature du compte ACME. Let’s Encrypt n’accepte que ML-DSA-44
 - **Renouvellement en place** (v2.251) : un renouvellement conserve l’id et le refid du certificat, donc sa liaison HTTPS, ses liaisons de déploiement et ses webhooks le suivent
 - **Renouvellements échoués** (v2.251) : la liste des orders affiche le nombre d’échecs et la dernière erreur ; après 5 échecs de renouvellement planifié, un order est retenté une fois par jour. L’interrupteur **Renouvellement automatique** d’un order sélectionné arrête ou reprend son renouvellement
 - **Liste des orders** (v2.251) : tous les orders sont chargés, quatre pages à la fois ; une page toujours manquante après ses nouvelles tentatives laisse un avis que la liste est partielle

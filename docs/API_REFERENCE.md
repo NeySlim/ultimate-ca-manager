@@ -2591,7 +2591,7 @@ Content-Type: application/json
 
 { "email": "ops@example.com", "key_type": "...", "agree_tos": true }
 ```
-Permission `write:acme`. `email` is required (`400`); `key_type` must be one of the accepted account key types (`400` lists them); an existing email answers `409`.
+Permission `write:acme`. `email` is required (`400`); `key_type` must be one of the accepted account key types, ML-DSA-44, ML-DSA-65 and ML-DSA-87 included when the server has ML-DSA and FIPS mode allows it (`400` lists them); an existing email answers `409`.
 
 ```http
 GET /api/v2/acme/accounts/{account_id}
@@ -5565,6 +5565,10 @@ its lifetime instead.
 `proxy_acme_account_id` is the id of the CA account the ACME proxy uses upstream, or `null` for
 none; an id no account has answers `404` and changes nothing.
 
+`account_key_type` is the key type of new CA accounts. `account_key_types` (`GET` only) lists those the
+server accepts: `RS256`, `ES256`, `ES384`, and `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` when it has ML-DSA
+and FIPS mode allows it.
+
 Fields of the DNS UPDATE (RFC 2136) listener of the ACME proxy:
 
 | Field | Method | Description |
@@ -5872,7 +5876,7 @@ Content-Type: application/json
   "eab_hmac_key": "..."
 }
 ```
-`GET` needs `read:acme`; `POST` needs `write:acme` and answers `201`. Required: `directory_url` (500 characters at most, passing the [upstream ACME directory](#upstream-acme-directory-urls) check), `label` (100 at most, unique: `409`) and `email` (254 at most). `account_key_algorithm` defaults to `ES256`; `account_key_pem` imports an existing key (64 KB at most, `413` above).
+`GET` needs `read:acme`; `POST` needs `write:acme` and answers `201`. Required: `directory_url` (500 characters at most, passing the [upstream ACME directory](#upstream-acme-directory-urls) check), `label` (100 at most, unique: `409`) and `email` (254 at most). `account_key_algorithm` is one of the `account_key_types` of the [client settings](#get-client-settings), `ES256` by default; `account_key_pem` imports an existing RSA, EC or ML-DSA key (64 KB at most, `413` above; an ML-DSA key must carry its seed).
 
 ```http
 GET /api/v2/acme/client/accounts/{account_id}
