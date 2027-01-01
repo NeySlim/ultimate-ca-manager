@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Dock, DockBody, Facts, Section } from '../../components/atelier'
 import { copyRow, fact } from '../../components/atelier/facts'
-import { MAYBE, certificateName, digestName, fileTypesText, profilePath } from '../../lib/codeSigning'
+import { MAYBE, certificateName, digestName, fileTypesText, keyRef, profilePath } from '../../lib/codeSigning'
 import { serialHex } from '../../lib/certificateDetail'
 import { dateTimeOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
@@ -29,6 +29,7 @@ export function SignatureDock({ signature: s, profile, known, title, badge, onCl
               [t('codeSigning.date'), at(s.requested_at)],
               [t('codeSigning.profile'), known ? <Link key="p" className="text-link" to={profilePath(s.profile_id)}>{s.profile_name}</Link> : s.profile_name],
               fact(t('codeSigning.key'), [s.key_name, s.key_prefix && `${s.key_prefix}…`].filter(Boolean).join(' · ')),
+              copyRow(t('codeSigning.keyReference'), keyRef(s), undefined, { long: true }),
               fact(t('codeSigning.keyOwner'), s.username),
               fact(t('codeSigning.sentFrom'), s.client_ip),
               s.timestamp_time ? [t('codeSigning.timestamp'), at(s.timestamp_time)] : { label: t('codeSigning.timestamp'), absent: s.state === MAYBE ? '—' : t('codeSigning.noTimestamp') },

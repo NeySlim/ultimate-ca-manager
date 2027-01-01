@@ -1907,7 +1907,7 @@ Every signature is recorded before UCM returns it. The journal is never purged.
 ## If a Key Leaks
 
 1. Revoke the key, or **Disable** the profile: both take effect at once
-2. In **Signatures**, filter on the key and the dates
+2. Open **Its signatures** under the key. The search uses its reference, which never changes
 3. If a file should not have been signed, revoke the certificate. The dialog says how many files it signed, and since when
 `
   },

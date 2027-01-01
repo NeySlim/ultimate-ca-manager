@@ -11375,12 +11375,13 @@
       "fips": "Sa clé n’est pas approuvée en mode FIPS",
       "issuer": "L’AC qui l’a émis n’est pas dans UCM",
       "issuer_revoked": "Une AC au-dessus de lui est révoquée ou suspendue",
-      "https_certificate": "Ce certificat sert le HTTPS d’UCM"
+      "https_certificate": "La clé de ce certificat sert au HTTPS d’UCM"
     },
     "warnings": {
       "key_exported": "La clé privée a déjà été exportée : une copie peut signer hors d’UCM. Préférez un nouveau certificat.",
-      "key_deployed": "Un déploiement a déjà envoyé cette clé privée : une copie peut signer hors d’UCM.",
-      "key_imported": "Ce certificat a été importé : sa clé privée existe peut-être ailleurs.",
+      "key_deployed": "Un déploiement a envoyé cette clé privée : une copie peut signer hors d’UCM.",
+      "key_imported": "Ce certificat, ou un autre de même clé, a été importé : sa clé privée existe peut-être ailleurs.",
+      "no_timestamp": "Sans horodatage, les signatures cessent d’être valables à l’expiration du certificat.",
       "rsa_2048": "RSA 3072 ou plus est recommandé pour signer du code.",
       "timestamp_unavailable": "L’horodatage n’est pas prêt"
     },
@@ -11397,6 +11398,8 @@
     "noTimestamp": "Sans horodatage",
     "keyOwner": "Compte",
     "sentFrom": "Adresse",
+    "keyReference": "Référence de la clé",
+    "reference": "Référence",
     "keyPrefix": "Préfixe de la clé",
     "certificateSerial": "Numéro de série du certificat",
     "certificateSha256": "SHA-256 du certificat",
@@ -11415,7 +11418,7 @@
       "key": "Clé d’API",
       "certificate": "Certificat"
     },
-    "keyFilterHint": "Son nom ou son préfixe",
+    "keyFilterHint": "Sa référence ou son nom",
     "certificateFilterHint": "Numéro de série ou SHA-256",
     "exportScope_one": "{{count}} demande, telle que filtrée.",
     "exportScope_other": "{{count}} demandes, telles que filtrées.",
@@ -11427,6 +11430,8 @@
     "boundKey": "Signe avec",
     "timestampFiles": "Horodater les signatures",
     "signedSince": "Depuis le {{date}} : {{files}}.",
+    "maybeSignedFiles_one": "{{count}} fichier peut-être signé",
+    "maybeSignedFiles_other": "{{count}} fichiers peut-être signés",
     "maybeFiles_one": "{{count}} peut-être",
     "maybeFiles_other": "{{count}} peut-être",
     "itsSignatures": "Ses signatures",

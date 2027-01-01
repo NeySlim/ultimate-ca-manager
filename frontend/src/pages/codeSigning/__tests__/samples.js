@@ -31,18 +31,20 @@ export const signingCertificate = (extra = {}) => ({
 })
 export const webCertificate = (extra = {}) => signingCertificate({ id: 13, refid: 'web-1', descr: 'www.example.com', common_name: 'www.example.com', pem: WEB_PEM, ...extra })
 
+/** What names the key of the samples for good. */
+export const REFERENCE = '5f0c2a52-7d1e-4c55-9a53-0e6f4b1c2d3e'
 export const key = (extra = {}) => ({
-  id: 31, name: 'Release pipeline', key_prefix: 'ucm_ab12', allowed_networks: ['192.0.2.0/24'], owner: 'admin', usable: true,
+  id: 31, key_reference: REFERENCE, name: 'Release pipeline', key_prefix: 'ucm_ab12', allowed_networks: ['192.0.2.0/24'], owner: 'admin', owner_id: 1, usable: true,
   created_at: '2026-12-01T00:00:00Z', expires_at: '2099-03-01T00:00:00Z', last_used_at: null, ...extra,
 })
 export const profile = (extra = {}) => ({
   id: 5, name: 'Releases', certificate_refid: 'cs-1',
   certificate: { id: 12, refid: 'cs-1', name: 'Acme Software Code Signing', subject: 'CN=Acme', serial_number: '4242', valid_to: '2029-01-01T00:00:00Z', problem: null },
-  digest_algorithms: ['sha256'], file_types: ['pe', 'msi'], program_name: 'Acme Studio', program_url: null, timestamp_required: true, hourly_quota: 60, enabled: true,
-  signed_last_hour: 12, keys: [key()], warnings: [], ...extra,
+  digest_algorithms: ['sha256'], file_types: ['pe', 'msi'], program_name: 'Acme Studio', program_url: null, timestamp: true, hourly_quota: 60, enabled: true,
+  quota_used: 12, keys: [key()], warnings: [], ...extra,
 })
 export const signature = (extra = {}) => ({
-  id: 90, state: 'signed', profile_id: 5, profile_name: 'Releases', key_name: 'Release pipeline', key_prefix: 'ucm_ab12', username: 'admin', client_ip: '192.0.2.8', file_type: 'pe',
+  id: 90, state: 'signed', profile_id: 5, profile_name: 'Releases', key_reference: REFERENCE, key_name: 'Release pipeline', key_prefix: 'ucm_ab12', username: 'admin', client_ip: '192.0.2.8', file_type: 'pe',
   digest_algorithm: 'sha256', digest: 'ab'.repeat(32), file_name: 'setup.exe', file_name_verified: false, certificate_refid: 'cs-1', certificate_serial: '4242', certificate_sha256: 'cd'.repeat(32),
   requested_at: '2026-12-20T10:00:00Z', completed_at: '2026-12-20T10:00:01Z', timestamp_serial: '9', timestamp_time: '2026-12-20T10:00:01Z', ...extra,
 })

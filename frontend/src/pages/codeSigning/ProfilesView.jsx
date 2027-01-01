@@ -23,12 +23,8 @@ const LABELS = { active: 'common.active', disabled: 'common.disabled', blocked: 
 const RANK = { blocked: 0, active: 1, disabled: 2 }
 
 /** Revokes a key of the caller, or of the colleague who created it. */
-async function revokeKey(key, username) {
-  if (key.owner === username) return accountService.deleteApiKey(key.id)
-  const { data } = await usersService.getAll({ search: key.owner, per_page: 100 })
-  const owner = (data || []).find((u) => u.username === key.owner)
-  return owner ? usersService.deleteApiKey(owner.id, key.id) : Promise.reject(new Error())
-}
+const revokeKey = (key, username) => (key.owner === username
+  ? accountService.deleteApiKey(key.id) : usersService.deleteApiKey(key.owner_id, key.id))
 
 export default function ProfilesView({ profiles, loading, error, writable, onReload, onCreate, onEdit }) {
   const { t, i18n } = useTranslation()
@@ -41,13 +37,13 @@ export default function ProfilesView({ profiles, loading, error, writable, onRel
   const [keyFor, setKeyFor] = useState(null)
   const state = (p) => profileState(p, t)
   const expiry = (p) => p.certificate?.valid_to
-  const signed = (p) => t('codeSigning.quotaUse', { count: p.signed_last_hour, quota: p.hourly_quota })
+  const signed = (p) => t('codeSigning.quotaUse', { count: p.quota_used, quota: p.hourly_quota })
   const usable = (p) => p.keys.filter((k) => k.usable).length
   const list = useClientList(profiles, {
     sortParam: useSortParam(BY_NAME, SORT_KEYS),
     sorts: {
       name: (p) => p.name, certificate: certificateName, expires: (p) => expiry(p) && Date.parse(expiry(p)),
-      signed: (p) => p.signed_last_hour, keys: usable, state: (p) => RANK[state(p).state],
+      signed: (p) => p.quota_used, keys: usable, state: (p) => RANK[state(p).state],
     },
   })
   const pill = (p) => { const { state: s } = state(p); return <Pill tone={TONES[s]} label={t(LABELS[s])} /> }

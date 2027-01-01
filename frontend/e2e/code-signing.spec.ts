@@ -81,6 +81,15 @@ test('a profile, its key, a signature, the journal, then the emergency stop (#53
     await line.getByRole('button', { name: 'setup.exe', exact: true }).click()
     await expect(dock(page).getByText('Given by the CI, not verified')).toBeVisible()
 
+    const reference = await dock(page).locator('.code-value .val').filter({ hasText: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }).innerText()
+
+    // The key names itself by the same reference, and its link finds that line
+    await page.goto(`/code-signing?item=${id}`)
+    await expect(dock(page).getByText(reference)).toBeVisible()
+    await dock(page).getByRole('link', { name: 'Signatures of Release pipeline' }).click()
+    await expect(page).toHaveURL(new RegExp(`key=${reference}`))
+    await expect(line).toHaveCount(1)
+
     // The certificate says it, and its key is not offered
     await page.goto(`/certificates/${certificate.id}`)
     await expect(page.getByRole('link', { name, exact: true })).toBeVisible()

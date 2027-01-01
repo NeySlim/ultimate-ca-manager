@@ -4,9 +4,9 @@ import { extractCN } from './utils'
 
 // The names of the API that several screens read, in this one place
 /** The field of a profile: true signs with a timestamp, false without. */
-export const TIMESTAMP = 'timestamp_required'
-/** What tells a key from the others, in a profile as in a line of the journal; the `key` filter takes it. */
-export const keyRef = (row) => row.key_prefix
+export const TIMESTAMP = 'timestamp'
+/** What names a key for good, in a profile as in a line of the journal; the `key` filter takes it. */
+export const keyRef = (row) => row.key_reference
 /** A line whose signature may have been made without being returned: never counted as signed. */
 export const MAYBE = 'pending'
 
@@ -41,7 +41,7 @@ export const ISSUE_STATE = { prefill: { cert_type: 'code_signing', key_type: 'rs
 // The refusals of a certificate the interface has words for (services/code_signing/signer.py)
 export const CERTIFICATE_REASONS = ['not_found', 'revoked', 'unreadable', 'key', 'validity', 'usage', 'key_algorithm', 'fips',
   'issuer', 'issuer_revoked', 'https_certificate']
-export const WARNING_CODES = ['key_exported', 'key_deployed', 'key_imported', 'rsa_2048', 'timestamp_unavailable']
+export const WARNING_CODES = ['key_exported', 'key_deployed', 'key_imported', 'rsa_2048', 'timestamp_unavailable', 'no_timestamp']
 
 /** Why this certificate cannot sign, in the interface's language; an unknown code keeps the server's words. */
 export const certificateReason = (t, { reason, message } = {}) => (CERTIFICATE_REASONS.includes(reason)
@@ -66,8 +66,8 @@ export const digestName = (d) => String(d).toUpperCase().replace(/^SHA(\d)/, 'SH
 export const signaturesPath = (filters) => `/code-signing?${new URLSearchParams({ tab: 'signatures', ...filters })}`
 export const profilePath = (id) => `/code-signing?item=${id}`
 
-/** « 3 files signed, 1 maybe »: what was returned, then what may have been. */
-export const filesText = (t, { signed, maybe }) => [t('codeSigning.signedFiles', { count: signed }), maybe > 0 && t('codeSigning.maybeFiles', { count: maybe })].filter(Boolean).join(', ')
+/** « 3 files signed, 1 maybe »: what was returned, then what may have been; « 1 file maybe signed » when nothing was. */
+export const filesText = (t, { signed, maybe }) => (!signed && maybe > 0 ? t('codeSigning.maybeSignedFiles', { count: maybe }) : [t('codeSigning.signedFiles', { count: signed }), maybe > 0 && t('codeSigning.maybeFiles', { count: maybe })].filter(Boolean).join(', '))
 
 const shellQuoted = (text) => text.replace(/'/g, `'\\''`)
 

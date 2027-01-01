@@ -67,7 +67,7 @@ Chaque signature est consignée avant qu’UCM ne la rende. Le journal n’est j
 ## Si une clé fuit
 
 1. Révoquez la clé, ou **désactivez** le profil : l’effet est immédiat
-2. Dans **Signatures**, filtrez sur la clé et les dates
+2. Ouvrez **Ses signatures** sous la clé. La recherche utilise sa référence, qui ne change jamais
 3. Si un fichier n’aurait pas dû être signé, révoquez le certificat. La fenêtre dit combien de fichiers il a signés, et depuis quand
 `
   }

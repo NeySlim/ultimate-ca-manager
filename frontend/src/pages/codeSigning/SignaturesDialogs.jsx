@@ -48,7 +48,7 @@ export function SignaturesExport({ total, loader, onClose }) {
   const [busy, setBusy] = useState(false)
   const columns = [
     ['requested_at', 'date'], ['file_name', 'declaredName'], ['file_type', 'fileTypesLabel'], ['digest_algorithm', 'digests'], ['digest', 'digest'],
-    ['profile_name', 'profile'], ['key_name', 'key'], ['key_prefix', 'keyPrefix'], ['username', 'keyOwner'], ['client_ip', 'sentFrom'],
+    ['profile_name', 'profile'], ['key_name', 'key'], ['key_reference', 'keyReference'], ['key_prefix', 'keyPrefix'], ['username', 'keyOwner'], ['client_ip', 'sentFrom'],
     ['certificate_serial', 'certificateSerial'], ['certificate_sha256', 'certificateSha256'], ['timestamp_time', 'timestamp'], ['state', 'stateCode'],
   ].map(([key, label]) => ({ key, header: t(`codeSigning.${label}`) }))
 

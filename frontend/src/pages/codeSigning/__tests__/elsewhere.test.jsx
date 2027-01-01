@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   m.permissions = [READ]
   m.getProfiles.mockResolvedValue({ data: [profile()] })
-  m.getSignatures.mockImplementation(({ page, state }) => Promise.resolve({ data: [signature({ requested_at: page === 1 ? '2026-12-20T10:00:00Z' : '2026-06-02T10:00:00Z' })], meta: { total: state ? 1 : 4 } }))
+  m.getSignatures.mockImplementation(({ page }) => Promise.resolve({ data: [signature({ requested_at: page === 1 ? '2026-12-20T10:00:00Z' : '2026-06-02T10:00:00Z' })], meta: { total: 4, signed: 3, pending: 1 } }))
 })
 
 describe('the sheet of a certificate', () => {
@@ -73,7 +73,7 @@ describe('its export and its revocation', () => {
   it('the files signed are counted by the certificate itself, without those only maybe signed, the oldest line giving the date', async () => {
     const { result } = renderHook(() => useSignedFiles(signingCertificate(), true))
     await waitFor(() => expect(result.current).toEqual({ signed: 3, maybe: 1, since: '2026-06-02T10:00:00Z' }))
-    expect(m.getSignatures.mock.calls.map(([q]) => q)).toEqual([{ certificate: 'AB:CD', page: 1, per_page: 1 }, { certificate: 'AB:CD', page: 1, per_page: 1, state: 'pending' }, { certificate: 'AB:CD', page: 4, per_page: 1 }])
+    expect(m.getSignatures.mock.calls.map(([q]) => q)).toEqual([{ certificate: 'AB:CD', page: 1, per_page: 1 }, { certificate: 'AB:CD', page: 4, per_page: 1 }])
   })
 
   it('the revocation says how many files it reaches, and nothing at zero', () => {
@@ -81,6 +81,9 @@ describe('its export and its revocation', () => {
     const { unmount } = dialog({ signed: 3, maybe: 1, since: '2026-06-02T10:00:00Z' })
     expect(screen.getByTestId('revoke-signed-files')).toHaveTextContent(`Since ${formatDate('2026-06-02T10:00:00Z')}: 3 files signed, 1 maybe.`)
     unmount()
+    const onlyMaybe = dialog({ signed: 0, maybe: 2, since: '2026-06-02T10:00:00Z' })
+    expect(screen.getByTestId('revoke-signed-files')).toHaveTextContent(`Since ${formatDate('2026-06-02T10:00:00Z')}: 2 files maybe signed.`)
+    onlyMaybe.unmount()
     dialog({ signed: 0, maybe: 0 })
     expect(screen.queryByTestId('revoke-signed-files')).toBeNull()
   })

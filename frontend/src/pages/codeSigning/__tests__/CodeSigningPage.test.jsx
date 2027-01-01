@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router'
 import { enT } from '../../../test/enT'
 import { pickPanelAction } from '../../../test/moreActions'
-import { key, profile, signature, signingCertificate, webCertificate } from './samples'
+import { REFERENCE, key, profile, signature, signingCertificate, webCertificate } from './samples'
 
 const m = vi.hoisted(() => ({
   signing: { getProfiles: vi.fn(), createProfile: vi.fn(), updateProfile: vi.fn(), deleteProfile: vi.fn(), createKey: vi.fn(), getSignatures: vi.fn(), getSignature: vi.fn() },
@@ -135,15 +135,15 @@ describe('the profiles', () => {
     m.signing.getProfiles.mockResolvedValue({ data: [profile({ name: 'R & D', warnings: [{ code: 'key_exported', message: 'raw' }] })] })
     const panel = await openDock()
     expect(panel.getByText(T('seeSignatures'))).toHaveAttribute('href', '/code-signing?tab=signatures&profile=R+%26+D')
-    expect(panel.getByRole('link', { name: T('keySignatures', { name: 'Release pipeline' }) })).toHaveAttribute('href', '/code-signing?tab=signatures&key=ucm_ab12')
+    expect(panel.getByRole('link', { name: T('keySignatures', { name: 'Release pipeline' }) })).toHaveAttribute('href', `/code-signing?tab=signatures&key=${REFERENCE}`)
+    expect(panel.getByText(REFERENCE)).toBeVisible()
     expect(panel.getByText(T('itsSignatures')).parentElement).toHaveTextContent(new RegExp(`^${T('itsSignatures')}$`))
     expect(panel.getByText(T('warnings.key_exported'))).toBeVisible()
     expect(panel.queryByText('raw')).toBeNull()
   })
 
   it('revokes its own key by the account, a colleague\'s by the users', async () => {
-    m.signing.getProfiles.mockResolvedValue({ data: [profile({ keys: [key(), key({ id: 32, name: 'Theirs', owner: 'bob' }), key({ id: 33, name: 'Gone', usable: false })] })] })
-    m.users.getAll.mockResolvedValue({ data: [{ id: 2, username: 'bobby' }, { id: 3, username: 'bob' }] })
+    m.signing.getProfiles.mockResolvedValue({ data: [profile({ keys: [key(), key({ id: 32, name: 'Theirs', owner: 'bob', owner_id: 3 }), key({ id: 33, name: 'Gone', usable: false })] })] })
     const panel = await openDock()
     expect(panel.queryByRole('button', { name: `${enT('common.revoke')} Gone` })).toBeNull()
     fireEvent.click(panel.getByRole('button', { name: `${enT('common.revoke')} Release pipeline` }))
@@ -151,6 +151,7 @@ describe('the profiles', () => {
     fireEvent.click(panel.getByRole('button', { name: `${enT('common.revoke')} Theirs` }))
     await waitFor(() => expect(m.users.deleteApiKey).toHaveBeenCalledWith(3, 32))
     expect(m.account.deleteApiKey).toHaveBeenCalledTimes(1)
+    expect(m.users.getAll).not.toHaveBeenCalled()
   })
 
   it('an account that only reads sees everything and is offered no action', async () => {
@@ -174,7 +175,7 @@ describe('the form', () => {
     fireEvent.change(select, { target: { value: 'cs-1' } })
     submit()
     await waitFor(() => expect(m.signing.createProfile).toHaveBeenCalledWith({
-      name: 'Releases', certificate_refid: 'cs-1', program_name: null, program_url: null, file_types: ['pe', 'msi'], digest_algorithms: ['sha256'], timestamp_required: true, hourly_quota: 60,
+      name: 'Releases', certificate_refid: 'cs-1', program_name: null, program_url: null, file_types: ['pe', 'msi'], digest_algorithms: ['sha256'], timestamp: true, hourly_quota: 60,
     }))
     await waitFor(() => expect(where.search).toBe('?item=6'))
   })
@@ -280,6 +281,7 @@ describe('the signatures', () => {
     const panel = within(dock())
     expect(panel.getByText(T('notVerified'))).toBeVisible()
     expect(panel.getByText(T('pendingText'))).toBeVisible()
+    expect(panel.getByText(REFERENCE)).toBeVisible()
     // Nobody knows whether it was timestamped
     expect(panel.getByText(T('timestamp')).closest('div')).toHaveTextContent(`${T('timestamp')}—`)
     expect(panel.queryByText(T('noTimestamp'))).toBeNull()

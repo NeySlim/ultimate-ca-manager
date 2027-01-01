@@ -11375,12 +11375,13 @@
       "fips": "Its key is not approved in FIPS mode",
       "issuer": "The CA that issued it is not in UCM",
       "issuer_revoked": "A CA above it is revoked or on hold",
-      "https_certificate": "This certificate serves the HTTPS of UCM"
+      "https_certificate": "The key of this certificate serves the HTTPS of UCM"
     },
     "warnings": {
       "key_exported": "The private key was exported before: a copy may sign outside UCM. Prefer a new certificate.",
-      "key_deployed": "A deployment already sent this private key: a copy may sign outside UCM.",
-      "key_imported": "This certificate was imported: its private key may exist elsewhere.",
+      "key_deployed": "A deployment sent this private key: a copy may sign outside UCM.",
+      "key_imported": "This certificate, or another with the same key, was imported: its private key may exist elsewhere.",
+      "no_timestamp": "Without a timestamp, signatures are no longer valid once the certificate expires.",
       "rsa_2048": "RSA 3072 or more is recommended to sign code.",
       "timestamp_unavailable": "The timestamp service is not ready"
     },
@@ -11397,6 +11398,8 @@
     "noTimestamp": "Without a timestamp",
     "keyOwner": "Account",
     "sentFrom": "Address",
+    "keyReference": "Key reference",
+    "reference": "Reference",
     "keyPrefix": "Key prefix",
     "certificateSerial": "Certificate serial",
     "certificateSha256": "Certificate SHA-256",
@@ -11415,7 +11418,7 @@
       "key": "API key",
       "certificate": "Certificate"
     },
-    "keyFilterHint": "Its name or its prefix",
+    "keyFilterHint": "Its reference or its name",
     "certificateFilterHint": "Serial number or SHA-256",
     "exportScope_one": "{{count}} request, as filtered.",
     "exportScope_other": "{{count}} requests, as filtered.",
@@ -11427,6 +11430,8 @@
     "boundKey": "Signs with",
     "timestampFiles": "Timestamp the signatures",
     "signedSince": "Since {{date}}: {{files}}.",
+    "maybeSignedFiles_one": "{{count}} file maybe signed",
+    "maybeSignedFiles_other": "{{count}} files maybe signed",
     "maybeFiles_one": "{{count}} maybe",
     "maybeFiles_other": "{{count}} maybe",
     "itsSignatures": "Its signatures",

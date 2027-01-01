@@ -1,6 +1,6 @@
 /** What code signing says of a certificate or an API key elsewhere in the console. Nothing is asked without read:code_signing. */
 import { useEffect, useState } from 'react'
-import { MAYBE, hasCodeSigningUsage } from '../lib/codeSigning'
+import { hasCodeSigningUsage } from '../lib/codeSigning'
 import { codeSigningService } from '../services'
 
 const NONE = []
@@ -33,14 +33,13 @@ export function useSignedFiles(cert, allowed) {
     setFound(null)
     if (!wanted) return undefined
     let live = true
-    const ask = (query) => codeSigningService.getSignatures({ certificate: id, page: 1, per_page: 1, ...query })
+    const ask = (page) => codeSigningService.getSignatures({ certificate: id, page, per_page: 1 })
     const read = async () => {
-      const [all, unsure] = await Promise.all([ask(), ask({ state: MAYBE })])
-      const total = all.meta?.total ?? 0
-      const maybe = unsure.meta?.total ?? 0
+      const all = await ask(1)
+      const { total = 0, signed = 0, pending = 0 } = all.meta || {}
       // Newest first: the last page holds the oldest line
-      const oldest = total > 1 ? await ask({ page: total }) : all
-      if (live) setFound({ signed: Math.max(0, total - maybe), maybe, since: oldest.data?.[0]?.requested_at })
+      const oldest = total > 1 ? await ask(total) : all
+      if (live) setFound({ signed, maybe: pending, since: oldest.data?.[0]?.requested_at })
     }
     read().catch(() => {})
     return () => { live = false }

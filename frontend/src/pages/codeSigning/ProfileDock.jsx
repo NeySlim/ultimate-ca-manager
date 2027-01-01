@@ -1,7 +1,7 @@
 /** The panel of a signing profile: what to fix, what it signs, and its API keys. */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { ActionMenu, Btn, Dock, DockBody, Facts, Pill, RecordList, RecordRow, RowAction, Section } from '../../components/atelier'
+import { ActionMenu, Btn, CodeValue, Dock, DockBody, Facts, Pill, RecordList, RecordRow, RowAction, Section } from '../../components/atelier'
 import { fact, yesNoState } from '../../components/atelier/facts'
 import { TIMESTAMP, certificateName, digestName, fileTypesText, keyRef, signaturesPath, warningText } from '../../lib/codeSigning'
 import { dateOf, dateTimeOf } from '../admin/adminDates'
@@ -24,6 +24,7 @@ function KeyRow({ keyRow: k, locale, onRevoke }) {
         {k.allowed_networks?.length ? <span className="mono">{k.allowed_networks.join(', ')}</span> : t('account.apiKeyAnyAddress')}
         {'\u00a0· '}{k.last_used_at ? t('codeSigning.keyUsed', { date: dateTimeOf(k.last_used_at, locale) }) : t('codeSigning.keyUnused')}
       </span>
+      <span className="rl-meta key-reference">{t('codeSigning.reference')} <CodeValue value={keyRef(k)} label={t('codeSigning.keyReference')} /></span>
       <span><Link className="text-link" aria-label={t('codeSigning.keySignatures', { name: k.name })} to={signaturesPath({ key: keyRef(k) })}>{t('codeSigning.itsSignatures')}</Link></span></>}
       badge={!k.usable && <Pill tone="muted" label={t(ended(k))} />}
       action={k.usable && onRevoke && <RowAction aria-label={`${t('common.revoke')} ${k.name}`} onClick={() => onRevoke(k)}>{t('common.revoke')}</RowAction>} />
@@ -64,7 +65,7 @@ export function ProfileDock({ profile: p, badge, why, actions, busy, onClose }) 
               [t('codeSigning.fileTypesLabel'), fileTypesText(p.file_types, t)],
               [t('codeSigning.digests'), p.digest_algorithms.map(digestName).join(', ')],
               { label: t('codeSigning.timestamp'), state: yesNoState(t, p[TIMESTAMP]) },
-              { label: t('codeSigning.lastHour'), value: t('codeSigning.quotaUse', { count: p.signed_last_hour, quota: p.hourly_quota }),
+              { label: t('codeSigning.lastHour'), value: t('codeSigning.quotaUse', { count: p.quota_used, quota: p.hourly_quota }),
                 sub: <Link className="text-link" id="code-signing-see-signatures" to={signaturesPath({ profile: p.name })}>{t('codeSigning.seeSignatures')}</Link> },
             ]} />
           </Section>
