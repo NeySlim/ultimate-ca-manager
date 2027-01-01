@@ -3094,7 +3094,7 @@ Limits of one import:
 | Limit | Past it |
 |---|---|
 | 5 MB, 1,000 certificates, keys and requests, those inside a PKCS#7 or PKCS#12 included | `413` |
-| One RSA-8192 key, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 | `413` |
+| One RSA-8192 key, 16 RSA-4096, about 37 RSA-3072 or 128 RSA-2048 | `413` |
 | 64 MB of PEM for all the chains, a CA counted in each of its chains | `413` |
 | Import only: 1,000 certificates, counted once per CA of their issuer's name after the first, a CA counted 8 times | `413` |
 | 1,000 containers and bags per PKCS#12, 5,000 in all | `413` |

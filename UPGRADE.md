@@ -168,7 +168,8 @@ Nothing to do in most cases. UCM now limits what one request may contain; what i
 |---|---|
 | Certificate or CA imports of files over 5 MB | They are refused. Split the file. |
 | Smart Import of many objects | At most 1,000 certificates, keys and requests per file, those inside PKCS#7 and PKCS#12 included; 64 MB of chains, 11 new CAs of one name. Split the file. |
-| Imports with many RSA keys | At most one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 keys at once, and none above RSA-8192. Split the file. |
+| Smart Import under a CA renewed several times | At most 1,000 certificates at once when UCM holds two CAs of that name, 500 with three. Split the file. |
+| Imports with many RSA keys | At most one RSA-8192, 16 RSA-4096, about 37 RSA-3072 or 128 RSA-2048 keys at once, and none above RSA-8192. Split the file. |
 | OPNsense import | At most 1,000 items. Select fewer. |
 | **Convert** and **Match keys** | 1 MB per request. Split the input. |
 | ACME server and proxy | At most 250 names per order, 10 contacts per account, 512 KB per request. Split the certificate. |
