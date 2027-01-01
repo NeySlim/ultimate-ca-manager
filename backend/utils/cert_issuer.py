@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, padding, rsa
 
 from utils import key_algorithms
+from utils.signature_check import refuse_large_exponent
 
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ def verify_certificate_signature(cert: x509.Certificate, public_key) -> None:
         cert.signature_hash_algorithm
     except UnsupportedAlgorithm as e:
         raise UnsupportedIssuerKey(f"signature algorithm cannot be checked: {e}") from e
+    refuse_large_exponent(public_key)
     if isinstance(public_key, rsa.RSAPublicKey):
         params = getattr(cert, 'signature_algorithm_parameters', None)
         public_key.verify(
@@ -144,10 +146,9 @@ def stored_private_key_matches(prv_column, cert: x509.Certificate, *, context: s
     if not prv_column:
         return None
     try:
-        from cryptography.hazmat.primitives import serialization
-        from utils.key_codec import load_pem_bytes
-        pem = load_pem_bytes(prv_column, context=context)
-        key = serialization.load_pem_private_key(pem, password=None)
+        from utils.key_codec import load_pem_bytes, load_private_key_any
+        from utils.key_cost import READ, KeyBudget
+        key = load_private_key_any(load_pem_bytes(prv_column, context=context), budget=KeyBudget(READ))
     except Exception:
         logger.warning(f"Stored private key of {context} could not be read; "
                        "it cannot be compared with the certificate")

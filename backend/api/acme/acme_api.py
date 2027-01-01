@@ -30,6 +30,7 @@ import logging
 import re
 from utils.datetime_utils import utc_now
 from utils.acme_public_url import get_acme_public_origin, get_acme_expected_urls
+from utils.signature_check import LARGE_EXPONENT, MAX_EXPONENT_BITS
 
 logger = logging.getLogger(__name__)
 
@@ -302,6 +303,8 @@ def _verify_jws_signature(protected: Dict[str, Any], signing_input: bytes,
             return f"Unsupported key type: {kty}"
     except Exception:
         return 'Invalid JWK: malformed public key parameters'
+    if kty == 'RSA' and public_key.key.public_numbers().e.bit_length() > MAX_EXPONENT_BITS:
+        return f'Invalid JWK: {LARGE_EXPONENT}'
 
     try:
         signature_bytes = base64.urlsafe_b64decode(

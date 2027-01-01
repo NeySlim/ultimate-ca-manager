@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives.serialization import ssh as ssh_serializatio
 from models import db
 from models.ssh import SSHCertificateAuthority, SSHCertificate
 from utils.key_codec import refuse_eddsa_key
+from utils.signature_check import refuse_large_exponent
 from .utils import SSHCertificateUtilsMixin
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ class SSHCertificateDecodeMixin:
                             for k, v in cert.critical_options.items()}
 
         try:
+            refuse_large_exponent(ca_key)
             cert.verify_cert_signature()
             signature_valid = True
         except Exception:

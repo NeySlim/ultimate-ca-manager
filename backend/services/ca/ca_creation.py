@@ -27,6 +27,7 @@ from utils.cert_issuer import find_ca_by_ski, is_self_signed
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
 from utils.serial_format import serial_to_int
 from .helpers import save_ca_files, save_ca_key_file
+from utils.signature_check import verify_directly_issued_by
 
 logger = logging.getLogger(__name__)
 
@@ -805,7 +806,7 @@ class CACreationMixin:
                 parent_cert = x509.load_pem_x509_certificate(
                     base64.b64decode(parent.crt), default_backend()
                 )
-                cert.verify_directly_issued_by(parent_cert)
+                verify_directly_issued_by(cert, parent_cert)
                 caref = parent.refid
             except Exception:
                 warnings.append(

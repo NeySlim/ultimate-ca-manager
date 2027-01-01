@@ -31,6 +31,7 @@ from cryptography.hazmat.backends import default_backend
 import re
 
 from cryptography.hazmat.primitives import serialization as _crypto_serialization
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -623,7 +624,7 @@ def _validate_est_csr(csr):
         logger.warning("EST: rejecting enrollment key: %s", key_err)
         return False, Response(key_err, status=400)
     try:
-        signature_valid = csr.is_signature_valid
+        signature_valid = csr_signature_valid(csr)
     except Exception as e:
         logger.warning("EST: CSR self-signature check raised: %s", e)
         return False, Response('CSR signature invalid', status=400)

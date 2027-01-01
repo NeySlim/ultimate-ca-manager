@@ -35,6 +35,7 @@ from utils.serial_format import serial_variants
 from utils.upn_san import build_upn_other_name
 
 from . import ws_security
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +152,7 @@ def _validate_csr(csr, require_pop=True, allow_naked_subject=False):
         return key_err
     if require_pop:
         try:
-            signature_valid = csr.is_signature_valid
+            signature_valid = csr_signature_valid(csr)
         except Exception:
             signature_valid = False
         if not signature_valid:
@@ -1199,7 +1200,7 @@ def _new_key_proof(csr, renewed_cert, outer_signed_data):
     if same_key:
         return None
     try:
-        if csr.is_signature_valid:
+        if csr_signature_valid(csr):
             return None
     except Exception:
         pass

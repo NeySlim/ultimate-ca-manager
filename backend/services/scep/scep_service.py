@@ -68,6 +68,7 @@ logger = logging.getLogger(__name__)
 from utils.x509_aki import authority_key_identifier_from_issuer
 from services.cert.issued_lookup import find_issued_rows, san_identity_matches
 from utils.signing_hash import rsa_padding_for
+from utils.signature_check import csr_signature_valid, verify_directly_issued_by
 
 
 def _scep_allow_no_challenge() -> bool:
@@ -471,7 +472,7 @@ class SCEPService:
                     self.FAIL_BAD_REQUEST, key_err,
                     transaction_id=transaction_id, recipient_nonce=sender_nonce,
                 ), 200
-            if not csr.is_signature_valid:
+            if not csr_signature_valid(csr):
                 logger.warning(
                     f"SCEP: CSR self-signature invalid "
                     f"(subject={csr.subject.rfc4514_string()})"
@@ -1084,7 +1085,7 @@ class SCEPService:
         try:
             # The signer cert MUST have been issued by this CA.
             try:
-                signer_cert.verify_directly_issued_by(self.ca_cert)
+                verify_directly_issued_by(signer_cert, self.ca_cert)
             except Exception:
                 logger.warning(
                     f"SCEP renewal: signer cert not issued by this CA "
