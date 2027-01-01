@@ -3108,8 +3108,8 @@ In one PKCS#12, two layers of 1,000,000 iterations open when its MAC has at most
 The analysis does not check that the primes of an RSA key are prime; the import does.
 
 On every route that takes a private key, a DH key, a key over 16 KB and a key with a number larger than its size allows
-are refused (`400`; an entry with an `error` here). An RSA key with a public exponent over 256 bits verifies no signature
-(FIPS 186-5, section 5.1).
+are refused (`400`; an entry with an `error` here). An RSA key with a public exponent over 256 bits (FIPS
+186-5, section 5.1) or a DSA key over 3072 bits (FIPS 186-4, section 4.2) verifies no signature.
 
 ### List Supported Formats
 ```http
