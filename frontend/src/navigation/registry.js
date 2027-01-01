@@ -59,6 +59,8 @@ const RAW_MODULES = [
     palette: { views: [['history', 'deploy.history.title'], ['renewal', 'settings.autoRenewal']] } },
   { id: 'tsa', path: '/tsa-config', labelKey: 'shell.moduleLabel.tsa', formerKey: 'common.tsa', group: 'protocols', guard: { permission: 'read:settings' },
     palette: { views: [['config', 'common.settings']] } },
+  { id: 'code-signing', path: '/code-signing', labelKey: 'common.codeSigning', group: 'protocols', guard: { permission: 'read:code_signing' },
+    palette: { views: [['signatures', 'codeSigning.signatures']] } },
   { id: 'ssh-cas', path: '/ssh/cas', labelKey: 'common.navSsh', formerKey: 'common.sshCas', tabKey: 'shell.bar.cas', group: 'ssh', guard: { permission: 'read:ssh_cas' } },
   { id: 'ssh-certificates', path: '/ssh/certificates', labelKey: 'common.sshCertificates', tabKey: 'shell.bar.certificates', group: 'ssh', tabOf: 'ssh-cas', guard: { permission: 'read:ssh' } },
   { id: 'ssh-hosts', path: '/ssh/hosts', labelKey: 'common.sshHosts', tabKey: 'shell.moduleLabel.sshHosts', group: 'ssh', tabOf: 'ssh-cas', guard: { permission: 'read:ssh' } },
@@ -163,7 +165,7 @@ export function tabsOf(id, can, modules = MODULES) {
 const GLYPHS = {
   dashboard: 'grid', certificates: 'cert', cas: 'shield', audit: 'activity',
   csrs: 'file', templates: 'template', truststore: 'anchor', 'user-certificates': 'cert', tools: 'command',
-  acme: 'refresh', 'acme-client': 'cert', scep: 'globe', est: 'plug', windows: 'monitor', deployment: 'send', tsa: 'stamp', 'crl-ocsp': 'crl',
+  acme: 'refresh', 'acme-client': 'cert', scep: 'globe', est: 'plug', windows: 'monitor', deployment: 'send', tsa: 'stamp', 'code-signing': 'code', 'crl-ocsp': 'crl',
   policies: 'policy', approvals: 'approve', keyRecovery: 'key', reports: 'chart', discovery: 'radar',
   'ssh-cas': 'terminal', 'ssh-certificates': 'terminal', 'ssh-hosts': 'terminal', operations: 'upload', users: 'users', rbac: 'lock',
   hsm: 'chip', logs: 'rows', settings: 'settings', account: 'users',
