@@ -187,54 +187,76 @@ def _same_account(account_id):
 
 
 def _order_at_ca(client, order):
-    """The status of the order at the CA; 'gone' when the CA itself says so, by a problem (§6.7). None for
-    any answer that is not an order (§7.1.3): it says nothing of this one."""
+    """(status of the order at the CA, URL of its certificate); 'gone' when the CA itself says so, by a problem
+    (§6.7). None for any answer that is not an order (§7.1.3): it says nothing of this one."""
     resp = client._post(order.order_url, '')  # POST-as-GET
     if resp.status_code in (404, 410) and _refused(resp):
-        return 'gone'
+        return 'gone', ''
     try:
         answer = resp.json() if resp.status_code == 200 else None
     except ValueError:
         answer = None
     is_order = isinstance(answer, dict) and isinstance(answer.get('identifiers'), list)
-    return answer['status'] if is_order and answer.get('status') in _ORDER_STATUSES else None
+    state = answer['status'] if is_order and answer.get('status') in _ORDER_STATUSES else None
+    return state, _member(resp, 'certificate')
 
 
 def _awaiting(client, rows):
-    """(number of orders of the account that await a validation, ids read at the CA as past it). An order the
-    CA ended is recorded so: however many there are, the next try has fewer to read."""
-    past, waiting, ended, until = set(), 0, [], _clock() + READ_FOR_SECONDS
+    """(number of orders of the account that await a validation, ids read at the CA as past it). What is read
+    is recorded where the order's own next step allows it: the next try has fewer to read."""
+    past, waiting, read, until = set(), 0, [], _clock() + READ_FOR_SECONDS
     for order in _open_orders(rows):
-        state = None
+        state, was = None, order.status
         if _clock() < until:
             try:
-                state = _order_at_ca(client, order)
+                state, certificate = _order_at_ca(client, order)
             except Exception as exc:
                 logger.warning('ACME order %s not read before a key change: %s', order.id, str(exc)[:_SAID])
         if state in (None, 'pending'):
             waiting += 1
             continue
         past.add(order.id)
-        if state in ('invalid', 'gone'):
-            ended.append((order, state))
-    try:
-        for order, state in ended:
-            if state == 'invalid':
-                client.write_order_status(order, state)
-        db.session.commit()
-        for order, state in ended:
-            if state == 'gone':
-                client._record_order_gone(order)
-    except SQLAlchemyError as exc:  # an order deleted meanwhile, or a busy database: read again next time
-        db.session.rollback()
-        logger.warning('ACME orders ended at the CA not recorded: %s', type(exc).__name__)
+        read.append((order, was, state, certificate))
+    for row in read:
+        try:
+            _record_read(client, *row)
+        except SQLAlchemyError as exc:  # an order deleted meanwhile, or a busy database: read again next time
+            db.session.rollback()
+            logger.warning('ACME order read at the CA not recorded: %s', type(exc).__name__)
     return waiting, past
 
 
+def _record_read(client, order, was, state, certificate):
+    """Record the *state* read at the CA of an order that is still *was* here. Not everywhere: the proxy looks
+    for its live orders among the pending ones, a ready one included, and an order of UCM's own read valid
+    is finished from the status it has."""
+    order_id, proxy = order.id, order.is_proxy_order
+    if state == 'gone':
+        client._record_order_gone(order)
+    elif state == 'invalid':
+        _move_order(order_id, was, state)
+    elif state == 'ready' and not proxy:
+        _move_order(order_id, was, state)
+    elif state == 'valid' and proxy and certificate:
+        from services.acme.acme_proxy_service import AcmeProxyService
+        AcmeProxyService._persist_certificate_url(order, certificate, issued=True)
+
+
+def _move_order(order_id, was, state):
+    """Unless the order moved on since it was read."""
+    AcmeClientOrder.query.filter(
+        AcmeClientOrder.id == order_id, AcmeClientOrder.status == was,
+    ).update({'status': state}, synchronize_session=False)
+    db.session.commit()
+
+
 def _open_orders(rows):
+    """The orders of the account whose challenges may still be to answer. Not one whose certificate UCM asked
+    for: it does so once the CA has validated the order (§7.4)."""
     url = rows[0].account_url
     return AcmeClientOrder.query.filter(
         AcmeClientOrder.status.in_(_MAY_AWAIT),
+        AcmeClientOrder.sent_csr.is_(None), AcmeClientOrder._pending_key.is_(None),
         or_(AcmeClientOrder.expires_at.is_(None), AcmeClientOrder.expires_at > cluster_utc_now()),
         or_(AcmeClientOrder.acme_client_account_id.in_([row.id for row in rows]),
             and_(AcmeClientOrder.acme_client_account_id.is_(None),

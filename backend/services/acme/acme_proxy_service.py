@@ -2451,7 +2451,8 @@ class AcmeProxyService:
             finally:
                 db.session.remove()
 
-    def _persist_certificate_url(self, row, cert_url: str, issued: bool = False):
+    @classmethod
+    def _persist_certificate_url(cls, row, cert_url: str, issued: bool = False):
         """Persist the upstream certificate URL on the local order served, not on
         a dead row sharing its upstream URL, so _find_order_for_certificate finds
         it with an indexed query (#219). A pending row the CA ``issued`` turns valid:
@@ -2460,7 +2461,7 @@ class AcmeProxyService:
             fresh.certificate_url = cert_url
             # Read under the row lock: a local failure or deactivation may have landed meanwhile
             if (issued and fresh.status == 'pending' and not fresh.deactivated_authz_list
-                    and not self._local_failure(fresh)):
+                    and not cls._local_failure(fresh)):
                 fresh.status = 'valid'
 
         try:

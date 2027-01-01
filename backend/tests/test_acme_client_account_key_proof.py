@@ -486,12 +486,14 @@ def test_an_order_is_over_only_on_the_word_of_the_ca(app, auth_client, ca, accou
         assert (order.status, order.error_message) == ('pending', None)
 
 
-def test_orders_read_slowly_are_read_to_the_end_over_several_tries(app, auth_client, ca, account, monkeypatch):
+@pytest.mark.parametrize('at_ca, proxy', [('invalid', True), ('invalid', False), ('ready', False), ('valid', True)])
+def test_orders_read_slowly_are_read_to_the_end_over_several_tries(app, auth_client, ca, account, monkeypatch,
+                                                                   at_ca, proxy):
     """What one try has not the time to read counts as awaiting; what it read is not read again."""
     account_id, clock = account(), [0.0]
     with app.app_context():
         for _ in range(5):
-            _order_row(account_id, ca, at_ca='invalid', is_proxy_order=True)
+            _order_row(account_id, ca, at_ca=at_ca, is_proxy_order=proxy)
 
     def slow(url, _jws, _on):
         if '/order/' in url:
@@ -501,6 +503,131 @@ def test_orders_read_slowly_are_read_to_the_end_over_several_tries(app, auth_cli
     said = [_change(auth_client, account_id, 'RS256') for _ in range(3)]
     assert [r.status_code for r in said] == [409, 409, 200]
     assert ['3 order(s)' in said[0].get_json()['message'], '1 order(s)' in said[1].get_json()['message']] == [True, True]
+
+
+@pytest.mark.parametrize('local', ['pending', 'processing', 'validating', 'error'])
+def test_an_order_read_ready_is_still_finalized(app, auth_client, ca, account, local):
+    account_id = account()
+    with app.app_context():
+        ok, message, order = _orders(account_id, f'{local}.example.com')
+        assert ok, message
+        order_id, order.status, order.key_type = order.id, local, 'EC-P256'
+        db.session.commit()
+    ca.validate_everything()
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert db.session.get(AcmeClientOrder, order_id).status == 'ready'
+    r = auth_client.post(f'/api/v2/acme/client/orders/{order_id}/finalize', json={})
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        order = db.session.get(AcmeClientOrder, order_id)
+        assert order.status == 'issued' and order.certificate_id
+
+
+@pytest.mark.parametrize('local', ['processing', 'error'])
+def test_an_order_whose_request_was_sent_is_not_read_and_gets_its_certificate(app, auth_client, ca, account,
+                                                                              monkeypatch, local):
+    """UCM asks for a certificate once the CA has validated the order: it awaits no validation."""
+    account_id = account()
+    with app.app_context():
+        ok, message, order = _orders(account_id, f'sent-{local}.example.com')
+        assert ok, message
+        order.key_type = 'EC-P256'
+        db.session.commit()
+        ca.validate_everything()
+        order_id, order_url = order.id, order.order_url
+        client = AcmeClientService(account=_row(account_id))
+        with monkeypatch.context() as patch:     # the answer to the request is lost
+            def lost(url, _jws, pass_on):
+                if '/finalize/' in url:
+                    assert pass_on().status_code == 200
+                    raise requests.exceptions.ReadTimeout('cut')
+            _between(ca, patch, lost)
+            assert client.finalize_order(order)[0] is False
+        AcmeClientOrder.query.filter_by(id=order_id).update({'status': local})
+        db.session.commit()
+    ca.seen.clear()
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    assert order_url not in [url for *_, url in ca.seen]
+    with app.app_context():
+        assert db.session.get(AcmeClientOrder, order_id).status == local     # the status its next step starts from
+    r = auth_client.get(f'/api/v2/acme/client/orders/{order_id}/status')
+    assert r.status_code == 200 and r.get_json()['data']['status'] == 'issued', r.get_json()
+
+
+@pytest.mark.parametrize('local', ['processing', 'error'])
+def test_an_order_of_ucm_read_valid_keeps_the_status_its_import_starts_from(app, auth_client, ca, account, local):
+    """Asked for by a version that kept no request: the interface offers no next step on a valid order."""
+    account_id = account()
+    with app.app_context():
+        order_id = _order_row(account_id, ca, at_ca='valid', status=local)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        order = db.session.get(AcmeClientOrder, order_id)
+        assert (order.status, order.certificate_url) == (local, None)
+
+
+@pytest.mark.parametrize('at_ca', ['ready', 'valid'])
+def test_a_proxy_order_read_past_its_validation_still_ends(app, auth_client, ca, account, at_ca):
+    """Read ready, it stays pending here, as the proxy expects; read valid, its certificate is found."""
+    import base64
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from tests.test_acme_mldsa_proxy import _csr
+    account_id, name, thumbprint = account(), f'{at_ca}.proxy.example.com', f'kc-{at_ca}'
+    with app.app_context():
+        order_id = _order_row(account_id, ca, at_ca='ready', is_proxy_order=True, client_jwk_thumbprint=thumbprint)
+        order = db.session.get(AcmeClientOrder, order_id)
+        url = order.upstream_order_url = order.order_url
+        order.domains = f'["{name}"]'
+        db.session.commit()
+    csr = _csr(name, ec.generate_private_key(ec.SECP256R1()))
+    ident = url.rsplit('/', 1)[1]
+    if at_ca == 'valid':      # the client asked, and has not come back for the answer
+        ca.orders[ident]['status'] = 'valid'
+        ca.leaves[ident] = ca._issue(base64.urlsafe_b64decode(csr + '=='))
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        proxy, row = _proxy(account_id), db.session.get(AcmeClientOrder, order_id)
+        known = f'{ca.BASE}/cert/{ident}'
+        assert (row.status, row.certificate_url) == (('pending', None) if at_ca == 'ready' else ('valid', known))
+        if at_ca == 'ready':
+            pem = '-----BEGIN CERTIFICATE REQUEST-----\n' + base64.b64encode(
+                base64.urlsafe_b64decode(csr + '==')).decode() + '\n-----END CERTIFICATE REQUEST-----\n'
+            proxy.finalize_order(proxy._proxy_id(url), pem, requester_thumbprint=thumbprint)
+        assert proxy.get_order(proxy._proxy_id(url), requester_thumbprint=thumbprint)['status'] == 'valid'
+        proxy.get_certificate(proxy._proxy_id(known), requester_thumbprint=thumbprint)
+        db.session.expire_all()
+        assert db.session.get(AcmeClientOrder, order_id).certificate_id
+
+
+def test_a_deactivated_proxy_order_never_turns_valid(app, auth_client, ca, account):
+    """RFC 8555 7.5.2: the order its client gave up gets no certificate through another one's."""
+    import json
+    account_id = account()
+    with app.app_context():
+        order_id = _order_row(account_id, ca, at_ca='valid', is_proxy_order=True,
+                              deactivated_authz_urls=json.dumps([f'{ca.BASE}/authz/1']))
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert db.session.get(AcmeClientOrder, order_id).status == 'pending'
+
+
+@pytest.mark.parametrize('at_ca', ['ready', 'invalid'])
+def test_an_order_that_moved_on_while_others_were_read_keeps_its_status(app, auth_client, ca, account, monkeypatch,
+                                                                        at_ca):
+    account_id = account()
+    with app.app_context():
+        first, second = (_order_row(account_id, ca, at_ca=at_ca) for _ in range(2))
+        second_url = db.session.get(AcmeClientOrder, second).order_url
+
+    def moves_on(url, _jws, _on):
+        if url == second_url:
+            AcmeClientOrder.query.filter_by(id=first).update({'status': 'expired'}, synchronize_session=False)
+            db.session.commit()
+    _between(ca, monkeypatch, moves_on)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert [db.session.get(AcmeClientOrder, n).status for n in (first, second)] == ['expired', at_ca]
 
 
 def test_an_order_that_holds_a_change_left_unfinished_is_told(app, auth_client, ca, account):
