@@ -6,10 +6,11 @@
   Every row holding that same key is kept with it: an earlier version, a copy, a CA.
 
 Answered 403: the export with its key (certificate, user certificate, request and CA routes, the related
-member of a hybrid bundle included), the copy of a request with its key, key recovery, a deploy binding
+member of a hybrid bundle included), a CA taken offline to a file, the copy of a request with its key, key recovery, a deploy binding
 sending the key (key path or HTTP template), the HTTPS certificate, the ACME public vhost certificate, the
 SAML SP certificate, an mTLS assignment and PKCS#12 download, ACME client orders reusing the key, and a
-relatedCertRequest (RFC 9763) signed with it; an import replacing it answers 409. Left out of the SAML SP,
+relatedCertRequest (RFC 9763) signed with it; an import replacing it answers 409. The SQL dump of the
+database leaves the key out. Left out of the SAML SP,
 mTLS, OCSP responder and TSA signer candidates; the certificate alone stays exportable."""
 import base64
 
@@ -35,7 +36,7 @@ class KeyKeptError(ValueError):
     """A service asked for a key that never leaves UCM: the API answers 403."""
 
 
-def _key_digest(row):
+def key_digest(row):
     """SHA-256 of the public key of *row*: its certificate's, else its request's."""
     from cryptography import x509
     from utils.spki_digest import certificate_key_sha256, public_key_sha256
@@ -49,32 +50,48 @@ def _key_digest(row):
         return None
 
 
-def _signs_code(row) -> bool:
-    """Whether a code signing profile names *row*, or a certificate holding the same key."""
-    from models import Certificate, db
-    from models.code_signing import CodeSigningProfile
-    refids = {refid for (refid,) in db.session.query(CodeSigningProfile.certificate_refid)}
-    if not refids:
-        return False
-    if isinstance(row, Certificate) and row.refid in refids:
-        return True
-    held = db.session.query(Certificate.id, Certificate.crt).filter(Certificate.refid.in_(refids)).all()
-    ids = [cert_id for cert_id, _crt in held]
-    if getattr(row, 'version_of_id', None) in ids:
-        return True
-    digest = _key_digest(row)
-    if digest is None:
-        return False
-    from utils.spki_digest import certificate_key_sha256
-    held += db.session.query(Certificate.id, Certificate.crt).filter(Certificate.version_of_id.in_(ids)).all()
-    return any(certificate_key_sha256(crt) == digest for _id, crt in held)
+class _Reserved:
+    """The certificates the code signing profiles name, and their keys, those of earlier versions included."""
+
+    def __init__(self):
+        from models import Certificate, db
+        from models.code_signing import CodeSigningProfile
+        self.refids = {refid for (refid,) in db.session.query(CodeSigningProfile.certificate_refid)}
+        self.ids = {cert_id for (cert_id,) in db.session.query(Certificate.id).filter(
+            Certificate.refid.in_(self.refids))} if self.refids else set()
+        self._digests = None
+
+    @property
+    def digests(self):
+        if self._digests is None:
+            from models import Certificate, db
+            from utils.spki_digest import certificate_key_sha256
+            held = db.session.query(Certificate.crt).filter(
+                Certificate.id.in_(self.ids) | Certificate.version_of_id.in_(self.ids))
+            self._digests = {certificate_key_sha256(crt) for (crt,) in held} - {None}
+        return self._digests
+
+    def holds(self, row) -> bool:
+        """Whether a profile names *row*, or a certificate holding the same key."""
+        if not self.refids:
+            return False
+        if getattr(row, 'refid', None) in self.refids or getattr(row, 'version_of_id', None) in self.ids:
+            return True
+        return key_digest(row) in self.digests
 
 
-def kept_message(row, purpose=EXPORT):
+def kept_message(row, purpose=EXPORT, reserved=None):
     """Why the key of *row* stays in UCM, None when it is free to leave."""
     if getattr(row, 'source', None) in KEPT_SOURCES:
         return _RA[purpose]
-    return _SIGNING[purpose] if row is not None and _signs_code(row) else None
+    return _SIGNING[purpose] if row is not None and (reserved or _Reserved()).holds(row) else None
+
+
+def kept_ids(model) -> list:
+    """The ids of the certificates, or CAs, whose stored key never leaves UCM."""
+    reserved = _Reserved()
+    return [row.id for row in model.query.filter(model.prv.isnot(None)).yield_per(200)
+            if kept_message(row, reserved=reserved)]
 
 
 def key_kept(row) -> bool:

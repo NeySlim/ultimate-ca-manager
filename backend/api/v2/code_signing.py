@@ -8,6 +8,7 @@ import base64
 import binascii
 import logging
 import re
+import uuid
 from datetime import datetime, timedelta
 
 from flask import Blueprint, current_app, g, request
@@ -68,7 +69,7 @@ def _audit(action, profile, details):
 def _summary(shown):
     return (f"certificate {shown['certificate_refid']}, {'/'.join(shown['digest_algorithms'])}, "
             f"{'/'.join(shown['file_types'])}, {shown['hourly_quota']} an hour, "
-            f"timestamp {'required' if shown['timestamp_required'] else 'optional'}, "
+            f"timestamp {'always' if shown['timestamp'] else 'none'}, "
             f"{'enabled' if shown['enabled'] else 'disabled'}")
 
 
@@ -136,8 +137,9 @@ def update_profile(profile_id):
         return missing
     if 'name' in data and profiles.name_taken(data['name'], but=profile.id):
         return _name_taken()
-    refid = (data.get('certificate_refid') or profile.certificate_refid).strip()
-    if refid != profile.certificate_refid:
+    was = profile.certificate_refid
+    refid = (data.get('certificate_refid') or was).strip()
+    if refid != was:
         try:
             profiles.check_certificate(refid)
         except profiles.ProfileRefused as exc:
@@ -148,7 +150,8 @@ def update_profile(profile_id):
     if not ok:
         return err
     shown = profiles.describe(profile)
-    _audit('code_signing_profile_updated', shown, 'Updated code signing profile: ' + _summary(shown))
+    _audit('code_signing_profile_updated', shown, 'Updated code signing profile: ' + _summary(shown)
+           + (f'; no longer {profiles.freed(was)}' if refid != was else ''))
     return success_response(data=shown, message='Code signing profile updated')
 
 
@@ -160,12 +163,13 @@ def delete_profile(profile_id):
     profile, missing = _profile_or_404(profile_id)
     if missing:
         return missing
-    was = {'id': profile.id, 'name': profile.name}
+    was, refid = {'id': profile.id, 'name': profile.name}, profile.certificate_refid
     revoked = profiles.delete(profile)
     ok, err = safe_commit(logger, 'Failed to delete the code signing profile')
     if not ok:
         return err
-    _audit('code_signing_profile_deleted', was, f'Deleted code signing profile; {revoked} API key(s) revoked')
+    _audit('code_signing_profile_deleted', was, f'Deleted code signing profile; {revoked} API key(s) revoked; '
+           + profiles.freed(refid))
     return success_response(data={'revoked_keys': revoked}, message='Code signing profile deleted')
 
 
@@ -197,17 +201,19 @@ def create_profile_key(profile_id):
     if refused:
         return refused
     shown = {'id': profile.id, 'name': profile.name}
-    name, username = data['name'].strip(), _actor()
+    name, username, key_reference = data['name'].strip(), _actor(), str(uuid.uuid4())
     try:
         made = AuthManager().create_api_key(
             g.user_id, name, [profiles.PERMISSION], expires_days=int(data['expires_days']), allowed_networks=networks,
             beside=lambda key_hash: CodeSigningProfileKey(
-                profile_id=shown['id'], key_hash=key_hash, created_by=username))
+                profile_id=shown['id'], key_hash=key_hash, key_reference=key_reference, created_by=username))
     except RuntimeError:
         return error_response('Failed to create the API key', 500)
-    _audit('code_signing_key_created', shown, f'Created API key {name} (id {made["id"]}), until {made["expires_at"]}'
+    _audit('code_signing_key_created', shown, f'Created API key {name} (id {made["id"]}, reference {key_reference}), '
+           f'until {made["expires_at"]}'
            + (f', allowed from {", ".join(networks)}' if networks else ''))
-    return created_response(data={**made, 'profile_id': shown['id'], 'profile_name': shown['name']},
+    return created_response(data={**made, 'key_reference': key_reference, 'profile_id': shown['id'],
+                                  'profile_name': shown['name']},
                             message="API key created. Save it now: it won't be shown again")
 
 
@@ -242,13 +248,18 @@ class _Refused(Exception):
 def sign():
     """Sign the Authenticode digest of a file with the profile the API key is bound to"""
     key = db.session.get(APIKey, g.api_key_id) if g.auth_method == 'api_key' and g.api_key_id else None
-    caller = f'API key {key.id} ({key.name})' if key else f'session of {_actor()}'
-    known = {}
+    link = profiles.link_of(key)
+    known = {'key_reference': link.key_reference if link else None}
+    if key:
+        mark = known['key_reference'] or f'key {key.id}'
+        caller = f'API key {key.id} ({key.name}){profiles.reference_suffix(key)}'
+    else:
+        mark, caller = f'user {g.user_id}', f'session of {_actor()}'
     try:
         return _sign(key, known)
     except _Refused as refused:
         logger.info('Code signature refused to %s: %s', caller, refused.reason)
-        journal.audit_refusal(caller, refused.reason, str(refused), known.get('profile_name'))
+        journal.audit_refusal(mark, caller, refused.reason, str(refused), known.get('profile_name'))
         answer, status = error_response(str(refused), refused.status, details=refused.details)
         if refused.retry_after:
             answer.headers['Retry-After'] = str(refused.retry_after)
@@ -292,14 +303,15 @@ def _sign(key, known):
                            f'This profile signs {", ".join(profile.algorithms)} digests, not {digest.algorithm}')
         # Checked before the line is opened: what cannot be signed costs no quota
         signer = code_signing.load_signer(profile.certificate_refid)
-        if profile.timestamp_required:
+        if profile.timestamp:
             code_signing.timestamp_authority()
-        options = {'timestamp': profile.timestamp_required, 'program_name': profile.program_name,
+        options = {'timestamp': profile.timestamp, 'program_name': profile.program_name,
                    'program_url': profile.program_url}
         refid, name, file_name = profile.certificate_refid, profile.name, data.get('file_name')
         signature_id = journal.reserve(
             profile.id, certificate_refid=refid, file_type=digest.kind, digest_algorithm=digest.algorithm,
-            digest=digest.value.hex(), file_name=file_name, key_name=key.name, key_prefix=key.key_prefix,
+            digest=digest.value.hex(), file_name=file_name, key_reference=known['key_reference'],
+            key_name=key.name, key_prefix=key.key_prefix,
             username=_actor(), client_ip=client_ip(), **_certificate_of(signer.certificate))
         try:
             signed = code_signing.sign_code(content, refid, **options)
@@ -333,7 +345,8 @@ def _sign(key, known):
     AuditService.log_action(
         action='code_signed', resource_type='code_signature', resource_id=str(signature_id), resource_name=name,
         details=f"Signed {shown['file_type']} {shown['digest_algorithm']}:{shown['digest']} with profile {name}, "
-                f"certificate serial {shown['certificate_serial']}", success=True)
+                f"certificate serial {shown['certificate_serial']}, API key {shown['key_name']} "
+                f"(reference {shown['key_reference']}), timestamp {shown['timestamp_serial'] or 'none'}", success=True)
     return success_response(data={
         'signature': base64.b64encode(signed.cms).decode(),
         **{field: shown[field] for field in (
@@ -394,7 +407,7 @@ _FILTERS = {
     'digest': _by_digest,
     'profile': lambda text: CodeSignature.profile_name == text,
     'certificate': _by_certificate,
-    'key': lambda text: or_(CodeSignature.key_name == text, CodeSignature.key_prefix == text),
+    'key': lambda text: or_(CodeSignature.key_reference == text, CodeSignature.key_name == text),
     'state': _by_state,
     'since': _since,
     'until': _until,
@@ -418,7 +431,10 @@ def list_signatures():
             return error_response(f'{name} must be {exc}', 400, details={'reason': 'invalid_value', 'field': name})
     page, per_page = parse_request_pagination()
     found = paginate(query.order_by(CodeSignature.id.desc()), page, per_page)
-    return success_response(data=[row.to_dict() for row in found['items']], meta=found['meta'])
+    # Few lines stay unfinished: their index answers, and the others were signed
+    total, pending = found['meta']['total'], query.filter(CodeSignature.state == PENDING).count()
+    return success_response(data=[row.to_dict() for row in found['items']],
+                            meta={**found['meta'], 'signed': max(0, total - pending), 'pending': pending})
 
 
 @bp.route('/signatures/<int:signature_id>', methods=['GET'])

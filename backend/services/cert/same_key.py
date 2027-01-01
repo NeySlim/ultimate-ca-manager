@@ -50,6 +50,22 @@ def _sharing(certs) -> list:
     return [row.id for row in rows if certificate_key_sha256(row.crt) in digests]
 
 
+def holders(cert):
+    """``(rows, cas)``: every certificate or pending request, and every CA, holding the key of *cert*, itself
+    included, valid or not."""
+    from models import CA
+    from utils.kept_keys import key_digest
+    digest = key_digest(cert)
+    if digest is None:
+        return [cert], []
+    rows = Certificate.query.filter(or_(
+        Certificate.ski.in_(_key_identifiers(cert)),
+        Certificate.ski.is_(None) & (Certificate.crt.is_(None) | Certificate.key_algo.is_(None)
+                                     | (Certificate.key_algo == cert.key_algo))))
+    found = {cert.id: cert, **{row.id: row for row in rows if key_digest(row) == digest}}
+    return list(found.values()), [ca for ca in CA.query if key_digest(ca) == digest]
+
+
 def _compromised(cert) -> bool:
     return bool(cert.revoked) and normalize_revocation_reason(cert.revoke_reason) == 'keyCompromise'
 

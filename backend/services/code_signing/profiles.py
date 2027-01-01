@@ -10,7 +10,9 @@ from services.code_signing import authenticode
 from services.code_signing.errors import CertificateRefused, ContentRefused, TimestampFailed
 from services.code_signing.signer import load_signer
 from services.code_signing.timestamp import timestamp_authority
+from services.cert import same_key
 from utils.datetime_utils import utc_isoformat, utc_now
+from utils.kept_keys import kept_message, key_digest
 from utils.request_fields import BOOL, Body, Field, number, nullable
 
 logger = logging.getLogger(__name__)
@@ -52,15 +54,15 @@ FIELDS = {
     'file_types': _some_of(KINDS),
     'program_name': nullable(Field('a text of 1 to 256 characters', _written(authenticode.check_program_name))),
     'program_url': nullable(Field('an http or https URL', _written(authenticode.check_program_url))),
-    'timestamp_required': BOOL,
+    'timestamp': BOOL,
     'hourly_quota': number(1, MAX_HOURLY_QUOTA, text=False),
     'enabled': BOOL,
 }
-READ_ONLY = ('id', 'certificate', 'warnings', 'keys', 'signed_last_hour', 'created_at', 'created_by', 'updated_at',
+READ_ONLY = ('id', 'certificate', 'warnings', 'keys', 'quota_used', 'created_at', 'created_by', 'updated_at',
              'updated_by')
 BODY = Body(FIELDS, read_only=READ_ONLY)
 DEFAULTS = {'digest_algorithms': ['sha256'], 'file_types': list(KINDS), 'program_name': None, 'program_url': None,
-            'timestamp_required': True, 'hourly_quota': 60, 'enabled': True}
+            'timestamp': True, 'hourly_quota': 60, 'enabled': True}
 
 
 class ProfileRefused(Exception):
@@ -77,14 +79,23 @@ def older_nodes():
     return api_key_networks.nodes_not_enforcing(since=KEPT_FROM)
 
 
+def _serves_https(refid) -> bool:
+    """Whether UCM's HTTPS serves *refid*, or a certificate of the same key."""
+    from services.https_binding import get_bound_refid
+    served = get_bound_refid()
+    if not served or served == refid:
+        return bool(served)
+    rows = Certificate.query.filter(Certificate.refid.in_((served, refid))).all()
+    return len(rows) == 2 and len({key_digest(row) for row in rows}) == 1
+
+
 def check_certificate(refid):
     """ProfileRefused when *refid* cannot sign code now, or is the certificate of UCM's own HTTPS."""
     try:
         load_signer(refid)
     except CertificateRefused as exc:
         raise ProfileRefused(exc.reason, str(exc)) from None
-    from services.https_binding import get_bound_refid
-    if refid == get_bound_refid():
+    if _serves_https(refid):
         raise ProfileRefused('https_certificate', 'This certificate serves the HTTPS of UCM, which writes its key '
                                                   'to a file at each renewal. Choose another certificate', 409)
 
@@ -115,14 +126,40 @@ def named(value):
     return db.session.get(CodeSigningProfile, found) if found else None
 
 
+def link_of(key):
+    """The link of the API key *key* to its profile, None without one."""
+    return CodeSigningProfileKey.query.filter_by(key_hash=key.key_hash).first() if key is not None else None
+
+
 def linked_profile_id(key):
-    """The profile the API key *key* is bound to, None without one."""
-    link = CodeSigningProfileKey.query.filter_by(key_hash=key.key_hash).first() if key is not None else None
+    link = link_of(key)
     return link.profile_id if link else None
 
 
-def is_linked(key) -> bool:
-    return linked_profile_id(key) is not None
+def reference_suffix(key) -> str:
+    """What an audit text adds to name the key of a profile for good; '' for any other key."""
+    link = link_of(key)
+    return f' (reference {link.key_reference})' if link else ''
+
+
+def signs_code(key) -> bool:
+    """Whether *key* was made for a profile, bound to it still or not (a restore may drop the link)."""
+    try:
+        made_for_it = PERMISSION in json.loads(key.permissions or '[]')
+    except (TypeError, ValueError):
+        made_for_it = False
+    return made_for_it or linked_profile_id(key) is not None
+
+
+def session_only(key):
+    """403 when another API key asks to change *key*, which signs code: its owner or an administrator
+    does it, signed in (#537). None otherwise."""
+    from flask import g
+    from utils.response import error_response
+    if getattr(g, 'auth_method', None) != 'api_key' or not signs_code(key):
+        return None
+    return error_response('Only a signed-in session regenerates, renames or revokes the key of a code signing '
+                          'profile', 403)
 
 
 def _certificate(refid):
@@ -139,41 +176,48 @@ def _certificate(refid):
 
 
 def _keys(profile):
-    links = {link.key_hash for link in CodeSigningProfileKey.query.filter_by(profile_id=profile.id)}
+    links = {link.key_hash: link.key_reference for link in CodeSigningProfileKey.query.filter_by(profile_id=profile.id)}
     rows = APIKey.query.filter(APIKey.key_hash.in_(links)).order_by(APIKey.id) if links else ()
-    return [{'id': key.id, 'name': key.name, 'key_prefix': key.key_prefix, 'allowed_networks': key.networks,
-             'owner': key.user.username if key.user else None, 'usable': bool(key.is_active and not key.is_expired),
+    return [{'id': key.id, 'key_reference': links[key.key_hash], 'name': key.name,
+             'key_prefix': key.key_prefix, 'allowed_networks': key.networks,
+             'owner': key.user.username if key.user else None, 'owner_id': key.user_id,
+             'usable': bool(key.is_active and not key.is_expired),
              'created_at': utc_isoformat(key.created_at), 'expires_at': utc_isoformat(key.expires_at),
              'last_used_at': utc_isoformat(key.last_used_at)} for key in rows]
 
 
 def describe(profile) -> dict:
-    from services.code_signing.journal import signed_last_hour
+    from services.code_signing.journal import quota_used
     return {
         'id': profile.id, 'name': profile.name, 'certificate_refid': profile.certificate_refid,
         'certificate': _certificate(profile.certificate_refid),
         'digest_algorithms': profile.algorithms, 'file_types': profile.kinds,
         'program_name': profile.program_name, 'program_url': profile.program_url,
-        'timestamp_required': profile.timestamp_required, 'hourly_quota': profile.hourly_quota,
-        'enabled': profile.enabled, 'signed_last_hour': signed_last_hour(profile.id),
+        'timestamp': profile.timestamp, 'hourly_quota': profile.hourly_quota,
+        'enabled': profile.enabled, 'quota_used': quota_used(profile.id),
         'keys': _keys(profile), 'warnings': warnings(profile),
         'created_at': utc_isoformat(profile.created_at), 'created_by': profile.created_by,
         'updated_at': utc_isoformat(profile.updated_at), 'updated_by': profile.updated_by,
     }
 
 
-def _exported(row) -> bool:
-    """Whether the audit trail, or a key recovery, says the key of *row* was handed out. An entry purged by the
-    audit retention is not seen."""
+def _exported(rows, cas) -> bool:
+    """Whether the audit trail, or a key recovery, says the key these certificates, requests and CAs hold was
+    handed out. An entry purged by the audit retention is not seen, nor a copy deleted since."""
     from models.auth_certificate import AuthCertificate
     from models.key_recovery import KeyRecoveryRequest
     from utils.serial_format import canonical_serial
-    own = str(row.id)
+    own, own_cas = [str(row.id) for row in rows], [str(ca.id) for ca in cas]
     told = [db.and_(AuditLog.action == 'private_key_exported', AuditLog.resource_type == 'certificate',
-                    AuditLog.resource_id == own),
-            db.and_(AuditLog.action == 'csr_key_exported', AuditLog.resource_id == own)]
+                    AuditLog.resource_id.in_(own)),
+            db.and_(AuditLog.action == 'csr_key_exported', AuditLog.resource_id.in_(own)),
+            db.and_(AuditLog.action == 'private_key_exported', AuditLog.resource_type == 'ca',
+                    AuditLog.resource_id.in_(own_cas)),
+            db.and_(AuditLog.action == 'ca_offline', AuditLog.resource_id.in_(own_cas),
+                    AuditLog.details.like('%file_exported%'))]
+    serials = {canonical_serial(row.serial_number) for row in rows if row.serial_number}
     enrolled = [str(e.id) for e in AuthCertificate.query.with_entities(AuthCertificate.id, AuthCertificate.cert_serial)
-                if e.cert_serial and canonical_serial(e.cert_serial) == canonical_serial(row.serial_number)]
+                if e.cert_serial and canonical_serial(e.cert_serial) in serials]
     if enrolled:
         told += [db.and_(AuditLog.action == 'user_certificate_exported', AuditLog.resource_id.in_(enrolled),
                          or_(AuditLog.details.like('%with private key%'), AuditLog.details.like('%private key only%'))),
@@ -181,14 +225,14 @@ def _exported(row) -> bool:
                          AuditLog.details.like('%PKCS12%'))]
     if db.session.query(AuditLog.id).filter(AuditLog.success.is_(True), or_(*told)).first():
         return True
-    return KeyRecoveryRequest.query.filter(KeyRecoveryRequest.cert_id == row.id,
+    return KeyRecoveryRequest.query.filter(KeyRecoveryRequest.cert_id.in_([row.id for row in rows]),
                                            KeyRecoveryRequest.recovered_at.isnot(None)).first() is not None
 
 
-def _deployed(row) -> bool:
+def _deployed(rows) -> bool:
     from models.deploy import DeployBinding
     from services.deploy import http as deploy_http
-    for binding in DeployBinding.query.filter_by(certificate_id=row.id):
+    for binding in DeployBinding.query.filter(DeployBinding.certificate_id.in_([row.id for row in rows])):
         if binding.key_path:
             return True
         try:
@@ -204,17 +248,22 @@ def warnings(profile) -> list:
     found = []
     row = Certificate.query.filter_by(refid=profile.certificate_refid).first()
     if row is not None:
-        if _exported(row):
+        rows, cas = same_key.holders(row)
+        if _exported(rows, cas):
             found.append(('key_exported', 'The private key of this certificate was exported before: a copy may '
                                           'sign outside UCM. Prefer a new certificate'))
-        if _deployed(row):
+        if _deployed(rows):
             found.append(('key_deployed', 'A deployment sends the private key of this certificate: it stops '
                                           'receiving the key, and the copy already sent remains'))
-        if row.imported_from:
-            found.append(('key_imported', 'This certificate was imported: its private key may exist elsewhere'))
+        if any(held.imported_from for held in (*rows, *cas)):
+            found.append(('key_imported', 'This certificate, or another of the same key, was imported: its private key may '
+                                          'exist elsewhere'))
         if (row.key_algo or '').upper().startswith('RSA') and row.key_bits and row.key_bits < 3072:
             found.append(('rsa_2048', 'RSA 3072 or more is recommended to sign code'))
-    if profile.timestamp_required:
+    if not profile.timestamp:
+        found.append(('no_timestamp', 'Without a timestamp, a signature stops being valid when the certificate '
+                                      'expires'))
+    else:
         try:
             timestamp_authority()
         except TimestampFailed as exc:
@@ -234,6 +283,17 @@ def drop_links(key_hashes):
     if hashes:
         CodeSigningProfileKey.query.filter(CodeSigningProfileKey.key_hash.in_(hashes)).delete(
             synchronize_session=False)
+
+
+def freed(refid) -> str:
+    """What an audit text says of the certificate a profile no longer names, once that is committed."""
+    row = Certificate.query.filter_by(refid=refid).first()
+    if row is None:
+        return f'certificate {refid}, which no longer exists'
+    named = f'certificate {refid} ({row.descr}, serial {row.serial_number})'
+    if kept_message(row):
+        return f'{named}: its private key stays reserved, another profile holds it'
+    return f'{named}: its private key can be exported again'
 
 
 def delete(profile) -> int:

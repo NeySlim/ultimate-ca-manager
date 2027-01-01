@@ -178,6 +178,9 @@ class AuthManager:
             g.api_key_refused_address = True
             return None
         
+        from auth.key_scopes import hold_signing_key
+        hold_signing_key(api_key)
+
         # last_used is telemetry: a lock its write swallows is not the request's
         from utils.sqlite_wait import lock_not_marked
         api_key.last_used_at = utc_now()

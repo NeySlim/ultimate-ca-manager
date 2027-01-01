@@ -1,6 +1,7 @@
 """Code signing profiles, the API key bound to one, and who can sign (#537)."""
 import base64
 import json
+import re
 from datetime import timedelta
 
 import pytest
@@ -57,7 +58,7 @@ def _audited(app, action):
 def test_a_profile_has_safe_defaults(api, refid):
     made = api.profile(refid)
     assert (made['digest_algorithms'], made['file_types']) == (['sha256'], ['pe', 'msi'])
-    assert (made['timestamp_required'], made['hourly_quota'], made['enabled']) == (True, 60, True)
+    assert (made['timestamp'], made['hourly_quota'], made['enabled']) == (True, 60, True)
     assert made['certificate']['refid'] == refid and made['warnings'] == []
     assert api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['name'] == 'Profile'
     assert [p['name'] for p in api.call('GET', f'{BASE}/profiles').get_json()['data']] == ['Profile']
@@ -67,7 +68,7 @@ def test_a_profile_has_safe_defaults(api, refid):
     ('name', ''), ('name', 'x' * 101), ('name', 7), ('name', 'a\nb'),
     ('digest_algorithms', []), ('digest_algorithms', ['sha1']), ('digest_algorithms', 'sha256'),
     ('file_types', []), ('file_types', ['ps1']), ('hourly_quota', 0), ('hourly_quota', 3601),
-    ('hourly_quota', True), ('timestamp_required', 'false'), ('enabled', 'yes'), ('program_name', 'x' * 257),
+    ('hourly_quota', True), ('timestamp', 'false'), ('timestamp_required', True), ('enabled', 'yes'), ('program_name', 'x' * 257),
     ('program_url', 'ftp://example.test'), ('certificate_refid', None), ('tipo', 1)])
 def test_a_wrong_field_is_refused_by_its_name(api, refid, field, value):
     body = {'name': 'P', 'certificate_refid': refid, field: value}
@@ -109,6 +110,29 @@ def test_a_profile_is_changed_and_deleted_with_its_keys(app, api, refid):
     assert {'code_signing_profile_created', 'code_signing_profile_updated', 'code_signing_profile_deleted'} <= {
         a for a in ('code_signing_profile_created', 'code_signing_profile_updated', 'code_signing_profile_deleted')
         if _audited(app, a)}
+
+
+def test_the_audit_says_when_a_key_can_be_exported_again(app, api, tsa):
+    one, two = tsa['p256'], tsa['p384']
+    made, twin = api.profile(one), api.profile(one, 'Twin')
+    with app.app_context():
+        serial = Certificate.query.filter_by(refid=one).one().serial_number
+    def last(action):
+        return _audited(app, action)[-1][1]
+    # Another profile still names it: its key stays reserved
+    api.update(made, certificate_refid=two)
+    said = last('code_signing_profile_updated')
+    assert one in said and serial in said and 'stays reserved' in said and 'exported again' not in said
+    api.update(twin, certificate_refid=two)
+    said = last('code_signing_profile_updated')
+    assert one in said and serial in said and 'private key can be exported again' in said
+    api.update(twin, hourly_quota=7)
+    assert 'exported again' not in last('code_signing_profile_updated')
+    api.call('DELETE', f"{BASE}/profiles/{twin['id']}")
+    assert two in last('code_signing_profile_deleted') and 'stays reserved' in last('code_signing_profile_deleted')
+    api.call('DELETE', f"{BASE}/profiles/{made['id']}")
+    said = last('code_signing_profile_deleted')
+    assert two in said and 'private key can be exported again' in said
 
 
 def test_an_older_node_of_the_cluster_holds_profiles_back(api, refid, monkeypatch):
@@ -164,13 +188,69 @@ def test_a_linked_key_signs_and_does_nothing_else(app, api, refid):
     signer, _certs, token = _check_signature(
         base64.b64decode(data['signature']), authenticode.read_signing_request(request_of()))
     assert token is not None and data['certificate_serial'] and data['timestamp_time']
-    for path in (f'{BASE}/profiles', f'{BASE}/signatures', '/api/v2/certificates', '/api/v2/account/apikeys'):
-        assert api.call('GET', path, key=key['key']).status_code == 403, path
-    assert api.call('POST', '/api/v2/account/apikeys', {'name': 'x', 'permissions': ['sign:code_signing']},
-                    key=key['key']).status_code == 403
     listed = api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['keys']
     assert [(k['id'], k['name'], k['usable']) for k in listed] == [(key['id'], 'CI', True)]
     assert 'key' not in listed[0] and 'key_hash' not in json.dumps(listed)
+
+
+def test_every_other_route_refuses_a_linked_key(app, api, refid):
+    """By default: each route that signs an account in, those of its own account and /auth/verify included."""
+    from auth.unified import has_permission
+    made = api.profile(refid)
+    key = api.key(made)
+    mine = f"/api/v2/account/apikeys/{key['id']}"
+    for method, path, body in (
+            ('GET', '/api/v2/account/apikeys', None), ('GET', mine, None), ('PATCH', mine, {'name': 'taken'}),
+            ('POST', f'{mine}/regenerate', {}), ('DELETE', mine, None),
+            ('POST', '/api/v2/account/apikeys', {'name': 'x', 'permissions': ['sign:code_signing']}),
+            ('GET', '/api/v2/auth/verify', None), ('GET', f'{BASE}/profiles', None)):
+        r = api.call(method, path, body, key=key['key'])
+        assert r.status_code == 403 and 'only signs' in r.get_json()['message'], (method, path, r.data)
+    refused, guarded = [], 0
+    for rule in app.url_map.iter_rules():
+        view = app.view_functions[rule.endpoint]
+        if not hasattr(view, 'key_scopes') or rule.endpoint == 'code_signing_v2.sign':
+            continue
+        guarded += 1
+        path = rule.rule
+        for name in rule.arguments:
+            path = re.sub(rf'<[^<>]*\b{name}>', '1', path)
+        method = sorted(rule.methods - {'HEAD', 'OPTIONS'})[0]
+        r = api.call(method, path, None, key=key['key'])
+        if r.status_code != 403 or 'only signs' not in r.get_data(as_text=True):
+            refused.append((method, path, r.status_code))
+    assert guarded > 500 and refused == []
+    with app.app_context():
+        row = db.session.get(APIKey, key['id'])
+        assert (row.name, row.is_active, row.last_used_at) == ('CI', True, None)
+    assert api.sign(key['key'], made).status_code == 200
+
+
+def test_its_owner_and_an_administrator_manage_it_from_a_session_only(app, api, refid, drop_new_users):
+    made = api.profile(refid)
+    key = api.key(made)
+    mine = f"/api/v2/account/apikeys/{key['id']}"
+    star = api.call('POST', '/api/v2/account/apikeys', {
+        'name': 'star', 'permissions': ['*'], 'password': PASSWORD}).get_json()['data']
+    try:
+        for method, path, body in (('PATCH', mine, {'name': 'taken'}), ('POST', f'{mine}/regenerate', {}),
+                                   ('DELETE', mine, None)):
+            r = api.call(method, path, body, key=star['key'])
+            assert r.status_code == 403 and 'code signing profile' in r.get_json()['message'], (method, r.data)
+        assert api.call('PATCH', mine, {'name': 'renamed'}).status_code == 200
+        r = api.call('POST', f'{mine}/regenerate', {'password': PASSWORD})
+        assert r.status_code == 201, r.data
+        assert api.sign(r.get_json()['data']['key'], made).status_code == 200
+        _owned_by(app, key['id'])  # now another account's, which the administrator manages
+        shown, = api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['keys']
+        assert shown['owner'] == 'cs-owner'
+        theirs = f"/api/v2/users/{shown['owner_id']}/apikeys/{key['id']}"
+        assert api.call('DELETE', theirs, key=star['key']).status_code == 403
+        assert api.call('DELETE', theirs).status_code == 200
+        assert api.sign(r.get_json()['data']['key'], made).status_code == 401
+    finally:
+        _drop_key(api, star['id'])
+        clear(app)
 
 
 @pytest.mark.parametrize('fields', [{'expires_days': None}, {'expires_days': 0}, {'expires_days': 366},
@@ -276,6 +356,32 @@ def test_a_regenerated_key_keeps_the_link_and_its_old_secret_loses_it(app, api, 
         assert link.key_hash == db.session.get(APIKey, key['id']).key_hash
 
 
+def test_a_bound_key_has_a_reference_that_never_changes(app, api, refid):
+    """Its name, prefix and secret change, and its number is reused: the reference names it in the journal
+    and in the audit."""
+    made = api.profile(refid)
+    first, second = api.key(made, 'CI'), api.key(made, 'CI')
+    ref = first['key_reference']
+    assert len(ref) == 36 and ref != second['key_reference']
+    mine = f"/api/v2/account/apikeys/{first['id']}"
+    assert api.sign(first['key'], made).status_code == 200
+    assert api.call('PATCH', mine, {'name': 'Renamed'}).status_code == 200
+    fresh = api.call('POST', f'{mine}/regenerate', {'password': PASSWORD}).get_json()['data']
+    assert api.sign(fresh['key'], made).status_code == 200
+    assert api.sign(second['key'], made).status_code == 200
+    shown = {k['id']: k['key_reference'] for k in api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['keys']}
+    assert shown == {first['id']: ref, second['id']: second['key_reference']}
+    assert [(s['key_name'], s['key_reference']) for s in api.journal(key=ref)] == [('Renamed', ref), ('CI', ref)]
+    assert [s['key_reference'] for s in api.journal(key='CI')] == [second['key_reference'], ref]
+    for action, count in (('code_signing_key_created', 1), ('apikey_regenerate', 1), ('code_signed', 2)):
+        assert sum(ref in details for _ok, details in _audited(app, action)) == count, action
+    api.call('DELETE', mine)
+    assert ref in _audited(app, 'apikey_revoke')[-1][1]
+    api.call('DELETE', mine)
+    assert ref in _audited(app, 'apikey_delete')[-1][1]
+    assert len(api.journal(key=ref)) == 2  # still found once the key is gone
+
+
 def test_a_wide_key_does_not_take_the_link_by_regenerating(app, api, refid):
     """A `*` key signs nothing itself: the new secret of a linked key would do it for it."""
     made = api.profile(refid)
@@ -286,9 +392,6 @@ def test_a_wide_key_does_not_take_the_link_by_regenerating(app, api, refid):
         r = api.call('POST', f"/api/v2/account/apikeys/{key['id']}/regenerate", {}, key=star['key'])
         assert r.status_code == 403 and 'key' not in (r.get_json().get('data') or {})
         assert api.sign(key['key'], made).status_code == 200
-        # By itself it may, as any key does, for the same lifetime
-        r = api.call('POST', f"/api/v2/account/apikeys/{key['id']}/regenerate", {}, key=key['key'])
-        assert r.status_code == 201 and r.get_json()['data']['expires_at'] == key['expires_at']
     finally:
         _drop_key(api, star['id'])
 
@@ -445,9 +548,25 @@ def test_the_profile_follows_a_renewal_in_place(app, api, create_cert, pki):  # 
     assert after.get_json()['data']['certificate_serial'] != before
 
 
+def test_a_profile_without_timestamp_never_asks_for_one(app, api, refid):
+    """Even with a TSA that answers: what the profile says is what every signature gets."""
+    made = api.profile(refid, timestamp=False)
+    warning, = made['warnings']
+    assert warning['code'] == 'no_timestamp' and 'expires' in warning['message']
+    data = api.sign(api.key(made)['key'], made).get_json()['data']
+    _signer, _certs, token = _check_signature(
+        base64.b64decode(data['signature']), authenticode.read_signing_request(request_of()))
+    assert (token, data['timestamp_time'], data['timestamp_serial']) == (None, None, None)
+    assert 'timestamp none' in _audited(app, 'code_signed')[-1][1]
+    assert 'timestamp none' in _audited(app, 'code_signing_profile_created')[-1][1]
+    api.update(made, timestamp=True)
+    data = api.sign(api.key(made, 'again')['key'], made).get_json()['data']
+    assert data['timestamp_serial'] and f"timestamp {data['timestamp_serial']}" in _audited(app, 'code_signed')[-1][1]
+
+
 def test_an_untimestamped_signature_takes_a_profile_that_allows_it(app, api, refid):
     made = api.profile(refid)
-    loose = api.profile(refid, 'Loose', timestamp_required=False)
+    loose = api.profile(refid, 'Loose', timestamp=False)
     strict_key, loose_key = api.key(made), api.key(loose)
     with app.app_context():
         _configure(tsa_enabled='false')
@@ -461,6 +580,70 @@ def test_an_untimestamped_signature_takes_a_profile_that_allows_it(app, api, ref
         with app.app_context():
             _configure(tsa_enabled='true')
     assert len(api.journal()) == 1
+
+
+def _same_key(app, refid, model, **columns):
+    """Another row holding the certificate and key of *refid*; its id."""
+    import uuid
+    with app.app_context():
+        row = Certificate.query.filter_by(refid=refid).one()
+        copy = model(refid=str(uuid.uuid4()), descr='same key', crt=row.crt, prv=row.prv, **columns)
+        db.session.add(copy)
+        db.session.commit()
+        return copy.id
+
+
+@pytest.mark.parametrize('left', ['copy', 'ca', 'ca offline', 'ca sealed', 'request', 'deployed copy'])
+def test_a_key_that_left_by_another_row_is_a_warning(app, api, tsa, left):
+    from models.deploy import DeployBinding, DeployTarget
+    with app.app_context():
+        refid = _row(tsa)
+    wanted, targets = {'key_exported'}, []
+    if left == 'copy':
+        other = _same_key(app, refid, Certificate)
+        assert api.call('POST', f'/api/v2/certificates/{other}/export', {'format': 'key'}).status_code == 200
+    elif left == 'ca':
+        other = _same_key(app, refid, CA)
+        assert api.call('POST', f'/api/v2/cas/{other}/export', {'format': 'key'}).status_code == 200
+    elif left == 'ca offline':
+        other = _same_key(app, refid, CA)
+        r = api.call('POST', f'/api/v2/cas/{other}/offline', {'password': 'Offline-Pass-2027!', 'mode': 'file_exported'})
+        assert r.status_code == 200, r.data
+    elif left == 'ca sealed':
+        # Encrypted under a password it did not leave UCM
+        wanted, other = set(), _same_key(app, refid, CA)
+        assert api.call('POST', f'/api/v2/cas/{other}/offline', {'password': 'Offline-Pass-2027!'}).status_code == 200
+    elif left == 'request':
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from utils.key_codec import load_pem_bytes
+        other = _same_key(app, refid, Certificate)
+        with app.app_context():
+            row = db.session.get(Certificate, other)
+            key = serialization.load_pem_private_key(load_pem_bytes(row.prv), None)
+            row.crt, row.csr = None, base64.b64encode(
+                x509.CertificateSigningRequestBuilder().subject_name(x509.Name([])).sign(key, hashes.SHA256())
+                .public_bytes(serialization.Encoding.PEM)).decode()
+            db.session.commit()
+        assert api.call('POST', f'/api/v2/csrs/{other}/export', {'format': 'key'}).status_code == 200
+    else:
+        wanted, other = {'key_deployed'}, _same_key(app, refid, Certificate)
+        with app.app_context():
+            target = DeployTarget(name='cs-copy', host='h.example.test', username='u', private_key='x')
+            db.session.add(target)
+            db.session.flush()
+            targets.append(target.id)
+            db.session.add(DeployBinding(target_id=target.id, cert_path='/a.crt', key_path='/a.key', certificate_id=other))
+            db.session.commit()
+    try:
+        assert {w['code'] for w in api.profile(refid)['warnings']} == wanted
+        # Another certificate of the same CA, whose own key never left
+        assert api.profile(tsa['p256'], 'Other')['warnings'] == []
+    finally:
+        with app.app_context():
+            DeployBinding.query.filter(DeployBinding.target_id.in_(targets)).delete(synchronize_session=False)
+            DeployTarget.query.filter(DeployTarget.id.in_(targets)).delete(synchronize_session=False)
+            db.session.commit()
 
 
 def test_warnings_say_when_the_key_already_left(app, api, create_cert, pki):  # noqa: F811
@@ -498,6 +681,10 @@ def test_the_certificate_of_ucm_s_https_makes_no_profile(app, api, refid):
     with app.app_context():
         _configure(https_bound_certificate_refid=refid)
     try:
+        assert api.profile(refid, expect=409)['details']['reason'] == 'https_certificate'
+        with app.app_context():
+            copy = db.session.get(Certificate, _same_key(app, refid, Certificate)).refid
+            _configure(https_bound_certificate_refid=copy)
         assert api.profile(refid, expect=409)['details']['reason'] == 'https_certificate'
     finally:
         with app.app_context():

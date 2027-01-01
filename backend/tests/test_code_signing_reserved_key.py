@@ -168,14 +168,86 @@ def test_a_copy_of_a_previous_version(app, api, held):
 
 
 def test_a_ca_with_the_same_key(app, api, held):
+    ca_id = _ca_of(app, held)
+    for body in ({'format': 'key'}, {'format': 'pem', 'include_key': True}, {'format': 'pkcs12', 'password': SECRET}):
+        _refused(api.call('POST', f'/api/v2/cas/{ca_id}/export', body))
+
+
+def _ca_of(app, held):
+    """A CA holding the key of the profile's certificate; its id."""
     with app.app_context():
         row = db.session.get(Certificate, held.id)
         ca = CA(refid=str(uuid.uuid4()), descr='same key', crt=row.crt, prv=row.prv)
         db.session.add(ca)
         db.session.commit()
-        ca_id = ca.id
-    for body in ({'format': 'key'}, {'format': 'pem', 'include_key': True}, {'format': 'pkcs12', 'password': SECRET}):
-        _refused(api.call('POST', f'/api/v2/cas/{ca_id}/export', body))
+        return ca.id
+
+
+def test_a_ca_with_the_same_key_taken_offline_to_a_file(app, api, held):
+    ca_id = _ca_of(app, held)
+    body = {'password': 'Offline-Pass-2027!', 'mode': 'file_exported'}
+    _refused(api.call('POST', f'/api/v2/cas/{ca_id}/offline', body))
+    with app.app_context():
+        ca = db.session.get(CA, ca_id)
+        assert ca.prv and not ca.offline
+    # Sealed under a password it stays in UCM, and its export stays refused
+    assert api.call('POST', f'/api/v2/cas/{ca_id}/offline', {**body, 'mode': 'password_protected'}).status_code == 200
+    _refused(api.call('POST', f'/api/v2/cas/{ca_id}/export', {'format': 'key'}))
+    assert api.call('POST', f'/api/v2/cas/{ca_id}/restore', {'password': body['password']}).status_code == 200
+    api.call('DELETE', f"{BASE}/profiles/{held.profile['id']}")
+    assert b'PRIVATE KEY' in api.call('POST', f'/api/v2/cas/{ca_id}/offline', body).data
+
+
+def test_the_sql_dump_of_the_database(app, api, held, tsa, tmp_path, monkeypatch):  # noqa: F811
+    """No row of the dump holds the reserved key: certificate, copy, earlier version, pending request, CA."""
+    import sqlite3
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from utils.key_codec import load_pem_bytes
+    twin, ca_id = _twin(app, held), _ca_of(app, held)
+    with app.app_context():
+        key = serialization.load_pem_private_key(load_pem_bytes(db.session.get(Certificate, held.id).prv), None)
+    request = (x509.CertificateSigningRequestBuilder().subject_name(x509.Name([])).sign(key, hashes.SHA256())
+               .public_bytes(serialization.Encoding.PEM))
+    assert api.call('POST', f'/api/v2/certificates/{held.id}/renew', {'old_certificate': 'keep'}).status_code == 200
+    with app.app_context():
+        version = Certificate.query.filter_by(version_of_id=held.id).one().id
+        pending = Certificate(refid=str(uuid.uuid4()), descr='pending', prv='pending-key',
+                              csr=base64.b64encode(request).decode())
+        db.session.add(pending)
+        db.session.commit()
+        pending, other = pending.id, Certificate.query.filter_by(refid=tsa['rsa2048']).one().id
+        path = str(tmp_path / 'live.db')
+        live = sqlite3.connect(path)
+        for model in (Certificate, CA):
+            table = model.__table__.name
+            live.execute(f'CREATE TABLE {table} (id INTEGER PRIMARY KEY, prv TEXT)')
+            live.executemany(f'INSERT INTO {table} VALUES (?, ?)', [(r.id, f'key-of-{r.id}' if r.prv else None) for r in model.query])
+        live.commit()
+        live.close()
+    monkeypatch.setitem(app.config, 'SQLALCHEMY_DATABASE_URI', f'sqlite:///{path}')
+    r = api.call('GET', '/api/v2/system/database/export')
+    assert r.status_code == 200, r.data
+    dumped = sqlite3.connect(':memory:')
+    dumped.executescript(r.get_data(as_text=True))
+    keys = dict(dumped.execute('SELECT id, prv FROM certificates'))
+    assert [keys[i] for i in (held.id, twin, version, pending)] == [None] * 4
+    assert dumped.execute('SELECT prv FROM certificate_authorities WHERE id = ?', (ca_id,)).fetchone() == (None,)
+    assert keys[other] == f'key-of-{other}'
+    assert sqlite3.connect(path).execute('SELECT prv FROM certificates WHERE id = ?', (held.id,)).fetchone()[0]
+
+
+def test_the_export_of_the_certificate_service(app, held):
+    """No route calls it today: the next one that does finds it closed."""
+    from services.cert_service import CertificateService
+    from utils.kept_keys import KeyKeptError
+    with app.app_context():
+        for call in (lambda: CertificateService.export_certificate(held.id, 'pkcs12', SECRET),
+                     lambda: CertificateService.export_certificate_with_options(held.id, 'pkcs12', password=SECRET),
+                     lambda: CertificateService.export_certificate_with_options(held.id, include_key=True)):
+            with pytest.raises(KeyKeptError, match=KEPT):
+                call()
+        assert b'PRIVATE KEY' not in CertificateService.export_certificate_with_options(held.id)
 
 
 def test_key_recovery_asked_and_already_approved(app, api, held):

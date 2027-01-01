@@ -37,6 +37,11 @@ describe('API key scope presets', () => {
     expect(apiKeyScopePermissions('readwrite', holds, held)).toEqual(['read:certificates', 'read:private_keys', 'write:csrs'])
     expect(apiKeyScopePermissions('full', holds, held)).toEqual(held)
   })
+
+  it('leaves out signing code, which only the key of a code signing profile does (#537)', () => {
+    const held = ['read:certificates', 'sign:code_signing']
+    expect(apiKeyScopePermissions('full', (p) => held.includes(p), held)).toEqual(['read:certificates'])
+  })
 })
 
 describe('a key\'s scope in words', () => {

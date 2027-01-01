@@ -18,6 +18,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Changed
 
 - Backup: merging an archive keeps the key an ACME CA account has here, since an archived key may have been replaced.
+- SQLite: the SQL dump leaves out the private keys that never leave UCM, a SCEP RA's included; an encrypted backup carries them (#537).
 
 ### Fixed
 

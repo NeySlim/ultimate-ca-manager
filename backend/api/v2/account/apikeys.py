@@ -26,7 +26,6 @@ _NARROW_CALLER = 'An API key can only grant the permissions it holds itself'
 _NEEDS_READ = 'An API key needs read:apikeys to list or read the other keys of its account'
 _NEEDS_WRITE = 'An API key needs write:apikeys to create, regenerate, rename or revoke another key'
 _ANCESTOR = 'An API key cannot regenerate a key it descends from'
-_SIGNING_KEY = 'Only a signed-in session, or the key itself, regenerates the key of a code signing profile'
 NAME_MAX = 100
 _BAD_NAME = f'The name must be a text of 1 to {NAME_MAX} characters'
 
@@ -205,6 +204,8 @@ def create_api_key():
 
         if isinstance(perm, str) and ':' in perm:
             category, resource = perm.split(':', 1)
+            if perm == profiles.PERMISSION:
+                return error_response('The API key that signs code is created from its code signing profile', 400)
             if category not in valid_categories and category not in ['*']:
                 return error_response(f'Invalid permission category: {category}', 400)
             if resource not in valid_resources and resource not in ['*']:
@@ -351,6 +352,9 @@ def update_api_key(key_id):
         return error_response('API key not found', 404)
     if not _caller_covers(api_key):
         return error_response(_NOT_COVERED, 403)
+    refused = profiles.session_only(api_key)
+    if refused:
+        return refused
 
     data, refused = optional_json_object()
     if refused:
@@ -444,9 +448,9 @@ def regenerate_api_key(key_id):
             and api_key.key_hash in {a.key_hash for a in caller.ancestors() or []}:
         return error_response(_ANCESTOR, 403)
     # Its new secret signs code: a wide key does not get by this route what it cannot do itself (#537)
-    linked = profiles.is_linked(api_key)
-    if linked and caller is not None and not by_itself:
-        return error_response(_SIGNING_KEY, 403)
+    refused = profiles.session_only(api_key)
+    if refused:
+        return refused
 
     try:
         perms = json.loads(api_key.permissions)
@@ -504,8 +508,7 @@ def regenerate_api_key(key_id):
         api_key.allowed_networks = json.dumps(networks) if networks else None
         db.session.flush()  # the row leaves the old hash before the retired row takes it
         db.session.add(retired)
-        if linked:
-            profiles.move_link(old_hash, key_hash)
+        profiles.move_link(old_hash, key_hash)
         db.session.commit()
     except Exception as e:
         db.session.rollback()
@@ -517,7 +520,7 @@ def regenerate_api_key(key_id):
         resource_type='api_key',
         resource_id=str(key_id),
         resource_name=api_key.name,
-        details=f'Regenerated API key: {api_key.name}'
+        details=f'Regenerated API key: {api_key.name}' + profiles.reference_suffix(api_key)
                 + (f' by API key {caller.id}' if caller and not by_itself else '')
                 + created_suffix(ended),
         success=True
