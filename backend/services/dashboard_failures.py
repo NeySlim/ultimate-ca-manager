@@ -1,4 +1,6 @@
 """Work queue: what UCM tried and gave up on, one row per object until it succeeds or is dropped."""
+from functools import lru_cache
+
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import aliased
 
@@ -21,6 +23,7 @@ def failed_renewal_ids(session) -> list:
         AutoRenewalFailure.serial_number.is_not_distinct_from(Certificate.serial_number))).scalars())
 
 
+@lru_cache(maxsize=None)  # an expression without a value of the call: built once per process
 def open_deployments(kind):
     """``(statement, object id)``: the deployments of *kind* whose last word is a failure. A deployment
     switched off, or left on a replaced certificate (its own row), is not listed."""

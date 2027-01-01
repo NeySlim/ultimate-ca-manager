@@ -25,6 +25,7 @@ tests/test_boot_lock_pg.py
 tests/test_discovery_recovery_ha.py
 tests/test_discovery_timestamps.py
 tests/test_dates_any_server_timezone.py
+tests/test_pg_jit_off.py
 tests/test_migration_211*.py
 tests/test_migration_214*.py
 tests/test_migration_215*.py
@@ -278,6 +279,7 @@ tests/test_cabf_issuance.py
 tests/test_cabf_paths.py
 tests/test_cabf_acme.py
 tests/test_cabf_crl_ocsp.py
+tests/test_cabf_holds_read_together.py
 tests/test_cabf_weak_keys.py
 tests/test_cabf_weak_key_lists.py
 tests/test_cabf_caa_identity.py

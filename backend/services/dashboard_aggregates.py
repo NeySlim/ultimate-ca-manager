@@ -8,10 +8,11 @@ whenever a certificate is stored (``models/certificate.py``).
 import logging
 import re
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 from sqlalchemy.orm import aliased, joinedload
 from sqlalchemy import (DateTime, String, and_, bindparam, case, cast, false, func, literal, literal_column,
-                        or_, select, true, type_coerce, union_all)
+                        null, or_, select, text, true, type_coerce, union_all)
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.expression import FunctionElement
 
@@ -32,6 +33,7 @@ from services.ocsp_responder_renewal import renewed_by_responder_task
 from utils.cert_status import EXPIRY_WINDOW_DAYS, current_condition, holds_certificate, orphan_condition
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
 from utils.days_remaining import days_remaining
+from utils.db_url import JIT_OFF_IN_TRANSACTION
 from utils.sqlite_hints import indexed_by
 
 logger = logging.getLogger(__name__)
@@ -116,6 +118,13 @@ _HREF = {
 
 
 _CRITICAL, _WARNING = literal_column('0'), literal_column('1')
+
+
+@lru_cache(maxsize=None)
+def _alias(model, role):
+    """The alias of *model* in one *role*, made once per process like the conditions without a parameter:
+    SQLAlchemy copies every column of a new alias, which took half the time of a call."""
+    return aliased(model, name=role)
 
 
 def _const(kind):
@@ -251,6 +260,7 @@ def _within_half_validity(next_update, now, dialect):
     return next_update < literal(now, DateTime) + func.make_interval(0, 0, 0, 0, days * 12)
 
 
+@lru_cache(maxsize=None)
 def latest_full_crl():
     """``(ca_id, next_update)`` of the newest full CRL by number, uploads included, as the CDP serves it."""
     full_crl = or_(CRLMetadata.is_delta.is_(False), CRLMetadata.is_delta.is_(None))
@@ -299,7 +309,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None,
     text_label = lambda col: type_coerce(col, String)  # noqa: E731
     due = lambda col: type_coerce(col, DateTime)  # noqa: E731
     scoped = scoped or {}
-    held = aliased(Certificate)
+    held = _alias(Certificate, 'held')
     parts = []
     publishing, in_mode = _crl_rows(kinds)
 
@@ -444,7 +454,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None,
 
     from services.binding_attention import HTTPS_LEFT_BEHIND_KEY
     from services.https_binding import BOUND_REFID_KEY
-    bound = aliased(SystemConfig)
+    bound = _alias(SystemConfig, 'bound')
     add('https_binding_left_behind', select(
         _const('https_binding_left_behind').label('kind'), _CRITICAL.label('rank'),
         SystemConfig.id.label('id'), text_label(held.descr).label('label'),
@@ -481,9 +491,10 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None,
             literal(', '.join(alerts['addresses']), String).label('label'),
             literal(alerts['at'] or now, DateTime).label('due_at')))
 
-    return union_all(*parts).subquery('queue') if parts else None
+    return union_all(*parts).cte('queue') if parts else None
 
 
+@lru_cache(maxsize=None)
 def _renewed_by_acme_client():
     """UCM's ACME client renews a certificate only through its issued order with renewal
     on, and only while the global switch, when set, reads 'true' (acme_renewal_service)."""
@@ -512,7 +523,7 @@ def _same_names(newer):
 def _superseded(now):
     """Same non-empty CN, full subject and SANs from the same CA, by a live
     certificate that itself lies beyond the expiry window."""
-    newer = aliased(Certificate)
+    newer = _alias(Certificate, 'newer')
     exists = indexed_by(select(newer.id).where(
         *_same_names(newer), newer.valid_to > now + timedelta(days=EXPIRY_WINDOW_DAYS), _not_archived(newer)),
         newer, 'ix_certificates_caref_subject_cn').exists()
@@ -528,6 +539,7 @@ def _obtained_since(newer, older):
                 _not_archived(newer))
 
 
+@lru_cache(maxsize=None)
 def replaced_by_name(older):
     """The conditions, either of which says *older* is replaced, both obtained over ACME (the proxy or UCM's
     client) from a CA not held here: the names tell, whatever CA issued each. An imported certificate is
@@ -552,6 +564,7 @@ def _through_proxy():
         AcmeClientOrder, 'ix_acme_client_orders_certificate_id').exists())
 
 
+@lru_cache(maxsize=None)
 def _client_renewed():
     """Protocol enrolment without a stored key: the client renews it itself."""
     return and_(_no_key(), or_(
@@ -670,7 +683,7 @@ def _blocked_conditions(now, config, dialect):
 
 def _replaced_since_it_failed():
     """An operator issued its successor after the failure: same names, a later end."""
-    newer = aliased(Certificate)
+    newer = _alias(Certificate, 'successor')
     exists = indexed_by(select(newer.id).where(
         *_same_names(newer), newer.valid_to > Certificate.valid_to,
         newer.created_at > select(AutoRenewalFailure.first_failed_at).where(
@@ -740,6 +753,15 @@ def _queue_scope(scope):
     return tuple(visible), scoped
 
 
+def _places(queue):
+    """The place of each row, from 1: critical first, then by due date."""
+    # An expired trust anchor stays critical but sorts after every other critical entry, newest first
+    lapsed = and_(queue.c.kind == 'truststore_expiring', queue.c.rank == 0)
+    return func.row_number().over(order_by=(
+        queue.c.rank, case((lapsed, 1), else_=0), case((lapsed, None), else_=queue.c.due_at),
+        case((lapsed, queue.c.due_at)).desc(), queue.c.kind, queue.c.id))
+
+
 @cached_scope  # the CA list and the chain walks are read once for all the kinds
 def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=None):
     """Items to act on, critical first then by due date (expired trust anchors after the
@@ -763,18 +785,23 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
     if queue is None:
         return {'items': [], 'counts': counts, 'total': 0,
                 'filter_hints': {kind: {'renewal': kind} for kind in RENEWAL_KINDS}}
-    for kind, n in session.execute(select(queue.c.kind, func.count()).group_by(queue.c.kind)):
-        counts[kind] = n
-    listing = select(queue)
+    place = _places(queue)
+    page = select(queue, place.label('place'))
     if kinds is not None:
-        listing = listing.where(queue.c.kind.in_(list(kinds)))
-    # An expired trust anchor stays critical but sorts after every other critical entry, newest first
-    lapsed = and_(queue.c.kind == 'truststore_expiring', queue.c.rank == 0)
-    after = case((lapsed, 1), else_=0)
-    rows = session.execute(listing.order_by(
-        queue.c.rank, after, case((lapsed, None), else_=queue.c.due_at),
-        case((lapsed, queue.c.due_at)).desc(), queue.c.kind, queue.c.id).limit(limit))
-    rows = rows.all()
+        page = page.where(queue.c.kind.in_(list(kinds)))
+    page = page.order_by(place).limit(limit).subquery('page')
+    # One read of the union for both: the page, then one row per kind (place 0, its count as id)
+    per_kind = select(queue.c.kind, null(), func.count(), null(), null(), literal_column('0')).group_by(queue.c.kind)
+    both = union_all(select(page), per_kind).subquery('both')
+    if session.get_bind().dialect.name == 'postgresql':
+        # Seconds of JIT on a large table: a pooler in transaction mode may have lost the session's setting
+        session.execute(text(JIT_OFF_IN_TRANSACTION))
+    rows = []
+    for row in session.execute(select(both).order_by(both.c.place)):
+        if row.place:
+            rows.append(row)
+        else:
+            counts[row.kind] = row.id
     # A binding's link names the certificate holding it: one lookup for the page shown
     binding_ids = [r.id for r in rows if r.kind == 'deploy_binding_left_behind']
     held_by = dict(session.execute(select(DeployBinding.id, DeployBinding.certificate_id)
