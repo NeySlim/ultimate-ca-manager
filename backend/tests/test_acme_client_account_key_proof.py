@@ -348,6 +348,23 @@ def test_an_order_is_not_kept_when_a_request_sent_meanwhile_had_no_answer(app, a
         assert _keys(account_id) == both
 
 
+# ------------------------------------------------------------------ rows and session
+
+def test_an_entry_of_the_same_account_under_another_directory_gets_the_key(app, auth_client, ca, account):
+    """A directory has several addresses, an account URL names one account."""
+    account_id = account()
+    with app.app_context():
+        row = _row(account_id)
+        twin = AcmeClientAccount(directory_url=f'{row.directory_url}/', label=f'twin {account_id}',
+                                 email='o@example.com', account_url=row.account_url, account_key=row.account_key)
+        db.session.add(twin)
+        db.session.commit()
+        twin_id = twin.id
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert _keys(twin_id) == _keys(account_id)
+
+
 # ------------------------------------------------------------------ FIPS mode
 
 def test_a_cut_request_is_not_taken_for_a_refusal(app, auth_client, ca, account, monkeypatch):

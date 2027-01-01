@@ -157,13 +157,14 @@ def _accepted(client):
 
 
 def _same_account(account_id):
-    """The rows of the account: the one asked, and any other holding the same account of the same CA."""
+    """The rows of the account: the one asked, and any other with its account URL, which names one account
+    whatever the address of the directory."""
     row = db.session.get(AcmeClientAccount, account_id, populate_existing=True)
     if row is None:
         return []
     twins = AcmeClientAccount.query.filter(
-        AcmeClientAccount.id != row.id, AcmeClientAccount.directory_url == row.directory_url,
-        AcmeClientAccount.account_url == row.account_url).populate_existing().all() if row.account_url else []
+        AcmeClientAccount.id != row.id, AcmeClientAccount.account_url == row.account_url,
+    ).populate_existing().all() if row.account_url else []
     return [row, *twins]
 
 
