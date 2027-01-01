@@ -2596,6 +2596,7 @@
     "downloadWithKey": "Baixar com chave",
     "copyKey": "Copiar chave",
     "copyKeyRefused": "O navegador recusou o acesso à área de transferência: a chave não foi copiada.",
+    "copyKeyNotReceived": "O servidor não devolveu uma chave privada: nada foi copiado.",
     "copyKeyNeedsHttps": "A chave só pode ser copiada por HTTPS: abra o UCM no endereço https://.",
     "renewNow": "Renovar agora",
     "noCertificateYet": "Certificado ainda não emitido",

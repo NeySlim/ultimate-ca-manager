@@ -223,6 +223,7 @@
     "downloadWithKey": "Télécharger avec la clé",
     "copyKey": "Copier la clé",
     "copyKeyRefused": "Le navigateur a refusé l’accès au presse-papiers : la clé n’a pas été copiée.",
+    "copyKeyNotReceived": "Le serveur n’a pas répondu par une clé privée : rien n’a été copié.",
     "copyKeyNeedsHttps": "La clé ne se copie qu’en HTTPS : ouvrez UCM à son adresse https://.",
     "renewNow": "Renouveler",
     "noCertificateYet": "Certificat pas encore émis",

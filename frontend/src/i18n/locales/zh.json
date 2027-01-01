@@ -2596,6 +2596,7 @@
     "downloadWithKey": "下载（含密钥）",
     "copyKey": "复制密钥",
     "copyKeyRefused": "浏览器拒绝访问剪贴板：密钥未复制。",
+    "copyKeyNotReceived": "服务器未返回私钥：未复制任何内容。",
     "copyKeyNeedsHttps": "仅可通过 HTTPS 复制密钥：请使用 https:// 地址打开 UCM。",
     "renewNow": "立即续期",
     "noCertificateYet": "证书尚未签发",

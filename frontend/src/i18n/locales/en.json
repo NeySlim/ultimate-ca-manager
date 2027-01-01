@@ -2596,6 +2596,7 @@
     "downloadWithKey": "Download with key",
     "copyKey": "Copy Key",
     "copyKeyRefused": "The browser refused the clipboard: the key was not copied.",
+    "copyKeyNotReceived": "The server did not answer with a private key: nothing was copied.",
     "copyKeyNeedsHttps": "The key can only be copied over HTTPS: open UCM at its https:// address.",
     "renewNow": "Renew Now",
     "noCertificateYet": "Certificate not yet issued",

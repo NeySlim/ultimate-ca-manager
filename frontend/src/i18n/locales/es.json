@@ -2596,6 +2596,7 @@
     "downloadWithKey": "Descargar con clave",
     "copyKey": "Copiar clave",
     "copyKeyRefused": "El navegador rechazó el acceso al portapapeles: la clave no se copió.",
+    "copyKeyNotReceived": "El servidor no devolvió una clave privada: no se copió nada.",
     "copyKeyNeedsHttps": "La clave solo se puede copiar por HTTPS: abra UCM en su dirección https://.",
     "renewNow": "Renovar ahora",
     "noCertificateYet": "Certificado aún no emitido",

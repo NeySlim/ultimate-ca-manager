@@ -2596,6 +2596,7 @@
     "downloadWithKey": "鍵付きでダウンロード",
     "copyKey": "鍵をコピー",
     "copyKeyRefused": "ブラウザーがクリップボードへのアクセスを拒否したため、鍵はコピーされませんでした。",
+    "copyKeyNotReceived": "サーバーから秘密鍵が返されなかったため、何もコピーされませんでした。",
     "copyKeyNeedsHttps": "鍵をコピーできるのは HTTPS 接続時だけです。UCM を https:// のアドレスで開いてください。",
     "renewNow": "今すぐ更新",
     "noCertificateYet": "証明書はまだ発行されていません",

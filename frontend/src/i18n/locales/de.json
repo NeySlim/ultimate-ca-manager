@@ -2596,6 +2596,7 @@
     "downloadWithKey": "Mit Schlüssel herunterladen",
     "copyKey": "Schlüssel kopieren",
     "copyKeyRefused": "Der Browser hat den Zugriff auf die Zwischenablage verweigert: Der Schlüssel wurde nicht kopiert.",
+    "copyKeyNotReceived": "Der Server hat keinen privaten Schlüssel geliefert: Es wurde nichts kopiert.",
     "copyKeyNeedsHttps": "Der Schlüssel kann nur über HTTPS kopiert werden: Öffnen Sie UCM unter seiner https://-Adresse.",
     "renewNow": "Jetzt verlängern",
     "noCertificateYet": "Zertifikat noch nicht ausgestellt",
