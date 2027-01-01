@@ -454,7 +454,7 @@ def _open_rfc1421(headers, data: bytes, password: bytes) -> bytes:
         raise ValueError(_WRONG_PASSWORD) from None
 
 
-def _opened_key(label, headers, der: bytes, password: Optional[bytes]):
+def _opened_key(label, headers, der: bytes, password: Optional[bytes], budget):
     """(label, the DER of the key once decrypted) of a PEM block, or of a DER when *label* is None. Whatever this
     cannot open is refused: the library is given no key that was not priced."""
     from asn1crypto import keys as asn1_keys
@@ -477,6 +477,8 @@ def _opened_key(label, headers, der: bytes, password: Optional[bytes]):
         return None, der
     if not password:
         raise TypeError(_NO_PASSWORD)
+    # Counted here, whatever the caller read in the data: this is the key that is opened
+    budget.spend_derivation(pkcs12_layers.opening_cost(info['encryption_algorithm'], len(info['encrypted_data'].native))[0])
     try:
         return label and b'PRIVATE KEY', pkcs12_layers.open_key(info, password)
     except pkcs12_layers.LayerUnsupported:
@@ -495,7 +497,7 @@ def load_private_key_any(data, password=None, budget=None):
         data = data.encode('utf-8')
     data, budget = bytes(data), budget or key_cost.KeyBudget()
     label, headers, der = _key_block(data) if _holds_pem(data) else (None, [], data)
-    label, der = _opened_key(label, headers, der, password)
+    label, der = _opened_key(label, headers, der, password, budget)
     budget.spend(key_cost.price_private_key(der, stored=budget.use == key_cost.READ))
     load = serialization.load_der_private_key
     if label:

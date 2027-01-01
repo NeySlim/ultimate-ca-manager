@@ -211,6 +211,42 @@ def test_the_iterations_of_a_request_are_bounded_over_all_its_keys(monkeypatch):
     assert [o.error for o in objects].count(parser.TOO_LONG) == 3
 
 
+def _sealed_der(iterations, salt=b's' * 16):
+    info = asn1_keys.EncryptedPrivateKeyInfo.load(base64.b64decode(''.join(_sealed(iterations).split('\n')[1:-2])))
+    kdf = info['encryption_algorithm']['parameters']['key_derivation_func']['parameters']
+    kdf['salt'] = algos.Pbkdf2Salt(name='specified', value=asn1_core.OctetString(salt))
+    return info.dump(force=True)
+
+
+@pytest.mark.parametrize('data', [
+    (_sealed(20_000_000).replace('KEY-----\n', 'KEY-----\nNote: x\n', 1) + _sealed(1024)).encode(),
+    _sealed_der(20_000_000, _sealed(1024).encode()),
+    _sealed_der(20_000_000, b'-----BEGIN X-----'),
+], ids=['two keys, a header line', 'a key in the salt', 'a header in the salt'])
+@pytest.mark.parametrize('read', [
+    lambda data: parser._load_key(data, PASSWORD, parser.Attempts()),
+    lambda data: load_import_private_key(data, PASSWORD),
+    lambda data: load_private_key_any(data, PASSWORD.encode()),
+], ids=['import', 'key', 'any'])
+def test_the_key_that_is_opened_is_the_one_counted(monkeypatch, data, read):
+    """Whatever else the data holds: a cheaper key beside it, or inside it, does not pay for it."""
+    monkeypatch.setattr(pkcs12_layers, '_pbkdf2', lambda digest, size, salt, rounds, secret:
+                        pytest.fail('derived') if rounds > 2_000_000 else b'k' * size)
+    with pytest.raises((RequestTooCostly, parser.PasswordNotTried, KeyPasswordError, ValueError, TypeError)):
+        read(data)
+
+
+def test_the_keys_opened_for_one_request_are_counted_together(monkeypatch):
+    ran, budget = [], KeyBudget()
+    monkeypatch.setattr(pkcs12_layers, '_pbkdf2', lambda digest, size, salt, rounds, secret: ran.append(1) or b'k' * size)
+    for _ in range(7):
+        with pytest.raises(ValueError, match='password'):
+            load_private_key_any(_sealed(2_000_000), PASSWORD.encode(), budget)
+    with pytest.raises(RequestTooCostly):
+        load_private_key_any(_sealed(2_000_000), PASSWORD.encode(), budget)
+    assert len(ran) == 7
+
+
 def test_the_iterations_of_a_pkcs12_are_bounded_with_the_rest(monkeypatch):
     data = pkcs12.serialize_key_and_certificates(b'n', KEY, CERT, None,
                                                  serialization.BestAvailableEncryption(PASSWORD.encode()))

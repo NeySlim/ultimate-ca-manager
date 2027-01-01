@@ -31,7 +31,7 @@ from utils.cooperative import give_turn
 from utils.csr_extensions import csr_extensions
 from utils.foreign_algorithms import comparable_spki
 from utils.key_codec import MalformedKey, load_private_key_any, normalize_private_key_pem
-from utils.key_cost import STORED, KeyBudget, RequestTooCostly, price_private_key
+from utils.key_cost import MAX_DERIVATION_COST, STORED, KeyBudget, RequestTooCostly, price_private_key
 from utils.signature_check import verification_cost
 from utils import pkcs12_layers
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
@@ -49,9 +49,6 @@ MAX_PASSWORD_ATTEMPTS = 64
 MAX_KDF_ITERATIONS = 2_000_000
 # pyca derives every key of one PKCS#12 in a single call nothing can interrupt: their sum is bounded too
 MAX_PKCS12_ITERATIONS = 2 * MAX_KDF_ITERATIONS
-# Microseconds of derivation one request may run, over all its passwords and encrypted objects, at the costs of
-# ``pkcs12_layers``: each derivation of a PKCS#12 runs here, then in the library
-MAX_DERIVATION_COST = 2_100_000
 TOO_LONG = ('Password not tried: the key derivations of this request would take more than about 2 seconds in all; '
             'import this file alone, or export it again with fewer iterations')
 # Containers and bags of the PKCS#12 files of one request

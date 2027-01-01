@@ -48,16 +48,27 @@ class RequestTooCostly(ValueError):
 STORED, PREVIEWED, READ = 'stored', 'previewed', 'read'
 
 
+# Microseconds of derivation one request may run, over all its passwords and encrypted objects, at the costs of
+# ``pkcs12_layers``: each derivation of a PKCS#12 runs here, then in the library
+MAX_DERIVATION_COST = 2_100_000
+TOO_LONG_TO_OPEN = 'Opening the encrypted private keys of this request would take more than about 2 seconds in all'
+
+
 class KeyBudget:
     """What one request may still spend on loading private keys, and what it does with them."""
 
     def __init__(self, use=STORED):
-        self.left, self.use = MAX_KEY_COST, use
+        self.left, self.use, self.derivations = MAX_KEY_COST, use, MAX_DERIVATION_COST
 
     def spend(self, cost) -> None:
         if cost > self.left:
             raise RequestTooCostly(TOO_COSTLY)
         self.left -= cost
+
+    def spend_derivation(self, cost) -> None:
+        if cost > self.derivations:
+            raise RequestTooCostly(TOO_LONG_TO_OPEN)
+        self.derivations -= cost
 
 
 def _prime_cost(bits: int) -> float:
