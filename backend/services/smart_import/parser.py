@@ -55,7 +55,7 @@ MAX_OBJECTS = 1000
 TOO_MANY_OBJECTS = f'Too many objects: at most {MAX_OBJECTS} certificates, keys and CSRs at once'
 # ``verification_cost`` of the public keys of one import: 625 RSA-16384 with the usual exponent
 MAX_VERIFICATION_COST = 40_000
-TOO_LARGE_PUBLIC_KEYS = 'The RSA public keys of this import are too large, or have too large an exponent, for one request'
+TOO_LARGE_PUBLIC_KEYS = 'The public keys of this import are too large for one request'
 
 _PBES2 = '1.2.840.113549.1.5.13'
 _PBKDF2 = '1.2.840.113549.1.5.12'

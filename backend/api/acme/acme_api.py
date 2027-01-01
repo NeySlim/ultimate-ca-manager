@@ -18,6 +18,7 @@ from services.acme.account_requests import (
     require_valid_account,
 )
 from services.acme.caa_identities import caa_identities
+from api.acme.routing_problems import refuse_large_body
 from services.acme.jws_problems import BAD_NONCE, UNKNOWN_ACCOUNT, jws_problem
 from models.acme_models import (
     AcmeAccount,
@@ -183,6 +184,9 @@ def _is_caa_failure(error: Any) -> bool:
     if 'dns error' in text.lower():
         return False
     return bool(re.search(r'\bcaa\b', text, re.IGNORECASE))
+
+
+acme_bp.before_request(refuse_large_body)
 
 
 # Identifier syntax is judged in `services/acme/identifiers.py`, which the

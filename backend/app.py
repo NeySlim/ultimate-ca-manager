@@ -1185,6 +1185,8 @@ def create_app(config_name=None):
                                         f'{restore_upload_limit() // (1024 * 1024)} MB '
                                         '(BACKUP_MAX_UPLOAD_MB)')
             return _json_error(413, 'Request too large')
+        if is_acme_path(request.path):
+            return routing_problem(e)
         return e
     
     @app.errorhandler(500)

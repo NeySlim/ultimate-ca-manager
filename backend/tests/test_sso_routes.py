@@ -221,11 +221,14 @@ class TestSSOProviderValidation:
 
     def test_create_duplicate_type(self, auth_client):
         """Only one provider per type allowed."""
-        r = _post(auth_client, '/api/v2/sso/providers', {
-            'name': 'Another SAML',
-            'provider_type': 'saml',
-        })
-        assert r.status_code == 400
+        first = _post(auth_client, '/api/v2/sso/providers', {'name': 'First SAML', 'provider_type': 'saml'})
+        try:  # refused when an earlier test left one
+            assert first.status_code in (200, 201, 400), first.data
+            r = _post(auth_client, '/api/v2/sso/providers', {'name': 'Another SAML', 'provider_type': 'saml'})
+            assert r.status_code == 400
+        finally:
+            if first.status_code != 400:
+                auth_client.delete(f"/api/v2/sso/providers/{get_json(first)['data']['id']}")
 
 
 # ============================================================

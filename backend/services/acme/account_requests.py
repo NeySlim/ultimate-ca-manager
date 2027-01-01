@@ -10,6 +10,8 @@ logger = logging.getLogger(__name__)
 
 NOT_AN_OBJECT = "The request payload is not a JSON object"
 CLOSED_ACCOUNT = "This ACME account is not valid"
+MAX_CONTACTS = 10
+MAX_CONTACT_CHARS = 500
 
 
 class AccountRequestError(Exception):
@@ -27,9 +29,13 @@ def validate_contact_uris(contact: Any) -> Tuple[bool, Optional[str], Optional[s
     if not isinstance(contact, list):
         return False, 'invalidContact', 'Contact must be an array of mailto URIs'
 
+    if len(contact) > MAX_CONTACTS:
+        return False, 'malformed', f'An account takes at most {MAX_CONTACTS} contacts'
     for contact_uri in contact:
         if not isinstance(contact_uri, str):
             return False, 'invalidContact', 'Contact URI must be a string'
+        if len(contact_uri) > MAX_CONTACT_CHARS:
+            return False, 'invalidContact', f'A contact URI takes at most {MAX_CONTACT_CHARS} characters'
         scheme, separator, target = contact_uri.partition(':')
         if not separator or scheme.lower() != 'mailto':
             return False, 'unsupportedContact', 'Only mailto contact URIs are supported'

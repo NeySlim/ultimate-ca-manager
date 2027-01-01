@@ -25,7 +25,7 @@ from models.ssh import SSHCertificateAuthority
 from utils import key_algorithms
 from utils.key_codec import refuse_eddsa_key
 from utils.key_cost import KeyBudget, RequestTooCostly, check_rsa
-from utils.signature_check import LargeExponent, refuse_large_exponent
+from utils.signature_check import RefusedKey, refuse_key
 from utils.datetime_utils import utc_now
 from utils.duration import parse_duration_seconds
 
@@ -254,9 +254,9 @@ class SSHCAService:
         refuse_eddsa_key(private_key_pem, f"imported SSH CA '{descr}'")
         try:
             private_key = load_ssh_private_key(private_key_pem, password=None, unsafe_skip_rsa_key_validation=True)
-            refuse_large_exponent(private_key.public_key())
+            refuse_key(private_key.public_key())
             check_rsa(private_key, KeyBudget())
-        except (RequestTooCostly, LargeExponent) as e:
+        except (RequestTooCostly, RefusedKey) as e:
             raise ValueError(str(e)) from e
         except Exception as e:
             logger.warning(f"SSH private key load failed: {e}")

@@ -44,3 +44,4 @@ tests/test_hsm_pin_refused.py
 tests/test_ca_issuance_needs_approval.py
 tests/test_approval_votes_that_count.py
 tests/test_hostile_encodings.py
+tests/test_public_request_bounds.py

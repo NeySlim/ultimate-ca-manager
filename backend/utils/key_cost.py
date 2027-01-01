@@ -96,13 +96,13 @@ def _within(sizes, limit: int) -> None:
         raise MalformedKey(DISPROPORTIONATE)
 
 
-def _price_rsa(der: bytes, elements, primes: bool) -> float:
+def _price_rsa(der: bytes, elements, primes: bool, stored: bool) -> float:
     if len(elements) != 9:
         raise ValueError('not a two-prime RSA key')
     n, e, d, p, q, dp, dq, qinv = _bits(der, elements)[1:]
     if n > MAX_RSA_BITS:
         raise RequestTooCostly(TOO_COSTLY)
-    _within([e], MAX_EXPONENT_BITS)
+    _within([e], n if stored else MAX_EXPONENT_BITS)
     _within([d, p, q], n)
     _within([dp, qinv], p)
     _within([dq], q)
@@ -138,9 +138,10 @@ def _refuse_other_der(der: bytes) -> None:
         raise ValueError('not a private key')
 
 
-def price_private_key(der: bytes, primes: bool = False) -> float:
+def price_private_key(der: bytes, primes: bool = False, stored: bool = False) -> float:
     """What the library spends on loading the unencrypted *der* (PKCS#8, or the older RSA, EC and DSA encodings).
-    *primes*: it checks those of an RSA key too. Raises for one it must not be given: MalformedKey or
+    *primes*: it checks those of an RSA key too. *stored*: a key only read, as one UCM holds: its exponent is
+    not refused. Raises for one it must not be given: MalformedKey or
     RequestTooCostly when too large, UnsupportedAlgorithm for a family not priced here, ValueError otherwise."""
     try:
         _refuse_other_der(der)
@@ -148,17 +149,17 @@ def price_private_key(der: bytes, primes: bool = False) -> float:
             raise MalformedKey(OVERSIZED)
         elements = _sequence(der)
         if elements[1][0] == 0x30:
-            return _price_pkcs8(der, elements, primes)
+            return _price_pkcs8(der, elements, primes, stored)
         if elements[1][0] == 0x04:
             return _price_ec(der, 0, len(der))
         if len(elements) == 6:
             return _price_dsa(*_bits(der, elements)[1:])
-        return _price_rsa(der, elements, primes)
+        return _price_rsa(der, elements, primes, stored)
     except (IndexError, TypeError) as e:
         raise ValueError('Could not deserialize key data') from e
 
 
-def _price_pkcs8(der: bytes, elements, primes: bool) -> float:
+def _price_pkcs8(der: bytes, elements, primes: bool, stored: bool) -> float:
     (_, at, stop), (tag, inner, inner_end) = elements[1:3]
     algorithm = _children(der, at, stop)
     oid = der[algorithm[0][1]:algorithm[0][2]]
@@ -171,7 +172,7 @@ def _price_pkcs8(der: bytes, elements, primes: bool) -> float:
     if family == 'dh':
         raise MalformedKey(NO_DH)
     if family == _RSA:
-        return _price_rsa(der, _sequence(der, inner, inner_end), primes)
+        return _price_rsa(der, _sequence(der, inner, inner_end), primes, stored)
     if family == _DSA:
         _, start, end = algorithm[1]
         return _price_dsa(*_bits(der, _children(der, start, end) + _children(der, inner, inner_end)))

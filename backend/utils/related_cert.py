@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed448, ed25519, paddin
 from cryptography.x509.oid import ExtensionOID
 
 from utils.signing_hash import signing_hash_for
-from utils.signature_check import csr_signature_valid, refuse_large_exponent
+from utils.signature_check import csr_signature_valid, refuse_key
 
 RELATED_CERT_REQUEST_OID = '1.2.840.113549.1.9.16.2.60'
 RELATED_CERT_EXTENSION_OID = x509.ObjectIdentifier('1.3.6.1.5.5.7.1.36')
@@ -179,7 +179,7 @@ def verify_with(public_key, signature: bytes, data: bytes) -> bool:
     """Whether *signature* over *data* verifies under *public_key*; RSA (v1.5 or PSS)
     and ECDSA are read with SHA-256, SHA-384 or SHA-512."""
     try:
-        refuse_large_exponent(public_key)
+        refuse_key(public_key)
         if isinstance(public_key, rsa.RSAPublicKey):
             for digest in _DIGESTS.values():
                 for pad in (padding.PKCS1v15(),

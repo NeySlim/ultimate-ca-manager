@@ -399,6 +399,15 @@ _WRONG_PASSWORD = 'Incorrect password, could not decrypt key'
 UNINSPECTED = 'The encryption of the private key is not one UCM can inspect'
 
 
+def _holds_pem(data: bytes) -> bool:
+    """Whether *data* is a PEM, text before it included (RFC 7468 section 2: the Bag Attributes of openssl pkcs12)."""
+    try:
+        tag, _, end = _der_tlv(data, 0)
+    except (IndexError, ValueError):
+        tag = end = 0
+    return b'-----BEGIN ' in data and (tag, end) != (0x30, len(data))
+
+
 def _key_block(data: bytes):
     """(label, header lines, DER) of the private key pyca reads in a PEM: the first of a label it knows."""
     for label, body in labelled_blocks(data):
@@ -475,9 +484,9 @@ def load_private_key_any(data, password=None, budget=None):
     if isinstance(data, str):
         data = data.encode('utf-8')
     data, budget = bytes(data), budget or key_cost.KeyBudget()
-    label, headers, der = _key_block(data) if data.lstrip().startswith(b'-----') else (None, [], data)
+    label, headers, der = _key_block(data) if _holds_pem(data) else (None, [], data)
     label, der = _opened_key(label, headers, der, password)
-    budget.spend(key_cost.price_private_key(der))
+    budget.spend(key_cost.price_private_key(der, stored=budget.use == key_cost.READ))
     load = serialization.load_der_private_key
     if label:
         load, data = serialization.load_pem_private_key, _armoured(label, der)

@@ -1,6 +1,6 @@
-"""ACME problem documents for the requests no ACME route serves under /acme."""
+"""ACME problem documents for the requests no ACME route serves under /acme, or whose body is too large."""
 from flask import current_app, jsonify, make_response, request
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
 from services.acme.acme_proxy_account import ProxyEndpointNotConfiguredError, resolve_proxy_by_slug
 from utils.acme_public_url import get_acme_proxy_public_base, get_acme_public_origin
@@ -8,12 +8,25 @@ from utils.acme_public_url import get_acme_proxy_public_base, get_acme_public_or
 _PROXY_PREFIX = '/acme/proxy/'
 _SPA_ENDPOINTS = frozenset({'ui.spa', 'ui.index'})
 _METHODS = ('GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS')
-_DETAILS = {404: 'No ACME resource at this URL', 405: 'Method not allowed on this ACME resource'}
+_DETAILS = {404: 'No ACME resource at this URL', 405: 'Method not allowed on this ACME resource',
+            413: 'The request body is too large'}
+# The longest honest one revokes a certificate of 128 KB, in base64url twice: 235 KB
+MAX_BODY_BYTES = 512 * 1024
 
 
 def is_acme_path(path: str) -> bool:
     """Under the ACME server or proxy; /acme itself is the ACME page of the web UI."""
     return path.startswith('/acme/')
+
+
+def refuse_large_body():
+    """Hook of the ACME server and proxy: the body is read here, up to the limit, its length announced or not."""
+    request.max_content_length = min(MAX_BODY_BYTES, request.max_content_length or MAX_BODY_BYTES)
+    try:
+        request.get_data()
+    except RequestEntityTooLarge as e:
+        return routing_problem(e)
+    return None
 
 
 def _enabled_slug(segment: str):

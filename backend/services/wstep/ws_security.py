@@ -35,7 +35,7 @@ import xmlsec
 from cryptography import x509
 
 from utils import key_algorithms
-from utils.signature_check import LARGE_EXPONENT, has_large_exponent
+from utils.signature_check import key_refusal
 from utils.xml_transforms import refuse_costly_transforms
 from .soap_envelope import DS_NS, WSSE_NS, WSU_NS
 
@@ -115,8 +115,8 @@ def _refuse_signer_key(cert_der):
         public_key = x509.load_der_x509_certificate(cert_der).public_key()
     except Exception:
         return  # xmlsec reports an unreadable certificate below
-    if has_large_exponent(public_key):
-        raise WSSecurityError(f'Signing certificate refused: {LARGE_EXPONENT}')
+    if key_refusal(public_key):
+        raise WSSecurityError(f'Signing certificate refused: {key_refusal(public_key)}')
     if key_algorithms.family_for_public_key(public_key) == 'ML-DSA':
         label = key_algorithms.label_for_public_key(public_key)
         raise WSSecurityError(

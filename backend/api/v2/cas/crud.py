@@ -30,7 +30,7 @@ from services.audit_service import AuditService
 from services.trust_store import TrustStoreService
 from services.smart_import.parser import PasswordNotTried, inspected_key
 from utils.key_codec import MalformedKey, load_private_key_any
-from utils.key_cost import RequestTooCostly
+from utils.key_cost import READ, KeyBudget, RequestTooCostly
 import compliance_profiles
 from services.ca.signature_scheme import ca_pss_refusal, normalize_signature_scheme, pss_refusal
 from services.deletion_blockers import ca_deletion_blockers, first_blocker
@@ -1370,7 +1370,7 @@ def restore_ca(ca_id):
     except PasswordNotTried as e:
         return error_response(str(e), 400)
     try:
-        priv = load_private_key_any(key_data, key_password)
+        priv = load_private_key_any(key_data, key_password, KeyBudget(READ))
     except (MalformedKey, RequestTooCostly) as e:
         return error_response(str(e), 400)
     except (ValueError, TypeError) as e:
