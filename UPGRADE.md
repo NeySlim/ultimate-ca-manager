@@ -186,6 +186,7 @@ Database migrations run automatically at startup.
 | If you use | What changes | What to do |
 |---|---|---|
 | **High availability**, or you may go back to 3.16 | ACME account keys can be ML-DSA; 3.16 cannot use them | Create no ML-DSA account before every node runs 3.17, nor while you may go back |
+| **High availability** | The key of an account at an ACME CA can be changed; a node on 3.16 knows nothing of a change under way | Change no key before every node runs 3.17 |
 
 On 3.16, ACME clients with an ML-DSA account key are refused, and the orders of a CA account that holds one fail. A CA account set to ML-DSA that has no key yet gets an ES256 key there.
 

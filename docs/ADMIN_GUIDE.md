@@ -449,7 +449,7 @@ A restore **replaces** the instance with the archive: for every section the arch
 - An archive written by an older version is repaired as the migrations repaired the source: legacy EAB keys, dead and `ldap_*` settings, SAML providers, group permissions, duplicated ACME renewal orders.
 - ACME client orders: a merge keeps the order here when it is further along, was renewed or is being finalized since the archive was taken; a replacement restores the archived one and names the certificate it gives up.
 - Revocations: a merge never lowers a revocation made here, final or a suspension, of a certificate or a CA, with or without its revocation record; the certificate of a CA that a merge replaces by a later one of the archive is kept among its replaced certificates; an archive that revokes it for good replaces a suspension, and between two revocations of the same weight the earlier date stays.
-- Other revocations: a merge also keeps what was revoked or ended here after the archive was taken, whatever the archive says: SSH certificates (so the KRL still lists them), SSH hosts (renewals stay ended), cross-certificates, replaced CA certificates, API keys, authentication certificates, deactivated ACME accounts, EAB credentials (revoked or consumed: a credential used here stays bound to its account) and DNS UPDATE keys. An archive can still revoke them; a credential used here and revoked in the archive comes back revoked and still bound. Key recovery requests recovered, rejected or cancelled here keep that state: a recovered key is not handed out again; an approval keeps the earlier of its two deadlines, here and in the archive, and one expired here stays expired. Approval requests approved, rejected, expired or cancelled here, and SCEP requests approved or rejected here, keep that state too, with the certificate an approval issued: a merge never makes them pending again, so they are never approved a second time. An ACME account keeps the key it has here: a key changed after the archive was taken (RFC 8555 §7.3.5) is never replaced by the archived one. Only final states are kept: a state that can be switched back here, such as a disabled user account or WebAuthn key, follows the archive. A merge keeps no trace of a deletion either: a row deleted here (a revoked API key, a used EAB credential) comes back from the archive as it was there.
+- Other revocations: a merge also keeps what was revoked or ended here after the archive was taken, whatever the archive says: SSH certificates (so the KRL still lists them), SSH hosts (renewals stay ended), cross-certificates, replaced CA certificates, API keys, authentication certificates, deactivated ACME accounts, EAB credentials (revoked or consumed: a credential used here stays bound to its account) and DNS UPDATE keys. An archive can still revoke them; a credential used here and revoked in the archive comes back revoked and still bound. Key recovery requests recovered, rejected or cancelled here keep that state: a recovered key is not handed out again; an approval keeps the earlier of its two deadlines, here and in the archive, and one expired here stays expired. Approval requests approved, rejected, expired or cancelled here, and SCEP requests approved or rejected here, keep that state too, with the certificate an approval issued: a merge never makes them pending again, so they are never approved a second time. An ACME account keeps the key it has here: a key changed after the archive was taken (RFC 8555 §7.3.5) is never replaced by the archived one. Nor is the key of an account registered at an ACME CA. Only final states are kept: a state that can be switched back here, such as a disabled user account or WebAuthn key, follows the archive. A merge keeps no trace of a deletion either: a row deleted here (a revoked API key, a used EAB credential) comes back from the archive as it was there.
 - Every session is revoked and a restart is requested: no session begun before the restore is accepted after it, the restoring operator's included, on every node and whatever the session store (files, database or Redis). A restore is refused (409) while a backend migration, another restore or a backup is running.
 - In HA mode the other nodes refuse writes for the whole restore and restart in turn after it: see [HA.md](HA.md#restoring-a-backup).
 
@@ -1124,6 +1124,26 @@ Two pages hold ACME: **Enrollment > ACME server** (accounts, orders, domains, EA
 ```bash
 curl -k -b cookies.txt https://localhost:8443/api/v2/acme/accounts
 ```
+
+### Changing the key of an account at a CA
+
+**Enrollment > Public certificates > CA accounts**, open the account, then **Change the key** in its ⋯ menu. UCM makes a
+new key of the type you choose, and the CA puts it in place of the present one (RFC 8555 §7.3.5). The account, its
+orders and its certificates stay. It takes the right `delete:acme`, as the deactivation does.
+
+| UCM refuses when | What to do |
+|---|---|
+| Orders of the account, the ACME proxy's included, await validation: their challenges depend on the key | Wait for them to end, or delete them |
+| The CA does not offer key changes (no `keyChange` in its directory) | Add another account |
+| The CA refuses the key type | Choose another type |
+
+If the answer of the CA is lost, UCM keeps both keys. At the next use of the account, or within about 25 minutes, it
+asks the CA which key it holds and finishes the change; the account shows **Key change** until then.
+
+The audit log has an entry for the request (`acme_ca_account_key_change_request`) and one for its outcome
+(`acme_ca_account_key_change`), with the key types and public thumbprints. An archive made before the change holds the
+old key, which the CA refuses: after a replacing restore, **Register** opens a new account there. A merge keeps the key
+held here.
 
 ### Key refused by an ACME CA
 
