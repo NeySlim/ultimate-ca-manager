@@ -9,6 +9,7 @@ from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from models import db, Certificate, CA, CRL, OCSPResponse, SystemConfig
 from services.audit_service import AuditService
+from contextlib import closing
 from pathlib import Path
 import os
 import sqlite3
@@ -16,6 +17,7 @@ import io
 from datetime import datetime, timezone
 import logging
 from utils.datetime_utils import utc_now, utc_isoformat
+from utils.kept_keys import kept_ids
 
 logger = logging.getLogger(__name__)
 
@@ -152,25 +154,38 @@ def check_integrity():
         return error_response("Integrity check failed")
 
 
+def _sql_dump(db_path) -> str:
+    """The database as SQL, without the private keys that never leave UCM (utils/kept_keys.py)."""
+    kept = {model.__table__.name: kept_ids(model) for model in (Certificate, CA)}
+    left_out = sum(map(len, kept.values()))
+    sql_dump = io.StringIO()
+    with closing(sqlite3.connect(db_path)) as live, closing(sqlite3.connect(':memory:')) as copy:
+        source = live
+        if left_out:
+            source = copy
+            live.backup(copy)
+            for table, ids in kept.items():
+                copy.executemany(f'UPDATE {table} SET prv = NULL WHERE id = ?', [(row_id,) for row_id in ids])
+            copy.commit()
+            sql_dump.write(f'-- {left_out} private key(s) that never leave UCM are left out: '
+                           'only an encrypted backup carries them\n')
+        for line in source.iterdump():
+            sql_dump.write(f"{line}\n")
+    return sql_dump.getvalue()
+
+
 @bp.route('/api/v2/system/database/export', methods=['GET'])
 @require_auth(['admin:system'])
 def export_db():
-    """Export database as SQL dump"""
+    """Export database as SQL dump, without the private keys reserved to UCM"""
     try:
         db_path = current_app.config.get('SQLALCHEMY_DATABASE_URI', '').replace('sqlite:///', '')
 
         if not os.path.exists(db_path):
             return error_response("Database not found")
 
-        # Create SQL dump using sqlite3
-        conn = sqlite3.connect(db_path)
-        sql_dump = io.StringIO()
-        for line in conn.iterdump():
-            sql_dump.write(f"{line}\n")
-        conn.close()
-
         return Response(
-            sql_dump.getvalue(),
+            _sql_dump(db_path),
             mimetype='application/sql',
             headers={'Content-Disposition': f'attachment; filename=ucm_database_{utc_now().strftime("%Y%m%d_%H%M%S")}.sql'}
         )

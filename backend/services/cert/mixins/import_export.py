@@ -16,7 +16,15 @@ from utils.file_naming import cert_cert_path, cert_key_path
 logger = logging.getLogger(__name__)
 
 from security.encryption import decrypt_private_key, encrypt_private_key
+from utils.kept_keys import KeyKeptError, kept_message
 from utils.key_codec import load_pem_bytes, store_pem_bytes
+
+
+def _refuse_kept(certificate):
+    kept = kept_message(certificate)
+    if kept:
+        raise KeyKeptError(kept)
+
 
 class ImportExportMixin:
 
@@ -185,6 +193,7 @@ class ImportExportMixin:
                 raise ValueError("Password required for PKCS#12 export")
             if not certificate.prv:
                 raise ValueError("Certificate has no private key")
+            _refuse_kept(certificate)
 
             key_pem = load_pem_bytes(certificate.prv, context=f"certificate {certificate.id}")
             return TrustStoreService.export_pkcs12(
@@ -229,6 +238,7 @@ class ImportExportMixin:
                 raise ValueError("Password required for PKCS#12 export")
             if not certificate.prv:
                 raise ValueError("Certificate has no private key")
+            _refuse_kept(certificate)
 
             key_pem = load_pem_bytes(certificate.prv, context=f"certificate {certificate.id}")
             return TrustStoreService.export_pkcs12(
@@ -244,6 +254,7 @@ class ImportExportMixin:
             result = cert_pem
 
             if include_key and certificate.prv:
+                _refuse_kept(certificate)
                 key_pem = load_pem_bytes(certificate.prv, context=f"certificate {certificate.id}")
                 # Ensure proper newline separation
                 if not result.endswith(b'\n'):
