@@ -10,7 +10,7 @@ import { useInRouterContext, useLocation, useNavigate } from 'react-router'
 import { useAuth } from './AuthContext'
 import { arePreferencesLoaded, getPreferences, persistPreference, subscribePreferences } from '../stores/userPreferencesStore'
 import { pageOf } from '../lib/pageOf'
-import { DOCK_DEFAULTS, DockPreferenceContext } from '../components/atelier/dockSide'
+import { DOCK_DEFAULTS, DOCK_LIST_WIDTH, DockPreferenceContext } from '../components/atelier/dockSide'
 
 const InspectorContext = createContext(null)
 
@@ -43,8 +43,20 @@ export function cleanGeometry(raw) {
   return out
 }
 
+// Up to 3.15 the default width was saved with any change: alone it is no choice. `width_set` marks the one the user made
+function readSaved(raw) {
+  const out = cleanGeometry(raw)
+  if (out.width === DOCK_LIST_WIDTH && raw.width_set !== true) delete out.width
+  return out
+}
+const toSave = ({ position, height, width }) => ({
+  position, height, ...(width && { width }), ...(width === DOCK_LIST_WIDTH && { width_set: true }),
+})
+// The account's choice wins whole: where it has no width, one this browser kept is not its own
+const withAccount = (own, server) => (Object.keys(server).length ? { ...own, width: undefined, ...server } : own)
+
 function readLocal() {
-  try { return cleanGeometry(JSON.parse(localStorage.getItem(PREFS_KEY))) } catch { return {} }
+  try { return readSaved(JSON.parse(localStorage.getItem(PREFS_KEY))) } catch { return {} }
 }
 // Off unless this browser set it: the open objects stay across pages, as the mockup's state.opened
 function readLocalCloseOnNav() {
@@ -62,7 +74,7 @@ function readLegacyDock() {
       raw[k] = JSON.parse(v)
     } catch { /* storage unavailable or value unreadable: that one is not carried over */ }
   }
-  return found ? cleanGeometry(raw) : null
+  return found ? readSaved(raw) : null
 }
 function dropLegacyDock() {
   try { for (const key of Object.values(LEGACY_DOCK)) localStorage.removeItem(key) } catch { /* storage unavailable */ }
@@ -88,7 +100,7 @@ export function InspectorProvider({ children }) {
   const pageRef = useRef(null)
   const [opened, setOpened] = useState([])
   const [activeKey, setActiveKey] = useState(null)
-  const [geometry, setGeometry] = useState(() => ({ ...DEFAULTS, ...readLegacyDock(), ...readLocal(), ...cleanGeometry(getPreferences().inspector) }))
+  const [geometry, setGeometry] = useState(() => withAccount({ ...DEFAULTS, ...readLegacyDock(), ...readLocal() }, readSaved(getPreferences().inspector)))
   const [closeOnNav, setCloseOnNav] = useState(readLocalCloseOnNav)
   const [focusToken, setFocusToken] = useState(0)
   // Folded to its tab strip; any opening unfolds it (session only, like the active object)
@@ -106,17 +118,17 @@ export function InspectorProvider({ children }) {
     geometryRef.current = next
     setGeometry(next)
     if (!persist) return
-    writeLocal(next)
-    persistPreference('inspector', { position: next.position, height: next.height, width: next.width })
+    writeLocal({ width: undefined, width_set: undefined, ...toSave(next) })
+    persistPreference('inspector', toSave(next))
   }, [])
 
   // The server copy arrives after sign-in and wins over the local one. Once it is loaded, the
   // former per-browser keys of the module docks go: they become the account's choice if it has none
   useEffect(() => {
     const apply = (prefs) => {
-      const server = cleanGeometry(prefs.inspector)
+      const server = readSaved(prefs.inspector)
       if (Object.keys(server).length) {
-        geometryRef.current = { ...geometryRef.current, ...server }
+        geometryRef.current = withAccount(geometryRef.current, server)
         setGeometry(geometryRef.current)
       }
       if (!arePreferencesLoaded()) return

@@ -17,6 +17,7 @@ vi.mock('../../services/account.service', () => ({
 
 import { InspectorProvider, useInspector } from '../InspectorContext'
 import { Dock } from '../../components/atelier/Dock'
+import { PemFrame } from '../../components/atelier/PemFrame'
 import { Zone } from '../../components/atelier/Zone'
 import { applyServerPreferences, setAuthenticated } from '../../stores/userPreferencesStore'
 
@@ -93,11 +94,11 @@ describe('one dock preference for every page', () => {
 
   it('writes the choice to the account preference', async () => {
     setAuthenticated(true)
-    applyServerPreferences({ inspector: { position: 'bottom', height: 278, width: 460 } })
+    applyServerPreferences({ inspector: { position: 'bottom', height: 278, width: 500 } })
     render(<App page={<ModulePage id="rbac" />} />)
     pick('inspector.dockRight')
     await act(async () => { await Promise.resolve() })
-    expect(saved.calls.at(-1).inspector).toEqual({ position: 'right', height: 278, width: 460 })
+    expect(saved.calls.at(-1).inspector).toEqual({ position: 'right', height: 278, width: 500 })
   })
 
   it('saves a width only once the user set one, even the one they already see', async () => {
@@ -111,7 +112,30 @@ describe('one dock preference for every page', () => {
     expect(JSON.parse(localStorage.getItem('ucm-inspector-prefs'))).toEqual({ position: 'right', height: 278 })
     fireEvent.keyDown(grip(), { key: 'ArrowLeft' })
     fireEvent.keyDown(grip(), { key: 'ArrowRight' })
-    expect(await last()).toEqual({ position: 'right', height: 278, width: 460 })
+    expect(await last()).toEqual({ position: 'right', height: 278, width: 460, width_set: true })
+    expect(JSON.parse(localStorage.getItem('ucm-inspector-prefs'))).toEqual({ position: 'right', height: 278, width: 460, width_set: true })
+  })
+
+  // Up to 3.15 every change of side or height saved 460 with it, chosen or not
+  const PEM_PAGE = <Zone dock={<Dock label="d" tabsLabel="t" tabs={[{ key: 1, title: 'vpn', icon: 'cert' }]} activeKey={1} onClose={() => {}}><PemFrame label="PEM">-----BEGIN</PemFrame></Dock>} />
+  const at = { position: 'right', height: 278 }
+  it.each([
+    ['460 of an earlier version', { ...at, width: 460 }, '584'], ['460 chosen', { ...at, width: 460, width_set: true }, '460'],
+    ['another width of an earlier version', { ...at, width: 480 }, '480'], ['no width', at, '584'],
+  ])('reads the width saved by the account or the browser: %s', (_name, inspector, width) => {
+    localStorage.setItem('ucm-inspector-prefs', JSON.stringify(inspector))
+    const { unmount } = render(<App page={PEM_PAGE} />)
+    expect(grip()).toHaveAttribute('aria-valuenow', width)
+    unmount()
+    // The account's answer, after or before the page, wins over the width this browser kept
+    localStorage.setItem('ucm-inspector-prefs', JSON.stringify({ ...at, width: 600 }))
+    setAuthenticated(true)
+    const second = render(<App page={PEM_PAGE} />)
+    act(() => applyServerPreferences({ inspector }))
+    expect(grip()).toHaveAttribute('aria-valuenow', width)
+    second.unmount()
+    render(<App page={PEM_PAGE} />)
+    expect(grip()).toHaveAttribute('aria-valuenow', width)
   })
 
   it('keeps the fold from page to page; opening another object unfolds it', () => {

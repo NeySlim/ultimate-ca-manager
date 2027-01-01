@@ -25,9 +25,12 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 def _valid_inspector(v):
-    if not isinstance(v, dict) or set(v) - {'position', 'height', 'width'}:
+    if not isinstance(v, dict) or set(v) - {'position', 'height', 'width', 'width_set'}:
         return False
     if 'position' in v and v['position'] not in ('bottom', 'right'):
+        return False
+    # Said of a width equal to the default: the user chose it
+    if not isinstance(v.get('width_set', False), bool):
         return False
     for key, lo, hi in (('height', 160, 4000), ('width', 280, 4000)):
         if key in v and not (type(v[key]) is int and lo <= v[key] <= hi):
