@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router'
 import { DockBody, SkeletonPanel, Btn, ActionMenu } from '../../../components/atelier'
 import { useInspector, useNotification } from '../../../contexts'
 import { usePermission } from '../../../hooks'
+import { useClipboard } from '../../../hooks/useClipboard'
 import { useFavorites } from '../../../hooks/useFavorites'
 import { useEntityActions } from '../../../hooks/useEntityActions'
 import { useAddIssuerToTrustStore } from './useAddIssuerToTrustStore'
@@ -44,6 +45,7 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
   const { closeEntity, openEntity, setEntityData } = useInspector()
   const { hasPermission } = usePermission()
   const { showSuccess, showError } = useNotification()
+  const { copy } = useClipboard()
   const { isFavorite, toggleFavorite } = useFavorites('certificates')
   const { key, entityId } = entry
   const [cert, setCert] = useState(entry.data)
@@ -108,12 +110,8 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
   const revoked = !!cert.revoked
   const commonName = cert.common_name || cert.cn || title
   const copyName = async () => {
-    try {
-      await navigator.clipboard.writeText(commonName)
-      showSuccess(t('inspector.cert.nameCopied'))
-    } catch {
-      showError(t('inspector.cert.copyFailed'))
-    }
+    if (await copy(commonName)) showSuccess(t('inspector.cert.nameCopied'))
+    else showError(t('inspector.cert.copyFailed'))
   }
   const favorite = isFavorite(cert.id)
   const items = [

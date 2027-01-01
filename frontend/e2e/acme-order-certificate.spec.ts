@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { test, expect, createCA, createUser, issueCert, pemBody, uid, type Api } from './support/fixtures'
 import { CAN_SEED_ORDERS, seedOrder } from './support/acme-orders'
+import { hearOnly } from './support/live'
 import { csrDer } from './support/pki'
 
 // #534: the certificate of an ACME client order on its page, and its key copied without being shown.
@@ -106,13 +107,44 @@ test('the last key copied is the one on the clipboard, however late an earlier o
   expect(await pasted(page)).toBe(keyOfB)
 })
 
+test('the name copied from a detached certificate is not replaced by a key that comes later', async ({ page, api, browserName }) => {
+  if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { cert, order } = await issuedOrder(api)
+  const other = await issueCert(api, (await createCA(api)).id)
+  await hearOnly(page)
+  const key = `certificate:${other.id}`
+  await page.goto('/acme?tab=letsencryptorders')
+  // The window stands over the list, clear of the order's panel
+  await page.evaluate(([k, id]) => sessionStorage.setItem('ucm-detached', JSON.stringify({
+    windows: [{ key: k, uid: 'w-copy', kind: 'certificate', ids: [id], title: '', z: 1 }], rects: { [k]: { x: 250, y: 200, w: 480, h: 420 } }, maxed: {},
+  })), [key, String(other.id)] as const)
+  let answer = () => {}
+  const turn = new Promise<void>((done) => { answer = done })
+  await page.route(`**/api/v2/certificates/${cert.id}/export`, async (route) => { await turn; await route.continue() })
+  await page.goto(address(order))
+  const win = page.locator(`[data-detached="${key}"]`)
+  await expect(win.locator('.dock-heading h2')).toHaveText(other.common_name)
+  const dock = page.locator('#inspector')
+  const answered = page.waitForResponse((r) => r.url().endsWith(`/certificates/${cert.id}/export`)).then((r) => r.finished())
+  await dock.getByRole('button', { name: 'Copy Key' }).click()
+  await win.locator('.dock-heading [aria-haspopup="menu"]').click()
+  await page.getByRole('menuitem', { name: 'Copy the common name' }).click()
+  await expect(page.getByText('Common name copied').first()).toBeVisible()
+  answer()
+  await answered
+  await page.waitForTimeout(500) // time for a copy that should not come
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(0)
+  expect(await pasted(page)).toBe(other.common_name)
+})
+
 test('a page in place of the key is said, and not copied', async ({ page, api, browserName }) => {
   if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const { cert, order } = await issuedOrder(api)
+  await hearOnly(page)
   await page.route(`**/api/v2/certificates/${cert.id}/export`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Sign in to the proxy</body></html>' }))
   await page.goto(address(order))
   const dock = page.locator('#inspector')
-  await dock.getByRole('button', { name: 'Copy PEM' }).first().click()
+  await dock.locator('.order-certificate').getByRole('button', { name: 'Copy PEM' }).click()
   await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(1)
   await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(0)
   await dock.getByRole('button', { name: 'Copy Key' }).click()

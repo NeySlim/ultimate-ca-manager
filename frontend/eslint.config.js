@@ -85,6 +85,20 @@ export default [
       'no-prototype-builtins': 'off',
     },
   },
+  // One copy path (useClipboard): a write beside it does not give up the key still awaited, which then replaces it
+  {
+    files: ['src/**/*.{js,jsx}'],
+    ignores: ['src/hooks/useClipboard.js', '**/*.test.{js,jsx}', '**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        ...[
+          ':matches(MemberExpression[property.name="clipboard"], MemberExpression[property.value="clipboard"]):matches([object.name="navigator"], [object.property.name="navigator"])',
+          'VariableDeclarator:matches([init.name="navigator"], [init.property.name="navigator"]) > ObjectPattern > Property[key.name="clipboard"]',
+          'CallExpression[callee.property.name="execCommand"][arguments.0.value=/^(copy|cut)$/i]',
+        ].map((selector) => ({ selector, message: 'Copy with useClipboard (src/hooks/useClipboard.js), the one copy path.' })),
+      ],
+    },
+  },
   // A test probe stores what a hook returns in a variable of the test file: that is its purpose
   {
     files: ['**/*.test.{js,jsx}', '**/test/**/*.{js,jsx}', '**/__tests__/**/*.{js,jsx}'],
