@@ -313,7 +313,7 @@ def cas_refusing_their_crl(cas=None) -> list:
     # The records of these CAs and their namesakes, the only ones that can share a key
     subjects = db.select(CA.subject).where(CA.cabf_mode.is_(True))
     records = db.session.query(CA.id, CA.refid, CA.subject, CA.crt).filter(
-        db.or_(CA.cabf_mode.is_(True), CA.subject.in_(subjects)))
+        db.or_(CA.cabf_mode.is_(True), CA.subject.in_(subjects), CA.subject.is_(None)))  # IN never meets NULL
     refids = records.with_entities(CA.refid)
 
     def issuers(model, *held):

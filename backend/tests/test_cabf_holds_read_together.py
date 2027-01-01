@@ -87,6 +87,12 @@ def test_every_way_a_crl_lists_a_suspension_is_seen(cas):
     assert cas_refusing_their_crl([]) == []
 
 
+def test_a_namesake_without_a_recorded_subject_is_seen_too(cas):
+    cas[0].subject = None
+    _add(Certificate, _twin(cas[0]).refid, **HOLD)
+    assert cas_refusing_their_crl(cas) == [cas[0].id]
+
+
 def test_what_is_revoked_for_good_or_expired_refuses_nothing(cas):
     _add(Certificate, cas[0].refid, revoked=True, revoke_reason='keyCompromise')
     _add(Certificate, cas[1].refid, **HOLD, valid_to=utc_now() - timedelta(days=1))
