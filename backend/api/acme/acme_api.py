@@ -261,6 +261,8 @@ def _jwk_public_key(jwk: Dict[str, Any]):
             raise ValueError(f'Invalid JWK: {e}') from None
     if kty not in ('RSA', 'EC'):
         raise ValueError(f"Unsupported key type: {str(kty)[:40]}")
+    if 'd' in jwk:  # josepy would read a private key, which verifies nothing
+        raise ValueError("Invalid JWK: a public key must not carry 'd'")
     import josepy as jose
     try:
         key = (jose.JWKRSA if kty == 'RSA' else jose.JWKEC).json_loads(json.dumps(jwk)).key
@@ -2109,6 +2111,8 @@ def key_change():
         # algorithm allowlist, account key types only, real signature check. The
         # nonce is deliberately not re-validated — the outer JWS consumed it.
         inner_payload_b64 = outer_payload['payload']
+        if not isinstance(inner_payload_b64, str) or not inner_payload_b64.isascii():
+            return acme_error('malformed', 'Inner JWS payload is not base64url-encoded')
         inner_error = _verify_jws_signature(
             inner_protected,
             f"{inner_protected_b64}.{inner_payload_b64}".encode('ascii'),
@@ -2126,11 +2130,13 @@ def key_change():
             inner_payload = json.loads(base64.urlsafe_b64decode(inner_payload_b64_padded))
         except Exception as e:
             return acme_error('malformed', f'Invalid inner JWS payload: {e}')
+        if not isinstance(inner_payload, dict):
+            return acme_error('malformed', 'Inner JWS payload must be a JSON object')
         
         account_url = inner_payload.get('account', '')
         old_key = inner_payload.get('oldKey', {})
         
-        account_id = account_url.rstrip('/').split('/')[-1] if account_url else None
+        account_id = account_url.rstrip('/').split('/')[-1] if isinstance(account_url, str) else None
         if not account_id:
             return acme_error('malformed', 'Inner payload missing account URL')
         

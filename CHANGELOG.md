@@ -16,6 +16,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - ACME server and proxy: a request signed with an algorithm UCM does not accept is answered `badSignatureAlgorithm` with the accepted ones (RFC 8555 §6.2), no longer `malformed` (#539).
+- ACME server and proxy: an account key sent with its private part is answered `badPublicKey`, and a key change with an invalid inner payload `malformed`; some got a server error (#539).
+- ACME proxy: when UCM cannot use the key of the CA account, clients get `serverInternal` without that account's name; the reason is in the log (#539).
 
 ## [3.16] - 2027-01-01
 
