@@ -165,6 +165,14 @@ Database migrations run automatically at startup.
 | You use | What changes |
 |---|---|
 | Certificate or CA imports of files over 5 MB | They answer `400`. Split the file; the Smart Import already had this limit. |
+| Smart Import of many objects | At most 1,000 certificates, keys and requests per file, those inside a PKCS#7 or PKCS#12 included (`413`). Split the file. |
+| Imports with many RSA keys | At most one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 keys at once, and none above RSA-8192 (`413`, `400` outside the Smart Import). Split the file; other key types are not affected. |
+| Imports of many certificates under a very large CA | The chains, repeated CAs included, hold 64 MB at most (`413`). Split the file. |
+| Imports under an issuer name that several CAs share | At most 19 new CAs of one name, or 3,000 certificates counted once per CA of that name after the first (`413`). Split the file. |
+| Files with strong password protection | 4,000,000 iterations per request in all; the rest is not opened. Import these files one by one. |
+| **Convert** and **Match keys** | 1 MB per request (`413`). Split the input. |
+| Restoring an offline CA | A key above RSA-8192 is refused (`400`). |
+| ACME orders | 250 names at most, server and proxy. Split the certificate. |
 | `POST /api/v2/hsm/keys/<id>/sign` with a key rotated in the HSM itself | It answers `409` until you sync the keys of the provider. |
 | `DELETE /api/v2/hsm/keys/<id>` | It answers `409` when the module would delete the key of a CA too, or when UCM cannot tell. If it is another key, delete it with the tools of the module, then sync the keys. |
 | Auto-approval of an ACME domain, when you turn it off or remove the domain | Orders still open on that approval become `invalid`: the client opens a new one and answers a challenge. |

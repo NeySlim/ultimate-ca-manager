@@ -2922,6 +2922,8 @@ Content-Type: application/json
 }
 ```
 
+At most 1 MB for all the fields together (`413` above). The private key is compared, not checked: whether its primes are prime is not verified.
+
 ### Convert Certificate Format
 ```http
 POST /api/v2/tools/convert
@@ -2937,6 +2939,8 @@ Content-Type: application/json
   "private_key": "-----BEGIN PRIVATE KEY-----\n..."
 }
 ```
+
+At most 1 MB for `pem`, `chain` and `private_key` together (`413` above).
 
 ---
 
@@ -3082,6 +3086,18 @@ Content-Type: application/json
 
 Both routes also take `file_passwords`, an object or a list of passwords (one per uploaded file,
 32 in all with `password`): each is tried in turn on every encrypted key and PKCS#12 bundle.
+
+Limits of one import:
+
+| Limit | Past it |
+|---|---|
+| 5 MB, 1,000 certificates, keys and requests, those inside a PKCS#7 or PKCS#12 included | `413` |
+| One RSA-8192 key, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 | `413` |
+| 64 MB of PEM for all the chains, a CA counted in each of its chains | `413` |
+| Import only: 3,000 certificates, counted once per CA of their issuer's name after the first, a CA counted 8 times | `413` |
+| 2,000,000 iterations per key derivation, 4,000,000 in all | The object is not opened, its entry says so |
+
+The analysis does not check that the primes of an RSA key are prime; the import does.
 
 ### List Supported Formats
 ```http

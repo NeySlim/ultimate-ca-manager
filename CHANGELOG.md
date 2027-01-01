@@ -11,9 +11,14 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- Imports and tools: reading a crafted PEM file, even one sent by a read-only account, could keep the whole service busy for hours; it now takes linear time, and certificate and CA imports stop at 5 MB.
+- Imports and tools: the time to find the PEM blocks of a file grew with the square of its size; it now grows with the size, and certificate and CA imports stop at 5 MB.
+- Import and tools: private keys are checked once, only when stored, and refused beforehand (`413`) past one RSA-8192, 16 RSA-4096 or 128 RSA-2048 per import.
+- Import and tools: password derivations are limited to 4 million iterations per request, and **Convert** and **Match keys** read 1 MB at most (`413`).
+- Import: one file holds at most 1,000 objects; issuers are searched once by exact name in the CAs and the trust store, and pending requests are read once.
+- Import: a file whose certificates would be verified with too many CAs of the same name, 20 such CAs for instance, is refused (`413`).
+- ACME server and proxy: an order takes at most 250 names; larger ones could occupy UCM for tens of seconds.
 - HSM: `POST /api/v2/hsm/keys/<id>/sign` checks each signature with the public key UCM holds for the key before giving it out, so an entry out of date no longer signs with the key of a CA.
-- HSM: deleting a key entry could destroy the key of a CA held under another entry, provider or version of the same name; it now answers `409` and erases nothing, also when UCM cannot tell the keys apart.
+- HSM: deleting a key entry could destroy the key of a CA held under another entry, provider or version of the same name; UCM now compares it with the CAs stored, again right before the deletion, and answers `409` on a match or a doubt.
 - ACME server: names approved without a challenge no longer serve for new orders, open orders or revocations once their domain is no longer auto-approved; an authorization proven by a challenge stays valid to its term.
 
 ## [2.254.13] - 2026-12-30
