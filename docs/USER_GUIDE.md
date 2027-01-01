@@ -339,6 +339,10 @@ Open **Enrollment** > **Deployment** (administrators) to push certificates and C
 
 Open **Enrollment** > **Timestamping**. The RFC 3161 time stamp authority: the page gives the `/tsa` URL, the certificate that signs, the policy and OpenSSL examples. In the **Settings** tab, enable it, choose the signing CA and set the policy OID (the default is a placeholder: use one from your organization's arc). A dedicated signing certificate is required by default: until one is set, the page reads **Needs a signing certificate** and `/tsa` answers 503. **Generate a signing certificate** issues one from the signing CA, with the timeStamping EKU alone and critical (RFC 3161), and selects it when no usable signer is set. Turning off **Require a dedicated TSA certificate** lets the CA certificate sign, which is not RFC 3161 compliant and which the overview shows as a warning.
 
+### Code Signing
+
+Open **Enrollment** > **Code Signing**. A CI signs Windows programs with a certificate of UCM, without ever holding its private key. The page leads through the first steps: the certificate, the timestamping service, the profile. Each profile then lists its API keys, with **New key**, **Disable** and why it cannot sign. The **Signatures** tab finds what was signed, by the digest of the file first. See [Code Signing](ADMIN_GUIDE.md#code-signing).
+
 ### Approvals on protocols
 
 When a policy requires approval, an ACME finalize, an EST enrollment, a SCEP request or a WSTEP enrollment or renewal is held: the client is told the request is pending and polls, and the approval issues the certificate through that protocol. A rejection or an expiry is reported to the client as a refusal. The one exception is an ACME renewal near the end of its certificate, when every such policy has [Don't require approval for ACME renewals](ADMIN_GUIDE.md#acme-renewals-without-approval). See Approvals below.

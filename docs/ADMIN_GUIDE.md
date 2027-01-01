@@ -950,18 +950,10 @@ Serials an earlier version of UCM revoked at a renewal stay revoked.
 A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file stays on the CI and the private key stays in UCM.
 
 1. Issue a **code signing** certificate, RSA 3072 or ECDSA P-256. UCM must hold its key.
-2. Give the [TSA](API_REFERENCE.md#time-stamping-tsa) a dedicated RSA or ECDSA certificate, and enable it.
-3. Create a profile, with the `refid` of the certificate:
-   ```http
-   POST /api/v2/code-signing/profiles
-   {"name": "Releases", "certificate_refid": "...", "program_name": "My Program"}
-   ```
-4. Create the key of the CI, shown once, and store it among the secrets of the CI:
-   ```http
-   POST /api/v2/code-signing/profiles/1/keys
-   {"name": "Release pipeline", "expires_days": 90, "allowed_networks": ["192.0.2.0/24"], "password": "your password"}
-   ```
-5. On the CI, with `osslsigncode` 2.17 and `jq`:
+2. In **Enrollment > Timestamping**, set a dedicated RSA or ECDSA certificate and enable the service.
+3. In **Enrollment > Code Signing**, create a profile with the certificate. By API: `POST /api/v2/code-signing/profiles`.
+4. Open the profile, then **New key**. The key is shown once: store it among the secrets of the CI.
+5. Paste in the CI the commands shown with the key. They need `osslsigncode` 2.17 and `jq`:
    ```bash
    osslsigncode extract-data -h sha256 -in setup.exe -out setup.req
    jq -n --rawfile r <(base64 -w0 setup.req) '{profile: "Releases", request: $r, file_name: "setup.exe"}' |
@@ -977,9 +969,9 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
 
 **Renewal.** Renew the certificate in place: the profile follows it. An expired or revoked certificate signs nothing.
 
-**If a key of the CI leaks.** Revoke it, or set the profile to `"enabled": false`. Then search the journal (`GET /api/v2/code-signing/signatures?key=...&since=...`) for what it signed. If a file should not have been signed, revoke the certificate: the answer says how many files it signed, and since when.
+**If a key of the CI leaks.** Revoke it, or **Disable** the profile: both take effect at once. Then open **Its signatures** beside the key for what it signed. If a file should not have been signed, revoke the certificate: the dialog says how many files it signed, and since when.
 
-**Journal.** Every signature has a line, recorded before UCM returns it. A `pending` line means a signature may have been made and was not returned. The journal is never purged, and a restore never removes a line.
+**Journal.** Every signature has a line, recorded before UCM returns it. **Maybe signed** (`pending` in the API) means a signature may have been made and was not returned: it is never counted as signed. The journal is never purged, and a restore never removes a line.
 
 The calls and their errors are in the [API reference](API_REFERENCE.md#code-signing).
 
