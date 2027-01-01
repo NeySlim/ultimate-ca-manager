@@ -407,6 +407,16 @@ def _acme_client():
     return found
 
 
+def _stored_mldsa_alg(jwk_text):
+    """The alg of a stored account JWK when it is an ML-DSA key, else None, whatever its members hold."""
+    try:
+        jwk = json.loads(jwk_text)
+    except (TypeError, ValueError):
+        return None
+    alg = jwk.get('alg') if isinstance(jwk, dict) and jwk.get('kty') == 'AKP' else None
+    return alg if alg in ML_DSA_ALGS else None
+
+
 @detector('acme.unapproved_account_key', WARNING,
           'ACME accounts with an ML-DSA key FIPS mode refuses',
           'Add the CA account again with an RSA or ECDSA key. Clients of the ACME server change the key of their account.')
@@ -419,9 +429,10 @@ def _acme_account_keys():
     for acct in (AcmeClientAccount.query.filter(AcmeClientAccount.account_key_algorithm.in_(refused))
                  .order_by(AcmeClientAccount.id)):
         found.append(_named(acct.label, acct.id, acct.account_key_algorithm))
+    # LIKE only spares reading every account: the JWK decides
     for acct in (AcmeAccount.query.filter(AcmeAccount.status == 'valid', AcmeAccount.jwk.like('%"AKP"%'))
                  .order_by(AcmeAccount.id)):
-        alg = json.loads(acct.jwk).get('alg')
+        alg = _stored_mldsa_alg(acct.jwk)
         if alg in refused:
             found.append(_named(acct.account_id, acct.id, alg))
     return found
