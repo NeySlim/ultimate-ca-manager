@@ -59,6 +59,8 @@ UNDECIDED = ('The key of this account is being changed and the CA has not said w
 NO_ACCOUNT = ('The CA has no account any more with the present key of this account: its key was not changed. '
               'Register the account again')
 _NEITHER = 'the CA has an account with neither key'
+NEXT_KEY_FIPS = ('FIPS mode does not let UCM use the new key asked for before. If the CA still holds the present key a day '
+                 'after that request, UCM drops the new one: change the key again then. Otherwise, add a new account')
 REGISTRATION_OVERTAKEN = ('The key of this account changed during its registration: nothing was written. Read the '
                           'account again')
 
@@ -377,7 +379,12 @@ def _settle(account_id, directory, finish, username):
         old_pem, new_pem, at = read_keys(account) if account is not None else (None, None, None)
         if not (old_pem and new_pem):
             return None, 0
-        new = _client(account, new_pem, directory)
+        try:
+            new = _client(account, new_pem, directory)
+        except FipsRestricted:
+            if finish and ours:
+                _judge_present_alone(account, old_pem, new_pem, at, directory, username)
+            return old_pem, 0
         if _accepted(new)[0]:
             return (_taken(account_id, old_pem, new_pem, username) if ours else new_pem), 0
         if not (finish and ours):
@@ -416,6 +423,18 @@ def _settle(account_id, directory, finish, username):
             db.session.rollback()
         logger.error('ACME CA account %s: unfinished key change not settled: %s', account_id, type(exc).__name__)
         return None, 0
+
+
+def _judge_present_alone(account, old_pem, new_pem, at, directory, username):
+    """FIPS mode lets the next key sign nothing, so the CA cannot be asked about it. It goes once the CA holds the
+    present one LATE after the last request (*at*); a request without a time is given one."""
+    if not _accepted(_client(account, old_pem, directory))[0]:
+        return
+    now = cluster_utc_now()
+    drop = at is not None and at < now - LATE
+    _end(account.id, new_pem, at, drop, since=at or now - LEASE_DURATION, audit=(lambda row: _audit(
+        row, 'acme_ca_account_key_change', old_pem, new_pem, username, False, 'FIPS mode refuses the new key'))
+        if drop else None)
 
 
 def _taken(account_id, old_pem, new_pem, username):
@@ -501,6 +520,25 @@ def _unconfirmed(why):
     return KeyChangeRefused(UNCONFIRMED.format(why=f' ({why})' if why else ''), 502)
 
 
+def _fips_refuses(pem):
+    try:
+        key_algorithms.refuse_unapproved_mldsa([_load(pem)], 'an ACME account')
+    except FipsRestricted:
+        return True
+    return False
+
+
+def _signer(account, old_pem):
+    """A client that signs with the present key, or the refusal to give."""
+    try:
+        return _client(account, old_pem)
+    except FipsRestricted:
+        raise KeyChangeRefused(f'FIPS mode does not let the present key ({account.held_key_algorithm()}) sign its own '
+                               'replacement: nothing was changed. To use another key, add a new account', 400) from None
+    except ValueError:
+        raise KeyChangeRefused('The present key of this account cannot be read: nothing was changed', 400) from None
+
+
 def _change_key(account_id, key_type, username):
     from services.acme.acme_client_service import ACCOUNT_KEY_TYPES, account_key_type_refusal
 
@@ -519,19 +557,16 @@ def _change_key(account_id, key_type, username):
         if left and waiting:
             _refuse_awaiting(waiting)
         if left:
+            _signer(account, present)  # refused: nothing finishes the change
+            if _fips_refuses(left):
+                raise KeyChangeRefused(NEXT_KEY_FIPS, 409)
             raise _unconfirmed('')
         if present == coming and key_type in (None, asked_for):
             return  # the change asked before, finished now
         db.session.refresh(account)
 
     old_pem = plain(account.account_key)
-    try:
-        client = _client(account, old_pem)
-    except FipsRestricted:
-        raise KeyChangeRefused(f'FIPS mode does not let the present key ({account.held_key_algorithm()}) sign its own '
-                               'replacement: nothing was changed. To use another key, add a new account', 400) from None
-    except ValueError:
-        raise KeyChangeRefused('The present key of this account cannot be read: nothing was changed', 400) from None
+    client = _signer(account, old_pem)
     if key_type is None:
         key_type = account.held_key_algorithm()
         refusal = account_key_type_refusal(key_type)

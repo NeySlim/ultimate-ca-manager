@@ -597,6 +597,82 @@ def test_in_fips_mode_an_unapproved_key_does_not_sign_its_own_change(app, auth_c
         assert _keys(account_id) == before
 
 
+def _asked_at(account_id, when):
+    AcmeClientAccount.query.filter_by(id=account_id).update({'key_change_at': when})
+    db.session.commit()
+
+
+@needs_mldsa
+def test_fips_mode_gives_up_a_next_key_it_does_not_approve_after_a_day(app, auth_client, ca, account, fips):  # noqa: F811
+    """The mode is turned on during the change: the next key cannot be tried, the present one is judged alone."""
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, alg='ML-DSA-44')
+    fips()
+    ca.seen.clear()
+    r = _change(auth_client, account_id, 'ES384')
+    assert r.status_code == 409, r.get_json()
+    assert 'FIPS' in r.get_json()['message'] and 'keeps working' not in r.get_json()['message']
+    with app.app_context():
+        assert _keys(account_id) == both
+        # The request had no answer, nor a time: the day counts from here
+        since = _row(account_id).key_change_at
+        assert since is not None
+        account_key_change.finish_left_changes()
+        assert (_keys(account_id), _row(account_id).key_change_at) == (both, since)
+        _asked_at(account_id, utc_now() - timedelta(days=2))
+    assert _change(auth_client, account_id, 'ES384').status_code == 200
+    with app.app_context():
+        assert _row(account_id).account_key_algorithm == 'ES384' and len(ca.accounts) == 1
+        _works_with_one_key(account_id, ca)
+        assert {alg for alg, *_ in ca.seen} == {'ES256', 'ES384'}
+
+
+@needs_mldsa
+def test_fips_mode_the_scheduled_task_gives_up_too_and_says_so(app, auth_client, ca, account, fips):  # noqa: F811
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, alg='ML-DSA-44')
+    fips()
+    with app.app_context():
+        _asked_at(account_id, utc_now() - timedelta(days=2))
+        account_key_change.finish_left_changes()
+        assert _keys(account_id) == (both[0], None)
+        last = AuditLog.query.filter_by(action='acme_ca_account_key_change', resource_id=str(account_id)).order_by(
+            AuditLog.id.desc()).first()
+        assert not last.success and 'FIPS' in last.details
+
+
+@needs_mldsa
+@pytest.mark.parametrize('how', ['answer lost', 'not received'])
+def test_fips_mode_keeps_the_next_key_without_a_proof_of_the_present_one(app, auth_client, ca, account, fips,  # noqa: F811
+                                                                          monkeypatch, how):
+    """The CA took the next key, or says nothing: it is the only one left, for when the mode is off."""
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, how, alg='ML-DSA-44')
+    with monkeypatch.context() as patch:
+        fips()
+        if how == 'not received':
+            _between(ca, patch, lambda url, jws, _on: GATEWAY if _is_question(url, jws) else None)
+        with app.app_context():
+            _asked_at(account_id, utc_now() - timedelta(days=9))
+            account_key_change.finish_left_changes()
+            assert _keys(account_id) == both
+    import fips_mode
+    monkeypatch.setattr(fips_mode, 'enabled', lambda: False)
+    with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
+@needs_mldsa
+@pytest.mark.parametrize('alg', ['ML-DSA-65', 'ES256'])
+def test_fips_mode_a_change_left_by_a_key_it_refuses_says_to_add_an_account(app, auth_client, ca, account, fips,  # noqa: F811
+                                                                             alg):
+    account_id = account('ML-DSA-44')
+    _staged(app, auth_client, ca, account_id, alg=alg)
+    fips()
+    r = _change(auth_client, account_id, 'ES384')
+    assert r.status_code == 400 and 'new account' in r.get_json()['message'], r.get_json()
+
+
 def test_a_cut_request_is_not_taken_for_a_refusal(app, auth_client, ca, account, monkeypatch):
     account_id = account()
 

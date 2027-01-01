@@ -1137,6 +1137,7 @@ orders and its certificates stay. It takes the right `delete:acme`, as the deact
 | The CA does not offer key changes (no `keyChange` in its directory) | Add another account |
 | The CA refuses the key type | Choose another type |
 | FIPS mode is on and the present key is an ML-DSA key its module does not approve: it cannot sign its own replacement | Add another account |
+| FIPS mode was turned on during a change to such a key: UCM cannot ask the CA about it | Change the key again a day after that request: UCM drops the new key if the CA still holds the present one. Otherwise, add another account |
 
 UCM drops a key only when the CA proves which one it holds. If its answer is lost, or a proxy answers in its place, UCM
 keeps both keys. At the next use of the account, or within about 25 minutes, it asks the CA again and finishes the
