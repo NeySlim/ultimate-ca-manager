@@ -391,8 +391,7 @@ def update_settings():
                                          AcmeClientAccount.id.asc())
                                .first())
                 if old_account:
-                    old_account.account_url = None
-                    old_account.account_key = None
+                    old_account.forget_registration()
                     logger.info(f"Cleared AcmeClientAccount creds for {old_val} (URL changed)")
         _set_config('acme.client.directory_url', url_val, 'Custom ACME directory URL')
         updates.append('directory_url')
@@ -483,8 +482,7 @@ def update_settings():
         account_id = stored_id(account_id_cfg.value) if account_id_cfg else None
         acct = db.session.get(AcmeClientAccount, account_id) if account_id else None
         if acct:
-            acct.account_url = None
-            acct.account_key = None
+            acct.forget_registration()
         logger.info("Proxy upstream account credentials reset by user")
         updates.append('reset_proxy_account')
 

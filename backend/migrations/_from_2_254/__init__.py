@@ -38,7 +38,7 @@ STEPS = (
     '218_hsm_provider_failure', '219_failures_that_stay_visible', '220_keys_already_revoked_as_compromised',
     '221_kept_revocations', '222_crl_number_bigint',
     '223_discovery_host_results', '224_discovered_certificate_handshake',
-    '225_acme_order_sent_csr',
+    '225_acme_order_sent_csr', '226_acme_client_account_key_change',
 )
 
 

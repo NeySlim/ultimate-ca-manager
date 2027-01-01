@@ -61,12 +61,12 @@ def _read_database(stored):
     return decrypt_if_needed(stored)
 
 
-def _acme_client_account(secret):
+def _acme_client_account(secret, column='account_key'):
     from models.acme_client_account import AcmeClientAccount
     row = AcmeClientAccount(
         directory_url=f'https://{MARK}.example.test/directory',
         label=f'{MARK} account', email=f'{MARK}@example.test',
-        account_key_algorithm='ES256', account_key=_master(secret))
+        account_key_algorithm='ES256', **{column: _master(secret)})
     return AcmeClientAccount, row, AcmeClientAccount.label == f'{MARK} account'
 
 
@@ -138,6 +138,8 @@ def _read_hsm_token(stored):
 
 CASES = [
     ('acme_client_accounts', 'account_key', _acme_client_account, _read_master),
+    ('acme_client_accounts', 'next_account_key', lambda secret: _acme_client_account(secret, 'next_account_key'),
+     _read_master),
     ('scep_profiles', 'challenge_password', _scep_challenge, _read_master),
     ('intune_apps', 'client_secret', _intune_app, _read_database),
     ('webhook_endpoints', 'secret', _webhook, _read_database),
