@@ -7,6 +7,19 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ---
 
+## [Unreleased]
+
+### Security
+
+- Availability: one crafted request could keep UCM busy for a minute or more, in some cases without signing in. What a request makes UCM compute is now limited before the work starts; see [UPGRADE](UPGRADE.md).
+- Import and tools: limits on file size, private keys, password derivations, PKCS#12 entries and CAs of the same name; a key is checked once, when it is stored.
+- ACME, OCSP, SCEP, SAML sign-in and Windows enrollment: limits on the size of a request and on what it lists.
+- Signatures: RSA keys with a public exponent over 256 bits (FIPS 186-5) and DSA keys over 3072 bits (FIPS 186-4) no longer verify one; stored CAs with such a key keep their chain.
+- Passwords: the strength check refuses more than 4,096 characters, and a reset checks the link before it reads the new password.
+- HSM: `POST /api/v2/hsm/keys/<id>/sign` checks each signature with the public key UCM holds, so an entry out of date no longer signs with the key of a CA.
+- HSM: deleting a key entry could destroy the key of a CA held under another entry, provider or version; a match or a doubt now answers `409`.
+- ACME server: a name approved without a challenge no longer serves for orders or revocations once its domain is not auto-approved.
+
 ## [2.254.13] - 2026-12-30
 
 ### Security

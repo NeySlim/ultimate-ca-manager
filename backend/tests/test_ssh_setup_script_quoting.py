@@ -6,6 +6,8 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -199,10 +201,16 @@ def _create(auth_client, descr, ca_type='user'):
         {'descr': descr, 'ca_type': ca_type, 'key_type': 'ed25519'}), content_type='application/json')
 
 
+@pytest.fixture
+def short_dir():
+    """A directory named four times in a description of 255 characters, whatever the base of ``tmp_path``."""
+    with tempfile.TemporaryDirectory(prefix='m') as path:
+        yield Path(path)
+
+
 @pytest.mark.skipif(not SHELLS, reason='no POSIX shell')
-def test_the_public_route_serves_a_stored_description_as_text(app, auth_client, tmp_path):
-    marker = tmp_path / 'markers'
-    marker.mkdir()
+def test_the_public_route_serves_a_stored_description_as_text(app, auth_client, tmp_path, short_dir):
+    marker = short_dir
     r = _create(auth_client, f'Ops CA $(touch {marker}/subst) `touch {marker}/tick` "dq"')
     assert r.status_code == 201, r.data
     ca = get_json(r)['data']

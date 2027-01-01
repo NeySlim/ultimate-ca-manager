@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 
-_PEM_CERT = re.compile(r'-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----', re.S)
+_BEGIN, _END = '-----BEGIN CERTIFICATE-----', '-----END CERTIFICATE-----'
 
 
 def decode_forwarded_pem(value):
@@ -27,8 +27,10 @@ def decode_forwarded_pem(value):
         return value
     if '%' in value:  # never part of a PEM; '+' is base64, so not unquote_plus
         value = unquote(value)
-    match = _PEM_CERT.search(value.replace('\\n', '\n'))
-    body = ''.join((match.group(1) if match else value).split())
+    # Each marker searched once: an expression reads to the end for every BEGIN nothing closes
+    _, begun, rest = value.replace('\\n', '\n').partition(_BEGIN)
+    inside, ended, _ = rest.partition(_END)
+    body = ''.join((inside if begun and ended else value).split())
     if not body:
         return value
     lines = '\n'.join(body[i:i + 64] for i in range(0, len(body), 64))

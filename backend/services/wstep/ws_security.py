@@ -35,6 +35,8 @@ import xmlsec
 from cryptography import x509
 
 from utils import key_algorithms
+from utils.signature_check import key_refusal
+from utils.xml_transforms import refuse_costly_transforms
 from .soap_envelope import DS_NS, WSSE_NS, WSU_NS
 
 # The only legitimate reason a ds:Reference has no "#<id>" fragment is a
@@ -107,12 +109,14 @@ def _check_algorithms(signature_node):
             raise WSSecurityError(f'Digest algorithm not allowed: {algorithm or "(none)"}')
 
 
-def _refuse_post_quantum_signer(cert_der):
+def _refuse_signer_key(cert_der):
     """XML-DSig has no ML-DSA SignatureMethod: name the key rather than fail on its URI."""
     try:
         public_key = x509.load_der_x509_certificate(cert_der).public_key()
     except Exception:
         return  # xmlsec reports an unreadable certificate below
+    if key_refusal(public_key):
+        raise WSSecurityError(f'Signing certificate refused: {key_refusal(public_key)}')
     if key_algorithms.family_for_public_key(public_key) == 'ML-DSA':
         label = key_algorithms.label_for_public_key(public_key)
         raise WSSecurityError(
@@ -153,8 +157,12 @@ def verify_signed_request(security_header):
     if signature_node is None:
         raise WSSecurityError('wsse:Security is missing ds:Signature')
 
-    _refuse_post_quantum_signer(cert_der)
+    _refuse_signer_key(cert_der)
     _check_algorithms(signature_node)
+    try:
+        refuse_costly_transforms(signature_node)
+    except ValueError as e:
+        raise WSSecurityError(str(e)) from e
 
     try:
         key = xmlsec.Key.from_memory(cert_der, xmlsec.constants.KeyDataFormatCertDer)

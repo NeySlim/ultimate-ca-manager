@@ -6,6 +6,7 @@ Supports Azure Key Vault Premium (HSM-backed keys) and Standard tiers.
 """
 
 import logging
+from urllib.parse import urlsplit
 from typing import Dict, List, Optional, Any
 
 from services.hsm.base_provider import (
@@ -368,6 +369,17 @@ class AzureKeyVaultProvider(BaseHsmProvider):
             logger.warning(f"Failed to export public key: {e}")
             return None
     
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        """Every version of the name goes. A vault has one address; names ignore the case."""
+        def named(identifier, target):
+            hosts = {urlsplit(str(url)).hostname for url in (identifier, target.get('vault_url') or '')}
+            return identifier.lower().split('/keys/')[-1].split('/')[0], hosts - {None}
+        (name, vaults), (other, others) = named(key_identifier, config), named(other_identifier, other_config)
+        if name != other:
+            return False
+        return bool(vaults & others) if vaults and others else None
+
     def delete_key(self, key_identifier: str) -> bool:
         """Delete a key from Azure Key Vault"""
         if not self._key_client:

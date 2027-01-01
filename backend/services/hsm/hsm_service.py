@@ -12,15 +12,20 @@ from pathlib import Path
 import json
 import logging
 
-from cryptography.hazmat.primitives import serialization
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.hazmat.primitives.asymmetric import padding as asym_padding
 from sqlalchemy import or_
 
 import fips_mode
 from config.settings import Config
-from models import db
+from models import CA, db
 from models.hsm import HsmProvider, HsmKey
 from services import compliance_signer
 from services.hsm import pin_guard
+from services.hsm.key_binding import (
+    HsmKeyBound, refuse_erasure, refuse_erasure_of_name, summary, token_key_holders)
 from services.hsm.ecdsa_signature import coordinate_bytes, ecdsa_to_der
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, mldsa_refusal,
@@ -47,6 +52,30 @@ def authority_signing():
         yield
     finally:
         _AUTHORITY_SIGNING.reset(token)
+
+
+_DIGESTS = {'sha256': hashes.SHA256, 'sha384': hashes.SHA384, 'sha512': hashes.SHA512}
+
+
+def _verifies(public, signature: bytes, data: bytes, digest: Optional[str]) -> bool:
+    """Whether *signature* over *data* is *public*'s; *digest* None: with any digest a provider chooses."""
+    if isinstance(public, (rsa.RSAPublicKey, ec.EllipticCurvePublicKey)):
+        attempts = []
+        for algorithm in (_DIGESTS[name]() for name in ([digest] if digest else _DIGESTS)):
+            if isinstance(public, ec.EllipticCurvePublicKey):
+                attempts.append((ec.ECDSA(algorithm),))
+            else:  # a cloud key may be bound to PSS
+                attempts += [(asym_padding.PKCS1v15(), algorithm),
+                             (asym_padding.PSS(asym_padding.MGF1(algorithm), asym_padding.PSS.AUTO), algorithm)]
+    else:
+        attempts = [()]  # ML-DSA signs the data itself
+    for parameters in attempts:
+        try:
+            public.verify(signature, data, *parameters)
+            return True
+        except InvalidSignature:
+            continue
+    return False
 
 
 def _parses_as_spki(pem) -> bool:
@@ -528,8 +557,8 @@ class HsmService:
     
     @classmethod
     def _drop_unrecorded_key(cls, provider, key_info) -> None:
-        """A key whose row could not be stored leaves the HSM, unless a row holds its name:
-        deleting by name would then take someone else's key (Azure ids differ by version)."""
+        """A key whose row could not be stored leaves the HSM, unless a row holds its name, or a CA
+        through another provider: deleting by name would then take someone else's key."""
         try:
             db.session.rollback()
             held = HsmKey.query.filter(
@@ -540,6 +569,7 @@ class HsmService:
                 logger.warning("HSM key %s has no row of its own, kept: another row holds its name",
                                key_info.key_identifier)
                 return
+            refuse_erasure_of_name(provider, key_info.key_identifier)
             with cls._get_provider_instance(provider) as hsm:
                 hsm.delete_key(key_info.key_identifier)
         except Exception:
@@ -547,17 +577,19 @@ class HsmService:
                            key_info.key_identifier, exc_info=True)
 
     @classmethod
-    def delete_key(cls, key_id: int) -> bool:
+    def delete_key(cls, key_id: int, just_made: bool = False) -> bool:
         """
-        Delete a key from the HSM and database.
+        Delete a key from the HSM and database; HsmKeyBound when that takes, or may take, the key of a CA.
         
         Args:
             key_id: Key ID
+            just_made: The caller has just generated it: the module is not asked which key it is
             
         Returns:
             True if deleted
         """
-        key = db.session.get(HsmKey, key_id)
+        # PostgreSQL: a CA being created on this row holds this lock until its commit
+        key = db.session.get(HsmKey, key_id, with_for_update=True)
         if not key:
             raise ValueError(f"Key not found: {key_id}")
         
@@ -565,9 +597,11 @@ class HsmService:
         label = key.label
         
         try:
+            refuse_bound_now = refuse_erasure(key, just_made)
             # Delete from HSM
             hsm = cls._get_provider_instance(provider)
             with hsm:
+                refuse_bound_now()
                 hsm.delete_key(key.key_identifier)
             
             # Delete from database
@@ -578,7 +612,7 @@ class HsmService:
             logger.info(f"Deleted HSM key: {label} from {provider.name}")
             return True
             
-        except HsmError:
+        except (HsmError, HsmKeyBound):
             raise
         except Exception as e:
             logger.exception(f"Failed to delete HSM key: {label}")
@@ -696,7 +730,6 @@ class HsmService:
         if key.purpose not in ('signing', 'all'):
             raise ValueError(f"Key {key.label} is not for signing")
         if not _AUTHORITY_SIGNING.get():
-            from services.hsm.key_binding import HsmKeyBound, summary, token_key_holders
             held = token_key_holders(key)
             if held:
                 raise HsmKeyBound(f"Cannot sign with this key: it backs the {summary(held)}")
@@ -722,28 +755,50 @@ class HsmService:
                 signature = ecdsa_to_der(
                     signature, coordinate_bytes(key.algorithm, key.public_key_pem))
 
+            if not (_AUTHORITY_SIGNING.get() and (pure or padding)):  # hsm_private_key checks those of a CA
+                cls._refuse_foreign_signature(key, signature, data, hash_algorithm)
             logger.debug(f"Signed data with HSM key: {key.label}")
             return signature
             
-        except HsmError:
+        except (HsmError, HsmKeyBound):
             raise
         except Exception as e:
             logger.exception(f"Failed to sign with HSM key: {key.label}")
             raise HsmOperationError(f"Failed to sign: {str(e)}")
+
+    @staticmethod
+    def _refuse_foreign_signature(key: HsmKey, signature, data, digest) -> None:
+        """A signature is given out only if it is of the key this row was read with: the module may hold another
+        one, of a CA, under this identifier by now. A row that cannot tell gives none beside a CA."""
+        try:
+            pem = key.public_key_pem
+            public = serialization.load_pem_public_key((_spki_from_pkcs1_pem(pem) or pem).encode())
+        except Exception:
+            public = None
+        if public is None:
+            wrong = CA.query.filter(CA.hsm_key_id.isnot(None)).first() is not None
+        else:
+            wrong = not _verifies(public, signature, data, digest)
+        if wrong:
+            said = (f"the signature of HSM key '{key.label}' does not verify with the public key UCM holds for it: "
+                    "the module may hold another key under its name. Sync the keys of the provider")
+            logger.error("Signature withheld: %s", said)
+            raise (HsmOperationError if _AUTHORITY_SIGNING.get() else HsmKeyBound)(f"Cannot sign with this key: {said}")
     
     # =========================================================================
     # Sync keys from HSM
     # =========================================================================
     
     @classmethod
-    def _refresh_reading(cls, known: HsmKey, key_info: HsmKeyInfo) -> None:
-        """Take a valid label and a public key the row could not parse from a newer
-        listing; an UNKNOWN reading never overwrites what the row holds."""
+    def _refresh_reading(cls, known: HsmKey, key_info: HsmKeyInfo, referenced: bool) -> None:
+        """Take a valid label and a public key from a newer listing; an UNKNOWN reading never
+        overwrites what the row holds, nor another key the one of a *referenced* row."""
         if key_info.algorithm in HsmKey.VALID_ALGORITHMS and key_info.algorithm != known.algorithm:
             known.algorithm = key_info.algorithm
             cls.forget_signing_hash(known.id)
-        if key_info.public_key_pem and not _parses_as_spki(known.public_key_pem) \
-                and _parses_as_spki(key_info.public_key_pem):
+        replaceable = (key_info.algorithm in HsmKey.VALID_ALGORITHMS and not referenced
+                       or not _parses_as_spki(known.public_key_pem))
+        if key_info.public_key_pem and replaceable and _parses_as_spki(key_info.public_key_pem):
             known.public_key_pem = key_info.public_key_pem
 
     @classmethod
@@ -771,6 +826,7 @@ class HsmService:
                 hsm_keys = hsm.list_keys()
             listing_errors = len(getattr(hsm, 'list_errors', None) or [])
 
+            referenced = cls._referenced_hsm_key_ids()
             # Get existing keys in DB
             db_keys = {k.key_identifier: k for k in provider.keys}
             hsm_key_ids = {k.key_identifier for k in hsm_keys}
@@ -800,12 +856,11 @@ class HsmService:
                     level = (key_info.metadata or {}).get('protection_level')
                     if level:
                         known.set_metadata({**known.get_metadata(), 'protection_level': level})
-                    cls._refresh_reading(known, key_info)
+                    cls._refresh_reading(known, key_info, known.id in referenced)
                     unchanged += 1
             
             # A partial listing proves nothing missing; a referenced key is never dropped
             # (deleting it would null the CA's hsm_key_id).
-            referenced = cls._referenced_hsm_key_ids()
             missing_kept = 0
             for key_id, key in db_keys.items():
                 if key_id in hsm_key_ids:

@@ -148,6 +148,13 @@ class BaseHsmProvider(ABC):
         """
         pass
     
+    @classmethod
+    def erases_too(cls, key_identifier: str, config: Dict[str, Any],
+                   other_identifier: str, other_config: Dict[str, Any]) -> Optional[bool]:
+        """Whether ``delete_key(key_identifier)`` takes the key *other_identifier* names, maybe through another
+        provider of this type; None when the configurations do not tell. No secret of theirs is read."""
+        return None
+
     @abstractmethod
     def get_public_key(self, key_identifier: str) -> str:
         """

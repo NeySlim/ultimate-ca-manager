@@ -43,6 +43,7 @@ _PROFILE_FOR_CERT_TYPE = {
 from utils.signing_hash import signing_hash_for, rsa_padding_for
 from utils.qc_statements import add_certificate_policies, add_qc_statements, template_policy_oids
 from utils.custom_extensions import add_custom_extensions
+from utils.signature_check import csr_signature_valid
 
 
 # Revision of every template, as XCEP announces it (100 is AD CS's first v2 revision)
@@ -732,7 +733,7 @@ class CSROperationsMixin:
         key_err = validate_enrollment_csr(csr)
         if key_err:
             raise RequestRejected(f"CSR public key rejected: {key_err}")
-        if require_pop and not csr.is_signature_valid:
+        if require_pop and not csr_signature_valid(csr):
             raise RequestRejected("CSR has invalid signature")
         related_a = _verified_related_certificate(csr, cert_type)
 

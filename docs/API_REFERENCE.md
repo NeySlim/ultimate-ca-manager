@@ -2874,6 +2874,8 @@ Content-Type: application/json
 }
 ```
 
+At most 1,000 items per import (`413`). A key out of proportion, or a DH key, leaves its row out, in `errors`.
+
 ---
 
 ## Certificate Tools
@@ -2922,6 +2924,8 @@ Content-Type: application/json
 }
 ```
 
+At most 1 MB for all the fields together (`413` above). The private key is compared, not checked: whether its primes are prime is not verified.
+
 ### Convert Certificate Format
 ```http
 POST /api/v2/tools/convert
@@ -2937,6 +2941,8 @@ Content-Type: application/json
   "private_key": "-----BEGIN PRIVATE KEY-----\n..."
 }
 ```
+
+At most 1 MB for `pem`, `chain` and `private_key` together (`413` above).
 
 ---
 
@@ -3082,6 +3088,28 @@ Content-Type: application/json
 
 Both routes also take `file_passwords`, an object or a list of passwords (one per uploaded file,
 32 in all with `password`): each is tried in turn on every encrypted key and PKCS#12 bundle.
+
+Limits of one import:
+
+| Limit | Past it |
+|---|---|
+| 5 MB, 1,000 certificates, keys and requests, those inside a PKCS#7 or PKCS#12 included | `413` |
+| One RSA-8192 key, 16 RSA-4096, about 37 RSA-3072 or 128 RSA-2048 | `413` |
+| 64 MB of PEM for all the chains, a CA counted in each of its chains | `413` |
+| Import only: 1,000 certificates, counted once per CA of their issuer's name after the first, a CA counted 8 times | `413` |
+| 1,000 containers and bags per PKCS#12, 5,000 in all | `413` |
+| 128 KB for one certificate or request | `413` |
+| 625 certificates of an RSA-16384 key, fewer with a large exponent | `413` |
+| 2,000,000 iterations per key derivation, about 2 seconds of derivation in all, counted beforehand | The object is not opened, its entry says so |
+
+In one PKCS#12, two layers of 1,000,000 iterations open when its MAC has at most 2,000,000 iterations (AES, SHA-256) or
+200,000 (3DES, SHA-1).
+
+The analysis does not check that the primes of an RSA key are prime; the import does.
+
+On every route that takes a private key, a DH key, a key over 16 KB and a key with a number larger than its size allows
+are refused (`400`; an entry with an `error` here). An RSA key with a public exponent over 256 bits (FIPS
+186-5, section 5.1) or a DSA key over 3072 bits (FIPS 186-4, section 4.2) verifies no signature.
 
 ### List Supported Formats
 ```http
@@ -3371,6 +3399,10 @@ Content-Type: application/json
 DELETE /api/v2/acme/domains/{domain_id}
 ```
 
+`auto_approve`, here and on the local domains, grants an authorization without a challenge only while it is on: once it
+is off, or the entry is deleted, an order still open on it becomes `invalid`. An authorization proven by a challenge is
+reused until it expires.
+
 ### Resolve Domain
 ```http
 GET /api/v2/acme/domains/resolve?domain=example.com
@@ -3623,6 +3655,9 @@ GET /api/v2/hsm/keys/{key_id}
 DELETE /api/v2/hsm/keys/{key_id}
 ```
 
+The answer is `409`, and nothing is erased, when the module would delete the key of a CA with it or when UCM cannot
+tell the two keys apart: another provider on the same module, another version of the same name.
+
 ### Get Public Key
 ```http
 GET /api/v2/hsm/keys/{key_id}/public
@@ -3641,6 +3676,8 @@ Content-Type: application/json
 
 The key of a CA signs through that CA only: the answer is `409` with the name of the CA, also for another entry
 that names the same key of the token.
+A signature that does not verify with the public key UCM holds for the key is not given out either (`409`): sync the
+keys of the provider after a rotation in the HSM.
 
 ### List Provider Types
 ```http

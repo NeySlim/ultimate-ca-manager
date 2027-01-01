@@ -47,6 +47,7 @@ from utils.acme_debug import acme_log
 from utils.acme_ip import normalize_ip_for_identifier
 from utils.dns_txt_lookup import txt_record_present
 from utils.datetime_utils import utc_now
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -294,7 +295,7 @@ def request_certificate():
         refusal = fips_csr_refusal(csr)
         if refusal:
             return error_response(refusal, 400)
-        if not csr.is_signature_valid:
+        if not csr_signature_valid(csr):
             return error_response('CSR signature is invalid', 400)
         match_ok, match_msg = csr_identifiers_match_order(csr, domains)
         if not match_ok:

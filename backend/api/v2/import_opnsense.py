@@ -16,7 +16,8 @@ from auth.unified import require_auth, has_permission
 from models import db, CA, Certificate
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
-from utils.key_codec import store_pem_bytes
+from utils.key_codec import MalformedKey, load_pem_bytes, load_private_key_any, store_pem_bytes
+from utils.key_cost import READ, KeyBudget, RequestTooCostly
 from utils.safe_requests import create_session
 from utils.ssrf_protection import (
     pin_host, validate_url_not_cloud_metadata, validated_addresses)
@@ -33,6 +34,8 @@ bp = Blueprint('import_opnsense', __name__)
 # How long a call to the appliance may take. Named rather than inline so a
 # test can reach an unreachable host without waiting the full ten seconds.
 REQUEST_TIMEOUT_SECONDS = 10
+# CAs and certificates one import stores
+MAX_ITEMS = 1000
 
 
 def _clean(value):
@@ -69,6 +72,19 @@ def _encoded_private_key(row):
     return None
 
 
+def _refused_key(row):
+    """Why the private key of an appliance row is not taken, None without one or for an unreadable one."""
+    try:
+        key = _encoded_private_key(row)
+        if key:
+            load_private_key_any(load_pem_bytes(key), budget=KeyBudget(READ))
+    except (MalformedKey, RequestTooCostly) as e:
+        return str(e)
+    except Exception:  # unreadable or encrypted, stored as it is
+        pass
+    return None
+
+
 def _signing_parent(ca):
     """The caref of the stored CA whose key signed *ca*'s certificate, None for a root or an unknown parent."""
     from services.import_service import relink_parent_caref
@@ -91,9 +107,7 @@ def _keep_attached_key(ca, entry, stats):
         stats['errors'].append(f"{label} is offline, HSM-bound or awaiting its certificate")
         return
     try:
-        from cryptography.hazmat.primitives import serialization
-        from utils.key_codec import load_pem_bytes
-        serialization.load_pem_private_key(load_pem_bytes(key), password=None)
+        load_private_key_any(load_pem_bytes(key), budget=KeyBudget(READ))
     except Exception:
         stats['errors'].append(f"{label}: the key could not be read")
         return
@@ -588,6 +602,9 @@ def import_items():
         if not selected_ids:
             selected_ids = {_item_id(row) for row in ca_rows + cert_rows if _item_id(row)}
 
+        if len(selected_ids) > MAX_ITEMS:
+            return error_response(f'Too many items: at most {MAX_ITEMS} per import, select fewer', 413)
+
         all_cas = {}
         all_certs = {}
 
@@ -600,6 +617,14 @@ def import_items():
         ca_selected = any(item_id in all_cas for item_id in selected_ids)
         if ca_selected and not has_permission('write:cas', g.permissions):
             return error_response('write:cas permission required to import CAs', 403)
+
+        for kind, rows, skipped in (('CA', all_cas, 'cas_skipped'), ('Certificate', all_certs, 'certs_skipped')):
+            for item_id in selected_ids & rows.keys():
+                refused = _refused_key(rows[item_id])
+                if refused:
+                    stats[skipped] += 1
+                    stats['errors'].append(f"{kind} '{_display_name(rows[item_id], item_id)}' not imported: {refused}")
+                    del rows[item_id]
 
         # Import CAs first so certificate caref links can resolve in the same transaction;
         # self-signed ones before their cross-certificates, which attach to them.

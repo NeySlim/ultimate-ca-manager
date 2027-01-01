@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
+from utils.signature_check import key_refusal
 from utils.ssrf_protection import safe_request_get, validate_url_not_cloud_metadata
 
 logger = logging.getLogger(__name__)
@@ -219,6 +220,8 @@ def _public_key_from_jwk(jwk, algorithm):
 def _verify_signature(jwk, algorithm, signing_input, signature):
     key = _public_key_from_jwk(jwk, algorithm)
     if algorithm == 'RS256':
+        if key_refusal(key):
+            raise OIDCValidationError(f'JWKS key refused: {key_refusal(key)}')
         key.verify(signature, signing_input, padding.PKCS1v15(), hashes.SHA256())
         return
     if len(signature) != 64:

@@ -355,6 +355,17 @@ class GcpKmsProvider(BaseHsmProvider):
             logger.warning(f"Failed to get public key: {e}")
             return None
     
+    @classmethod
+    def erases_too(cls, key_identifier, config, other_identifier, other_config):
+        """Every version of the key goes. A project has a name and a number: one of each does not tell."""
+        def parts(name):
+            project, _, rest = name.partition('projects/')[2].partition('/')
+            return project, (rest or name).split('/cryptoKeyVersions/')[0]
+        (project, key), (other_project, other_key) = parts(key_identifier), parts(other_identifier)
+        if key != other_key or project == other_project:
+            return key == other_key
+        return None if project.isdigit() != other_project.isdigit() else False
+
     def delete_key(self, key_identifier: str) -> bool:
         """Delete a key from GCP KMS (destroys all versions)"""
         if not self._client:

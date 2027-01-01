@@ -264,12 +264,6 @@ def reset_password():
     if not new_password:
         return error_response('New password is required', 400)
 
-    # Validate password strength against configurable policy
-    is_valid, errors = validate_password(new_password)
-    if not is_valid:
-        first = errors[0] if errors else {'message': 'Invalid password'}
-        return error_response(first.get('message', 'Invalid password'), 400)
-    
     # Find user by token hash
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     user = User.query.filter_by(password_reset_token=token_hash).first()
@@ -290,6 +284,12 @@ def reset_password():
         if not ok:
             return _err
         return error_response('Reset token has expired', 400)
+    
+    # Validate password strength against configurable policy
+    is_valid, errors = validate_password(new_password)
+    if not is_valid:
+        first = errors[0] if errors else {'message': 'Invalid password'}
+        return error_response(first.get('message', 'Invalid password'), 400)
     
     # Reset password
     user.set_password(new_password)

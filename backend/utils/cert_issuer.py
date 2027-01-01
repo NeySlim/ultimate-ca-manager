@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, padding, rsa
 
 from utils import key_algorithms
+from utils.signature_check import key_refusal
 
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,9 @@ def verify_certificate_signature(cert: x509.Certificate, public_key) -> None:
         cert.signature_hash_algorithm
     except UnsupportedAlgorithm as e:
         raise UnsupportedIssuerKey(f"signature algorithm cannot be checked: {e}") from e
+    refusal = key_refusal(public_key)
+    if refusal:
+        raise UnsupportedIssuerKey(refusal)  # not checked, so not disproved: a stored chain keeps its CA
     if isinstance(public_key, rsa.RSAPublicKey):
         params = getattr(cert, 'signature_algorithm_parameters', None)
         public_key.verify(
@@ -144,10 +148,9 @@ def stored_private_key_matches(prv_column, cert: x509.Certificate, *, context: s
     if not prv_column:
         return None
     try:
-        from cryptography.hazmat.primitives import serialization
-        from utils.key_codec import load_pem_bytes
-        pem = load_pem_bytes(prv_column, context=context)
-        key = serialization.load_pem_private_key(pem, password=None)
+        from utils.key_codec import load_pem_bytes, load_private_key_any
+        from utils.key_cost import READ, KeyBudget
+        key = load_private_key_any(load_pem_bytes(prv_column, context=context), budget=KeyBudget(READ))
     except Exception:
         logger.warning(f"Stored private key of {context} could not be read; "
                        "it cannot be compared with the certificate")
@@ -217,6 +220,19 @@ def ca_signed(ca, cert: x509.Certificate) -> bool:
 
     An unreadable record or a key type this cannot check is never a yes."""
     return ca_signature_verdict(ca, cert) is True
+
+
+def stored_ca_signed(ca, cert: x509.Certificate) -> bool:
+    """``ca_signed`` for a certificate UCM holds under *ca*: a stored CA whose key verifies nothing new
+    (``key_refusal``) is checked all the same, or what it replaced or revoked would pass as unknown."""
+    verdict = ca_signature_verdict(ca, cert)
+    if verdict is not None:
+        return verdict
+    try:
+        cert.verify_directly_issued_by(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)))
+        return True
+    except Exception:
+        return False
 
 
 def signing_ca_for(cert: x509.Certificate):

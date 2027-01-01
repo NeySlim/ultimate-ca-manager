@@ -24,6 +24,8 @@ from models import db
 from models.ssh import SSHCertificateAuthority
 from utils import key_algorithms
 from utils.key_codec import refuse_eddsa_key
+from utils.key_cost import KeyBudget, RequestTooCostly, check_rsa
+from utils.signature_check import RefusedKey, refuse_key
 from utils.datetime_utils import utc_now
 from utils.duration import parse_duration_seconds
 
@@ -251,7 +253,11 @@ class SSHCAService:
         from cryptography.hazmat.primitives.serialization import load_ssh_private_key
         refuse_eddsa_key(private_key_pem, f"imported SSH CA '{descr}'")
         try:
-            private_key = load_ssh_private_key(private_key_pem, password=None)
+            private_key = load_ssh_private_key(private_key_pem, password=None, unsafe_skip_rsa_key_validation=True)
+            refuse_key(private_key.public_key())
+            check_rsa(private_key, KeyBudget())
+        except (RequestTooCostly, RefusedKey) as e:
+            raise ValueError(str(e)) from e
         except Exception as e:
             logger.warning(f"SSH private key load failed: {e}")
             raise ValueError("Invalid SSH private key format. Ensure it is in OpenSSH PEM format.")

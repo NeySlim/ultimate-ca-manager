@@ -4,7 +4,6 @@ Certificate Import Service - Unified parsing for CA and Certificate imports
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
-import re
 import base64
 from datetime import datetime, timezone
 from services.acme import compromised_keys
@@ -12,9 +11,20 @@ from utils.cert_issuer import cas_by_ski, is_self_signed
 from utils.foreign_algorithms import describe_public_key, spki_der
 from fips_mode import FipsRestricted
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
+from utils.certificate_size import MAX_CERTIFICATE_BYTES, TOO_LARGE
 from utils.key_codec import MalformedKey, load_private_key_any, private_key_to_pem, refuse_eddsa_key
+from utils.pem_blocks import certificate_blocks, private_key_span
 from utils.pkcs12_import import refuse_pkcs12_import
-from services.smart_import.parser import PasswordNotTried, inspected_key, open_pkcs12
+from services.smart_import.parser import Attempts, PasswordNotTried, inspected_key, open_pkcs12
+from utils.key_cost import RequestTooCostly
+
+
+# As the smart import
+MAX_IMPORT_BYTES = 5 * 1024 * 1024
+
+
+class ImportTooLarge(ValueError):
+    """The file is larger than any import reads."""
 
 
 class KeyPasswordError(ValueError):
@@ -24,14 +34,15 @@ class KeyPasswordError(ValueError):
 
 def load_import_private_key(key_pem, password=None):
     """Private key of an imported PEM block. An encrypted block the password does not
-    open, or none was given for, raises KeyPasswordError saying which."""
+    open, or none was given for, raises KeyPasswordError saying which; so does one too costly to load."""
     if isinstance(key_pem, str):
         key_pem = key_pem.encode('utf-8')
     if isinstance(password, str):
         password = password.encode('utf-8')
     try:
-        return load_private_key_any(*inspected_key(key_pem, password))
-    except PasswordNotTried as e:
+        attempts = Attempts()
+        return load_private_key_any(*inspected_key(key_pem, password, attempts), budget=attempts.keys)
+    except (PasswordNotTried, RequestTooCostly) as e:
         raise KeyPasswordError(str(e)) from e
     except (FipsRestricted, MalformedKey):
         raise
@@ -49,6 +60,8 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
     Returns: (cert, private_key, format_detected)
     Raises: ValueError on parse error
     """
+    if len(file_data) > MAX_IMPORT_BYTES:
+        raise ImportTooLarge(f'The file is too large: at most {MAX_IMPORT_BYTES // (1024 * 1024)} MB')
     # Before any parsing: the FIPS provider cannot load an EdDSA key, so the refusal must say so.
     refuse_eddsa_key(file_data, 'the imported file')
     cert = None
@@ -67,11 +80,7 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
     
     if format_type == 'pem':
         # Extract just the PEM block if there's extra text
-        pem_match = re.search(b'-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----', file_data, re.DOTALL)
-        if pem_match:
-            pem_data = pem_match.group(0)
-        else:
-            pem_data = file_data
+        pem_data = next(certificate_blocks(file_data), file_data)
         
         # Check if it's a PKCS7 PEM
         if b'-----BEGIN PKCS7-----' in file_data:
@@ -88,10 +97,10 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
         
         # Try to extract private key
         if import_key and b'PRIVATE KEY' in file_data:
-            key_match = re.search(b'-----BEGIN.*?PRIVATE KEY-----.+?-----END.*?PRIVATE KEY-----', file_data, re.DOTALL)
-            if key_match:
+            key_span = private_key_span(file_data)
+            if key_span:
                 try:
-                    private_key = load_import_private_key(key_match.group(0), password)
+                    private_key = load_import_private_key(key_span, password)
                 except (FipsRestricted, MalformedKey, KeyPasswordError):
                     raise
                 except Exception as e:  # an unreadable key is said, never dropped
@@ -114,7 +123,7 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
         refuse_pkcs12_import()
         try:
             private_key, cert, chain = open_pkcs12(file_data, password.encode() if password else None)
-        except PasswordNotTried as e:
+        except (PasswordNotTried, RequestTooCostly) as e:
             raise KeyPasswordError(str(e)) from e
         except UnsupportedForKeyAlgorithm:
             raise
@@ -134,6 +143,8 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
     
     if not cert:
         raise ValueError('Could not parse certificate. Supported formats: PEM, DER, PKCS12 (.p12, .pfx), PKCS7 (.p7b)')
+    if len(cert.tbs_certificate_bytes) > MAX_CERTIFICATE_BYTES:
+        raise ImportTooLarge(f'The certificate cannot be imported: {TOO_LARGE}')
     
     return cert, private_key, format_type
 
@@ -714,30 +725,35 @@ def find_existing_certificate(cert_info, cert):
     return _select_existing(candidates, cert, 'certificate')
 
 
-def find_pending_csr_for_certificate(cert):
+def pending_csrs_by_key() -> dict:
+    """The pending CSR records by public key (SPKI), the newest first; a request nobody can read is left out."""
+    from models import Certificate
+    from utils.cert_status import pending_requests
+    found = {}
+    for record in pending_requests().order_by(Certificate.id.desc()).all():
+        try:
+            stored = record.csr
+            csr_pem = stored.encode('utf-8') if stored.startswith('-----BEGIN') else base64.b64decode(stored)
+            spki = _spki_of(x509.load_pem_x509_csr(csr_pem, default_backend()))
+        except Exception:
+            continue
+        found.setdefault(spki, []).append(record)
+    return found
+
+
+def find_pending_csr_for_certificate(cert, pending=None):
     """
     The pending CSR record (request stored, no certificate yet) whose public
     key is this certificate's, or None (#341).
 
     A certificate issued by an external CA for a CSR generated here has an
     issuer the CSR record never had, so subject/issuer matching cannot find
-    it; the key pair is the one thing the two share.
+    it; the key pair is the one thing the two share. *pending*: ``pending_csrs_by_key``
+    already read, for a caller asking for many certificates.
     """
-    from models import Certificate
     wanted = _spki_of(cert)
-    from utils.cert_status import pending_requests
-    pending = pending_requests().order_by(Certificate.id.desc()).all()
-    for record in pending:
-        try:
-            stored = record.csr
-            csr_pem = stored.encode('utf-8') if stored.startswith('-----BEGIN') else base64.b64decode(stored)
-            csr = x509.load_pem_x509_csr(csr_pem, default_backend())
-            spki = _spki_of(csr)
-        except Exception:
-            continue
-        if spki == wanted and not _issued_for_request(record.csr, cert):
-            return record
-    return None
+    found = (pending_csrs_by_key() if pending is None else pending).get(wanted, ())
+    return next((record for record in found if not _issued_for_request(record.csr, cert)), None)
 
 
 def _issued_for_request(stored_csr, cert):

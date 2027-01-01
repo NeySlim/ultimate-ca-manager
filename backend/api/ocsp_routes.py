@@ -44,6 +44,8 @@ def request_stats():
 # RFC 6960 OCSP requests are very small (typically <1KB even with extensions).
 # Cap to 16KB to prevent DoS via huge unauthenticated POSTs.
 MAX_OCSP_REQUEST_BYTES = 16 * 1024
+# RFC 6960 allows several CertIDs, clients send one to a few; each costs several reads of the database
+MAX_CERT_IDS = 100
 
 
 @ocsp_bp.route('/ocsp', methods=['GET', 'POST'])
@@ -121,21 +123,21 @@ def _process_ocsp_request(request_der: bytes) -> Response:
     if parsed_request.has_unsupported_critical_extension:
         return _error_response(ocsp.OCSPResponseStatus.MALFORMED_REQUEST)
 
-    matched_cas = []
-    for item in parsed_request.requests:
-        ca = _find_ca_by_issuer_hash(
-            item.issuer_name_hash,
-            item.issuer_key_hash,
-            item.hash_algorithm,
-        )
-        if not ca or not ca.ocsp_enabled:
-            return _error_response(ocsp.OCSPResponseStatus.UNAUTHORIZED)
-        matched_cas.append(ca)
+    if len(parsed_request.requests) > MAX_CERT_IDS:
+        return _error_response(ocsp.OCSPResponseStatus.MALFORMED_REQUEST)
 
-    ca = matched_cas[0]
-    if any(item_ca.id != ca.id for item_ca in matched_cas[1:]):
-        # One BasicOCSPResponse signer must be authorized for every CertID.
-        return _error_response(ocsp.OCSPResponseStatus.UNAUTHORIZED)
+    # Each issuer is searched once, since the search reads every CA, and one BasicOCSPResponse signer must be
+    # authorized for every CertID
+    ca, searched = None, set()
+    for item in parsed_request.requests:
+        issuer = (item.issuer_name_hash, item.issuer_key_hash, item.hash_algorithm.name)
+        if issuer in searched:
+            continue
+        searched.add(issuer)
+        found = _find_ca_by_issuer_hash(item.issuer_name_hash, item.issuer_key_hash, item.hash_algorithm)
+        if not found or not found.ocsp_enabled or (ca is not None and found.id != ca.id):
+            return _error_response(ocsp.OCSPResponseStatus.UNAUTHORIZED)
+        ca = found
 
     request_nonce = parsed_request.nonce
     if len(parsed_request.requests) > 1:

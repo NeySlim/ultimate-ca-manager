@@ -8,11 +8,11 @@ Features:
 - Detect certificates missing keys
 """
 
+from collections import defaultdict, deque
 from typing import List, Dict, Optional, Tuple
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives.asymmetric import rsa, ec
 
 from .parser import ParsedObject, ObjectType
 
@@ -40,47 +40,44 @@ class KeyMatcher:
         """
         keys = [(i, o) for i, o in enumerate(objects) if o.type == ObjectType.PRIVATE_KEY]
         certs = [(i, o) for i, o in enumerate(objects) if o.type == ObjectType.CERTIFICATE]
-        csrs = [(i, o) for i, o in enumerate(objects) if o.type == ObjectType.CSR]
         
         matched_pairs: List[Tuple[int, int]] = []  # (key_idx, cert_idx)
         csr_key_pairs: List[Tuple[int, int]] = []  # (csr_idx, key_idx)
         matched_key_indices = set()
         matched_cert_indices = set()
-        matched_csr_indices = set()
+        
+        # Each object is loaded once: a file may hold thousands of keys and of certificates
+        spkis = {i: self._public_key(o) for i, o in enumerate(objects)}
+        waiting = {ObjectType.CERTIFICATE: defaultdict(deque), ObjectType.CSR: defaultdict(deque)}
+        for i, obj in enumerate(objects):
+            if obj.type in waiting and spkis[i]:
+                waiting[obj.type][spkis[i]].append(i)
         
         # Match keys to certificates
         for key_idx, key_obj in keys:
-            for cert_idx, cert_obj in certs:
-                if cert_idx in matched_cert_indices:
-                    continue
-                    
-                if self._keys_match(key_obj, cert_obj):
-                    matched_pairs.append((key_idx, cert_idx))
-                    matched_key_indices.add(key_idx)
-                    matched_cert_indices.add(cert_idx)
-                    
-                    # Update objects with match info
-                    key_obj.matched_cert_index = cert_idx
-                    cert_obj.matched_key_index = key_idx
-                    break
+            same_key = waiting[ObjectType.CERTIFICATE].get(spkis[key_idx])
+            if same_key:
+                cert_idx = same_key.popleft()
+                matched_pairs.append((key_idx, cert_idx))
+                matched_key_indices.add(key_idx)
+                matched_cert_indices.add(cert_idx)
+                
+                # Update objects with match info
+                key_obj.matched_cert_index = cert_idx
+                objects[cert_idx].matched_key_index = key_idx
         
         # Match remaining keys to CSRs
         for key_idx, key_obj in keys:
             if key_idx in matched_key_indices:
                 continue
+            same_key = waiting[ObjectType.CSR].get(spkis[key_idx])
+            if same_key:
+                csr_idx = same_key.popleft()
+                csr_key_pairs.append((csr_idx, key_idx))
+                matched_key_indices.add(key_idx)
                 
-            for csr_idx, csr_obj in csrs:
-                if csr_idx in matched_csr_indices:
-                    continue
-                    
-                if self._key_matches_csr(key_obj, csr_obj):
-                    csr_key_pairs.append((csr_idx, key_idx))
-                    matched_key_indices.add(key_idx)
-                    matched_csr_indices.add(csr_idx)
-                    
-                    key_obj.matched_cert_index = csr_idx  # Using same field for CSR
-                    csr_obj.matched_key_index = key_idx
-                    break
+                key_obj.matched_cert_index = csr_idx  # Using same field for CSR
+                objects[csr_idx].matched_key_index = key_idx
         
         # Find orphans
         orphan_keys = [i for i, _ in keys if i not in matched_key_indices]
@@ -93,71 +90,23 @@ class KeyMatcher:
             "csr_key_pairs": csr_key_pairs
         }
     
-    def _keys_match(self, key_obj: ParsedObject, cert_obj: ParsedObject) -> bool:
-        """
-        Check if a private key matches a certificate's public key.
-        """
+    @staticmethod
+    def _public_key(obj: ParsedObject) -> Optional[bytes]:
+        """DER public key of a key, certificate or CSR; None when it cannot be read: it matches nothing."""
         try:
-            # Load private key
-            key = serialization.load_pem_private_key(
-                key_obj.raw_pem.encode(),
-                password=None,
-                backend=default_backend()
-            )
-            
-            # Load certificate
-            cert = x509.load_pem_x509_certificate(
-                cert_obj.raw_pem.encode(),
-                default_backend()
-            )
-            
-            # Compare public keys
-            return self._public_keys_equal(key.public_key(), cert.public_key())
-            
-        except Exception:
-            return False
-    
-    def _key_matches_csr(self, key_obj: ParsedObject, csr_obj: ParsedObject) -> bool:
-        """
-        Check if a private key matches a CSR's public key.
-        """
-        try:
-            # Load private key
-            key = serialization.load_pem_private_key(
-                key_obj.raw_pem.encode(),
-                password=None,
-                backend=default_backend()
-            )
-            
-            # Load CSR
-            csr = x509.load_pem_x509_csr(
-                csr_obj.raw_pem.encode(),
-                default_backend()
-            )
-            
-            # Compare public keys
-            return self._public_keys_equal(key.public_key(), csr.public_key())
-            
-        except Exception:
-            return False
-    
-    def _public_keys_equal(self, key1, key2) -> bool:
-        """
-        Compare two public keys for equality.
-        """
-        try:
-            # Serialize both to DER and compare
-            der1 = key1.public_bytes(
+            pem = obj.raw_pem.encode()
+            if obj.type == ObjectType.PRIVATE_KEY:
+                held = obj.loaded_key
+            elif obj.type == ObjectType.CERTIFICATE:
+                held = x509.load_pem_x509_certificate(pem, default_backend())
+            else:
+                held = x509.load_pem_x509_csr(pem, default_backend())
+            return held.public_key().public_bytes(
                 encoding=serialization.Encoding.DER,
                 format=serialization.PublicFormat.SubjectPublicKeyInfo
             )
-            der2 = key2.public_bytes(
-                encoding=serialization.Encoding.DER,
-                format=serialization.PublicFormat.SubjectPublicKeyInfo
-            )
-            return der1 == der2
         except Exception:
-            return False
+            return None
     
     def find_key_in_db(self, cert_obj: ParsedObject) -> bool:
         """

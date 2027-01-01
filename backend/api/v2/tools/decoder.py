@@ -8,6 +8,7 @@ from cryptography.hazmat.backends import default_backend
 from auth.unified import require_auth
 from fips_mode import FipsRestricted
 from services.smart_import.parser import PasswordNotTried, open_pkcs12
+from utils.key_cost import RequestTooCostly
 from utils.pkcs12_import import refuse_pkcs12_import
 from utils.response import success_response, error_response
 
@@ -18,11 +19,9 @@ from . import tools_bp, csr_to_dict, cert_to_dict, logger, TOOL_KEY_SCOPES
 MAX_DECODE_BYTES = 256 * 1024
 
 
-def _check_size(pem_data):
-    if len(pem_data) > MAX_DECODE_BYTES:
-        return error_response(
-            f'Input too large (max {MAX_DECODE_BYTES // 1024} KB)', 413
-        )
+def _check_size(*fields, limit=MAX_DECODE_BYTES):
+    if sum(len(field) for field in fields) > limit:
+        return error_response(f'Input too large (max {limit // 1024} KB)', 413)
     return None
 
 
@@ -105,6 +104,8 @@ def decode_cert():
                     raise
                 except PasswordNotTried as e:
                     return error_response(str(e), 400)
+                except RequestTooCostly as e:
+                    return error_response(str(e), 413)
                 except Exception:
                     pass
         else:

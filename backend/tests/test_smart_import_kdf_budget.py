@@ -49,10 +49,10 @@ def key_tries(monkeypatch):
     tries = []
     real = parser_mod.load_private_key_any
 
-    def counted(data, password=None):
+    def counted(data, password=None, **budget):
         if password is not None:
             tries.append(password)
-        return real(data, password=password)
+        return real(data, password=password, **budget)
     monkeypatch.setattr(parser_mod, 'load_private_key_any', counted)
     return tries
 
@@ -230,7 +230,7 @@ def test_a_pkcs12_still_opens_with_its_password(p12_tries, derived):
     objects = SmartParser().parse(_pseudo_pem(_pkcs12()), ['wrong', RIGHT.decode()])
     assert {o.type.value for o in objects} == {'certificate', 'private_key'}
     assert not any(o.error for o in objects)
-    assert p12_tries == [RIGHT] and derived == [('mac', 3), ('mac', 3), 'pbkdf2']
+    assert p12_tries == [RIGHT] and derived == [('mac', 3), ('mac', 3), 'pbkdf2', 'pbkdf2']
 
 
 def test_a_pkcs12_open_costs_each_of_its_derivations(p12_tries):

@@ -22,6 +22,7 @@ import os
 
 bp = Blueprint('truststore_v2', __name__)
 import logging
+from utils.certificate_size import MAX_CERTIFICATE_BYTES, TOO_LARGE, CertificateTooLarge
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
 from utils.trust_pem import (PrivateKeyInEntry, canonical_certificates, holds_private_key, is_der_certificate,
@@ -49,6 +50,8 @@ def parse_certificate(pem_data):
     
     Returns dict with subject, issuer, fingerprints, etc.
     """
+    if len(pem_data) * 3 // 4 > MAX_CERTIFICATE_BYTES:
+        raise CertificateTooLarge(f'The certificate cannot be imported: {TOO_LARGE}')
     try:
         cert = x509.load_pem_x509_certificate(pem_data.encode(), default_backend())
         
@@ -205,7 +208,7 @@ def import_trusted_certificate():
             message=f'Certificate "{name}" imported to trust store'
         )
         
-    except PrivateKeyInEntry as e:
+    except (PrivateKeyInEntry, CertificateTooLarge) as e:
         db.session.rollback()
         return error_response(str(e), 400)
     except ValueError as e:
@@ -292,7 +295,7 @@ def add_trusted_certificate():
         return error_response('Invalid certificate data', 400)
     try:
         pem, cert_details = parse_entry(pem)
-    except PrivateKeyInEntry as e:
+    except (PrivateKeyInEntry, CertificateTooLarge) as e:
         return error_response(str(e), 400)
     except ValueError as e:
         logger.error(f'Trust store certificate parse failed: {e}')
@@ -722,7 +725,7 @@ def add_ca_to_truststore(ca_refid):
     # Check if already in Trust Store
     try:
         pem_data, cert_info = parse_entry(pem_data)
-    except PrivateKeyInEntry as e:
+    except (PrivateKeyInEntry, CertificateTooLarge) as e:
         return error_response(str(e), 400)
     except ValueError:
         return error_response('Failed to parse CA certificate', 500)

@@ -15,6 +15,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
+from api.acme.routing_problems import refuse_large_body
 from models import db, AcmeClientOrder, Certificate
 from services.acme.acme_client_service import AcmeClientService
 from services.acme.acme_proxy_service import (
@@ -44,7 +45,7 @@ from services.acme.account_requests import (
 )
 from services.acme import domain_match
 from services.acme.jws_problems import jws_problem
-from services.acme.identifiers import validate_acme_identifier
+from services.acme.identifiers import MAX_ORDER_IDENTIFIERS, TOO_MANY_IDENTIFIERS, validate_acme_identifier
 from services.acme.jwk_thumbprint import jwk_thumbprint_or_none
 from services.acme.requested_validity import parse_order_time
 from services.acme.upstream_problem import UpstreamProblem
@@ -74,6 +75,9 @@ def _require_jose_content_type():
             415,
         )
     return None
+
+
+acme_proxy_bp.before_request(refuse_large_body)
 
 
 _DIRECTORY_ENDPOINTS = frozenset({'acme_proxy.proxy_directory', 'acme_proxy.proxy_directory_slug'})
@@ -602,6 +606,8 @@ def new_order(slug=None):
     if not isinstance(identifiers, list):
         return proxy_error(
             "malformed", "The identifiers field has to be a list of identifier objects")
+    if len(identifiers) > MAX_ORDER_IDENTIFIERS:
+        return proxy_error("malformed", TOO_MANY_IDENTIFIERS)
     if any(
         not isinstance(identifier, dict) or identifier.get('type') != 'dns'
         for identifier in identifiers

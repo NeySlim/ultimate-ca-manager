@@ -22,9 +22,10 @@ from cryptography.x509.oid import NameOID
 
 from models import db, CA, Certificate, SystemConfig
 from models.acme_models import (
-    AcmeAccount, AcmeAuthorization, AcmeChallenge, AcmeNonce, AcmeOrder,
+    AcmeAccount, AcmeChallenge, AcmeNonce, AcmeOrder,
 )
 from services.acme.acme_service import AcmeService
+from tests.acme_proof_support import prove, proven_authorization
 from tests.test_acme_security_paths import (
     _add_eab_credential, _b64json, _build_jws, _gen_key_and_jwk, _nonce,
     _post_jws, _thumbprint,
@@ -65,7 +66,7 @@ def _ready_order(app, acct, identifiers, *, expired_authz=False, expired_order=F
         order = service.create_order(account_id=acct['account_id'], identifiers=identifiers, **order_kw)
         past = utc_now() - timedelta(days=1)
         for authz in order.authorizations:
-            authz.status = 'valid'
+            prove(authz)
             if expired_authz:
                 authz.expires = past
         order.status = 'ready'
@@ -416,15 +417,16 @@ def _issue_cert(app, ca_refid, dns=(), ips=(), source='acme'):
         return signed.id, cert.public_bytes(serialization.Encoding.DER)
 
 
-def _grant(app, acct, identifiers, *, expired=False):
+def _grant(app, acct, identifiers, *, expired=False, auto_approved=False):
     with app.app_context():
         for ident in identifiers:
             value = ident['value']
             wildcard = value.startswith('*.')
-            db.session.add(AcmeAuthorization(
-                account_id=acct['account_id'], status='valid', wildcard=wildcard,
-                identifier=json.dumps({'type': ident['type'], 'value': value[2:] if wildcard else value}),
-                expires=utc_now() + (timedelta(days=-1) if expired else timedelta(days=10))))
+            authz = proven_authorization(
+                acct['account_id'], {'type': ident['type'], 'value': value[2:] if wildcard else value},
+                wildcard=wildcard, expires=utc_now() + (timedelta(days=-1) if expired else timedelta(days=10)))
+            if auto_approved and ident['type'] == 'dns':  # valid, and no challenge listed
+                AcmeChallenge.query.filter_by(authorization_id=authz.authorization_id).delete()
         db.session.commit()
 
 
@@ -474,7 +476,7 @@ class TestRevocationByAuthorizationHolder:
             db.session.commit()
         try:
             holder = _new_account(app)
-            _grant(app, holder, self._idents())
+            _grant(app, holder, self._idents(), auto_approved=True)
             r = _signed(client, holder, '/acme/revoke-cert', {'certificate': _b64u(der), 'reason': 1})
             assert r.status_code == 403, r.get_json()
             with app.app_context():

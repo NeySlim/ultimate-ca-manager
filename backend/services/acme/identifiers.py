@@ -107,6 +107,10 @@ def validate_acme_identifier(identifier: Dict[str, Any]) -> Tuple[bool, Optional
 
 CLIENT_MAX_DOMAIN_LENGTH = 253
 
+# Names of one order, server and proxy: each opens an authorization and its challenges in the database
+MAX_ORDER_IDENTIFIERS = 250
+TOO_MANY_IDENTIFIERS = f'An order takes at most {MAX_ORDER_IDENTIFIERS} identifiers'
+
 # Labels of 1-63 chars (alnum + hyphen, no leading/trailing hyphen), two or
 # more of them, with an optional leading "*." for wildcards.
 _CLIENT_LABEL = r'(?!-)[A-Za-z0-9-]{1,63}(?<!-)'

@@ -18,6 +18,7 @@ from cryptography.x509.oid import NameOID
 
 from models import Certificate, CertificatePolicy, db
 from models.acme_models import AcmeAccount, AcmeLocalDomain, AcmeOrder
+from tests.acme_proof_support import prove
 from tests.test_acme_server_rfc_conformance import _b64u, _new_account, _signed
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
@@ -78,9 +79,7 @@ def _new_order(app, client, account, identifiers):
     with app.app_context():
         order = AcmeOrder.query.filter_by(order_id=order_id).one()
         for authz in order.authorizations:
-            authz.status = 'valid'
-            for challenge in authz.challenges:
-                challenge.status = 'valid'
+            prove(authz)
         order.status = 'ready'
         db.session.commit()
     return order_id

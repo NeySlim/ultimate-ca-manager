@@ -459,7 +459,7 @@ class TestReviewFollowups:
             lambda *a, **k: (key, None, SimpleNamespace(id=4242, label='algo-hsm'))))
         monkeypatch.setattr(utils.signing_hash, 'signing_hash_for', lambda k, requested: h.SHA384())
         dropped = []
-        monkeypatch.setattr(HsmService, 'delete_key', classmethod(lambda cls, key_id: dropped.append(key_id)))
+        monkeypatch.setattr(HsmService, 'delete_key', classmethod(lambda cls, key_id, **_: dropped.append(key_id)))
         pid = _policy(app, 'algo-hsm-root', None, {'allowed_digests': ['sha256']})
         try:
             with app.app_context():

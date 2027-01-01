@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives import serialization
 
 from models import db, CA
 from models.crl import CRLMetadata
+from utils.signature_check import crl_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -148,7 +149,7 @@ class ExternalCRLMixin:
             )
 
         try:
-            signature_valid = crl.is_signature_valid(ca_cert.public_key())
+            signature_valid = crl_signature_valid(crl, ca_cert.public_key())
         except Exception as e:
             logger.warning(f"External CRL signature check failed for CA {ca_id}: {e}")
             signature_valid = False

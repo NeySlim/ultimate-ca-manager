@@ -25,6 +25,9 @@ from models import db
 
 logger = logging.getLogger(__name__)
 
+# An SSH certificate this service reads; one of a thousand principals fits
+MAX_CERTIFICATE_CHARS = 32768
+
 bp = Blueprint('ssh_certificates_v2', __name__)
 
 # Caps (defense in depth — services may also enforce)
@@ -222,7 +225,7 @@ def import_ssh_certificate():
         certificate_data = (data.get('certificate') or '').strip()
         if not certificate_data:
             return error_response('Certificate data is required', 400)
-        if len(certificate_data) > 32768:
+        if len(certificate_data) > MAX_CERTIFICATE_CHARS:
             return error_response('Certificate data too large', 400)
 
         descr = (data.get('descr') or '').strip()[:255] or None
@@ -511,6 +514,8 @@ def verify_ssh_certificate():
         cert_data = data.get('certificate', '').strip()
         if not cert_data:
             return error_response('Certificate data is required', 400)
+        if len(cert_data) > MAX_CERTIFICATE_CHARS:
+            return error_response('Certificate data too large', 400)
 
         result = SSHCertificateService.decode_certificate(cert_data)
 

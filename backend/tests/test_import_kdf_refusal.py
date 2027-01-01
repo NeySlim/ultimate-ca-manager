@@ -111,7 +111,7 @@ def _openssl_p12(tmp_path, *options, password=RIGHT.decode()):
 def test_openssl_pkcs12_still_imports(tmp_path, loads, options):
     cert, key, kind = parse_certificate_file(_openssl_p12(tmp_path, *options), 'b.p12', RIGHT.decode())
     assert kind == 'pkcs12' and cert is not None and key is not None
-    assert loads == ['load_key_and_certificates']
+    assert loads == ['load_key_and_certificates']  # its key is priced without the library
     with pytest.raises(KeyPasswordError, match='Invalid password for PKCS12 file'):
         parse_certificate_file(_openssl_p12(tmp_path, *options), 'b.p12', 'wrong')
 

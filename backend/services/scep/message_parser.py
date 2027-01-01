@@ -21,6 +21,10 @@ import fips_mode
 from fips_mode import FipsRestricted
 from services.scep.crypto_helpers import oaep_padding
 from utils import key_algorithms
+from utils.signature_check import refuse_key
+
+# A client names the CA; each recipient is compared with its certificate
+MAX_RECIPIENTS = 100
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +249,7 @@ def verify_cms_signature(signed_data, signer_cert, signer_info=None) -> None:
         )
     except UnsupportedAlgorithm as exc:  # a key this provider cannot load, e.g. ML-DSA on a FIPS build
         raise ValueError(f"Unsupported CMS signer public key type: {exc}") from exc
+    refuse_key(public_key)
     if isinstance(public_key, rsa.RSAPublicKey) and sig_alg == "rsassa_pss":
         public_key.verify(
             bytes(signature), signed_bytes,
@@ -367,6 +372,8 @@ def decrypt_scep_envelope(
 
     matching_ktri = None
     ktri_list = []
+    if len(env["recipient_infos"]) > MAX_RECIPIENTS:
+        raise ValueError("Too many recipients in the SCEP EnvelopedData")
     for recipient_info in env["recipient_infos"]:
         if recipient_info.name != "ktri":
             continue
