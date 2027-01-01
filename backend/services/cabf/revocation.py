@@ -307,31 +307,21 @@ def cas_refusing_their_crl(cas=None) -> list:
     from models.revoked_serial import RevokedSerial
     from utils.cert_issuer import same_key_refids
     from utils.revocation_reasons import HOLD_REASONS
-    cas = CA.query.filter(CA.cabf_mode.is_(True)).all() if cas is None else cas
-    if not cas:
-        return []
-    # The records of these CAs and their namesakes, the only ones that can share a key
-    subjects = db.select(CA.subject).where(CA.cabf_mode.is_(True))
-    records = db.session.query(CA.id, CA.refid, CA.subject, CA.crt).filter(
-        db.or_(CA.cabf_mode.is_(True), CA.subject.in_(subjects)))
-    refids = records.with_entities(CA.refid)
-
-    def issuers(model, *held):
-        return {caref for (caref,) in db.session.query(model.caref).filter(
-            model.caref.in_(refids), *held).distinct()}
     # A lift in progress (removeFromCRL) is still its hold on a full CRL (answered_revocation)
-    by_key = (issuers(Certificate, Certificate.revoked.is_(True),
-                      Certificate.revoke_reason.in_((*HOLD_REASONS, 'removeFromCRL')))
-              | issuers(RevokedSerial, RevokedSerial.revoke_reason.in_(HOLD_REASONS)))
-    by_record = issuers(CA, CA.revoked.is_(True), CA.revoke_reason.in_(HOLD_REASONS))
-    if not by_key and not by_record:
-        return []
-    namesakes = {}
-    for row in records:
-        namesakes.setdefault(row.subject, []).append(row)
-    return [ca.id for ca in cas
-            if (ca.refid in by_record or not by_key.isdisjoint(same_key_refids(ca, namesakes.get(ca.subject, ()))))
-            and _held_entries(ca)]
+    held_or_lifting = (*HOLD_REASONS, 'removeFromCRL')
+    out = []
+    for ca in (CA.query.filter(CA.cabf_mode.is_(True)).all() if cas is None else cas):
+        refids = same_key_refids(ca)
+        held = (db.session.query(Certificate.id).filter(
+                    Certificate.caref.in_(refids), Certificate.revoked.is_(True),
+                    Certificate.revoke_reason.in_(held_or_lifting)).first()
+                or db.session.query(RevokedSerial.id).filter(
+                    RevokedSerial.caref.in_(refids), RevokedSerial.revoke_reason.in_(HOLD_REASONS)).first()
+                or db.session.query(CA.id).filter(
+                    CA.caref == ca.refid, CA.revoked.is_(True), CA.revoke_reason.in_(HOLD_REASONS)).first())
+        if held and _held_entries(ca):
+            out.append(ca.id)
+    return out
 
 
 def unpublished_ca_entries(ca) -> tuple:

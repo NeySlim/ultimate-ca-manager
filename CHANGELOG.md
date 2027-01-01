@@ -20,7 +20,6 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME proxy: when UCM cannot use the key of the CA account, clients get `serverInternal` without that account's name; the reason is in the log (#539).
 - Interface: on a slow session check, the page asked for loads first, no longer after the code of the whole menu.
 - Work queue: reading it, as every page does, holds the server about half as long; with 100,000 certificates on PostgreSQL it could take 25 seconds and now takes under one.
-- Work queue: a CA in CA/Browser Forum mode no longer adds four database queries to each reading, on every page.
 - PostgreSQL: UCM turns the JIT off on its connections; with 100,000 certificates, the expirations chart and the list of certificates to renew took 2 to 4 seconds, now under 0.3 (see the [admin guide](docs/ADMIN_GUIDE.md#postgresql-backend)).
 
 ## [3.16] - 2027-01-01
