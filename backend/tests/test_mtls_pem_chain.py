@@ -118,3 +118,76 @@ def test_the_list_says_whether_ucm_holds_the_key(app, auth_client, enrolled):
         row.prv = None
         db.session.commit()
     assert held() is False
+
+
+def test_the_list_reads_the_certificates_once_however_many(app, auth_client, create_ca):
+    """One query for the enrolments, one for their certificates, one for their revocations."""
+    import base64
+    from datetime import datetime
+    from sqlalchemy import event
+    from models import CA, RevokedSerial
+    from services.mtls_enrollment import certificate_row_for
+    ca = create_ca(cn='mTLS list queries')
+    made = []
+
+    def enrol(count):
+        for _ in range(count):
+            created = _post(auth_client, '/api/v2/mtls/certificates', {'password': 'changeme123', 'ca_id': ca['id'], 'name': 'list-queries'})
+            assert created.status_code == 201, created.get_json()
+            made.append(created.get_json()['data'])
+
+    def read():
+        seen = []
+
+        def listener(_conn, _cursor, statement, *_args):
+            if 'certificates' in statement or 'revoked_serials' in statement:
+                seen.append(statement)
+        with app.app_context():
+            engine = db.engine
+        event.listen(engine, 'before_cursor_execute', listener)
+        try:
+            rows = auth_client.get('/api/v2/mtls/certificates').get_json()['data']
+        finally:
+            event.remove(engine, 'before_cursor_execute', listener)
+        return seen, {r['id']: r for r in rows}
+
+    try:
+        enrol(1)
+        few, _ = read()
+        enrol(3)
+        with app.app_context():
+            # Each way an enrolment names its certificate, and a revocation only the record of the serial tells
+            legacy = db.session.get(AuthCertificate, made[1]['id'])
+            legacy.cert_pem = None
+            bare = certificate_row_for(db.session.get(AuthCertificate, made[2]['id']))
+            bare.prv = None
+            held = certificate_row_for(db.session.get(AuthCertificate, made[3]['id']))
+            from utils.serial_format import canonical_serial
+            from cryptography import x509
+            serial = x509.load_pem_x509_certificate(base64.b64decode(held.crt)).serial_number
+            db.session.add(RevokedSerial(caref=db.session.get(CA, ca['id']).refid, serial_number=canonical_serial(serial),
+                                         revoked_at=datetime(2026, 1, 1), valid_to=datetime(2036, 1, 1), revoke_reason='keyCompromise'))
+            db.session.commit()
+        many, rows = read()
+        shown = [(rows[m['id']]['has_private_key'], rows[m['id']]['revoked'], rows[m['id']]['key_type']) for m in made]
+        kind = shown[0][2]
+        assert kind
+        assert shown == [(True, False, kind), (True, False, kind), (False, False, kind), (True, True, kind)]
+        assert len(few) == len(many) == 3, many
+    finally:
+        with app.app_context():
+            for m in made:
+                AuthCertificate.query.filter_by(id=m['id']).delete()
+            RevokedSerial.query.filter_by(caref=db.session.get(CA, ca['id']).refid).delete()
+            db.session.commit()
+
+
+def test_an_enrolment_whose_certificate_is_gone_stays_listed(app, auth_client, enrolled):
+    enrolment = int(enrolled.split('/')[-2])
+    with app.app_context():
+        from services.mtls_enrollment import certificate_row_for
+        row = certificate_row_for(db.session.get(AuthCertificate, enrolment))
+        db.session.delete(row)
+        db.session.commit()
+    rows = auth_client.get('/api/v2/mtls/certificates').get_json()['data']
+    assert [(r['has_private_key'], r['revoked']) for r in rows if r['id'] == enrolment] == [(False, False)]
