@@ -178,6 +178,108 @@ def test_what_the_ca_says_is_bounded(app, auth_client, ca, account):
         assert 'x' * 200 in last.details and len(last.details) < 700
 
 
+# ------------------------------------------------------------------ registrations
+
+def _only_questions_fail(url, jws, _on):
+    return GATEWAY if _is_question(url, jws) or url == KEY_CHANGE else None
+
+
+def _register(path, app, auth_client, account_id):
+    with app.app_context():
+        if path == 'api':
+            r = auth_client.post(f'{ACCOUNTS}/{account_id}/register', json={})
+            return r.status_code == 200, r.get_json()['message']
+        client = AcmeClientService(account=_row(account_id))
+        return (client.ensure_account if path == 'ensure' else client.register_account)('ops@example.com')[:2]
+
+
+@pytest.mark.parametrize('path', ['api', 'service'])
+def test_an_account_registers_nothing_while_its_key_is_undecided(app, auth_client, ca, account, monkeypatch, path):
+    """The CA holds the next key: a registration signed with the present one would open another account."""
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, 'answer lost')
+    (url,) = ca.accounts
+    with monkeypatch.context() as patch:
+        _between(ca, patch, _only_questions_fail)
+        assert _register(path, app, auth_client, account_id) == (False, account_key_change.UNDECIDED)
+    with app.app_context():
+        assert list(ca.accounts) == [url] and _row(account_id).account_url == url and _keys(account_id) == both
+    done, _message = _register(path, app, auth_client, account_id)      # the CA answers again
+    assert done and list(ca.accounts) == [url]
+    with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
+def test_an_account_whose_url_was_lost_registers_nothing_either(app, auth_client, ca, account, monkeypatch):
+    """A node of the version before clears the URL alone; each key then finds its account by itself."""
+    account_id = account()
+    _staged(app, auth_client, ca, account_id, 'answer lost')
+    (url,) = ca.accounts
+    with app.app_context():
+        _row(account_id).account_url = None
+        db.session.commit()
+    with monkeypatch.context() as patch:
+        _between(ca, patch, _only_questions_fail)
+        assert _register('ensure', app, auth_client, account_id)[0] is False
+    assert list(ca.accounts) == [url]
+    assert _register('ensure', app, auth_client, account_id)[0] is True
+    with app.app_context():
+        assert _row(account_id).account_url == url and list(ca.accounts) == [url]
+        _works_with_one_key(account_id, ca)
+
+
+def test_an_account_without_url_whose_present_key_is_held_registers(app, auth_client, ca, account):
+    account_id = account()
+    _staged(app, auth_client, ca, account_id)
+    (url,) = ca.accounts
+    with app.app_context():
+        _row(account_id).account_url = None
+        db.session.commit()
+    assert _register('ensure', app, auth_client, account_id)[0] is True
+    with app.app_context():
+        assert _row(account_id).account_url == url and list(ca.accounts) == [url]
+        _works_with_one_key(account_id, ca)
+
+
+def test_the_proxy_keeps_the_account_it_reads_as_not_valid(app, auth_client, ca, account, monkeypatch):
+    """An undecided account is refused under the present key: that is no reason to open another."""
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, 'answer lost')
+    (url,) = ca.accounts
+
+    def not_valid(asked, jws, _on):
+        if '/order/' in asked:
+            return Answer({'type': f'{ERROR}unauthorized', 'detail': 'Account is not valid'}, 403)
+        return _only_questions_fail(asked, jws, _on)
+    with app.app_context():
+        order = db.session.get(AcmeClientOrder, _order_row(account_id, ca, status='valid', at_ca='valid')).order_url
+        with monkeypatch.context() as patch:
+            _between(ca, patch, not_valid)
+            assert _proxy(account_id)._post_with_account(order, '').status_code == 403
+        assert _row(account_id).account_url == url and list(ca.accounts) == [url] and _keys(account_id) == both
+        assert _proxy(account_id)._post_with_account(order, '').status_code == 200
+        _works_with_one_key(account_id, ca)
+
+
+def test_a_registration_overtaken_by_a_change_writes_nothing(app, auth_client, ca, account, monkeypatch):
+    """It left with the old key before the change, and reaches the CA after it."""
+    account_id, during = account(), []
+    (url,) = ca.accounts
+
+    def change_first(asked, jws, _on):
+        if asked == NEW_ACCOUNT and 'onlyReturnExisting' not in _payload(jws) and not during:
+            during.append(asked)
+            account_key_change.change_key(account_id, 'RS256', username='admin')
+    with app.app_context():
+        client = AcmeClientService(account=_row(account_id))
+        with monkeypatch.context() as patch:
+            _between(ca, patch, change_first)
+            done, message, _url = client.register_account('ops@example.com')
+        assert during and (done, message) == (False, account_key_change.REGISTRATION_OVERTAKEN)
+        assert _row(account_id).account_url == url
+        _works_with_one_key(account_id, ca)
+
+
 # ------------------------------------------------------------------ orders
 
 @pytest.mark.parametrize('when', ['while the order opens', 'before the key is read'])

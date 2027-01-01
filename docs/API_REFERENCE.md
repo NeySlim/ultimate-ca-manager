@@ -5899,7 +5899,7 @@ POST /api/v2/acme/client/accounts/{account_id}/register
 | `409` | Orders of the account await validation (the message counts them), or another change is running |
 | `502` | The CA refused, and the present key stays; or it did not confirm, and UCM finishes the change by itself |
 
-Each account has `key_change_pending`: the type of the new key while the CA has not confirmed it, otherwise `null`.
+Each account has `key_change_pending`: the type of the new key while the CA has not confirmed it, otherwise `null`. `register` answers `400` while the CA has not said which key it holds.
 
 ### ACME Client Preflight
 ```http

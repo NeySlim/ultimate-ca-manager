@@ -47,6 +47,11 @@ NO_KEY_CHANGE = ('This CA does not offer key changes (no keyChange in its direct
                  'To use another key, add a new account')
 UNCONFIRMED = ('The CA did not confirm the new key{why}. The account keeps working: UCM finds out which key the CA '
                'holds, and finishes the change by itself')
+UNDECIDED = ('The key of this account is being changed and the CA has not said which key it holds: nothing was '
+             'registered, which could open another account. Try again once the CA answers; if it no longer has this '
+             'account, add a new one')
+REGISTRATION_OVERTAKEN = ('The key of this account changed during its registration: nothing was written. Read the '
+                          'account again')
 
 
 class KeyChangeRefused(Exception):
@@ -357,6 +362,22 @@ def finish_before_order(account):
         return False
     settle(sa_inspect(account).identity[0], finish=True)
     return True
+
+
+def registration_refusal(client):
+    """Why the account of *client* cannot register now, else None: signed with a key the CA replaced, the
+    registration would open another account."""
+    account = client.account
+    if not finish_before_order(account):
+        return None
+    client.account_key = None
+    present, coming, _at = read_keys(account)
+    if not coming:
+        return None
+    # Without its URL, the account the CA holds under the present key is found again by registering
+    if not account.account_url and _accepted(_client(account, present))[0]:
+        return None
+    return UNDECIDED
 
 
 def same_keys(account, keys):

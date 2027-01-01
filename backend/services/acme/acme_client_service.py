@@ -1108,6 +1108,9 @@ class AcmeClientService:
         try:
             directory = self._fetch_directory()
             new_account_url = directory['newAccount']
+            refusal = account_key_change.registration_refusal(self)
+            if refusal:
+                return False, refusal, None
 
             payload = {"termsOfServiceAgreed": True}
             if email:
@@ -1125,6 +1128,9 @@ class AcmeClientService:
             
             if resp.status_code in [200, 201]:
                  account_url = resp.headers.get('Location')
+                 if not account_key_change.same_keys(self.account, self.keys_read):
+                     db.session.rollback()
+                     return False, account_key_change.REGISTRATION_OVERTAKEN, None
                  self._save_account_url(account_url)
 
                  # Persist the email used for registration (keep the existing

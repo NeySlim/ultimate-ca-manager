@@ -912,7 +912,11 @@ class AcmeProxyService:
             try:
                 error_data = resp.json()
                 detail = error_data.get('detail', '')
-                if 'not valid' in detail.lower() or 'deactivated' in detail.lower():
+                if ('not valid' in detail.lower() or 'deactivated' in detail.lower()) \
+                        and account_key_change.stored_keys(self.account)[1]:
+                    # Refused under one of its two keys: the account may be open under the other
+                    logger.warning(f"Upstream account refused during its key change ({detail}), kept")
+                elif 'not valid' in detail.lower() or 'deactivated' in detail.lower():
                     logger.warning(f"Upstream account invalid ({detail}), re-registering...")
 
                     # Clear stale account URL on the linked row
