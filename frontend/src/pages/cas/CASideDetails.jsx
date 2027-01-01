@@ -72,7 +72,7 @@ export function CASideDetails({ ca, t }) {
       )}
       {ca.pem && (
         <SideFold id={`ca-pem-${ca.id}`} title={t('details.pemCertificate')} testId="ca-pem">
-          <PemFrame>{ca.pem}</PemFrame>
+          <PemFrame label={t('details.pemCertificate')}>{ca.pem}</PemFrame>
           <div className="ca-side-tools">
             <button type="button" className="btn" onClick={() => copy(ca.pem, 'pem')}>
               <Icon name={isCopied('pem') ? 'check' : 'copy'} />{isCopied('pem') ? t('common.copied') : t('details.copyPem')}

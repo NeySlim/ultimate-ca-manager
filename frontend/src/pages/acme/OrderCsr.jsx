@@ -22,7 +22,7 @@ export default function OrderCsr({ csr, name, madeLater = false }) {
         <Btn icon="download" onClick={() => save(csr.pem, 'application/x-pem-file', '.csr')}>{t('acme.downloadCsrPem')}</Btn>
         <Btn icon="download" onClick={() => save(pemToDer(csr.pem), 'application/pkcs10', '.der')}>{t('acme.downloadCsrDer')}</Btn>
       </div>
-      <PemFrame testId="order-csr">{csr.pem}</PemFrame>
+      <PemFrame testId="order-csr" label={t('acme.orderCsr')}>{csr.pem}</PemFrame>
     </Section>
   )
 }

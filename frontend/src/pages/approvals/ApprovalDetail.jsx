@@ -154,7 +154,7 @@ export function ApprovalRequestPanel({ req, read }) {
         )}
       </Section>
       <NamesSection req={req} read={read} />
-      {s.csr && <Section title={t('approvals.summaryCsr')}><PemFrame>{s.csr}</PemFrame></Section>}
+      {s.csr && <Section title={t('approvals.summaryCsr')}><PemFrame label={t('approvals.summaryCsr')}>{s.csr}</PemFrame></Section>}
       {!pending && (
         <Section title={t('approvals.work.detail.decision')}>
           <Facts items={[

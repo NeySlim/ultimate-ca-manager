@@ -10,7 +10,7 @@ export function PemPanel({ cert }) {
   const copied = isCopied('pem')
   return (
     <div>
-      <PemFrame testId="certificate-pem">{cert.pem}</PemFrame>
+      <PemFrame testId="certificate-pem" label={t('details.pemCertificate')}>{cert.pem}</PemFrame>
       <button type="button" className="btn" onClick={() => copy(cert.pem, 'pem')}>
         <Icon name={copied ? 'check' : 'copy'} />{copied ? t('common.copied') : t('details.copyPem')}
       </button>

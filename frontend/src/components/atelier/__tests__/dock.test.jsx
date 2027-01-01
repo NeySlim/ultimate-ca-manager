@@ -100,6 +100,24 @@ describe('the width of a panel that shows a PEM', () => {
     const restore = stage(LIST_MIN + 16 + 500)
     try { rerender(at(DOCK_DEFAULTS.width)); expect(width()).toBe('500') } finally { restore() }
   })
+  it('is reached by the keyboard, under its name, only where its text runs past it', () => {
+    const observers = []
+    vi.stubGlobal('ResizeObserver', class { constructor(cb) { this.cb = cb; observers.push(this) } observe(el) { this.el = el } disconnect() {} })
+    const runs = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(0)
+    try {
+      render(<PemFrame testId="pem" label="Certificate">-----BEGIN CERTIFICATE-----</PemFrame>)
+      const frame = screen.getByTestId('pem')
+      expect(screen.queryByRole('region')).toBeNull()
+      expect(frame).not.toHaveAttribute('tabindex')
+      runs.mockReturnValue(520)
+      act(() => observers.filter((o) => o.el === frame).forEach((o) => o.cb()))
+      expect(screen.getByRole('region', { name: 'Certificate' })).toBe(frame)
+      expect(frame).toHaveAttribute('tabindex', '0')
+      runs.mockReturnValue(0)
+      act(() => observers.filter((o) => o.el === frame).forEach((o) => o.cb()))
+      expect(screen.queryByRole('region')).toBeNull()
+    } finally { runs.mockRestore(); vi.unstubAllGlobals() }
+  })
   it('draws the frame outside any panel too', () => {
     render(PEM)
     expect(screen.getByTestId('pem')).toHaveTextContent('BEGIN CERTIFICATE')

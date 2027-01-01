@@ -198,7 +198,7 @@ export default function RequestsView({ data, cas }) {
                   ]} />
                 </Section>
                 <RequestNames id={req.id} names={req.names} covered={req.held_by?.trigger_names} policy={req.held_by?.policy_name} />
-                {req.csr_pem && <Section title={t('common.csrContent')}><PemFrame>{req.csr_pem}</PemFrame></Section>}
+                {req.csr_pem && <Section title={t('common.csrContent')}><PemFrame label={t('common.csrContent')}>{req.csr_pem}</PemFrame></Section>}
               </div>
             </DockBody>
           </Dock>

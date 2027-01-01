@@ -48,7 +48,7 @@ export default function OrderCertificate({ order, certificate, canExportKey, onD
           {holdsKey && <Btn icon="download" onClick={() => onDownloadCert(order, 'pem', true)} {...keyProps}>{t('acme.downloadWithKey')}</Btn>}
         </div>
       </div>
-      {pem && <PemFrame testId="order-certificate">{pem}</PemFrame>}
+      {pem && <PemFrame testId="order-certificate" label={t('details.pemCertificate')}>{pem}</PemFrame>}
     </Section>
   )
 }
