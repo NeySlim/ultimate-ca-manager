@@ -168,7 +168,7 @@ def apply_section(section_name: str, rows: List[Dict[str, Any]],
             plan.place(section_name, row, instance)
             plan.keep(section_name, instance, section.references)
             continue
-        if created and superseded_here(section_name, row, plan.merging):
+        if created and superseded_here(section_name, row):
             continue
         if created:
             instance = model(id=row['id']) if keep_ids else model()

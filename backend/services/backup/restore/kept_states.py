@@ -64,10 +64,10 @@ KEPT_IN_BOTH_MODES = ('ca_cross_certificates', 'ca_previous_certificates', 'ssh_
 NEVER_REWRITTEN = frozenset({'code_signatures'})
 
 
-def superseded_here(section_name: str, row: Dict[str, Any], merging: bool) -> bool:
-    """Whether a merge leaves *row*, not found here, out: the link of a signing key whose secret was
-    regenerated here since, which its reference still names."""
-    if not merging or section_name != 'code_signing_profile_keys' or not row.get('key_reference'):
+def superseded_here(section_name: str, row: Dict[str, Any]) -> bool:
+    """Whether a restore leaves *row*, not found here, out: the link of a signing key whose secret was
+    regenerated here since, which its reference still names. A replacement has removed the link here first."""
+    if section_name != 'code_signing_profile_keys' or not row.get('key_reference'):
         return False
     from models.code_signing import CodeSigningProfileKey
     return CodeSigningProfileKey.query.filter_by(key_reference=row['key_reference']).first() is not None
