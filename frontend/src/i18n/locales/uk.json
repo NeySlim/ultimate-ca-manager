@@ -4853,6 +4853,7 @@
     "adminAllowlistEnvLocked": "Цей список задано змінною середовища UCM_ADMIN_ALLOWED_NETWORKS і не може бути змінений тут.",
     "adminAllowlistDisabledNote": "Встановлено UCM_ADMIN_ALLOWLIST_DISABLE: список збережено, але не застосовується. Приберіть змінну та перезапустіть UCM, щоб знову його застосовувати.",
     "enterBackupPassword": "Введіть пароль, який використовувався для створення резервної копії",
+    "exportDatabaseHint": "The export leaves out the private keys that never leave UCM; only an encrypted backup carries them.",
     "exportDatabase": "Експортувати базу даних",
     "featureComingSoon": "Функція незабаром: Завантаження власного сертифіката HTTPS",
     "file": "Файл",

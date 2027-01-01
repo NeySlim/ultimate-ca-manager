@@ -4879,6 +4879,7 @@
     "lastOptimized": "Dernière optimisation",
     "optimizeDatabase": "Optimiser la base de données",
     "integrityCheck": "Vérification d’intégrité",
+    "exportDatabaseHint": "L’export omet les clés privées qui ne quittent jamais UCM ; seule une sauvegarde chiffrée les contient.",
     "exportDatabase": "Exporter la base de données",
     "databaseReset": "Réinitialisation de la base de données",
     "databaseResetDesc": "Réinitialisez la base de données à l’état initial. Cela SUPPRIMERA TOUS les certificats, AC, utilisateurs et paramètres.",

@@ -20,6 +20,7 @@ export default function DatabaseSection({ dbStats, handleOptimizeDb, handleInteg
           <Btn icon="shield" onClick={handleIntegrityCheck}>{t('settings.integrityCheck')}</Btn>
           <Btn icon="download" onClick={handleExportDb}>{t('settings.exportDatabase')}</Btn>
         </div>
+        <p className="small muted">{t('settings.exportDatabaseHint')}</p>
       </SettingsGroup>
 
       {/* The reset as a record of the mockup's list: what it does, its danger button on the right */}

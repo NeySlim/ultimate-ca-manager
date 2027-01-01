@@ -4650,6 +4650,7 @@
     "adminAllowlistEnvLocked": "Esta lista la define la variable de entorno UCM_ADMIN_ALLOWED_NETWORKS y no se puede cambiar aquí.",
     "adminAllowlistDisabledNote": "UCM_ADMIN_ALLOWLIST_DISABLE está definida: la lista se conserva pero no se aplica. Elimine la variable y reinicie UCM para volver a aplicarla.",
     "enterBackupPassword": "Ingrese la contraseña usada para crear la copia de seguridad",
+    "exportDatabaseHint": "The export leaves out the private keys that never leave UCM; only an encrypted backup carries them.",
     "exportDatabase": "Exportar base de datos",
     "featureComingSoon": "Función próximamente: Cargar certificado HTTPS personalizado",
     "file": "Archivo",

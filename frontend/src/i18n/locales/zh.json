@@ -4649,6 +4649,7 @@
     "adminAllowlistEnvLocked": "此列表由环境变量 UCM_ADMIN_ALLOWED_NETWORKS 设置，无法在此处更改。",
     "adminAllowlistDisabledNote": "已设置 UCM_ADMIN_ALLOWLIST_DISABLE：列表被保留但不强制执行。删除该变量并重启 UCM 即可重新强制执行。",
     "enterBackupPassword": "输入创建备份时使用的密码",
+    "exportDatabaseHint": "The export leaves out the private keys that never leave UCM; only an encrypted backup carries them.",
     "exportDatabase": "导出数据库",
     "featureComingSoon": "即将推出：上传自定义 HTTPS 证书",
     "file": "文件",

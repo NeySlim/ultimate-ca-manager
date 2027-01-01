@@ -97,6 +97,7 @@ describe('the database', () => {
     render(<DatabaseSection dbStats={{ certificates: 12 }} handleOptimizeDb={vi.fn()} handleIntegrityCheck={vi.fn()} handleExportDb={vi.fn()} handleResetDb={vi.fn()} />)
     await screen.findByText('settings.totalCertificates')
     expect(row('settings.totalCertificates').querySelector('dd')).toHaveClass('v')
+    expect(screen.getByText('settings.exportDatabaseHint')).toBeVisible()
     expect(row('settings.lastOptimized').querySelector('dd')).toHaveClass('absent')
   })
 

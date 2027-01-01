@@ -4649,6 +4649,7 @@
     "adminAllowlistEnvLocked": "このリストは環境変数 UCM_ADMIN_ALLOWED_NETWORKS で設定されており、ここでは変更できません。",
     "adminAllowlistDisabledNote": "UCM_ADMIN_ALLOWLIST_DISABLE が設定されています。リストは保持されますが適用されません。再び適用するには、この変数を削除して UCM を再起動してください。",
     "enterBackupPassword": "バックアップ作成時のパスワードを入力",
+    "exportDatabaseHint": "The export leaves out the private keys that never leave UCM; only an encrypted backup carries them.",
     "exportDatabase": "データベースをエクスポート",
     "featureComingSoon": "近日公開：カスタムHTTPS証明書のアップロード",
     "file": "ファイル",
