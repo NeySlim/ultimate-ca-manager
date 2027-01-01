@@ -13,6 +13,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - ACME server, client and proxy: account keys can be post-quantum, ML-DSA-44, ML-DSA-65 or ML-DSA-87 (RFC 9964); see [UPGRADE](UPGRADE.md#upgrading-to-v317) before using one (#539).
 - ACME client: **Change the key** replaces the key of an account at its CA, with the key type you choose, and the account stays (RFC 8555 §7.3.5); see the [admin guide](docs/ADMIN_GUIDE.md#changing-the-key-of-an-account-at-a-ca).
+- ACME client: an order with manual DNS copies all its TXT records at once, as BIND zone lines to import into your DNS (#538).
 
 ### Changed
 

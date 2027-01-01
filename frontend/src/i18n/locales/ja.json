@@ -2607,6 +2607,7 @@
     "pendingChallenge": "保留中のチャレンジ",
     "dnsRecordName": "レコード名",
     "dnsRecordValue": "レコード値",
+    "copyZoneRecords": "レコードをコピー（BIND 形式）",
     "http01Hint": "ドメインのポート 80 の /.well-known/acme-challenge/ を UCM の HTTP ポート（既定 8080）へ転送するか、下のファイルを自分で公開してください。その後「チャレンジを検証」をクリックします。",
     "http01NotReadyTitle": "チャレンジファイルにアクセスできません",
     "http01NotReadyConfirmDesc": "UCM はチャレンジファイルを取得できませんでした: {{domains}}。CA はおそらく拒否し、オーダーの作り直しが必要になります。強制的に検証しますか？",

@@ -2607,6 +2607,7 @@
     "pendingChallenge": "待处理验证",
     "dnsRecordName": "记录名称",
     "dnsRecordValue": "记录值",
+    "copyZoneRecords": "复制记录（BIND 格式）",
     "http01Hint": "将域名 80 端口的 /.well-known/acme-challenge/ 转发到 UCM 的 HTTP 端口 (默认 8080)，或自行发布下方文件。然后点击“验证挑战”。",
     "http01NotReadyTitle": "无法访问挑战文件",
     "http01NotReadyConfirmDesc": "UCM 无法获取以下域名的挑战文件：{{domains}}。CA 很可能拒绝，届时需重新创建订单。仍要强制验证？",
