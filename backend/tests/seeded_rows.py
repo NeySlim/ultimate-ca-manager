@@ -3,8 +3,6 @@
 What the two seeding helpers create is recorded and removed after the module
 (`remove_seeded`, called from conftest).
 """
-import contextlib
-
 import pytest
 from flask import current_app
 from sqlalchemy import text
@@ -134,42 +132,3 @@ def issuance_count(app, ca_id):
     with app.app_context():
         ca = db.session.get(CA, ca_id)
         return ca.serial or 0, Certificate.query.filter_by(caref=ca.refid).count()
-
-
-@contextlib.contextmanager
-def acme_client_state_kept(app, order_urls):
-    """The ACME client and proxy come back as they were on exit, whatever fails: accounts, the default one,
-    settings, generated keys, caches. *order_urls*: the start of the order URLs to remove."""
-    from models import AcmeClientAccount, AcmeClientOrder, SystemConfig
-    from models.generated_key import GeneratedKeyRecord
-    from services.acme.acme_proxy_service import reset_proxy_caches
-
-    def settings():
-        return {row.key: row for row in SystemConfig.query.filter(SystemConfig.key.like('acme%'))}
-    with app.app_context():
-        default = {row.id: row.is_default for row in AcmeClientAccount.query}
-        before = {key: row.value for key, row in settings().items()}
-        last_key = db.session.query(db.func.max(GeneratedKeyRecord.id)).scalar() or 0
-        db.session.rollback()
-    try:
-        yield
-    finally:
-        with app.app_context():
-            db.session.rollback()
-            AcmeClientOrder.query.filter(AcmeClientOrder.order_url.startswith(order_urls)).delete(
-                synchronize_session=False)
-            delete_client_accounts(AcmeClientAccount.query.filter(AcmeClientAccount.id.notin_(list(default))),
-                                   synchronize_session=False)
-            for row in AcmeClientAccount.query:
-                row.is_default = default[row.id]
-            now = settings()
-            for key, row in now.items():
-                if key in before:
-                    row.value = before[key]
-                else:
-                    db.session.delete(row)
-            for key in before.keys() - now.keys():
-                db.session.add(SystemConfig(key=key, value=before[key]))
-            GeneratedKeyRecord.query.filter(GeneratedKeyRecord.id > last_key).delete(synchronize_session=False)
-            db.session.commit()
-        reset_proxy_caches()

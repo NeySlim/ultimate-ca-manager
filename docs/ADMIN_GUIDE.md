@@ -1136,11 +1136,10 @@ orders and its certificates stay. It takes the right `delete:acme`, as the deact
 | Orders of the account, the ACME proxy's included, await validation: their challenges depend on the key | Wait for them to end, or delete them |
 | The CA does not offer key changes (no `keyChange` in its directory) | Add another account |
 | The CA refuses the key type | Choose another type |
-| FIPS mode is on and the present key is an ML-DSA key its module does not approve: it cannot sign its own replacement | Add another account |
 
 UCM drops a key only when the CA proves which one it holds. If its answer is lost, or a proxy answers in its place, UCM
 keeps both keys. At the next use of the account, or within about 25 minutes, it asks the CA again and finishes the
-change; until then the account shows **Key change** and cannot be registered again.
+change; until then the account shows **Key change**.
 
 The audit log has an entry for the request (`acme_ca_account_key_change_request`) and one for its outcome
 (`acme_ca_account_key_change`), with the key types and public thumbprints. An archive made before the change holds the

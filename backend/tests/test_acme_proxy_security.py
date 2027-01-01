@@ -552,7 +552,7 @@ class TestFinalizeFailClosed:
 class TestProxyRfc8555Paths:
     """The proxy's own newNonce, newAccount and newOrder against RFC 8555."""
 
-    def test_new_nonce_status_and_index_link(self, client, proxy_protocol_upstream_stub):
+    def test_new_nonce_status_and_index_link(self, client):
         head = client.head('/acme/proxy/new-nonce')
         get = client.get('/acme/proxy/new-nonce')
         assert head.status_code == 200
@@ -561,7 +561,7 @@ class TestProxyRfc8555Paths:
             assert r.headers['Replay-Nonce']
             assert r.headers['Link'] == '<http://localhost/acme/proxy/directory>;rel="index"'
 
-    def test_new_account_echoes_external_account_binding(self, app, client, proxy_protocol_upstream_stub):
+    def test_new_account_echoes_external_account_binding(self, app, client):
         import hashlib
         import hmac
         from tests.test_acme_security_paths import _add_eab_credential

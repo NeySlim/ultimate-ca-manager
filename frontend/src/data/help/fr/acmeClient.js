@@ -111,7 +111,7 @@ export default {
     ],
     warnings: [
       'La validation de domaine est requise : votre serveur doit être accessible ou le DNS configuré',
-      'La clé d’un compte ne se remplace que si aucune de ses commandes n’attend une validation : les défis d’une commande dépendent de la clé',
+      'La clé d’un compte ne se remplace que si aucune de ses commandes n’attend une validation : ses défis dépendent de la clé',
     ],
   },
   helpGuides: {

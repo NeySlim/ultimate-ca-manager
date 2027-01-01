@@ -103,7 +103,6 @@ def test_acme_client_registration_shows_the_refusal(module_refusal, monkeypatch)
     """Registration renders the exception text: it is the FIPS refusal."""
     from services.acme.acme_client_service import AcmeClientService
     service = AcmeClientService.__new__(AcmeClientService)
-    service.account = SimpleNamespace(account_key=None)
     key = ec.generate_private_key(ec.SECP256R1())
     monkeypatch.setattr(service, '_fetch_directory', lambda: {'newAccount': 'https://ca.test/new'},
                         raising=False)

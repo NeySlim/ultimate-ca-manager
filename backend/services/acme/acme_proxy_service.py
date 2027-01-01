@@ -912,11 +912,7 @@ class AcmeProxyService:
             try:
                 error_data = resp.json()
                 detail = error_data.get('detail', '')
-                if ('not valid' in detail.lower() or 'deactivated' in detail.lower()) \
-                        and account_key_change.stored_keys(self.account)[1]:
-                    # Refused under one of its two keys: the account may be open under the other
-                    logger.warning(f"Upstream account refused during its key change ({detail}), kept")
-                elif 'not valid' in detail.lower() or 'deactivated' in detail.lower():
+                if 'not valid' in detail.lower() or 'deactivated' in detail.lower():
                     logger.warning(f"Upstream account invalid ({detail}), re-registering...")
 
                     # Clear stale account URL on the linked row
@@ -1195,7 +1191,7 @@ class AcmeProxyService:
             # Use first domain's provider (provider dict contains 'provider' key with model)
             dns_provider_id=list(domain_providers.values())[0]['provider'].id if domain_providers else None
         )
-        if not account_key_change.same_keys(self.account, opened_with):
+        if not account_key_change.order_may_be_stored(self.account, opened_with):
             db.session.rollback()
             raise RuntimeError(account_key_change.ORDER_OVERTAKEN)
         db.session.add(order)
