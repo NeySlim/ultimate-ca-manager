@@ -832,7 +832,8 @@ def test_a_certificate_or_request_too_large_to_be_listed_is_refused(auth_client,
     names = [f'{i:05d}.{"n" * 50}.example.test' for i in range(2100)]
     cert = pem(_certificate(KEY, names=names))
     csr = _request(KEY, names).public_bytes(serialization.Encoding.PEM).decode()
-    for path, text, status in (('/api/v2/certificates/import', cert, 400), ('/api/v2/csrs/import', csr, 413)):
+    for path, text, status in (('/api/v2/certificates/import', cert, 400), ('/api/v2/truststore/import', cert, 400),
+                               ('/api/v2/csrs/import', csr, 413)):
         r = _file(auth_client, path, text)
         assert r.status_code == status and '128 KB' in r.get_json()['message'], r.get_json()
     for text in (cert, csr):
