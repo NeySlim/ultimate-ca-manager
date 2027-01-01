@@ -77,7 +77,8 @@ test.describe('what each role is offered', () => {
       const mineToo = waiting.find((r: { policy_id?: number }) => r.policy_id === policy.id)!
       await api.post(`/approvals/${mineToo.id}/reject`, { comment: 'no' })
       await peer.page.evaluate(() => window.dispatchEvent(new Event('ucm:data-changed')))
-      await expect.poll(async () => entry(peer.page, 'approvals').locator('.side-count').count().then(async (n) => (n ? Number(await entry(peer.page, 'approvals').locator('.side-count').innerText()) : 0))).toBeLessThan(before)
+      // Read in one step: the badge goes away at zero
+      await expect.poll(async () => Number((await entry(peer.page, 'approvals').locator('.side-count').allInnerTexts())[0] ?? 0)).toBeLessThan(before)
     } finally {
       await api.del(`/policies/${policy.id}`).catch(() => {})
     }
@@ -387,7 +388,10 @@ test.describe('the detail panel', () => {
 
 test.describe('a touch screen of 1280 x 800', () => {
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true })
-  test('the menu keeps entries a finger can press, all within reach', async ({ page, api: _api }) => {
+  test('the menu keeps entries a finger can press, all within reach', async ({ api, signIn }) => {
+    // An account of its own: the menu it folds stays folded
+    const user = await createUser(api, 'admin')
+    const { page } = await signIn(user.username, user.password)
     await open(page, '/')
     const entries = page.locator('#side-menu a[data-module]')
     await expect(entries.first()).toBeVisible()
