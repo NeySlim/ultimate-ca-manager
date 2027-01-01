@@ -859,6 +859,25 @@ def dsa_4096():
 
 
 @pytest.mark.parametrize('kind', ['exponent', 'DSA'])
+def test_a_certificate_of_a_stored_ca_whose_key_verifies_nothing_is_known(
+        app, large_exponent, dsa_4096, drop_new_cas_and_certificates, kind):
+    """What it replaced or revoked is refused as such, never taken for an unknown certificate; a forged one is unknown."""
+    from services.cert.issued_lookup import find_issued_rows
+    key = large_exponent if kind == 'exponent' else dsa_4096
+    root = _certificate(key, ca=True, cn=f'Known root {kind}')
+    ca_id = _stored_ca(app, key, root)
+    for signer, known in ((key, True), (KEY, False)):
+        leaf = _certificate(KEY, signer, root.subject, cn=f'known-{kind}-{known}.example.test')
+        with app.app_context():
+            ca = db.session.get(CA, ca_id)
+            db.session.add(Certificate(refid=secrets.token_hex(8), descr='known leaf', caref=ca.refid, crt=_b64(pem(leaf)),
+                                       serial_number=str(leaf.serial_number), subject=leaf.subject.rfc4514_string(),
+                                       issuer=leaf.issuer.rfc4514_string()))
+            db.session.commit()
+            assert bool(find_issued_rows(ca, leaf)) is known
+
+
+@pytest.mark.parametrize('kind', ['exponent', 'DSA'])
 def test_a_stored_ca_whose_key_verifies_nothing_is_still_read_and_exported(
         app, auth_client, large_exponent, dsa_4096, drop_new_cas_and_certificates, kind):
     """A limit on what arrives takes nothing away from what UCM already holds: the chain of its CA stays whole."""
