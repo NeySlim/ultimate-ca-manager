@@ -63,7 +63,7 @@ export function AppShell() {
   const [paletteAsked, setCommandPaletteOpen] = usePanel('palette')
   // Before the session check the rights are unknown and a chosen entry would open nothing: the request
   // waits for the check and the palette shows once it has found a session
-  const { sessionChecked, isAuthenticated } = useAuth()
+  const { sessionChecked, isAuthenticated, loading } = useAuth()
   const commandPaletteOpen = paletteAsked && sessionChecked && isAuthenticated
   const openPalette = () => setCommandPaletteOpen(true)
   // The menu over the page, on a phone and in a narrow window
@@ -206,7 +206,8 @@ export function AppShell() {
                 a navigation (a transition) then shows the wait and the link asked for at once */}
             <Suspense key={activePage} fallback={<div className="shell-page-wait" role="status" aria-label={t('common.loading')}><LoadingSpinner size="lg" /></div>}>
               <PageTabsContext.Provider value={pageTabs}><Outlet /></PageTabsContext.Provider>
-              <PageReady onReady={prefetchMenu} />
+              {/* Not while the session is checked: a guard then draws a wait, and the menu would load before the page */}
+              {!loading && <PageReady onReady={prefetchMenu} />}
             </Suspense>
           </div>
         </div>
