@@ -18,13 +18,13 @@ function KeyRow({ keyRow: k, locale, onRevoke }) {
     <RecordRow title={k.name} data-key={k.id}
       meta={[
         k.key_prefix && <span key="prefix" className="mono">{k.key_prefix}…</span>,
-        k.expires_at && ` · ${t('codeSigning.keyUntil', { date: dateOf(k.expires_at, locale) })}`,
+        k.expires_at && `\u00a0· ${t('codeSigning.keyUntil', { date: dateOf(k.expires_at, locale) })}`,
       ]}
-      extra={<span className="rl-meta">
+      extra={<><span className="rl-meta">
         {k.allowed_networks?.length ? <span className="mono">{k.allowed_networks.join(', ')}</span> : t('account.apiKeyAnyAddress')}
-        {' · '}{k.last_used_at ? t('codeSigning.keyUsed', { date: dateTimeOf(k.last_used_at, locale) }) : t('codeSigning.keyUnused')}
-        {' '}<span className="key-signatures">· <Link className="text-link" aria-label={t('codeSigning.keySignatures', { name: k.name })} to={signaturesPath({ key: keyRef(k) })}>{t('codeSigning.itsSignatures')}</Link></span>
-      </span>}
+        {'\u00a0· '}{k.last_used_at ? t('codeSigning.keyUsed', { date: dateTimeOf(k.last_used_at, locale) }) : t('codeSigning.keyUnused')}
+      </span>
+      <span><Link className="text-link" aria-label={t('codeSigning.keySignatures', { name: k.name })} to={signaturesPath({ key: keyRef(k) })}>{t('codeSigning.itsSignatures')}</Link></span></>}
       badge={!k.usable && <Pill tone="muted" label={t(ended(k))} />}
       action={k.usable && onRevoke && <RowAction aria-label={`${t('common.revoke')} ${k.name}`} onClick={() => onRevoke(k)}>{t('common.revoke')}</RowAction>} />
   )

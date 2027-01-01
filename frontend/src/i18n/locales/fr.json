@@ -11287,6 +11287,7 @@
     "loadSignaturesFailed": "Les signatures n’ont pas pu être chargées",
     "empty": "Aucun profil de signature",
     "steps": {
+      "number": "Étape {{number}}",
       "title": "Signez vos programmes depuis votre CI",
       "intro": "La CI envoie l’empreinte du fichier ; la clé privée reste dans UCM.",
       "certificate": {

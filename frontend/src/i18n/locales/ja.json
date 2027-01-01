@@ -11287,6 +11287,7 @@
     "loadSignaturesFailed": "The signatures could not be loaded",
     "empty": "No signing profile",
     "steps": {
+      "number": "Step {{number}}",
       "title": "Sign your programs from your CI",
       "intro": "The CI sends the digest of the file; the private key stays in UCM.",
       "certificate": {

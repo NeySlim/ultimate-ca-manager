@@ -66,6 +66,9 @@ describe('the first steps', () => {
     m.tsa.mockResolvedValue({ data: { enabled: true, signer: { configured: false } } })
     await open()
     expect(await step('certificate')).toHaveClass('done')
+    // The number is said once: by the circle, never again in the title
+    expect(within(await step('timestamp')).getByRole('img', { name: T('steps.number', { number: 2 }) })).toHaveTextContent('2')
+    expect(within(await step('timestamp')).getByRole('heading')).toHaveTextContent(/^\D+$/)
     expect(within(await step('certificate')).queryByRole('link')).toBeNull()
     expect(await step('timestamp')).toHaveAttribute('aria-current', 'step')
     expect(within(await step('timestamp')).getByRole('link')).toHaveAttribute('href', '/tsa-config?tab=config')
@@ -133,6 +136,7 @@ describe('the profiles', () => {
     const panel = await openDock()
     expect(panel.getByText(T('seeSignatures'))).toHaveAttribute('href', '/code-signing?tab=signatures&profile=R+%26+D')
     expect(panel.getByRole('link', { name: T('keySignatures', { name: 'Release pipeline' }) })).toHaveAttribute('href', '/code-signing?tab=signatures&key=ucm_ab12')
+    expect(panel.getByText(T('itsSignatures')).parentElement).toHaveTextContent(new RegExp(`^${T('itsSignatures')}$`))
     expect(panel.getByText(T('warnings.key_exported'))).toBeVisible()
     expect(panel.queryByText('raw')).toBeNull()
   })
@@ -276,8 +280,18 @@ describe('the signatures', () => {
     const panel = within(dock())
     expect(panel.getByText(T('notVerified'))).toBeVisible()
     expect(panel.getByText(T('pendingText'))).toBeVisible()
-    expect(panel.getByText(T('noTimestamp'))).toBeVisible()
+    // Nobody knows whether it was timestamped
+    expect(panel.getByText(T('timestamp')).closest('div')).toHaveTextContent(`${T('timestamp')}—`)
+    expect(panel.queryByText(T('noTimestamp'))).toBeNull()
     expect(panel.getByRole('link', { name: 'Releases' })).toHaveAttribute('href', '/code-signing?item=5')
+  })
+
+  it('a signature made without a timestamp says so', async () => {
+    m.signing.getSignatures.mockResolvedValue({ data: [signature({ timestamp_time: null })], meta: { total: 1 } })
+    await open(at)
+    fireEvent.click(await screen.findByRole('button', { name: 'setup.exe' }))
+    await waitFor(() => expect(dock()).toBeTruthy())
+    expect(within(dock()).getByText(T('noTimestamp'))).toBeVisible()
   })
 
   it('a deleted profile keeps its name, without a link', async () => {

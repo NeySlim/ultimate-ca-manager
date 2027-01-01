@@ -31,7 +31,7 @@ export function SignatureDock({ signature: s, profile, known, title, badge, onCl
               fact(t('codeSigning.key'), [s.key_name, s.key_prefix && `${s.key_prefix}…`].filter(Boolean).join(' · ')),
               fact(t('codeSigning.keyOwner'), s.username),
               fact(t('codeSigning.sentFrom'), s.client_ip),
-              s.timestamp_time ? [t('codeSigning.timestamp'), at(s.timestamp_time)] : { label: t('codeSigning.timestamp'), absent: t('codeSigning.noTimestamp') },
+              s.timestamp_time ? [t('codeSigning.timestamp'), at(s.timestamp_time)] : { label: t('codeSigning.timestamp'), absent: s.state === MAYBE ? '—' : t('codeSigning.noTimestamp') },
             ]} />
           </Section>
           <Section title={t('common.certificate')}>

@@ -40,9 +40,9 @@ export default function FirstSteps({ onCreate }) {
       <ol className="setup-steps">
         {steps.map((s, i) => (
           <li key={s.id} className={`setup-step ${s.done ? 'done' : 'todo'}`} id={`code-signing-step-${s.id}`} aria-current={s === next ? 'step' : undefined}>
-            <span className="setup-num" aria-hidden="true">{s.done ? <Icon name="check" /> : i + 1}</span>
+            <span className="setup-num" role="img" aria-label={t('codeSigning.steps.number', { number: i + 1 })}>{s.done ? <Icon name="check" /> : i + 1}</span>
             <div className="setup-text">
-              <h3>{i + 1}. {t(`codeSigning.steps.${s.id}.title`)}</h3>
+              <h3>{t(`codeSigning.steps.${s.id}.title`)}</h3>
               <p>{t(`codeSigning.steps.${s.id}.text`)}</p>
             </div>
             <span className={`badge ${s.done ? 'good' : 'warn'} setup-state`}>
