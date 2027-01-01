@@ -21,7 +21,6 @@ from tests.test_acme_account_requests import _SLUG, _key, _post, _type, slug_end
 from tests.test_ocsp_service import _build_asn1_request
 from utils.datetime_utils import utc_now
 
-
 CHUNKED = {'environ_overrides': {'wsgi.input_terminated': True}}
 
 
@@ -192,3 +191,17 @@ def test_the_contacts_of_an_acme_account_are_bounded(client, slug_endpoint, path
     assert len(fits) == MAX_CONTACTS and len(fits[-1]) == MAX_CONTACT_CHARS
     created = _post(client, path, {'termsOfServiceAgreed': True, 'contact': fits}, key, jwk=jwk)
     assert created.status_code == 201 and created.get_json()['contact'] == fits, created.data
+
+
+# ---- SSH host agent -----------------------------------------------------------------------
+
+@pytest.mark.parametrize('path', ['/ssh/enroll/none', '/ssh/renew/none'])
+def test_the_body_of_an_ssh_host_is_bounded_without_its_length(client, path):
+    from api.ssh_host_agent import MAX_BODY
+
+    def send(size):
+        body = b'{"token": "' + b'a' * (size - 13) + b'"}'
+        return client.post(path, input_stream=io.BytesIO(body), content_type='application/json', **CHUNKED)
+    refused = send(MAX_BODY + 1)
+    assert refused.status_code == 413 and refused.get_json()['error'] == 'request too large'
+    assert send(MAX_BODY).status_code not in (413, 500)

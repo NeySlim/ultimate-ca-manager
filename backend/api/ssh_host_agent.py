@@ -8,6 +8,7 @@ or ``key=value`` lines when the client asks for text/plain (the sh agent reads n
 import logging
 
 from flask import Blueprint, Response, jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from services.audit_service import AuditService
 from services import ssh_host_service as hosts
@@ -37,9 +38,11 @@ def _answer(fields, status=200):
 
 
 def _body():
-    if request.content_length is not None and request.content_length > MAX_BODY:
-        raise hosts.EnrollmentRefused(413, 'request too large')
-    data = request.get_json(silent=True)
+    request.max_content_length = MAX_BODY  # also bounds a body without Content-Length
+    try:
+        data = request.get_json(silent=True)
+    except RequestEntityTooLarge:
+        raise hosts.EnrollmentRefused(413, 'request too large') from None
     if not isinstance(data, dict):
         raise hosts.EnrollmentRefused(400, 'a JSON object is required')
     return data
