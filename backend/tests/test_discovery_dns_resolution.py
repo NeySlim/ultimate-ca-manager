@@ -305,7 +305,7 @@ def test_admin_system_only(app, viewer_client, dispatch):
     assert not dispatch.noted
 
 
-def test_reverse_lookup_outcomes(monkeypatch):
+def test_reverse_lookup_outcomes(monkeypatch, ptr):
     table = {'192.0.2.1': 'one.example.test', '192.0.2.2': 1, '192.0.2.3': 4, '192.0.2.4': 2,
              '192.0.2.5': 3, '192.0.2.6': '192.0.2.6'}
 
