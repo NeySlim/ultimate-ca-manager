@@ -153,6 +153,56 @@ for (const width of [1000, 1280, 1600]) {
   })
 }
 
+// Each list with checkboxes while it shows no row, from a simulated answer: what the other tests leave changes nothing.
+// A list drawn only when something exists is emptied by its search or its filter.
+const none = (page, url, data) => page.route(url, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: data }) : route.fallback()))
+const NO_ROWS = { data: [], meta: { page: 1, per_page: 25, total: 0 } }
+const ORDER = { challenge_type: 'dns-01', environment: 'staging', key_type: 'RSA-2048', created_at: '2026-11-20T02:15:00Z', renewal_failures: 0 }
+const ORDERS = ['issued', 'pending'].map((status, i) => ({ ...ORDER, id: 9001 + i, status, domains: [`${status}.example.com`], primary_domain: `${status}.example.com` }))
+const EMPTIED = [
+  { name: 'certificates', url: '/certificates', region: '#cert-scroll', sorted: 'Expiry', empty: (page) => none(page, '**/api/v2/certificates?*', NO_ROWS) },
+  { name: 'authorities', url: '/cas', region: '#ca-list-scroll', sorted: 'Name', empty: (page) => page.addInitScript(() => localStorage.setItem('ucm-ca-view-mode', 'list')),
+    then: (page) => page.getByRole('main').getByRole('searchbox').fill('no-authority-has-this-name') },
+  { name: 'truststore', url: '/truststore', region: '#module-scroll', sorted: 'Name', empty: (page) => none(page, '**/api/v2/truststore', { data: [] }) },
+  { name: 'discovered', url: '/discovery?tab=discovered', region: '#module-scroll', sorted: 'Expires', empty: (page) => none(page, '**/api/v2/discovery?*', { data: { items: [], total: 0 } }) },
+  { name: 'operations', url: '/operations?tab=bulk', region: '#ops-scroll', sorted: 'Common name', empty: (page) => none(page, '**/api/v2/certificates?*', NO_ROWS) },
+  { name: 'orders', url: '/acme?tab=letsencryptorders', region: '#module-scroll', sorted: 'Created',
+    empty: (page) => none(page, '**/api/v2/acme/client/orders?*', { data: ORDERS, meta: { page: 1, per_page: 100, total: 2 } }),
+    // The one order of the state shown leaves it
+    then: async (page) => {
+      await page.getByRole('main').getByRole('button', { name: /^Pending/ }).click()
+      await none(page, '**/api/v2/acme/client/orders?*', { data: ORDERS.slice(0, 1), meta: { page: 1, per_page: 100, total: 1 } })
+      await page.getByRole('main').getByRole('button', { name: 'Refresh' }).click()
+    } },
+  { name: 'backups', url: '/settings?tab=backup', region: '#backup-scroll', sorted: 'Created',
+    empty: (page) => page.route('**/api/v2/system/backups?**', (route) => route.fulfill({ json: { data: route.request().url().includes('search=') ? { ...ARCHIVES, items: [] } : ARCHIVES } })),
+    then: (page) => page.locator('#backup-search').fill('no-archive-has-this-name') },
+  { name: 'logs', url: '/logs', region: '#logs-scroll', sorted: 'Time', journal: true,
+    empty: (page) => none(page, '**/api/v2/system/logs?*', { data: { exists: true, lines: [], matched: 0, levels: {}, components: [], available_sources: ['app'] } }) },
+] as any[]
+
+for (const width of [1000, 1280, 1600]) {
+  test.describe(`at ${width} px, without a row`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    for (const list of EMPTIED) {
+      test(`${list.name}: the checkbox column keeps its 40 px, no scroll sideways, no header clipped`, async ({ page, api }) => {
+        await seed(api)
+        await list.empty(page)
+        await page.goto(list.url)
+        await expect(page.locator(`${list.region} thead th`).first()).toBeVisible()
+        await list.then?.(page)
+        await expect(page.locator(`${list.region} tbody td[colspan] .empty`)).toBeVisible()
+        await expect(page.locator(`${list.region} table.measuring`)).toHaveCount(0)
+        const g = await geometry(page, list.region, list.journal)
+        expect(g, list.name).toMatchObject({ check: 40, clippedHeads: [], sorted: [list.sorted] })
+        expect(g.over, list.name).toBeLessThanOrEqual(1)
+        expect(g.page, list.name).toBeLessThanOrEqual(0)
+      })
+    }
+  })
+}
+
 test.describe('at 1406 px, the dock at the right', () => {
   test.use({ viewport: { width: 1406, height: 809 } })
 
