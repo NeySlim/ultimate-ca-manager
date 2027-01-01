@@ -127,7 +127,7 @@ export default function SignaturesView({ profiles }) {
         ]}
         empty={narrowed
           ? <NoMatch title={t(digest ? 'codeSigning.noDigest' : 'table.noResults')} text={t(digest ? 'codeSigning.digestHint' : 'table.adjustFilters')} resetLabel={t('table.clearFilters')} onReset={clear} />
-          : <EmptyBlock id="code-signatures" icon="file" title={t('codeSigning.noSignature')} text={t('codeSigning.noSignatureText')} />}
+          : <EmptyBlock id="code-signatures" icon="file" title={t('codeSigning.noSignature')} />}
         footer={{
           range: t('codeSigning.signaturesRange', { start, end: Math.min(page * perPage, total), count: total }),
           pagination: { page, pages, perPage, onPage: setPage, onPerPage: (n) => { setPerPage(n); setPage(1) }, jump: pages > 5 },

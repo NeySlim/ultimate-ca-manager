@@ -217,7 +217,7 @@ function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
         (signing.length > 0 || (signed && signed.signed + signed.maybe > 0)) && {
           label: t('common.codeSigning'),
           value: signing.length ? signing.map((p, i) => <Fragment key={p.id}>{i > 0 && ', '}<Link className="text-link" to={profilePath(p.id)}>{p.name}</Link></Fragment>) : t('codeSigning.noProfileNow'),
-          sub: signed && (signed.signed + signed.maybe > 0 ? <Link className="text-link" to={signaturesPath({ certificate: cert.thumbprint_sha256 })}>{filesText(t, signed)}</Link> : t('codeSigning.signedNothing')),
+          sub: signed && (signed.signed + signed.maybe > 0 ? <Link className="text-link" to={signaturesPath({ certificate: cert.thumbprint_sha256 })}>{filesText(t, signed)}</Link> : t('codeSigning.noSignature')),
         },
         cert.client_renews && [t('inspector.cert.renewal'), t('inspector.cert.clientRenews')],
         cert.replaced_by_id != null && [t('inspector.cert.replacedBy'), (
