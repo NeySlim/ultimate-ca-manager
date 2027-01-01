@@ -60,6 +60,7 @@ from models.backup_archive import BackupArchive, BackupArchiveChunk
 from models.second_factor_failure import SecondFactorFailure
 from models.file_removal import FileRemoval
 from models.background_job import BackgroundJob
+from models.code_signing import CodeSignature, CodeSigningProfile, CodeSigningProfileKey
 
 from utils.datetime_utils import utc_now, utc_isoformat
 
@@ -87,4 +88,5 @@ __all__ = [
     "DeployTarget", "DeployBinding", "CRLDeployBinding", "DeployDelivery",
     "ClusterCommand", "ClusterMaintenance", "ClusterNode", "SchedulerRequest", "EncryptionKey", "WebsocketRelayEvent",
     "SharedFile", "BackupArchive", "BackupArchiveChunk", "SecondFactorFailure", "FileRemoval", "BackgroundJob",
+    "CodeSignature", "CodeSigningProfile", "CodeSigningProfileKey",
 ]

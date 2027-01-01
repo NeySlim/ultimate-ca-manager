@@ -483,6 +483,24 @@ SECTIONS: Dict[str, Section] = {
         exclude={**_SURROGATE},
         references={'profile_id': 'scep_profiles', 'certificate_id': 'certificates'},
     ),
+    # The code signing profiles (#537), the API key each one accepts and the journal of what was signed
+    'code_signing_profiles': Section(
+        model='models.code_signing:CodeSigningProfile',
+        identity=('name',),
+        exclude={**_SURROGATE},
+    ),
+    'code_signing_profile_keys': Section(
+        model='models.code_signing:CodeSigningProfileKey',
+        identity=('key_hash',),
+        exclude={**_SURROGATE},
+        references={'profile_id': 'code_signing_profiles'},
+    ),
+    'code_signatures': Section(
+        model='models.code_signing:CodeSignature',
+        identity=('refid',),
+        exclude={**_SURROGATE},
+        references={'profile_id': 'code_signing_profiles'},
+    ),
     'ad_connector': Section(
         model='models.ad_connector:ADConnectorConfig',
         identity=('name',),
