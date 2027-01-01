@@ -162,31 +162,23 @@ Database migrations run automatically at startup.
 
 ### 2.254.14: check this before the upgrade
 
-The import, key and signature limits apply to what UCM receives. What it already holds is still listed, exported, backed up and restored.
+Nothing to do in most cases. UCM now limits what one request may contain; what it already holds is still listed, exported, backed up and restored.
 
 | You use | What changes |
 |---|---|
-| Certificate or CA imports of files over 5 MB | They answer `400`. Split the file; the Smart Import already had this limit. |
-| Smart Import of many objects | At most 1,000 certificates, keys and requests per file, those inside a PKCS#7 or PKCS#12 included (`413`). Split the file. |
-| Imports with many RSA keys | At most one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 keys at once, and none above RSA-8192 (`413`, `400` outside the Smart Import). Split the file; other key types are not affected. |
-| Imports of many certificates under a very large CA | The chains, repeated CAs included, hold 64 MB at most (`413`). Split the file. |
-| Imports under an issuer name that several CAs share | At most 11 new CAs of one name, or 1,000 certificates counted once per CA of that name after the first (`413`). Split the file. |
-| Files with strong password protection | About 2 seconds of key derivation per request, counted beforehand; the rest is not opened. A PKCS#12 with two layers of 1,000,000 iterations still opens. Import these files one by one. |
-| DH private keys, or a private key over 16 KB | Refused (`400`). No certificate holds a DH key. |
-| RSA keys with a public exponent over 256 bits, DSA keys over 3072 bits | They verify no signature: certificates, requests, CRLs, JWK, SSH. Use an ordinary key. |
-| Imports with RSA-16384 certificates | At most 625 per import, fewer with a large exponent (`413`). Split the file. |
-| PKCS#12 files with many entries | 1,000 containers and bags per file, 5,000 per import (`413`, `400` outside the Smart Import). Split the file. |
-| Certificates or requests over 128 KB | Refused (`400` or `413`). Use fewer names. |
-| OPNsense import | At most 1,000 items (`413`). Select fewer. |
-| SSH certificate verification | 32 KB per certificate (`400`), as the import. |
-| SAML sign-in | Responses of 1 MB at most. A signature with an XPath or XSLT transform, or more than 4 transforms or references, is refused: SAML advises against them. |
-| Windows enrollment | A signed request with an XPath or XSLT transform, or more than 16 transforms or references, is refused; Windows sends neither. |
-| **Convert** and **Match keys** | 1 MB per request (`413`). Split the input. |
-| ACME server and proxy | At most 250 names per order, 10 contacts of 500 characters per account, 512 KB per request. Split the certificate. |
-| OCSP requests for several certificates | At most 100 per request (`malformedRequest`). Split the request. |
+| Certificate or CA imports of files over 5 MB | They are refused. Split the file. |
+| Smart Import of many objects | At most 1,000 certificates, keys and requests per file, those inside PKCS#7 and PKCS#12 included; 64 MB of chains, 11 new CAs of one name. Split the file. |
+| Imports with many RSA keys | At most one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 keys at once, and none above RSA-8192. Split the file. |
+| OPNsense import | At most 1,000 items. Select fewer. |
+| **Convert** and **Match keys** | 1 MB per request. Split the input. |
+| ACME server and proxy | At most 250 names per order, 10 contacts per account, 512 KB per request. Split the certificate. |
+| OCSP requests for several certificates | At most 100 per request. Split the request. |
+| DH keys, DSA keys over 3072 bits, RSA public exponents over 256 bits | DH keys are refused; the others verify no signature. Use an ordinary key. |
 | `POST /api/v2/hsm/keys/<id>/sign` with a key rotated in the HSM itself | It answers `409` until you sync the keys of the provider. |
-| `DELETE /api/v2/hsm/keys/<id>` | It answers `409` when the module would delete the key of a CA too, or when UCM cannot tell. If it is another key, delete it with the tools of the module, then sync the keys. |
+| `DELETE /api/v2/hsm/keys/<id>` | It answers `409` when the module would delete the key of a CA too, or when UCM cannot tell. Delete another key with the tools of the module, then sync. |
 | Auto-approval of an ACME domain, when you turn it off or remove the domain | Orders still open on that approval become `invalid`: the client opens a new one and answers a challenge. |
+
+A request over a limit is refused with the reason: `413`, `400`, or the error of its protocol. The other limits are far above ordinary use: certificates and requests of 128 KB, SSH certificates of 32 KB, SAML responses of 1 MB, about 2 seconds of password derivation per request. SAML responses and Windows requests signed with an XPath or XSLT transform are refused; SAML advises against them and Windows sends none.
 
 ### 2.254.13: check this before the upgrade
 
