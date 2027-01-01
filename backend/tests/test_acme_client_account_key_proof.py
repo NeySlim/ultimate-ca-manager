@@ -1,0 +1,150 @@
+"""A key of an ACME CA account is dropped or replaced only on a positive proof from the CA: an answer of
+the right form to a request that key signed. Without one, both keys stay."""
+import requests
+from datetime import timedelta
+
+import pytest
+
+from models import AcmeClientAccount, AcmeClientOrder, AuditLog, db
+from services.acme import account_key_change
+from services.acme.acme_client_service import AcmeClientService
+from tests.acme_jose_support import ERROR, Answer, StrictCa
+from tests.test_acme_client_account_key_change import (  # noqa: F401  (fixtures)
+    ACCOUNTS, KEY_CHANGE, _change, _keys, _order_row, _orders, _proxy, _row, _rows_leave, _works_with_one_key,
+    account, ca, fips, needs_mldsa)
+from utils.datetime_utils import utc_now
+
+NEW_ACCOUNT = f'{StrictCa.BASE}/newAccount'
+PAGE = Answer('<html>Please sign in to the network</html>')
+GATEWAY = Answer('<html>Bad gateway</html>', 502)
+
+
+def _between(ca, monkeypatch, answer):
+    """*answer(url, jws, pass_on)* stands between UCM and the CA; None lets the CA answer."""
+    take = ca.post
+
+    def post(url, jws):
+        got = answer(url, jws, lambda: take(url, jws))
+        return take(url, jws) if got is None else got
+    monkeypatch.setattr(ca, 'post', post)
+
+
+def _payload(jws):
+    import json
+    from tests.acme_jose_support import unb64u
+    return json.loads(unb64u(jws['payload'])) if jws['payload'] else None
+
+
+def _is_question(url, jws):
+    """Whether UCM only asks which key the CA holds."""
+    return (url == NEW_ACCOUNT and 'onlyReturnExisting' in _payload(jws)) or '/acct/' in url
+
+
+def _staged(app, auth_client, ca, account_id, how='not received'):
+    ca.how = how
+    assert _change(auth_client, account_id, 'RS256').status_code == 502
+    ca.how = None
+    with app.app_context():
+        both = _keys(account_id)
+    assert None not in both
+    return both
+
+
+# ------------------------------------------------------------------ an intermediary answers for the CA
+
+@pytest.mark.parametrize('said', [PAGE, Answer(''), Answer({'status': 'ok'}), Answer(['valid']), GATEWAY],
+                         ids=['page', 'empty', 'other json', 'list', 'gateway'])
+def test_an_answer_that_is_not_the_cas_changes_no_key(app, auth_client, ca, account, monkeypatch, said):
+    account_id = account()
+    with app.app_context():
+        before, _ = _keys(account_id)
+    with monkeypatch.context() as patch:
+        _between(ca, patch, lambda url, _jws, _on: said if url == KEY_CHANGE else None)
+        assert _change(auth_client, account_id, 'RS256').status_code == 502
+    with app.app_context():
+        present, staged = _keys(account_id)
+        assert present == before and staged is not None
+        _works_with_one_key(account_id, ca)
+
+
+@pytest.mark.parametrize('said', [PAGE, Answer(''), Answer({'status': 'ok'})], ids=['page', 'empty', 'other json'])
+def test_an_intermediary_that_answers_everything_proves_nothing(app, auth_client, ca, account, monkeypatch, said):
+    """It starts before the change: nothing is stored. It starts with it: both keys stay, whatever uses them."""
+    account_id = account()
+    with app.app_context():
+        before = _keys(account_id)
+    with monkeypatch.context() as patch:
+        _between(ca, patch, lambda *_a: said)
+        assert _change(auth_client, account_id, 'RS256').status_code == 502
+    with app.app_context():
+        assert _keys(account_id) == before
+    both = _staged(app, auth_client, ca, account_id)
+    with monkeypatch.context() as patch:
+        _between(ca, patch, lambda *_a: said)
+        with app.app_context():
+            account_key_change.settle(account_id, finish=True)
+            _orders(account_id)
+            assert _keys(account_id) == both
+    with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
+def test_a_ca_that_says_nothing_when_it_takes_the_key(app, auth_client, ca, account, monkeypatch):
+    """A 200 without a body is no refusal: the CA is asked which key it holds."""
+    account_id = account()
+
+    def silent(url, _jws, pass_on):
+        if url == KEY_CHANGE:
+            assert pass_on().status_code == 200
+            return Answer('')
+    _between(ca, monkeypatch, silent)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
+@pytest.mark.parametrize('refusal', [
+    Answer({'type': f'{ERROR}rateLimited', 'detail': 'slow down'}, 400),
+    Answer({'type': f'{ERROR}malformed', 'detail': 'slow down'}, 429)], ids=['type', 'status'])
+def test_a_rate_limit_never_drops_the_new_key(app, auth_client, ca, account, refusal):
+    account_id = account()
+    ca.how = refusal
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 502 and 'slow down' in r.get_json()['message']
+    with app.app_context():
+        both = _keys(account_id)
+        assert None not in both
+        AcmeClientAccount.query.filter_by(id=account_id).update({'key_change_at': utc_now() - timedelta(days=9)})
+        db.session.commit()
+        account_key_change.settle(account_id, finish=True)
+        assert _keys(account_id) == both
+        ca.how = None
+        _works_with_one_key(account_id, ca)
+
+
+def test_what_the_ca_says_is_bounded(app, auth_client, ca, account):
+    account_id = account()
+    ca.how = Answer({'type': f'{ERROR}badPublicKey', 'detail': 'x' * 9000}, 400)
+    message = _change(auth_client, account_id, 'RS256').get_json()['message']
+    assert 'x' * 200 in message and len(message) < 500
+    with app.app_context():
+        last = AuditLog.query.filter_by(action='acme_ca_account_key_change', resource_id=str(account_id)).order_by(
+            AuditLog.id.desc()).first()
+        assert 'x' * 200 in last.details and len(last.details) < 700
+
+
+# ------------------------------------------------------------------ FIPS mode
+
+def test_a_cut_request_is_not_taken_for_a_refusal(app, auth_client, ca, account, monkeypatch):
+    account_id = account()
+
+    def cut(url, jws, _on):
+        if url == KEY_CHANGE or _is_question(url, jws) and KEY_CHANGE in asked:
+            asked.append(url)
+            raise requests.exceptions.ConnectionError('cut')
+    asked = []
+    with monkeypatch.context() as patch:
+        _between(ca, patch, cut)
+        assert _change(auth_client, account_id, 'RS256').status_code == 502
+    with app.app_context():
+        assert None not in _keys(account_id)

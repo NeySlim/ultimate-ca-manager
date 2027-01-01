@@ -1137,8 +1137,9 @@ orders and its certificates stay. It takes the right `delete:acme`, as the deact
 | The CA does not offer key changes (no `keyChange` in its directory) | Add another account |
 | The CA refuses the key type | Choose another type |
 
-If the answer of the CA is lost, UCM keeps both keys. At the next use of the account, or within about 25 minutes, it
-asks the CA which key it holds and finishes the change; the account shows **Key change** until then.
+UCM drops a key only when the CA proves which one it holds. If its answer is lost, or a proxy answers in its place, UCM
+keeps both keys. At the next use of the account, or within about 25 minutes, it asks the CA again and finishes the
+change; until then the account shows **Key change**.
 
 The audit log has an entry for the request (`acme_ca_account_key_change_request`) and one for its outcome
 (`acme_ca_account_key_change`), with the key types and public thumbprints. An archive made before the change holds the
