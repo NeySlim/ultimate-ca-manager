@@ -1,14 +1,39 @@
 """Database URLs as SQLAlchemy is given them."""
+import contextlib
 import os
 from typing import Optional
 
+from sqlalchemy import event
 from sqlalchemy.engine import make_url
+from sqlalchemy.pool import Pool
 
 # postgresql+psycopg2:// is what older guides wrote: same database, the one driver UCM ships
 _PSYCOPG2_PREFIX = 'postgresql+psycopg2://'
 _POSTGRES_PREFIXES = ('postgresql://', 'postgres://', _PSYCOPG2_PREFIX)
 _TLS_SSLMODES = ('require', 'verify-ca', 'verify-full')
 _PREPARE_OFF = ('0', 'none', 'off', 'disable')
+# The JIT compiles a long statement for seconds on a cost PostgreSQL 19 calls unreliable, and turns off by default.
+# A jit named in the URL's options (source 'client') is the operator's choice and stays
+_JIT_OFF = "SELECT set_config('jit', 'off', {}) FROM pg_settings WHERE name = 'jit' AND source <> 'client'"
+# For one transaction: behind a pooler in transaction mode, the session's setting may be another client's
+JIT_OFF_IN_TRANSACTION = _JIT_OFF.format('true')
+
+
+def _session_without_jit(dbapi_connection, _record):
+    """Every connection a SQLAlchemy pool opens to PostgreSQL. Not a startup option, which PgBouncer
+    may refuse; a server that refuses the setting is used as it is."""
+    if not type(dbapi_connection).__module__.startswith('psycopg'):
+        return
+    try:
+        with dbapi_connection.cursor() as cursor:
+            cursor.execute(_JIT_OFF.format('false'))
+        dbapi_connection.commit()
+    except Exception:  # noqa: BLE001 - a setting of comfort never costs the connection
+        with contextlib.suppress(Exception):
+            dbapi_connection.rollback()
+
+
+event.listen(Pool, 'connect', _session_without_jit)
 
 
 def work_in_utc():

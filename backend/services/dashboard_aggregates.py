@@ -33,6 +33,7 @@ from services.ocsp_responder_renewal import renewed_by_responder_task
 from utils.cert_status import EXPIRY_WINDOW_DAYS, current_condition, holds_certificate, orphan_condition
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
 from utils.days_remaining import days_remaining
+from utils.db_url import JIT_OFF_IN_TRANSACTION
 from utils.sqlite_hints import indexed_by
 
 logger = logging.getLogger(__name__)
@@ -793,8 +794,8 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
     per_kind = select(queue.c.kind, null(), func.count(), null(), null(), literal_column('0')).group_by(queue.c.kind)
     both = union_all(select(page), per_kind).subquery('both')
     if session.get_bind().dialect.name == 'postgresql':
-        # On a large table the estimated cost starts the JIT, which takes seconds to compile a union this long
-        session.execute(text('SET LOCAL jit = off'))
+        # Seconds of JIT on a large table: a pooler in transaction mode may have lost the session's setting
+        session.execute(text(JIT_OFF_IN_TRANSACTION))
     rows = []
     for row in session.execute(select(both).order_by(both.c.place)):
         if row.place:

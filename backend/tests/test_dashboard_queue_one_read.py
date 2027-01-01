@@ -244,6 +244,24 @@ def test_every_kind_is_listed_and_counted_as_written(app, every_kind):
     assert (unpublished['count'], unpublished['can_publish']) == (2, True)
 
 
+def test_the_items_are_in_order_whatever_order_the_page_is_read_in(app, every_kind, monkeypatch):
+    """SQL promises no order out of a subquery: here the page comes out of its own last place first."""
+    now, ids = every_kind
+    written = [_read(da.work_queue(db.session, limit, now=now)['items']) for limit in (ALL_ROWS, 7)]
+    real, turned = da.union_all, []
+
+    def last_place_first(first, *others):
+        if 'place' in first.selected_columns:
+            turned.append(first)
+            page = first.subquery()
+            first = db.select(db.select(page).order_by(page.c.place.desc()).limit(ALL_ROWS).subquery())
+        return real(first, *others)
+
+    monkeypatch.setattr(da, 'union_all', last_place_first)
+    assert [_read(da.work_queue(db.session, limit, now=now)['items']) for limit in (ALL_ROWS, 7)] == written
+    assert len(turned) == 2
+
+
 def test_a_limit_or_a_kind_shortens_the_items_and_not_the_counts(app, every_kind):
     now, ids = every_kind
     whole = da.work_queue(db.session, ALL_ROWS, now=now)

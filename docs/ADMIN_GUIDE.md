@@ -570,6 +570,8 @@ GRANT ALL PRIVILEGES ON DATABASE ucm TO ucm;
 
 The time zone of the server, of the database and of the role does not matter: UCM opens its connections in UTC and stores every date in UTC.
 
+UCM turns PostgreSQL's JIT off on its connections: on a large database, it can spend seconds compiling one query. Behind a pooler in transaction mode, session settings may not hold: run `ALTER ROLE ucm SET jit = off;` instead. To keep the JIT, add `options=-c%20jit%3Don` to the URL.
+
 **Activate PostgreSQL (DEB/RPM):**
 ```bash
 echo 'DATABASE_URL=postgresql://ucm:strong-password@db.example.com:5432/ucm' | sudo tee -a /etc/ucm/ucm.env
