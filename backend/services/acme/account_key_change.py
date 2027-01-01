@@ -6,7 +6,7 @@ stored beside the present one before the CA is told; while both are, whoever nee
 which one it holds (``settle``). No database lock is held during a request.
 """
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from cryptography.hazmat.primitives import serialization
 from sqlalchemy import and_, false, inspect as sa_inspect, or_
@@ -62,21 +62,24 @@ def plain(stored):
 
 
 def stored_keys(account):
-    """(present, next) as stored now, encrypted, whatever the session holds of *account*."""
+    """(present key, next key, time of its last request) as stored now, encrypted, whatever the session
+    holds of *account*."""
     state = sa_inspect(account, raiseerr=False)
     if state is not None and state.identity:
-        row = db.session.query(AcmeClientAccount.account_key, AcmeClientAccount.next_account_key).filter(
-            AcmeClientAccount.id == state.identity[0]).first()
+        row = db.session.query(
+            AcmeClientAccount.account_key, AcmeClientAccount.next_account_key, AcmeClientAccount.key_change_at,
+        ).filter(AcmeClientAccount.id == state.identity[0]).first()
         if row is not None:
             return tuple(row)
-    coming = getattr(account, 'next_account_key', None)
-    return getattr(account, 'account_key', None), coming if isinstance(coming, str) else None
+    coming, at = getattr(account, 'next_account_key', None), getattr(account, 'key_change_at', None)
+    return (getattr(account, 'account_key', None), coming if isinstance(coming, str) else None,
+            at if isinstance(at, datetime) else None)
 
 
 def read_keys(account):
     """``stored_keys``, the keys in clear."""
-    present, coming = stored_keys(account)
-    return plain(present), plain(coming)
+    present, coming, at = stored_keys(account)
+    return plain(present), plain(coming), at
 
 
 def _may_be_sent(at):
@@ -303,7 +306,7 @@ def settle(account_id, directory=None, finish=False, username='system'):
     new_pem = None
     try:
         account = db.session.get(AcmeClientAccount, account_id)
-        old_pem, new_pem = read_keys(account) if account is not None else (None, None)
+        old_pem, new_pem, _at = read_keys(account) if account is not None else (None, None, None)
         if not (old_pem and new_pem):
             return None
         new = _client(account, new_pem, directory)
@@ -356,13 +359,15 @@ def finish_before_order(account):
     return True
 
 
-def order_may_be_stored(account, keys):
-    """Whether the keys are still *keys*, those the order was opened with: held until the commit that stores it."""
+def same_keys(account, keys):
+    """Whether the account still has the keys *keys*, those the caller signed with, and no change on its
+    way. Held until the caller's commit."""
     state = sa_inspect(account, raiseerr=False)
     if keys is None or state is None or not state.identity:
         return True
     lock_accounts()
-    return tuple(plain(value) for value in stored_keys(account)) == keys
+    now = read_keys(account)
+    return now == keys and not (now[1] and _may_be_sent(now[2]))
 
 
 def finish_left_changes():
@@ -398,7 +403,7 @@ def change_key(account_id, key_type=None, username=None):
             raise KeyChangeRefused(BUSY, 409)
         coming, asked_for = plain(account.next_account_key), account.next_key_algorithm()
         settle(account_id, finish=True, username=username)
-        present, left = read_keys(account)
+        present, left, _at = read_keys(account)
         if left:
             raise _unconfirmed('')
         if present == coming and key_type in (None, asked_for):

@@ -1191,7 +1191,7 @@ class AcmeProxyService:
             # Use first domain's provider (provider dict contains 'provider' key with model)
             dns_provider_id=list(domain_providers.values())[0]['provider'].id if domain_providers else None
         )
-        if not account_key_change.order_may_be_stored(self.account, opened_with):
+        if not account_key_change.same_keys(self.account, opened_with):
             db.session.rollback()
             raise RuntimeError(account_key_change.ORDER_OVERTAKEN)
         db.session.add(order)

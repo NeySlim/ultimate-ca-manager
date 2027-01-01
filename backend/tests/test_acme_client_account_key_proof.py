@@ -178,6 +178,74 @@ def test_what_the_ca_says_is_bounded(app, auth_client, ca, account):
         assert 'x' * 200 in last.details and len(last.details) < 700
 
 
+# ------------------------------------------------------------------ orders
+
+@pytest.mark.parametrize('when', ['while the order opens', 'before the key is read'])
+@pytest.mark.parametrize('side', ['client', 'proxy'])
+def test_an_order_opened_while_a_change_is_sent_again_is_not_kept(app, auth_client, ca, account, monkeypatch,
+                                                                   side, when):
+    """Both keys are the same before and after: the time of the last request tells."""
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id)
+    ca.how = Answer('', 503)
+
+    def send_again():
+        AcmeClientAccount.query.filter_by(id=account_id).update({'key_change_at': utc_now()}, synchronize_session=False)
+        db.session.commit()
+
+    def sent_again(url, _jws, pass_on):
+        if url.endswith('/newOrder'):
+            answer = pass_on()
+            send_again()
+            return answer
+    if when == 'while the order opens':
+        _between(ca, monkeypatch, sent_again)
+    else:
+        finish = account_key_change.finish_before_order
+
+        def finish_then_send(row):
+            done = finish(row)
+            send_again()
+            return done
+        monkeypatch.setattr(account_key_change, 'finish_before_order', finish_then_send)
+    with app.app_context():
+        if side == 'client':
+            assert _orders(account_id)[1] == account_key_change.ORDER_OVERTAKEN
+        else:
+            from types import SimpleNamespace
+            monkeypatch.setattr('api.v2.acme_domains.find_provider_for_domain',
+                                lambda _d: {'provider': SimpleNamespace(id=None, provider_type='manual')})
+            with pytest.raises(RuntimeError, match='key'):
+                _proxy(account_id).new_order([{'type': 'dns', 'value': 'p.example.com'}])
+        assert AcmeClientOrder.query.filter_by(acme_client_account_id=account_id).count() == 0
+        assert _keys(account_id) == both
+
+
+def test_an_order_is_not_kept_when_a_request_sent_meanwhile_had_no_answer(app, auth_client, ca, account, monkeypatch):
+    """Nobody is sending any more, and the CA may still take that request."""
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id)
+    ca.how = Answer('', 503)
+
+    def asked_at(when):
+        AcmeClientAccount.query.filter_by(id=account_id).update({'key_change_at': when}, synchronize_session=False)
+        db.session.commit()
+
+    def unanswered(url, _jws, pass_on):
+        if url.endswith('/newOrder'):
+            answer = pass_on()
+            asked_at(None)
+            return answer
+    _between(ca, monkeypatch, unanswered)
+    with app.app_context():
+        client = AcmeClientService(account=_row(account_id))
+        asked_at(utc_now() - timedelta(hours=3))
+        monkeypatch.setattr(account_key_change, 'finish_before_order', lambda _account: False)
+        assert client.create_order(['m.example.com'], 'ops@example.com', challenge_type='http-01')[1] \
+            == account_key_change.ORDER_OVERTAKEN
+        assert _keys(account_id) == both
+
+
 # ------------------------------------------------------------------ FIPS mode
 
 def test_a_cut_request_is_not_taken_for_a_refusal(app, auth_client, ca, account, monkeypatch):
