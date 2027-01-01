@@ -16,6 +16,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - Interface: a PEM line is no longer cut in two, on ACME orders, certificates, CAs, signing requests, approvals and SCEP requests: the detail panel opens wider for it, and a narrow frame scrolls sideways (#534).
+- ACME client and account: **Download with key** (was **With Key**) and the key of a client certificate are no longer offered when UCM does not hold the key; the file came without it (#534).
 
 ## [3.15] - 2026-12-31
 

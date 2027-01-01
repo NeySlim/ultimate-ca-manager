@@ -547,7 +547,7 @@ Permission `admin:system`. Every field is optional; an empty body, or one that i
 ```http
 GET /api/v2/mtls/certificates
 ```
-Any signed-in user, session only. The caller's enrolled certificates, newest first.
+Any signed-in user, session only. The caller's enrolled certificates, newest first; `has_private_key` tells whether UCM holds the key.
 
 ```http
 POST /api/v2/mtls/certificates

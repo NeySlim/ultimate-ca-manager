@@ -101,3 +101,20 @@ def test_an_imported_chain_with_include_root_has_no_duplicate(auth_client, enrol
     subjects = _subjects(_post(auth_client, enrolled_with_its_chain, body))
     assert len(subjects) == len(set(subjects)) == 3
     assert 'PEM inline' not in subjects[0]
+
+
+def test_the_list_says_whether_ucm_holds_the_key(app, auth_client, enrolled):
+    """#534: the export dialog offers the key from this field."""
+    enrolment = int(enrolled.split('/')[-2])
+
+    def held():
+        rows = auth_client.get('/api/v2/mtls/certificates').get_json()['data']
+        return next(r['has_private_key'] for r in rows if r['id'] == enrolment)
+
+    assert held() is True
+    with app.app_context():
+        from services.mtls_enrollment import certificate_row_for
+        row = certificate_row_for(db.session.get(AuthCertificate, enrolment))
+        row.prv = None
+        db.session.commit()
+    assert held() is False

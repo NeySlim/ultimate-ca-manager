@@ -2593,7 +2593,7 @@
     "orderDeleted": "Solicitud de certificado eliminada",
     "orderInfo": "Información del pedido",
     "downloadCert": "Descargar cert",
-    "downloadWithKey": "Con clave",
+    "downloadWithKey": "Descargar con clave",
     "copyKey": "Copiar clave",
     "copyKeyRefused": "El navegador rechazó el acceso al portapapeles: la clave no se copió.",
     "copyKeyNeedsHttps": "La clave solo se puede copiar por HTTPS: abra UCM en su dirección https://.",

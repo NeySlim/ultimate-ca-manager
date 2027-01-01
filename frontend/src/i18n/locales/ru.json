@@ -2699,7 +2699,7 @@
     "orderDeleted": "Запрос сертификата удалён",
     "orderInfo": "Информация о заказе",
     "downloadCert": "Скачать сертификат",
-    "downloadWithKey": "С ключом",
+    "downloadWithKey": "Скачать с ключом",
     "copyKey": "Копировать ключ",
     "copyKeyRefused": "Браузер запретил доступ к буферу обмена: ключ не скопирован.",
     "copyKeyNeedsHttps": "Ключ можно скопировать только по HTTPS: откройте UCM по адресу https://.",

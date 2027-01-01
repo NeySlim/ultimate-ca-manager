@@ -2593,7 +2593,7 @@
     "orderDeleted": "証明書リクエストを削除しました",
     "orderInfo": "注文情報",
     "downloadCert": "証明書をダウンロード",
-    "downloadWithKey": "鍵付き",
+    "downloadWithKey": "鍵付きでダウンロード",
     "copyKey": "鍵をコピー",
     "copyKeyRefused": "ブラウザーがクリップボードへのアクセスを拒否したため、鍵はコピーされませんでした。",
     "copyKeyNeedsHttps": "鍵をコピーできるのは HTTPS 接続時だけです。UCM を https:// のアドレスで開いてください。",

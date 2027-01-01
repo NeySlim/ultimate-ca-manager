@@ -1,6 +1,6 @@
 /**
- * An incomplete chain under one's own mTLS certificate: said in the export dialog, or with the file
- * when nothing could say it before.
+ * The export of one's own mTLS certificate: an incomplete chain said in the dialog, or with the file when
+ * nothing could say it before; its key offered only when UCM holds it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -113,7 +113,7 @@ describe('The chain of one\'s own mTLS certificate', () => {
     accountMocks.downloadMTLSCertificate.mockImplementation(async () => file())
     accountMocks.getUserCertificate.mockResolvedValue({ data: { id: 42, chain_gap: GAP } })
     accountMocks.getMTLSCertificates.mockResolvedValue({
-      data: [{ id: 42, name: 'Laptop', enabled: true, valid_until: '2030-01-01T00:00:00Z' }],
+      data: [{ id: 42, name: 'Laptop', enabled: true, valid_until: '2030-01-01T00:00:00Z', has_private_key: true }],
     })
   })
 
@@ -130,6 +130,13 @@ describe('The chain of one\'s own mTLS certificate', () => {
     exportP12(dialog)
     await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('userCertificates.exportSuccess'))
     expect(notify.showWarning).not.toHaveBeenCalled()
+  })
+
+  it.each([[true, true], [false, false]])('with its key only when UCM holds it (#534): %s', async (has_private_key, offered) => {
+    accountMocks.getMTLSCertificates.mockResolvedValue({ data: [{ id: 42, name: 'Laptop', enabled: true, valid_until: '2030-01-01T00:00:00Z', has_private_key }] })
+    const dialog = await openExport()
+    expect(Boolean(within(dialog).queryByRole('checkbox', { name: 'export.includeKey' }))).toBe(offered)
+    expect(within(dialog).getByRole('radio', { name: /PKCS#12/ }).disabled).toBe(!offered)
   })
 
   it('is said after the download to an account that may not read the certificate beforehand', async () => {

@@ -2593,7 +2593,7 @@
     "orderDeleted": "Zertifikatsanfrage gelöscht",
     "orderInfo": "Auftragsinformationen",
     "downloadCert": "Zertifikat laden",
-    "downloadWithKey": "Mit Schlüssel",
+    "downloadWithKey": "Mit Schlüssel herunterladen",
     "copyKey": "Schlüssel kopieren",
     "copyKeyRefused": "Der Browser hat den Zugriff auf die Zwischenablage verweigert: Der Schlüssel wurde nicht kopiert.",
     "copyKeyNeedsHttps": "Der Schlüssel kann nur über HTTPS kopiert werden: Öffnen Sie UCM unter seiner https://-Adresse.",

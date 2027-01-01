@@ -97,6 +97,19 @@ describe('the certificate of an issued order', () => {
     expect(button('acme.downloadWithKey')).toBeEnabled()
   })
 
+  it('has its actions before its text, in order; so has the CSR', async () => {
+    await open(order(), CSR)
+    const inOrder = (testId) => {
+      const text = screen.getByTestId(testId)
+      const buttons = [...text.closest('section').querySelectorAll('button')]
+      for (const b of buttons) expect(b.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      return buttons.map((b) => b.textContent)
+    }
+    await screen.findByTestId('order-certificate')
+    expect(inOrder('order-certificate')).toEqual(['details.copyPem', 'acme.copyKey', 'acme.downloadCert', 'acme.downloadWithKey'])
+    expect(inOrder('order-csr')).toEqual(['details.copyPem', 'acme.downloadCsrPem', 'acme.downloadCsrDer'])
+  })
+
   it('is shown without the chain stored after it', async () => {
     mocks.getCert.mockResolvedValue({ data: { id: 9, pem: LEAF + block('SU5URVI='), has_private_key: true } })
     await open()
@@ -116,6 +129,7 @@ describe('the certificate of an issued order', () => {
     await open()
     expect(screen.queryByTestId('order-certificate')).toBeNull()
     expect(button('acme.copyKey')).toBeNull()
+    expect(button('acme.downloadWithKey')).toBeNull()
     expect(button('acme.downloadCert')).toBeEnabled()
   })
 
@@ -156,22 +170,39 @@ describe('the key of an issued order', () => {
     await waitFor(() => expect(written).toEqual([KEY]))
   })
 
+  const KEY_BUTTONS = ['acme.copyKey', 'acme.downloadWithKey']
+
   it.each([
-    ['the right', () => mocks.granted.mockImplementation((p) => p !== 'read:private_keys')],
-    ['a key in UCM', () => mocks.getCert.mockResolvedValue({ data: { id: 9, pem: LEAF, has_private_key: false } })],
-    ['the right on its CA', () => { mocks.granted.mockImplementation((p) => p !== 'read:private_keys'); mocks.keyCas.mockReturnValue([4]) }],
-  ])('is not offered without %s', async (_name, without) => {
-    without()
+    ['the right', () => {}],
+    ['the right on its CA', () => mocks.keyCas.mockReturnValue([4])],
+  ])('is neither copied nor downloaded without %s: both buttons are off and say why', async (_name, held) => {
+    mocks.granted.mockImplementation((p) => p !== 'read:private_keys')
+    held()
     await open()
     await screen.findByTestId('order-certificate')
-    expect(button('acme.copyKey')).toBeNull()
+    for (const name of KEY_BUTTONS) {
+      expect(button(name)).toBeDisabled()
+      expect(button(name)).toHaveAttribute('title', 'export.noKeyPermission')
+      fireEvent.click(button(name))
+    }
+    expect(mocks.keyPem).not.toHaveBeenCalled()
+    expect(mocks.exportCert).not.toHaveBeenCalled()
+  })
+
+  it.each([['with', () => true], ['without', (p) => p !== 'read:private_keys']])('is not offered when UCM does not hold it, %s the right', async (_name, granted) => {
+    mocks.granted.mockImplementation(granted)
+    mocks.getCert.mockResolvedValue({ data: { id: 9, pem: LEAF, has_private_key: false } })
+    await open()
+    await screen.findByTestId('order-certificate')
+    for (const name of KEY_BUTTONS) expect(button(name)).toBeNull()
+    expect(button('acme.downloadCert')).toBeEnabled()
   })
 
   it('is offered with the right on its CA only', async () => {
     mocks.granted.mockImplementation((p) => p !== 'read:private_keys')
     mocks.keyCas.mockReturnValue([3])
     await open()
-    expect(await screen.findByRole('button', { name: 'acme.copyKey' })).toBeEnabled()
+    await waitFor(() => { for (const name of KEY_BUTTONS) expect(button(name)).toBeEnabled() })
   })
 
   it('says what the server refused', async () => {

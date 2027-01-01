@@ -2593,7 +2593,7 @@
     "orderDeleted": "Solicitação de certificado excluída",
     "orderInfo": "Informações do pedido",
     "downloadCert": "Baixar cert",
-    "downloadWithKey": "Com chave",
+    "downloadWithKey": "Baixar com chave",
     "copyKey": "Copiar chave",
     "copyKeyRefused": "O navegador recusou o acesso à área de transferência: a chave não foi copiada.",
     "copyKeyNeedsHttps": "A chave só pode ser copiada por HTTPS: abra o UCM no endereço https://.",

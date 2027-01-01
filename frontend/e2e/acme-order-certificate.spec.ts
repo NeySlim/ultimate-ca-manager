@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, createCA, createUser, issueCert, pemBody, uid, type Api } from './support/fixtures'
 import { CAN_SEED_ORDERS, seedOrder } from './support/acme-orders'
 import { csrDer } from './support/pki'
@@ -12,6 +13,7 @@ async function issuedOrder(api: Api) {
   const csrPem = pem('CERTIFICATE REQUEST', csrDer(cert.common_name))
   return { cert, order: seedOrder(cert.common_name, null, 'issued', { certificateId: cert.id, csrPem }) }
 }
+const KEY_BUTTONS = ['Copy Key', 'Download with key']
 const address = (order: number) => `/acme?tab=letsencryptorders&order=${order}`
 /** What the browser pastes: read as a user does, no permission asked, whatever the browser. */
 async function pasted(page) {
@@ -40,6 +42,8 @@ test('the key is copied from the click to the clipboard, audited, and nowhere on
   await dock.getByRole('button', { name: 'Copy PEM' }).first().click()
   await expect(dock.getByRole('button', { name: 'Copied!' })).toBeVisible()
   expect(await pasted(page)).toBe(await shown.textContent())
+  // The mark of this copy is gone before the next one is awaited
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(0)
 
   // Every text the page holds from the click on, its fields included
   await page.evaluate(() => {
@@ -66,15 +70,39 @@ test('the key is copied from the click to the clipboard, audited, and nowhere on
   expect(stored).not.toContain(line)
 })
 
-test('an account without the right sees the certificate and no copy of its key', async ({ api, signIn }) => {
+test('an account without the right sees both key buttons off, and why', async ({ api, signIn }) => {
   const { order } = await issuedOrder(api)
   const user = await createUser(api, 'operator')
   const { page } = await signIn(user.username, user.password)
   await page.goto(address(order))
   const dock = page.locator('#inspector')
   await expect(dock.getByTestId('order-certificate')).toContainText('BEGIN CERTIFICATE')
-  await expect(dock.getByRole('button', { name: 'With Key' })).toBeDisabled()
-  await expect(dock.getByRole('button', { name: 'Copy Key' })).toHaveCount(0)
+  for (const name of KEY_BUTTONS) {
+    await expect(dock.getByRole('button', { name })).toBeDisabled()
+    await expect(dock.getByRole('button', { name })).toHaveAttribute('title', 'Private key export requires elevated permissions')
+  }
+})
+
+test('the key is saved with the certificate, and not offered when UCM does not hold it', async ({ page, api }) => {
+  const { cert, order } = await issuedOrder(api)
+  await page.goto(address(order))
+  const dock = page.locator('#inspector')
+  const saved = page.waitForEvent('download')
+  await dock.getByRole('button', { name: 'Download with key' }).click()
+  const file = await saved
+  expect(file.suggestedFilename()).toBe(`${cert.common_name}-with-key.pem`)
+  expect(readFileSync(await file.path(), 'utf8')).toContain('PRIVATE KEY')
+
+  // Signed from a CSR made elsewhere: no key in UCM
+  const csrPem = pem('CERTIFICATE REQUEST', csrDer(`${uid('no-key')}.example.com`))
+  const stored = await api.post('/csrs/upload', { name: uid('no-key'), pem: csrPem })
+  const signed = await api.post(`/csrs/${stored.id}/sign`, { ca_id: (await createCA(api)).id, validity_days: 90 })
+  const bare = await api.get(`/certificates/${signed.id}`)
+  expect(bare.has_private_key).toBe(false)
+  await page.goto(address(seedOrder(bare.common_name, null, 'issued', { certificateId: bare.id, csrPem })))
+  await expect(dock.getByTestId('order-certificate')).toContainText('BEGIN CERTIFICATE')
+  await expect(dock.getByRole('button', { name: 'Download Cert' })).toBeEnabled()
+  for (const name of KEY_BUTTONS) await expect(dock.getByRole('button', { name })).toHaveCount(0)
 })
 
 /** Per PEM frame: whether its first full line is on one line, and how far the text runs past the frame. */
@@ -87,12 +115,28 @@ const frames = (page) => page.locator('#inspector .pem-frame pre').evaluateAll((
   return { chars: range.toString().trim().length, lines: range.getClientRects().length, hidden: pre.scrollWidth - pre.clientWidth, font: parseFloat(getComputedStyle(pre).fontSize) }
 }))
 
+/** Whether each side of a PEM frame is darker than its middle, read in the blank line above its text. */
+async function shades(page, frame) {
+  const box = (await frame.boundingBox())!
+  const shot = await page.screenshot({ clip: { x: box.x + 2, y: box.y + 5, width: box.width - 4, height: 4 } })
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]))
+    const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    canvas.drawImage(image, 0, 0)
+    const light = (x: number) => canvas.getImageData(x, 1, 1, 1).data.slice(0, 3).reduce((a, b) => a + b)
+    const middle = light(image.width >> 1)
+    return { left: middle - light(0) > 60, right: middle - light(image.width - 1) > 60 }
+  }, shot.toString('base64'))
+}
+
 test('a PEM line of 64 characters is whole, beside the list and enlarged; a phone scrolls it', async ({ page, api }) => {
   const { cert, order } = await issuedOrder(api)
   await page.goto(address(order))
   const dock = page.locator('#inspector')
   await expect(dock.getByTestId('order-certificate')).toBeVisible()
   await expect(dock.getByTestId('order-csr')).toBeVisible()
+  // What can be done of it is on screen without a scroll
+  for (const name of ['Copy Key', 'Download with key']) await expect(dock.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
   for (const width of [1440, 1600, 1920]) {
     await page.setViewportSize({ width, height: 900 })
     await expect.poll(() => frames(page), `${width}`).toEqual(Array(2).fill({ chars: 64, lines: 1, hidden: 0, font: 13 }))
@@ -105,6 +149,12 @@ test('a PEM line of 64 characters is whole, beside the list and enlarged; a phon
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(async () => (await frames(page)).map((f) => f.lines === 1 && f.hidden > 0)).toEqual([true, true])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  // The side where text is left is shaded, the other is not
+  const text = dock.getByTestId('order-certificate')
+  await text.scrollIntoViewIfNeeded()
+  expect(await shades(page, text)).toEqual({ left: false, right: true })
+  await text.evaluate((pre) => { pre.scrollLeft = pre.scrollWidth })
+  expect(await shades(page, text)).toEqual({ left: true, right: false })
 
   // The same frame on the page of the certificate
   await page.setViewportSize({ width: 1440, height: 900 })

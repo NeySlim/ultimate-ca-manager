@@ -160,6 +160,7 @@ describe('AccountPage mTLS modal — backend authorization gates', () => {
       data: [{
         id: 42,
         name: 'Account mTLS certificate',
+        has_private_key: true,
         enabled: true,
         valid_until: '2030-01-01T00:00:00Z',
       }],
@@ -202,7 +203,7 @@ describe('AccountPage mTLS export of a post-quantum certificate', () => {
     accountMocks.getMTLSCertificates.mockResolvedValue({
       data: [{
         id: 43, name: 'Account mTLS certificate', enabled: true, cert_serial: '2b', cert_subject: 'CN=admin',
-        valid_until: '2030-01-01T00:00:00Z', ...KEYS[keyAlgorithm],
+        valid_until: '2030-01-01T00:00:00Z', has_private_key: true, ...KEYS[keyAlgorithm],
       }],
     })
     render(<MemoryRouter><AccountPage /></MemoryRouter>)

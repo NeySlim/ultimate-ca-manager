@@ -220,7 +220,7 @@
     "orderDeleted": "Demande de certificat supprimée",
     "orderInfo": "Informations de la demande",
     "downloadCert": "Télécharger",
-    "downloadWithKey": "Avec clé",
+    "downloadWithKey": "Télécharger avec la clé",
     "copyKey": "Copier la clé",
     "copyKeyRefused": "Le navigateur a refusé l’accès au presse-papiers : la clé n’a pas été copiée.",
     "copyKeyNeedsHttps": "La clé ne se copie qu’en HTTPS : ouvrez UCM à son adresse https://.",

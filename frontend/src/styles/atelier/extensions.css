@@ -62,10 +62,17 @@
 .atl .ca-list-col{display:flex;flex-direction:column;min-width:0;min-height:0}
 .atl .ca-fold>div:not([hidden]){margin-top:10px}
 .atl .ca-fold .code-preview{margin:0;max-height:240px;overflow:auto}
-/* A PEM text (PemFrame): its lines of 64 characters are never cut, a frame too narrow for them (512 px) scrolls sideways. */
+/* A PEM text (PemFrame): its lines of 64 characters are never cut, a frame too narrow for them (512 px) scrolls sideways;
+   a shade on the side where text is left says so, covered once the end is reached (the covers move with the text). */
 .atl .pem-frame{container-type:inline-size;min-width:0;margin:18px 0}
 .atl .ca-fold .pem-frame{margin:0}
-.atl .pem-frame .code-preview{margin:0;white-space:pre;overflow-wrap:normal;overflow-x:auto;padding-inline:clamp(8px,calc((100cqi - 514px)/2),16px)}
+.atl .row-actions+.pem-frame{margin:12px 0 0}
+.atl .row-actions:has(+.pem-frame),.atl .row-actions:has(+.pem-frame)>.row-actions{row-gap:8px}
+.atl .pem-frame .code-preview{margin:0;white-space:pre;overflow-wrap:normal;overflow-x:auto;padding-inline:clamp(8px,calc((100cqi - 514px)/2),16px);--shade:color-mix(in srgb,var(--text) 30%,transparent);
+  background:linear-gradient(90deg,var(--bg) 50%,transparent) 0 0/36px 100% no-repeat local,linear-gradient(270deg,var(--bg) 50%,transparent) 100% 0/36px 100% no-repeat local,
+    linear-gradient(90deg,var(--shade),transparent) 0 0/16px 100% no-repeat scroll,linear-gradient(270deg,var(--shade),transparent) 100% 0/16px 100% no-repeat scroll,var(--bg)}
+/* In a section, a field after the facts, and facts after a sentence, stand apart as a notice does */
+.atl .module-detail>section>:not(.section-title)+.field,.atl .module-detail>section>p+:is(.kv,.acme-challenge),.atl .acme-challenge+.acme-challenge{margin-top:14px}
 /* Sections holding one share a row only where each holds its lines; the CSR of an order goes under its facts, beside the certificate. */
 .atl .module-detail:has(.pem-frame){grid-template-columns:repeat(auto-fit,minmax(min(100%,532px),1fr))}
 .atl .module-detail>.order-certificate{grid-row:span 2}

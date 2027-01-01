@@ -212,7 +212,12 @@ def list_mtls_certificates():
         AuthCertificate.created_at.desc()
     ).all()
 
-    return success_response(data=[dict(c.to_dict(), revoked=enrolment_revoked(c)) for c in certs])
+    def holds_key(enrolment):
+        row = certificate_row_for(enrolment)
+        return bool(row and row.prv)
+
+    return success_response(data=[
+        dict(c.to_dict(), revoked=enrolment_revoked(c), has_private_key=holds_key(c)) for c in certs])
 
 
 @bp.route('/certificates', methods=['POST'])
