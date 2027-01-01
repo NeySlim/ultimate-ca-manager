@@ -70,6 +70,8 @@ _SCRYPT = '1.3.6.1.4.1.11591.4.11'
 _PBES1 = {'pbes1_md5_des': ('md5', 'des'), 'pbes1_sha1_des': ('sha1', 'des'),
           'pbes1_md5_rc2': ('md5', 'rc2'), 'pbes1_sha1_rc2': ('sha1', 'rc2')}
 _PBMAC1 = '1.2.840.113549.1.5.14'
+_LARGE_MAC = 'PKCS#12 MAC with parameters out of proportion'
+_UNREAD_PBMAC1 = 'PKCS#12 PBMAC1 parameters cannot be read'
 _MAC_DIGESTS = {'1.2.156.10197.1.401': 'sm3', '1.3.36.3.2.1': 'ripemd160'}  # unnamed by asn1crypto
 _MAX_MD_SIZE = 64  # OpenSSL refuses a PBMAC1 keyLength above EVP_MAX_MD_SIZE
 
@@ -197,21 +199,22 @@ def _runs_python_rc2(name: str, params) -> bool:
 
 
 def mac_cost(pfx: asn1_pkcs12.Pfx) -> tuple:
-    """``opening_cost`` of the MAC of *pfx* for one secret; (0, 0) without a MAC."""
+    """``opening_cost`` of the MAC of *pfx* for one secret; (0, 0) without a MAC. One that cannot be priced is
+    refused here: without an encrypted layer, the library alone verifies it."""
     mac = pfx['mac_data']
     if isinstance(mac, core.Void):
         return 0, 0
     algorithm = mac['mac']['digest_algorithm']
-    if _oversized(algorithm):  # refused by _mac
-        return 0, 0
+    if _oversized(algorithm):
+        raise LayerUnsupported(_LARGE_MAC)
     if algorithm['algorithm'].dotted != _PBMAC1:
         digest = _MAC_DIGESTS.get(algorithm['algorithm'].dotted, algorithm['algorithm'].native)
         return _python_cost(digest, mac['iterations'].native)
     try:
         params = algos.Pbmac1Params.load(algorithm['parameters'].dump())['key_derivation_func']['parameters']
         return (_pbkdf2_cost(params, min(params['key_length'].native or _MAX_MD_SIZE, _MAX_MD_SIZE)),) * 2
-    except Exception:  # noqa: BLE001  # refused by _mac
-        return 0, 0
+    except Exception as e:  # noqa: BLE001
+        raise LayerUnsupported(_UNREAD_PBMAC1) from e
 
 
 def _children(data: bytes, limit: int) -> list:
@@ -516,7 +519,7 @@ def _mac(pfx: asn1_pkcs12.Pfx):
         return None
     algorithm = mac_data['mac']['digest_algorithm']
     if _oversized(algorithm):
-        raise LayerUnsupported('PKCS#12 MAC with parameters out of proportion')
+        raise LayerUnsupported(_LARGE_MAC)
     expected = mac_data['mac']['digest'].native
     content = pfx['auth_safe']['content'].native
     if algorithm['algorithm'].dotted == _PBMAC1:
@@ -527,7 +530,7 @@ def _mac(pfx: asn1_pkcs12.Pfx):
             prf, size = _PBKDF2_HASHES.get(p['prf']['algorithm'].native), p['key_length'].native
             salt, rounds = p['salt'].chosen.native, p['iteration_count'].native
         except Exception as e:  # noqa: BLE001
-            raise LayerUnsupported('PKCS#12 PBMAC1 parameters cannot be read') from e
+            raise LayerUnsupported(_UNREAD_PBMAC1) from e
         if p['salt'].name != 'specified':
             raise LayerUnsupported('PKCS#12 PBMAC1 salt from another source is not supported')
         if prf is None or kdf['algorithm'].native != 'pbkdf2' or not _hash_available(digest):
