@@ -167,5 +167,6 @@ test('a revocation not published says so for its whole time, though the certific
   await expect.poll(async () => (await api.get(`/certificates?search=${encodeURIComponent(cn)}`)).length ?? 0).toBe(0)
   await page.waitForTimeout(2000)
   await expect(toast).toContainText('The revocation is not published')
-  await expect(toast).toContainText('Successfully deleted', { timeout: 8000 })
+  // Then the deletion: in the page's own words, or in those of its live event when that one comes last
+  await expect(toast).toContainText(/Successfully deleted|Certificate deleted/, { timeout: 8000 })
 })
