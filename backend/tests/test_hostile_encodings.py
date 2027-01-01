@@ -1029,6 +1029,9 @@ def test_a_key_as_openssl_pkcs12_writes_it_is_taken(
     text = _sealed_pem(KEY) if route == 'cas/{id}/restore' else key_pem(KEY)
     r = ROUTES[route](app, auth_client, BAG + text, None, monkeypatch)
     assert r.status_code in (200, 201), r.data
+    if route == 'acme/client/accounts':  # left here, it would be the default account of the next module
+        account = r.get_json()['data']
+        assert auth_client.delete(f"/api/v2/acme/client/accounts/{account['id']}").status_code in (200, 204)
 
 
 # ---- Keys that verify signatures, family by family ------------------------------------------------
