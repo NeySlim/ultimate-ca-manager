@@ -1,0 +1,42 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Found a vulnerability? Don't open an issue: see [SECURITY](https://github.com/NeySlim/ultimate-ca-manager/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected
+      description: The steps to see it again, and the exact message.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: UCM version
+      description: At the foot of the side menu
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options: [Docker, DEB package, RPM package, Helm, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options: [SQLite, PostgreSQL, I don't know]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The lines of `/var/log/ucm/ucm.log` around the problem. Remove what is private.
+      render: text

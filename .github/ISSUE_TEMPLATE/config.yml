@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea to discuss
+    url: https://github.com/NeySlim/ultimate-ca-manager/discussions
+    about: Ask how to do something, or talk an idea over before requesting it
