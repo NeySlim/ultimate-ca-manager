@@ -36,12 +36,21 @@ const columns = (table) => table.evaluate((t: HTMLTableElement) => {
   })
 })
 
+const LONG = `${'long-name-'.repeat(15)}.example.com`
+
 for (const width of [1600, 1250, 1000]) {
   test.describe(`desktop ${width}`, () => {
     test.use({ viewport: { width, height: 1000 } })
 
     test('the time, user, result and chevron columns are as wide as their content', async ({ page, api }) => {
       expect(api).toBeTruthy()
+      // one resource too long for its column, whatever the other tests wrote in the log
+      await page.route(/\/api\/v2\/audit\/logs\?/, async route => {
+        const response = await route.fetch()
+        const body = await response.json()
+        if (body.data?.[0]) Object.assign(body.data[0], { resource_type: 'certificate', resource_id: '1', resource_name: LONG })
+        await route.fulfill({ response, json: body })
+      })
       await page.goto('/audit')
       const table = page.getByRole('main').locator('.audit-table')
       await expect(table.locator('tbody tr:not(.sk-row)').first()).toBeVisible()
@@ -51,8 +60,14 @@ for (const width of [1600, 1250, 1000]) {
         // no room left at the right of the widest cell
         expect(c.inner - c.used).toBeLessThanOrEqual(2)
       }
-      // operation and resource share what is left: each has room beyond its content
-      for (const c of cols.filter(col => !col.fit)) expect(c.inner).toBeGreaterThanOrEqual(c.used)
+      // the operation is never cut; the resource takes what is left
+      expect(cols[1].inner).toBeGreaterThanOrEqual(cols[1].used)
+      // and gives way by an ellipsis, its whole text in a title
+      const cut = await table.locator('td.audit-resource > .resource').evaluateAll(list => list
+        .filter(el => el.scrollWidth > el.clientWidth)
+        .map(el => ({ text: el.textContent, title: el.closest('[title]')?.getAttribute('title'), ellipsis: getComputedStyle(el).textOverflow })))
+      expect(cut.map(c => c.text)).toContain(LONG)
+      for (const c of cut) expect(c).toEqual({ text: c.text, title: c.text, ellipsis: 'ellipsis' })
       const scroller = page.locator('#audit-scroll')
       expect(await scroller.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     })
