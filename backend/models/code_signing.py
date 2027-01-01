@@ -51,7 +51,7 @@ class CodeSigningProfileKey(db.Model):
     key_hash = db.Column(db.String(255), unique=True, nullable=False)
     # Drawn once for the key, kept when it is renamed or regenerated, never given to another: it names the
     # key in the journal and the audit
-    key_ref = db.Column(db.String(36), nullable=False, index=True, default=lambda: str(uuid.uuid4()))
+    key_reference = db.Column(db.String(36), nullable=False, index=True, default=lambda: str(uuid.uuid4()))
     created_at = db.Column(db.DateTime, default=utc_now)
     created_by = db.Column(db.String(80), nullable=True)
 
@@ -73,7 +73,7 @@ class CodeSignature(db.Model):
     # NULL once the profile is gone; the names are those of the day
     profile_id = db.Column(db.Integer, nullable=True)
     profile_name = db.Column(db.String(100), nullable=False)
-    key_ref = db.Column(db.String(36), nullable=True, index=True)
+    key_reference = db.Column(db.String(36), nullable=True, index=True)
     key_name = db.Column(db.String(100), nullable=True)
     key_prefix = db.Column(db.String(20), nullable=True)
     username = db.Column(db.String(80), nullable=True)
@@ -91,8 +91,8 @@ class CodeSignature(db.Model):
 
     def to_dict(self):
         shown = {name: getattr(self, name) for name in (
-            'id', 'state', 'profile_id', 'profile_name', 'key_ref', 'key_name', 'key_prefix', 'username', 'client_ip',
-            'file_type', 'digest_algorithm', 'digest', 'file_name', 'certificate_refid', 'certificate_serial',
+            'id', 'state', 'profile_id', 'profile_name', 'key_reference', 'key_name', 'key_prefix', 'username',
+            'client_ip', 'file_type', 'digest_algorithm', 'digest', 'file_name', 'certificate_refid', 'certificate_serial',
             'certificate_sha256', 'timestamp_serial')}
         return {**shown, 'file_name_verified': False, 'requested_at': utc_isoformat(self.requested_at),
                 'completed_at': utc_isoformat(self.completed_at),

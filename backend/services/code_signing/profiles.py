@@ -139,7 +139,7 @@ def linked_profile_id(key):
 def reference_suffix(key) -> str:
     """What an audit text adds to name the key of a profile for good; '' for any other key."""
     link = link_of(key)
-    return f' (reference {link.key_ref})' if link else ''
+    return f' (reference {link.key_reference})' if link else ''
 
 
 def signs_code(key) -> bool:
@@ -176,9 +176,10 @@ def _certificate(refid):
 
 
 def _keys(profile):
-    links = {link.key_hash: link.key_ref for link in CodeSigningProfileKey.query.filter_by(profile_id=profile.id)}
+    links = {link.key_hash: link.key_reference for link in CodeSigningProfileKey.query.filter_by(profile_id=profile.id)}
     rows = APIKey.query.filter(APIKey.key_hash.in_(links)).order_by(APIKey.id) if links else ()
-    return [{'id': key.id, 'key_ref': links[key.key_hash], 'name': key.name, 'key_prefix': key.key_prefix, 'allowed_networks': key.networks,
+    return [{'id': key.id, 'key_reference': links[key.key_hash], 'name': key.name,
+             'key_prefix': key.key_prefix, 'allowed_networks': key.networks,
              'owner': key.user.username if key.user else None, 'usable': bool(key.is_active and not key.is_expired),
              'created_at': utc_isoformat(key.created_at), 'expires_at': utc_isoformat(key.expires_at),
              'last_used_at': utc_isoformat(key.last_used_at)} for key in rows]
@@ -254,7 +255,8 @@ def warnings(profile) -> list:
             found.append(('key_deployed', 'A deployment sends the private key of this certificate: it stops '
                                           'receiving the key, and the copy already sent remains'))
         if any(held.imported_from for held in (*rows, *cas)):
-            found.append(('key_imported', 'This certificate, or another of the same key, was imported: its private key may exist elsewhere'))
+            found.append(('key_imported', 'This certificate, or another of the same key, was imported: its private key may '
+                                          'exist elsewhere'))
         if (row.key_algo or '').upper().startswith('RSA') and row.key_bits and row.key_bits < 3072:
             found.append(('rsa_2048', 'RSA 3072 or more is recommended to sign code'))
     if not profile.timestamp:

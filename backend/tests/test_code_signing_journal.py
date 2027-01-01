@@ -320,7 +320,7 @@ def test_a_refusal_is_audited_once_for_a_key_that_insists(app, api, tsa, monkeyp
         # Limited by the reference of the key: another name is not another key
         api.call('PATCH', f"/api/v2/account/apikeys/{created['id']}", {'name': f'name {number}'})
     new = _refusals(app)[start:]
-    assert len(new) == 1 and 'profile_disabled' in new[0] and created['key_ref'] in new[0]
+    assert len(new) == 1 and 'profile_disabled' in new[0] and created['key_reference'] in new[0]
     # Another reason is another entry; later, the same one is written again with what was left out
     api.sign(key, 'Nobody')
     assert 'not_linked' in _refusals(app)[-1]

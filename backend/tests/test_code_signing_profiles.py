@@ -360,18 +360,18 @@ def test_a_bound_key_has_a_reference_that_never_changes(app, api, refid):
     and in the audit."""
     made = api.profile(refid)
     first, second = api.key(made, 'CI'), api.key(made, 'CI')
-    ref = first['key_ref']
-    assert len(ref) == 36 and ref != second['key_ref']
+    ref = first['key_reference']
+    assert len(ref) == 36 and ref != second['key_reference']
     mine = f"/api/v2/account/apikeys/{first['id']}"
     assert api.sign(first['key'], made).status_code == 200
     assert api.call('PATCH', mine, {'name': 'Renamed'}).status_code == 200
     fresh = api.call('POST', f'{mine}/regenerate', {'password': PASSWORD}).get_json()['data']
     assert api.sign(fresh['key'], made).status_code == 200
     assert api.sign(second['key'], made).status_code == 200
-    shown = {k['id']: k['key_ref'] for k in api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['keys']}
-    assert shown == {first['id']: ref, second['id']: second['key_ref']}
-    assert [(s['key_name'], s['key_ref']) for s in api.journal(key=ref)] == [('Renamed', ref), ('CI', ref)]
-    assert [s['key_ref'] for s in api.journal(key='CI')] == [second['key_ref'], ref]
+    shown = {k['id']: k['key_reference'] for k in api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['keys']}
+    assert shown == {first['id']: ref, second['id']: second['key_reference']}
+    assert [(s['key_name'], s['key_reference']) for s in api.journal(key=ref)] == [('Renamed', ref), ('CI', ref)]
+    assert [s['key_reference'] for s in api.journal(key='CI')] == [second['key_reference'], ref]
     for action, count in (('code_signing_key_created', 1), ('apikey_regenerate', 1), ('code_signed', 2)):
         assert sum(ref in details for _ok, details in _audited(app, action)) == count, action
     api.call('DELETE', mine)
@@ -592,7 +592,7 @@ def _same_key(app, refid, model, **columns):
         return copy.id
 
 
-@pytest.mark.parametrize('left', ['copy', 'ca', 'ca offline', 'request', 'deployed copy'])
+@pytest.mark.parametrize('left', ['copy', 'ca', 'ca offline', 'ca sealed', 'request', 'deployed copy'])
 def test_a_key_that_left_by_another_row_is_a_warning(app, api, tsa, left):
     from models.deploy import DeployBinding, DeployTarget
     with app.app_context():
@@ -608,6 +608,10 @@ def test_a_key_that_left_by_another_row_is_a_warning(app, api, tsa, left):
         other = _same_key(app, refid, CA)
         r = api.call('POST', f'/api/v2/cas/{other}/offline', {'password': 'Offline-Pass-2027!', 'mode': 'file_exported'})
         assert r.status_code == 200, r.data
+    elif left == 'ca sealed':
+        # Encrypted under a password it did not leave UCM
+        wanted, other = set(), _same_key(app, refid, CA)
+        assert api.call('POST', f'/api/v2/cas/{other}/offline', {'password': 'Offline-Pass-2027!'}).status_code == 200
     elif left == 'request':
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization

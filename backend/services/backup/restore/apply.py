@@ -36,7 +36,7 @@ from utils.nul_text import NUL, escape_nul
 from ..export_generic import CHAIN_VARIANT_FINGERPRINT, REFERENCE_SUFFIX, load_model
 from ..manifest import SECTIONS
 from . import audit_ids
-from .kept_states import held_here, put_back
+from .kept_states import NEVER_REWRITTEN, held_here, put_back, superseded_here
 from .plan import RestorePlan, RestoreValidationError, row_label
 from .transaction import tick
 from .windows_profiles import IDENTITY as _PROFILE_IDENTITY, PROFILES as _PROFILES, restored_identity
@@ -164,6 +164,12 @@ def apply_section(section_name: str, rows: List[Dict[str, Any]],
         target_id = row['id'] if keep_ids else plan.existing_id(section_name, row)
         instance = db.session.get(model, target_id) if target_id is not None else None
         created = instance is None
+        if not created and section_name in NEVER_REWRITTEN:
+            plan.place(section_name, row, instance)
+            plan.keep(section_name, instance, section.references)
+            continue
+        if created and superseded_here(section_name, row, plan.merging):
+            continue
         if created:
             instance = model(id=row['id']) if keep_ids else model()
             db.session.add(instance)

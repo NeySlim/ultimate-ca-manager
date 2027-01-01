@@ -201,17 +201,19 @@ def create_profile_key(profile_id):
     if refused:
         return refused
     shown = {'id': profile.id, 'name': profile.name}
-    name, username, key_ref = data['name'].strip(), _actor(), str(uuid.uuid4())
+    name, username, key_reference = data['name'].strip(), _actor(), str(uuid.uuid4())
     try:
         made = AuthManager().create_api_key(
             g.user_id, name, [profiles.PERMISSION], expires_days=int(data['expires_days']), allowed_networks=networks,
             beside=lambda key_hash: CodeSigningProfileKey(
-                profile_id=shown['id'], key_hash=key_hash, key_ref=key_ref, created_by=username))
+                profile_id=shown['id'], key_hash=key_hash, key_reference=key_reference, created_by=username))
     except RuntimeError:
         return error_response('Failed to create the API key', 500)
-    _audit('code_signing_key_created', shown, f'Created API key {name} (id {made["id"]}, reference {key_ref}), until {made["expires_at"]}'
+    _audit('code_signing_key_created', shown, f'Created API key {name} (id {made["id"]}, reference {key_reference}), '
+           f'until {made["expires_at"]}'
            + (f', allowed from {", ".join(networks)}' if networks else ''))
-    return created_response(data={**made, 'key_ref': key_ref, 'profile_id': shown['id'], 'profile_name': shown['name']},
+    return created_response(data={**made, 'key_reference': key_reference, 'profile_id': shown['id'],
+                                  'profile_name': shown['name']},
                             message="API key created. Save it now: it won't be shown again")
 
 
@@ -247,9 +249,10 @@ def sign():
     """Sign the Authenticode digest of a file with the profile the API key is bound to"""
     key = db.session.get(APIKey, g.api_key_id) if g.auth_method == 'api_key' and g.api_key_id else None
     link = profiles.link_of(key)
-    known = {'key_ref': link.key_ref if link else None}
+    known = {'key_reference': link.key_reference if link else None}
     if key:
-        mark, caller = known['key_ref'] or f'key {key.id}', f'API key {key.id} ({key.name}){profiles.reference_suffix(key)}'
+        mark = known['key_reference'] or f'key {key.id}'
+        caller = f'API key {key.id} ({key.name}){profiles.reference_suffix(key)}'
     else:
         mark, caller = f'user {g.user_id}', f'session of {_actor()}'
     try:
@@ -307,7 +310,8 @@ def _sign(key, known):
         refid, name, file_name = profile.certificate_refid, profile.name, data.get('file_name')
         signature_id = journal.reserve(
             profile.id, certificate_refid=refid, file_type=digest.kind, digest_algorithm=digest.algorithm,
-            digest=digest.value.hex(), file_name=file_name, key_ref=known['key_ref'], key_name=key.name, key_prefix=key.key_prefix,
+            digest=digest.value.hex(), file_name=file_name, key_reference=known['key_reference'],
+            key_name=key.name, key_prefix=key.key_prefix,
             username=_actor(), client_ip=client_ip(), **_certificate_of(signer.certificate))
         try:
             signed = code_signing.sign_code(content, refid, **options)
@@ -342,7 +346,7 @@ def _sign(key, known):
         action='code_signed', resource_type='code_signature', resource_id=str(signature_id), resource_name=name,
         details=f"Signed {shown['file_type']} {shown['digest_algorithm']}:{shown['digest']} with profile {name}, "
                 f"certificate serial {shown['certificate_serial']}, API key {shown['key_name']} "
-                f"(reference {shown['key_ref']}), timestamp {shown['timestamp_serial'] or 'none'}", success=True)
+                f"(reference {shown['key_reference']}), timestamp {shown['timestamp_serial'] or 'none'}", success=True)
     return success_response(data={
         'signature': base64.b64encode(signed.cms).decode(),
         **{field: shown[field] for field in (
@@ -403,7 +407,7 @@ _FILTERS = {
     'digest': _by_digest,
     'profile': lambda text: CodeSignature.profile_name == text,
     'certificate': _by_certificate,
-    'key': lambda text: or_(CodeSignature.key_ref == text, CodeSignature.key_name == text),
+    'key': lambda text: or_(CodeSignature.key_reference == text, CodeSignature.key_name == text),
     'state': _by_state,
     'since': _since,
     'until': _until,

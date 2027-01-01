@@ -169,7 +169,8 @@ def reach(certificate_ids):
         return None
     pending = CodeSignature.query.filter(CodeSignature.certificate_sha256.in_(digests),
                                          CodeSignature.state == PENDING).count()
-    return {'count': opened - pending, 'pending': pending, 'first_at': utc_isoformat(first), 'last_at': utc_isoformat(last)}
+    return {'count': opened - pending, 'pending': pending, 'first_at': utc_isoformat(first),
+            'last_at': utc_isoformat(last)}
 
 
 def reach_sentence(reached) -> str:
