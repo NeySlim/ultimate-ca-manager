@@ -155,22 +155,28 @@ def _pem(key):
                              serialization.NoEncryption()).decode()
 
 
-@pytest.mark.parametrize('bits', [1024, 2049, 16386])
-def test_an_imported_account_key_outside_the_rule_is_refused(fips, monkeypatch, bits):
+@pytest.fixture
+def imported(monkeypatch):
+    """Import a key of that size: its numbers are made up, so whether they are primes is not checked here."""
     from api.v2.acme_client.accounts import _validate_imported_account_key
-    key = _fake_private(bits)
-    monkeypatch.setattr(serialization, 'load_pem_private_key', lambda *a, **k: key)
-    with pytest.raises(ValueError) as caught:
-        _validate_imported_account_key(_pem(key))
-    assert 'FIPS' in str(caught.value)
+    monkeypatch.setattr('utils.key_cost._check_primes', lambda key: None)
+
+    def validate(bits):
+        key = _fake_private(bits)
+        monkeypatch.setattr(serialization, 'load_pem_private_key', lambda *a, **k: key)
+        return _validate_imported_account_key(_pem(key))
+    return validate
+
+
+@pytest.mark.parametrize('bits, reason', [(1024, 'FIPS'), (2049, 'FIPS'), (16386, 'too large')])
+def test_an_imported_account_key_outside_the_rule_is_refused(fips, imported, bits, reason):
+    with pytest.raises(ValueError, match=reason):
+        imported(bits)
 
 
 @pytest.mark.parametrize('bits', [2049, 2050])
-def test_an_imported_account_key_outside_fips(monkeypatch, bits):
-    from api.v2.acme_client.accounts import _validate_imported_account_key
-    key = _fake_private(bits)
-    monkeypatch.setattr(serialization, 'load_pem_private_key', lambda *a, **k: key)
-    assert _validate_imported_account_key(_pem(key)) == 'RS256'
+def test_an_imported_account_key_outside_fips(imported, bits):
+    assert imported(bits) == 'RS256'
 
 
 def test_the_refusal_states_the_rsa_rule(fips):
