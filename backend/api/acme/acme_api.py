@@ -189,6 +189,8 @@ def _is_caa_failure(error: Any) -> bool:
 # and used to forward it unexamined. Re-exported here because this module is
 # where callers and tests have always imported it from.
 from services.acme.identifiers import (  # noqa: E402
+    MAX_ORDER_IDENTIFIERS,
+    TOO_MANY_IDENTIFIERS,
     validate_acme_identifier,
 )
 
@@ -1005,6 +1007,8 @@ def new_order():
         
         if not isinstance(identifiers, list):
             return acme_error('malformed', 'Identifiers must be an array')
+        if len(identifiers) > MAX_ORDER_IDENTIFIERS:
+            return acme_error('malformed', TOO_MANY_IDENTIFIERS)
 
         # RFC 8555 §6.7.1: validate every identifier and report each
         # independent failure instead of stopping at the first one.

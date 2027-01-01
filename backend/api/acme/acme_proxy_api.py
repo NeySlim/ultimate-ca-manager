@@ -44,7 +44,7 @@ from services.acme.account_requests import (
 )
 from services.acme import domain_match
 from services.acme.jws_problems import jws_problem
-from services.acme.identifiers import validate_acme_identifier
+from services.acme.identifiers import MAX_ORDER_IDENTIFIERS, TOO_MANY_IDENTIFIERS, validate_acme_identifier
 from services.acme.jwk_thumbprint import jwk_thumbprint_or_none
 from services.acme.requested_validity import parse_order_time
 from services.acme.upstream_problem import UpstreamProblem
@@ -602,6 +602,8 @@ def new_order(slug=None):
     if not isinstance(identifiers, list):
         return proxy_error(
             "malformed", "The identifiers field has to be a list of identifier objects")
+    if len(identifiers) > MAX_ORDER_IDENTIFIERS:
+        return proxy_error("malformed", TOO_MANY_IDENTIFIERS)
     if any(
         not isinstance(identifier, dict) or identifier.get('type') != 'dns'
         for identifier in identifiers

@@ -450,3 +450,25 @@ def test_the_pending_requests_are_read_once_and_each_is_completed_once(app, auth
     certs = ''.join(pem(sign(f'pending{i}.example.test', KEY, root, issuer)) for i in range(3))
     done = auth_client.post(EXECUTE, json={'content': certs}).get_json()['data']['imported_ids']['certificates']
     assert len(ids) == 2 and done[:2] == sorted(ids, reverse=True) and len(set(done)) == 3 and reads == [1]
+
+
+# ---- ACME orders ---------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('proxy', [False, True])
+def test_an_acme_order_takes_a_bounded_number_of_names(client, monkeypatch, proxy):
+    from api.acme import acme_api, acme_proxy_api
+    if proxy:
+        key, _jwk, kid = _proxy_account(client)
+        path, module = '/acme/proxy/new-order', acme_proxy_api
+    else:
+        key, jwk = _key()
+        kid = _post(client, '/acme/new-account', {'termsOfServiceAgreed': True}, key, jwk=jwk).headers['Location']
+        path, module = '/acme/new-order', acme_api
+    judged = []
+    monkeypatch.setattr(module, 'validate_acme_identifier',
+                        lambda i: judged.append(i) or (False, 'rejectedIdentifier', 'judged'))
+    names = [{'type': 'dns', 'value': f'n{i}.example.com'} for i in range(251)]
+    r = _post(client, path, {'identifiers': names}, key, kid=kid)
+    assert r.status_code == 400 and 'at most 250' in r.get_json()['detail'] and judged == []
+    _post(client, path, {'identifiers': names[:250]}, key, kid=kid)
+    assert judged
