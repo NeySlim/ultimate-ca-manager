@@ -8,18 +8,20 @@ export const CAN_SEED_ORDERS = !!process.env.UCM_E2E_DB
 const INSERT = `
 import json, sqlite3, sys
 from datetime import datetime
-path, domain, status, provider = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+path, domain, status, provider, held = *sys.argv[1:5], json.loads(sys.argv[5])
 db = sqlite3.connect(path, timeout=30)
 cur = db.execute(
     "INSERT INTO acme_client_orders (domains, challenge_type, environment, key_source, status, renewal_enabled,"
-    " dns_provider_id, created_at) VALUES (?, 'dns-01', 'production', 'generate', ?, 1, ?, ?)",
-    (json.dumps([domain]), status, int(provider) if provider else None, datetime.utcnow().isoformat(sep=' ')))
+    " dns_provider_id, created_at, certificate_id, sent_csr) VALUES (?, 'dns-01', 'production', 'generate', ?, 1, ?, ?, ?, ?)",
+    (json.dumps([domain]), status, int(provider) if provider else None, datetime.utcnow().isoformat(sep=' '),
+     held.get('certificateId'), held.get('csrPem')))
 db.commit()
 print(cur.lastrowid)
 `
 
-/** A DNS-01 order in `status` (issued by default) for `domain`, on the DNS provider `providerId` (none: manual DNS); its id. */
-export function seedOrder(domain: string, providerId: number | null, status = 'issued'): number {
-  const out = execFileSync(PYTHON, ['-I', '-c', INSERT, process.env.UCM_E2E_DB!, domain, status, providerId ? String(providerId) : ''], { encoding: 'utf8' })
+/** A DNS-01 order in `status` (issued by default) for `domain`, on the DNS provider `providerId` (none: manual DNS),
+ * with the certificate and the CSR sent it holds; its id. */
+export function seedOrder(domain: string, providerId: number | null, status = 'issued', held: { certificateId?: number, csrPem?: string } = {}): number {
+  const out = execFileSync(PYTHON, ['-I', '-c', INSERT, process.env.UCM_E2E_DB!, domain, status, providerId ? String(providerId) : '', JSON.stringify(held)], { encoding: 'utf8' })
   return Number(out.trim())
 }

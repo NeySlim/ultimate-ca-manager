@@ -1,0 +1,114 @@
+import { test, expect, createCA, createUser, issueCert, pemBody, uid, type Api } from './support/fixtures'
+import { CAN_SEED_ORDERS, seedOrder } from './support/acme-orders'
+import { csrDer } from './support/pki'
+
+// #534: the certificate of an ACME client order on its page, and its key copied without being shown.
+test.skip(!CAN_SEED_ORDERS, 'orders are placed straight in the database of a managed instance (UCM_E2E_DB)')
+
+const pem = (label: string, der: Buffer) => `-----BEGIN ${label}-----\n${der.toString('base64').match(/.{1,64}/g)!.join('\n')}\n-----END ${label}-----\n`
+
+async function issuedOrder(api: Api) {
+  const cert = await issueCert(api, (await createCA(api)).id)
+  const csrPem = pem('CERTIFICATE REQUEST', csrDer(cert.common_name))
+  return { cert, order: seedOrder(cert.common_name, null, 'issued', { certificateId: cert.id, csrPem }) }
+}
+const address = (order: number) => `/acme?tab=letsencryptorders&order=${order}`
+/** What the browser pastes: read as a user does, no permission asked, whatever the browser. */
+async function pasted(page) {
+  const other = await page.context().newPage()
+  await other.setContent('<textarea></textarea>')
+  await other.locator('textarea').focus()
+  await other.keyboard.press('ControlOrMeta+V')
+  const text = await other.locator('textarea').inputValue()
+  await other.close()
+  return text
+}
+const exportsOf = async (api: Api, id: number) => {
+  const entries = await api.get(`/audit/logs?action=private_key_exported&resource_type=certificate&per_page=100`)
+  return entries.filter((e) => e.resource_id === String(id))
+}
+
+test('the key is copied from the click to the clipboard, audited, and nowhere on the page', async ({ page, api, browserName }) => {
+  // A headless Chromium grants a click nothing by itself, as a windowed one does
+  if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { cert, order } = await issuedOrder(api)
+  await page.goto(address(order))
+  const dock = page.locator('#inspector')
+  const shown = dock.getByTestId('order-certificate')
+  await expect(shown).toContainText('BEGIN CERTIFICATE')
+  expect((await shown.textContent())!.match(/BEGIN CERTIFICATE/g)).toHaveLength(1)
+  await dock.getByRole('button', { name: 'Copy PEM' }).first().click()
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toBeVisible()
+  expect(await pasted(page)).toBe(await shown.textContent())
+
+  // Every text the page holds from the click on, its fields included
+  await page.evaluate(() => {
+    const seen: string[] = ((window as any).__seen = [])
+    const keep = () => seen.push(document.documentElement.outerHTML + [...document.querySelectorAll('input, textarea')].map((f: any) => f.value).join())
+    new MutationObserver(keep).observe(document, { subtree: true, childList: true, characterData: true, attributes: true })
+  })
+  expect(await exportsOf(api, cert.id)).toHaveLength(0)
+  await dock.getByRole('button', { name: 'Copy Key' }).click()
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toBeVisible()
+  const copied = await pasted(page)
+  const entries = await exportsOf(api, cert.id)
+  expect(entries).toHaveLength(1)
+  expect(entries[0].details).toBe('Private key exported as KEY (unencrypted)')
+
+  const key = (await api.bytes('POST', `/certificates/${cert.id}/export`, { format: 'key' })).toString()
+  expect(key).toContain('PRIVATE KEY')
+  expect(copied).toBe(key)
+  const line = pemBody(key).toString('base64').slice(0, 40)
+  const seen: string[] = await page.evaluate(() => (window as any).__seen)
+  expect(seen.length).toBeGreaterThan(0)
+  expect(seen.some((text) => text.includes(line) || text.includes('PRIVATE KEY'))).toBe(false)
+  const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))
+  expect(stored).not.toContain(line)
+})
+
+test('an account without the right sees the certificate and no copy of its key', async ({ api, signIn }) => {
+  const { order } = await issuedOrder(api)
+  const user = await createUser(api, 'operator')
+  const { page } = await signIn(user.username, user.password)
+  await page.goto(address(order))
+  const dock = page.locator('#inspector')
+  await expect(dock.getByTestId('order-certificate')).toContainText('BEGIN CERTIFICATE')
+  await expect(dock.getByRole('button', { name: 'With Key' })).toBeDisabled()
+  await expect(dock.getByRole('button', { name: 'Copy Key' })).toHaveCount(0)
+})
+
+/** Per PEM frame: whether its first full line is on one line, and how far the text runs past the frame. */
+const frames = (page) => page.locator('#inspector .pem-frame pre').evaluateAll((list) => list.map((pre) => {
+  const text = pre.firstChild!
+  const from = text.textContent!.indexOf('\n') + 1
+  const range = document.createRange()
+  range.setStart(text, from)
+  range.setEnd(text, from + 64)
+  return { chars: range.toString().trim().length, lines: range.getClientRects().length, hidden: pre.scrollWidth - pre.clientWidth, font: parseFloat(getComputedStyle(pre).fontSize) }
+}))
+
+test('a PEM line of 64 characters is whole, beside the list and enlarged; a phone scrolls it', async ({ page, api }) => {
+  const { cert, order } = await issuedOrder(api)
+  await page.goto(address(order))
+  const dock = page.locator('#inspector')
+  await expect(dock.getByTestId('order-certificate')).toBeVisible()
+  await expect(dock.getByTestId('order-csr')).toBeVisible()
+  for (const width of [1440, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => frames(page), `${width}`).toEqual(Array(2).fill({ chars: 64, lines: 1, hidden: 0, font: 13 }))
+    // The list keeps its columns beside it
+    expect((await page.locator('.page-content').boundingBox())!.width).toBeGreaterThanOrEqual(560)
+    await dock.locator('[data-action="dock-size"]').click()
+    await expect.poll(() => frames(page), `${width} enlarged`).toEqual(Array(2).fill({ chars: 64, lines: 1, hidden: 0, font: 13 }))
+    await dock.locator('[data-action="dock-size"]').click()
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(async () => (await frames(page)).map((f) => f.lines === 1 && f.hidden > 0)).toEqual([true, true])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  // The same frame on the page of the certificate
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/certificates/${cert.id}`)
+  await page.locator('#inspector').getByRole('tab', { name: 'PEM' }).click()
+  await expect.poll(async () => (await frames(page)).map((f) => [f.chars, f.lines, f.hidden])).toEqual([[64, 1, 0]])
+})
