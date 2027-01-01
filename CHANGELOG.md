@@ -11,23 +11,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- Import and tools: a PEM private key is read in one pass, its header lines included.
-- Import and tools: private keys are checked once, only when stored, and refused beforehand (`413`) past one RSA-8192, 16 RSA-4096 or 128 RSA-2048 per import.
-- Import and tools: password derivations are limited to about 2 seconds per request, and **Convert** and **Match keys** read 1 MB at most (`413`).
-- Private keys: DSA keys with a number out of proportion and DH keys are refused before they are read.
-- RSA keys with a public exponent over 256 bits (FIPS 186-5) and DSA keys over 3072 bits (FIPS 186-4) no longer verify a signature; stored CAs with such a key keep their chain.
-- PKCS#12: a file holds at most 1,000 containers and bags, counted before it is read.
-- Certificates, requests and SCEP messages with an oversized ASN.1 tag or object identifier are refused at once.
-- SAML sign-in and Windows enrollment: a signature may only ask for standard canonicalization, a few times.
-- Import: certificates sharing a serial number are compared once.
-- Certificates and requests over 128 KB, and SSH certificates over 32 KB in **Verify**, are refused; an OPNsense import takes at most 1,000 items.
-- Import: the stored CAs are read once for all the CAs without a known parent.
-- Import analysis: issuers are searched once by exact name in the CAs and the trust store, and certificates inside PKCS#7 and PKCS#12 files count towards the 5,000 limit.
-- Import: a file whose certificates would be verified with too many CAs of the same name is refused (`413`).
-- ACME server and proxy: an order takes at most 250 names, an account 10 contacts and a request 512 KB (`413`).
-- OCSP: a request takes at most 100 certificates, and the CAs are searched once per issuer.
+- Availability: one crafted request could keep UCM busy for a minute or more, in some cases without signing in. What a request makes UCM compute is now limited before the work starts; see [UPGRADE](UPGRADE.md#upgrading-to-v316).
+- Import and tools: limits on private keys, password derivations, PKCS#12 entries and CAs of the same name; a key is checked once, when it is stored.
+- ACME, OCSP, SCEP, SAML sign-in, Windows enrollment and the SSH host agent: limits on the size of a request and on what it lists.
+- Signatures: RSA keys with a public exponent over 256 bits (FIPS 186-5) and DSA keys over 3072 bits (FIPS 186-4) no longer verify one; stored CAs with such a key keep their chain.
 - Passwords: the strength check refuses more than 4,096 characters, and a reset checks the link before it reads the new password.
-- SSH host agent: the 64 KB limit of a request applies whether or not it announces its length.
+
 ### Added
 
 - ACME client: an issued order shows its certificate to copy, and **Copy Key** puts its private key on the clipboard, never on screen, with the right and audit entry of the download (#534).
