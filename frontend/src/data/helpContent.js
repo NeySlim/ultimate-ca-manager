@@ -1094,7 +1094,7 @@ export const helpContent = {
     ],
     warnings: [
       'Domain validation is required: your server must be reachable or DNS configured',
-      'An account key is replaced only while none of the account\'s orders awaits validation: its challenges depend on the key',
+      'An account key is replaced only while none of the account\'s orders awaits validation: the challenges of an order depend on the key',
     ],
     related: ['ACME', 'Certificates']
   },
