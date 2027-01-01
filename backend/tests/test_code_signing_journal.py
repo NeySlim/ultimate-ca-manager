@@ -1,6 +1,7 @@
 """One line per code signature: written before the signature leaves, counted against the quota (#537)."""
 import hashlib
 import threading
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -126,6 +127,45 @@ def test_a_refusal_costs_nothing(app, api, signer, monkeypatch):
     with app.app_context():
         _configure(tsa_enabled='true')
     assert api.sign(key, made).status_code == 200
+
+
+def _lines(**rows):
+    """{file: (signed, pending)} lines, written straight in the journal."""
+    for name, counts in rows.items():
+        for state, count in zip(('signed', 'pending'), counts, strict=True):
+            db.session.add_all(CodeSignature(
+                refid=str(uuid.uuid4()), state=state, requested_at=utc_now(), profile_name=name, key_name=f'key {name}',
+                file_type='pe', digest_algorithm='sha256', digest='ab' * 32) for _ in range(count))
+    db.session.commit()
+
+
+def test_the_journal_counts_what_was_signed_and_what_may_have_been(app, api, signer):
+    """Over every line the filters keep, not the page; for one read more, whatever their number."""
+    with app.app_context():
+        _lines(one=(4, 2), two=(1, 0), three=(0, 3))
+    for filters, wanted in (({}, (5, 5)), ({'profile': 'one'}, (4, 2)), ({'key': 'key two'}, (1, 0)),
+                            ({'profile': 'three'}, (0, 3)), ({'state': 'signed'}, (5, 0)),
+                            ({'state': 'pending', 'profile': 'one'}, (0, 2)), ({'profile': 'nobody'}, (0, 0))):
+        asked = []
+        with app.app_context():
+            engine = db.engine
+
+        def note(_conn, _cursor, statement, parameters, *_):
+            if 'FROM code_signatures' in statement:
+                asked.append((statement, parameters))
+        event.listen(engine, 'before_cursor_execute', note)
+        try:
+            r = api.call('GET', f'{BASE}/signatures', query_string={**filters, 'per_page': 1}).get_json()
+        finally:
+            event.remove(engine, 'before_cursor_execute', note)
+        meta = r['meta']
+        assert (meta['signed'], meta['pending'], meta['total']) == (*wanted, sum(wanted)), filters
+        assert len(asked) <= 3, asked  # the total, the page, and the unfinished lines
+        if engine.dialect.name == 'sqlite':
+            statement, parameters = asked[-1]
+            with engine.connect() as conn:
+                plan = ' '.join(row[3] for row in conn.exec_driver_sql(f'EXPLAIN QUERY PLAN {statement}', parameters))
+            assert 'USING INDEX' in plan or 'USING COVERING INDEX' in plan, plan
 
 
 @pytest.mark.parametrize('change', ['enabled', 'certificate_refid'])

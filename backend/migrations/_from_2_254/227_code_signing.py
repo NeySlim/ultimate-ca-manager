@@ -70,6 +70,7 @@ INDEXES = (
     'ON code_signing_profile_keys (key_reference)',
     'CREATE INDEX IF NOT EXISTS ix_code_signatures_key_reference ON code_signatures (key_reference)',
     'CREATE INDEX IF NOT EXISTS ix_code_signatures_profile_requested ON code_signatures (profile_id, requested_at)',
+    'CREATE INDEX IF NOT EXISTS ix_code_signatures_state_requested ON code_signatures (state, requested_at)',
     'CREATE INDEX IF NOT EXISTS ix_code_signatures_requested_at ON code_signatures (requested_at)',
     'CREATE INDEX IF NOT EXISTS ix_code_signatures_digest ON code_signatures (digest)',
     'CREATE INDEX IF NOT EXISTS ix_code_signatures_certificate_sha256 ON code_signatures (certificate_sha256)',

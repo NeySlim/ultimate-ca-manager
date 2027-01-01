@@ -62,6 +62,7 @@ class CodeSignature(db.Model):
     __tablename__ = 'code_signatures'
     __table_args__ = (
         db.Index('ix_code_signatures_profile_requested', 'profile_id', 'requested_at'),
+        db.Index('ix_code_signatures_state_requested', 'state', 'requested_at'),
         {'sqlite_autoincrement': True},
     )
 

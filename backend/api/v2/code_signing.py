@@ -431,7 +431,10 @@ def list_signatures():
             return error_response(f'{name} must be {exc}', 400, details={'reason': 'invalid_value', 'field': name})
     page, per_page = parse_request_pagination()
     found = paginate(query.order_by(CodeSignature.id.desc()), page, per_page)
-    return success_response(data=[row.to_dict() for row in found['items']], meta=found['meta'])
+    # Few lines stay unfinished: their index answers, and the others were signed
+    total, pending = found['meta']['total'], query.filter(CodeSignature.state == PENDING).count()
+    return success_response(data=[row.to_dict() for row in found['items']],
+                            meta={**found['meta'], 'signed': max(0, total - pending), 'pending': pending})
 
 
 @bp.route('/signatures/<int:signature_id>', methods=['GET'])

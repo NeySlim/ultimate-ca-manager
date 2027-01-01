@@ -2889,7 +2889,7 @@ Creates an API key bound to the profile, with `sign:code_signing` only, and retu
 - `key_reference` names the key for good in `keys`, the journal and the audit log: renaming or regenerating the key keeps it, and no other key receives it.
 - Only such a key signs. `POST /api/v2/account/apikeys` does not give this right, and a `*` key does not sign.
 - It does nothing else: every other route answers `403`, those of its own account included.
-- [Renaming, regenerating and revoking](#api-keys) it takes a session, of its owner or, to revoke it, of an administrator. Any API key gets `403`. Regenerated, it stays bound.
+- [Renaming, regenerating and revoking](#api-keys) it takes a session, of its owner or, to revoke it, of an administrator. `keys` gives its `owner` and `owner_id`, for `DELETE /api/v2/users/{owner_id}/apikeys/{key_id}`. Any API key gets `403`. Regenerated, it stays bound.
 
 ### Sign a File Digest
 ```http
@@ -2926,7 +2926,7 @@ GET /api/v2/code-signing/signatures
 GET /api/v2/code-signing/signatures/{signature_id}
 ```
 
-One line per signature, newest first, [paginated](#response-format). Filters: `digest` (of the file, hexadecimal), `profile` (name), `certificate` (refid, serial or SHA-256), `key` (`key_reference` or name), `state`, `since`, `until` (ISO 8601; a date in `until` is included). Another filter answers `400`.
+One line per signature, newest first, [paginated](#response-format). Filters: `digest` (of the file, hexadecimal), `profile` (name), `certificate` (refid, serial or SHA-256), `key` (`key_reference` or name), `state`, `since`, `until` (ISO 8601; a date in `until` is included). Another filter answers `400`. Beside `total`, `meta` counts the lines the filters keep, on every page: `signed` and `pending`.
 
 `state` is `signed`, or `pending` when UCM opened the line and could not complete it: a signature may have been made, and was not returned. A line keeps the names of its profile and key after they are deleted. The audit retention never removes it.
 

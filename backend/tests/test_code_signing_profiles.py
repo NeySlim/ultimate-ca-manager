@@ -242,8 +242,9 @@ def test_its_owner_and_an_administrator_manage_it_from_a_session_only(app, api, 
         assert r.status_code == 201, r.data
         assert api.sign(r.get_json()['data']['key'], made).status_code == 200
         _owned_by(app, key['id'])  # now another account's, which the administrator manages
-        with app.app_context():
-            theirs = f"/api/v2/users/{User.query.filter_by(username='cs-owner').one().id}/apikeys/{key['id']}"
+        shown, = api.call('GET', f"{BASE}/profiles/{made['id']}").get_json()['data']['keys']
+        assert shown['owner'] == 'cs-owner'
+        theirs = f"/api/v2/users/{shown['owner_id']}/apikeys/{key['id']}"
         assert api.call('DELETE', theirs, key=star['key']).status_code == 403
         assert api.call('DELETE', theirs).status_code == 200
         assert api.sign(r.get_json()['data']['key'], made).status_code == 401

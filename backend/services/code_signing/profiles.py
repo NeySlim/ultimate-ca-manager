@@ -180,7 +180,8 @@ def _keys(profile):
     rows = APIKey.query.filter(APIKey.key_hash.in_(links)).order_by(APIKey.id) if links else ()
     return [{'id': key.id, 'key_reference': links[key.key_hash], 'name': key.name,
              'key_prefix': key.key_prefix, 'allowed_networks': key.networks,
-             'owner': key.user.username if key.user else None, 'usable': bool(key.is_active and not key.is_expired),
+             'owner': key.user.username if key.user else None, 'owner_id': key.user_id,
+             'usable': bool(key.is_active and not key.is_expired),
              'created_at': utc_isoformat(key.created_at), 'expires_at': utc_isoformat(key.expires_at),
              'last_used_at': utc_isoformat(key.last_used_at)} for key in rows]
 
