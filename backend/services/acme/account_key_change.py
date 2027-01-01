@@ -55,8 +55,10 @@ UNCONFIRMED = ('The CA did not confirm the new key{why}. The account keeps worki
                'holds, and finishes the change by itself')
 GONE = 'This account was deleted while its key was being changed'
 UNDECIDED = ('The key of this account is being changed and the CA has not said which key it holds: nothing was '
-             'registered, which could open another account. Try again once the CA answers; if it no longer has this '
-             'account, add a new one')
+             'registered, which could open another account. Try again once the CA answers')
+NO_ACCOUNT = ('The CA has no account any more with the present key of this account: its key was not changed. '
+              'Register the account again')
+_NEITHER = 'the CA has an account with neither key'
 REGISTRATION_OVERTAKEN = ('The key of this account changed during its registration: nothing was written. Read the '
                           'account again')
 
@@ -151,8 +153,13 @@ def _said(resp):
 
 
 def _accepted(client):
-    """What the CA proves of the key of *client* for its account (``_proof``), and what it says. Asked by the
-    key (§7.3.1); a CA that does not name the account so is asked for the account itself."""
+    """What the CA proves of the key of *client* for its account (``_proof``), and what it says."""
+    return _ask(client)[:2]
+
+
+def _ask(client):
+    """``_accepted``, and whether the CA has no account at all with this key. Asked by the key (§7.3.1); a CA
+    that does not name the account so is asked for the account itself."""
     try:
         url = client._get_account_url()
         resp = client._post(client._fetch_directory()['newAccount'], {'onlyReturnExisting': True}, use_jwk=True)
@@ -161,8 +168,8 @@ def _accepted(client):
         if url and not (named or unknown):
             resp = client._post(url, '')  # POST-as-GET (§6.3), signed for this account
     except Exception as exc:
-        return None, str(exc)[:_SAID]
-    return _proof(resp), _said(resp)
+        return None, str(exc)[:_SAID], False
+    return _proof(resp), _said(resp), unknown
 
 
 def _same_account(account_id):
@@ -367,16 +374,25 @@ def _settle(account_id, directory, finish, username):
     try:
         ours = _nothing_pending()
         account = db.session.get(AcmeClientAccount, account_id)
-        old_pem, new_pem, _at = read_keys(account) if account is not None else (None, None, None)
+        old_pem, new_pem, at = read_keys(account) if account is not None else (None, None, None)
         if not (old_pem and new_pem):
             return None, 0
         new = _client(account, new_pem, directory)
         if _accepted(new)[0]:
             return (_taken(account_id, old_pem, new_pem, username) if ours else new_pem), 0
-        if not (finish and ours and account.account_url):
+        if not (finish and ours):
             return old_pem, 0
         old = _client(account, old_pem, new.directory)
-        if not _accepted(old)[0]:
+        held, _why, absent = _ask(old)
+        if absent:
+            # The next key is asked about again: the CA may have made the change since the first answer
+            held_next, _why, absent = _ask(new)
+            if held_next:
+                return _taken(account_id, old_pem, new_pem, username), 0
+            if absent:
+                _end(account_id, new_pem, at, True, audit=lambda row: _audit(
+                    row, 'acme_ca_account_key_change', old_pem, new_pem, username, False, _NEITHER))
+        if not (held and account.account_url):
             return old_pem, 0
         waiting, past = _awaiting(old, _same_account(account_id))
         if waiting:
@@ -529,7 +545,9 @@ def _change_key(account_id, key_type, username):
                                502) from None
     if not offered:
         raise KeyChangeRefused(NO_KEY_CHANGE, 400)
-    accepted, why = _accepted(client)
+    accepted, why, absent = _ask(client)
+    if absent:
+        raise KeyChangeRefused(NO_ACCOUNT, 502)
     if not accepted:
         raise KeyChangeRefused(
             f'The CA does not accept the present key of this account ({why}): nothing was changed' if accepted is False
@@ -545,7 +563,12 @@ def _change_key(account_id, key_type, username):
         db.session.rollback()
         raise
     refused, why, _judged = _send(client, new_pem)
-    if _accepted(_client(account, new_pem, client.directory))[0]:
+    new = _client(account, new_pem, client.directory)
+    accepted = _accepted(new)[0]
+    held, _said_of_old, absent = (None, '', False) if accepted else _ask(client)
+    if absent:  # asked again, as in _settle
+        accepted, _said_of_new, absent = _ask(new)
+    if accepted:
         try:
             _promote(account_id, old_pem, new_pem, username)
             return
@@ -554,7 +577,8 @@ def _change_key(account_id, key_type, username):
             logger.error('ACME CA account %s: new key not recorded yet: %s', account_id, type(exc).__name__)
             refused, why = False, 'the CA took the new key, the database did not record it'
     # Every request made was answered, but one replayed on the way may have been taken before the refusal
-    drop = refused and bool(_accepted(client)[0])
+    drop = absent or refused and bool(held)
+    why = _NEITHER if absent else why
     _end(account_id, new_pem, token, drop, audit=lambda row: _audit(
         row, 'acme_ca_account_key_change', old_pem, new_pem, username, False, why or 'not confirmed by the CA'))
-    raise KeyChangeRefused(why, 502) if drop else _unconfirmed(why)
+    raise KeyChangeRefused(NO_ACCOUNT if absent else why, 502) if drop else _unconfirmed(why)

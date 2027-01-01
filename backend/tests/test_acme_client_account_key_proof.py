@@ -262,6 +262,113 @@ def test_the_proxy_keeps_the_account_it_reads_as_not_valid(app, auth_client, ca,
         _works_with_one_key(account_id, ca)
 
 
+def _both_gone(app, account_id, keys):
+    with app.app_context():
+        assert _keys(account_id) == (keys[0], None)
+        last = AuditLog.query.filter_by(action='acme_ca_account_key_change', resource_id=str(account_id)).order_by(
+            AuditLog.id.desc()).first()
+        assert not last.success and 'neither key' in last.details
+
+
+@pytest.mark.parametrize('how', ['not received', 'answer lost'])
+@pytest.mark.parametrize('path', ['api', 'service', 'ensure without url'])
+def test_an_account_the_ca_has_under_neither_key_registers_again(app, auth_client, ca, account, path, how):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, how)
+    ca.accounts.clear()
+    if 'without' in path:
+        with app.app_context():
+            _row(account_id).account_url = None
+            db.session.commit()
+    done, message = _register(path.split()[0], app, auth_client, account_id)
+    assert done, message
+    _both_gone(app, account_id, both)
+    with app.app_context():
+        assert list(ca.accounts) == [_row(account_id).account_url]
+        _works_with_one_key(account_id, ca)
+
+
+def test_a_change_for_an_account_the_ca_has_no_more_says_to_register(app, auth_client, ca, account):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id)
+    ca.accounts.clear()
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 502 and 'egister' in r.get_json()['message'], r.get_json()
+    assert 'keeps working' not in r.get_json()['message']
+    _both_gone(app, account_id, both)
+
+
+def test_an_account_that_goes_during_its_change(app, auth_client, ca, account, monkeypatch):
+    account_id = account()
+    with app.app_context():
+        before = _keys(account_id)
+
+    def wipe(url, _jws, _on):
+        if url == KEY_CHANGE:
+            ca.accounts.clear()
+            return GATEWAY
+    _between(ca, monkeypatch, wipe)
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 502 and 'egister' in r.get_json()['message'], r.get_json()
+    assert 'keeps working' not in r.get_json()['message']
+    _both_gone(app, account_id, before)
+
+
+@pytest.mark.parametrize('silent', [2, 3])
+def test_one_key_the_ca_does_not_know_proves_nothing_of_the_other(app, auth_client, ca, account, monkeypatch, silent):
+    """The next key, the present one, then the next one again: the last two answers are needed."""
+    account_id, asked = account(), []
+    both = _staged(app, auth_client, ca, account_id)
+    ca.accounts.clear()
+
+    def one_silent(url, jws, _on):
+        if _is_question(url, jws):
+            asked.append(url)
+            return GATEWAY if len(asked) == silent or '/acct/' in url else None
+    with app.app_context():
+        with monkeypatch.context() as patch:
+            _between(ca, patch, one_silent)
+            account_key_change.settle(account_id, finish=True)
+        assert len(asked) >= 2 and _keys(account_id) == both
+
+
+def test_a_change_made_between_two_questions_is_seen(app, auth_client, ca, account, monkeypatch):
+    """The CA does not know the next key, takes the change, then does not know the present one any more."""
+    account_id, asked = account(), []
+    ca.how = 'late'
+    assert _change(auth_client, account_id, 'RS256').status_code == 502
+    with app.app_context():
+        staged = _keys(account_id)[1]
+
+    def taken_meanwhile(url, jws, _on):
+        if _is_question(url, jws):
+            asked.append(url)
+            if len(asked) == 2:
+                assert ca.late().status_code == 200
+    with app.app_context():
+        with monkeypatch.context() as patch:
+            _between(ca, patch, taken_meanwhile)
+            account_key_change.settle(account_id, finish=True)
+        assert _keys(account_id) == (staged, None)
+        _works_with_one_key(account_id, ca)
+
+
+def test_a_change_taken_late_between_the_questions_that_follow_it(app, auth_client, ca, account, monkeypatch):
+    account_id, asked = account(), []
+    ca.how = 'late'
+
+    def taken_late(url, jws, _on):
+        if ca.late and _is_question(url, jws):
+            asked.append(url)
+            if len(asked) == 2:
+                assert ca.late().status_code == 200
+    _between(ca, monkeypatch, taken_late)
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 200 and len(asked) == 3, r.get_json()
+    with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
 def test_a_registration_overtaken_by_a_change_writes_nothing(app, auth_client, ca, account, monkeypatch):
     """It left with the old key before the change, and reaches the CA after it."""
     account_id, during = account(), []
