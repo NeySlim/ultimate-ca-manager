@@ -19,12 +19,16 @@ Routes (all under /api/v2):
 
 import logging
 
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from flask import request
 from sqlalchemy import or_
 
 from api.v2.acme_client import bp
 from auth.unified import require_auth
-from utils.key_codec import MalformedKey, load_private_key_any
+from utils.acme_jwk import jws_alg_for_key
+from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
+from utils.key_codec import MalformedKey, load_private_key_any, normalize_private_key_pem
 from utils.key_cost import RequestTooCostly
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -32,7 +36,8 @@ from models import db
 from models.acme_client_account import AcmeClientAccount
 from models.acme_dns_update import AcmeDnsUpdateKey
 from models.acme_models import AcmeClientOrder
-from services.acme.acme_client_service import AcmeClientService, ACCOUNT_KEY_TYPES
+from services.acme.acme_client_service import (
+    ACCOUNT_KEY_TYPES, AcmeClientService, account_key_type_refusal, fips_private_key_refusal)
 from services.acme.acme_proxy_account import chosen_account_id, lock_account, lock_accounts
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from services.acme.dns_update import records as dns_update_records
@@ -45,34 +50,33 @@ logger = logging.getLogger(__name__)
 
 def _validate_imported_account_key(pem: str) -> str:
     """Validate an unencrypted PEM private key for use as an imported ACME
-    account key. Returns the matching JWS algorithm (RS256/ES256/ES384).
+    account key. Returns the matching JWS algorithm (RS256, ES256, ES384, ML-DSA-*).
     Raises ValueError on any problem."""
-    from cryptography.hazmat.primitives.asymmetric import rsa, ec
-
     pem = pem.strip()
     try:
         key = load_private_key_any(pem)
     except (MalformedKey, RequestTooCostly) as e:
         raise ValueError(f'Invalid account key: {e}') from e
+    except UnsupportedForKeyAlgorithm as e:  # an ML-DSA key without its seed
+        raise ValueError(str(e)) from None
+    except UnsupportedAlgorithm:
+        raise ValueError('Invalid account key: this server cannot use keys of this type') from None
     except Exception:
         raise ValueError(
-            'Invalid account key: expected an unencrypted RSA or ECDSA private key in PEM format'
+            'Invalid account key: expected an unencrypted RSA, ECDSA or ML-DSA private key in PEM format'
         )
-    from services.acme.acme_client_service import fips_private_key_refusal
     refusal = fips_private_key_refusal(key)
     if refusal:
         raise ValueError(refusal)
     if isinstance(key, rsa.RSAPrivateKey):
         if key.key_size < 2048:
             raise ValueError('RSA account keys must be at least 2048 bits')
-        return 'RS256'
+    alg = jws_alg_for_key(key)
+    if alg in ACCOUNT_KEY_TYPES:
+        return alg
     if isinstance(key, ec.EllipticCurvePrivateKey):
-        if isinstance(key.curve, ec.SECP256R1):
-            return 'ES256'
-        if isinstance(key.curve, ec.SECP384R1):
-            return 'ES384'
         raise ValueError('EC account keys must use the P-256 or P-384 curve')
-    raise ValueError('Unsupported key type: RSA and ECDSA (P-256/P-384) only')
+    raise ValueError('Unsupported key type: RSA, ECDSA (P-256/P-384) and ML-DSA only')
 
 
 def _directory_url_refusal(url: str):
@@ -243,11 +247,12 @@ def create_ca_account():
             algorithm = _validate_imported_account_key(account_key_pem)
         except ValueError as exc:
             return error_response(str(exc), 400)
-        imported_key_pem = account_key_pem
-    elif algorithm not in ACCOUNT_KEY_TYPES:
-        return error_response(
-            f'Invalid account_key_algorithm (allowed: {", ".join(ACCOUNT_KEY_TYPES)})', 400
-        )
+        # An ML-DSA key is kept as its seed, the one form the library reads back
+        imported_key_pem = normalize_private_key_pem(account_key_pem)
+    else:
+        refusal = account_key_type_refusal(algorithm)
+        if refusal:
+            return error_response(f'Invalid account_key_algorithm: {refusal}', 400)
 
     is_default = bool(data.get('is_default'))
     # First account is implicitly the default so issuance has a target.
@@ -341,9 +346,11 @@ def update_ca_account(account_id):
         acct.email = email
     if 'account_key_algorithm' in data:
         algorithm = data.get('account_key_algorithm') or 'ES256'
-        if algorithm not in ACCOUNT_KEY_TYPES:
-            return error_response('Invalid account_key_algorithm', 400)
         held = _existing_key_algorithm(acct)
+        # The value already there is no choice: a form sends it back
+        refusal = None if algorithm == (held or acct.account_key_algorithm) else account_key_type_refusal(algorithm)
+        if refusal:
+            return error_response(f'Invalid account_key_algorithm: {refusal}', 400)
         if held and algorithm != held:
             return error_response(
                 f'account_key_algorithm cannot change: the account key is already {held}', 400)

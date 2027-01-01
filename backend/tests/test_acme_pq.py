@@ -214,7 +214,7 @@ class TestFinalizeMldsaRequest:
 
 @needs_openssl_35
 class TestRevokeMldsaCertificate:
-    """RFC 8555 §7.6 by the issuing account, and by a key that cannot sign a JWS."""
+    """RFC 8555 §7.6 by the issuing account, and by strangers to the certificate."""
 
     def _issue(self, app, client, account, signing_ca, ca, tmp_path, domain):
         signing_ca(ca)
@@ -235,10 +235,10 @@ class TestRevokeMldsaCertificate:
             assert db.session.get(Certificate, cert_id).revoked
 
     @pytest.mark.parametrize('by', ['jwk', 'other_account'])
-    def test_a_stranger_is_told_why(self, app, client, rsa_account, signing_ca, rsa_ca,
-                                    tmp_path, by):
-        """An ML-DSA key cannot sign an ACME request: a jwk requester is told so; another
-        account, which never tried the key, gets the plain refusal."""
+    def test_a_stranger_gets_the_plain_refusal(self, app, client, rsa_account, signing_ca, rsa_ca,
+                                               tmp_path, by):
+        """The ML-DSA key of the certificate can sign the request itself (RFC 9964): nobody is
+        sent back to the account that ordered it."""
         leaf, cert_id, _ = self._issue(app, client, rsa_account, signing_ca, rsa_ca,
                                        tmp_path, f"stranger-{by.replace('_', '-')}.pq.example.com")
         payload = {'certificate': _b64u(leaf.public_bytes(serialization.Encoding.DER))}
@@ -257,10 +257,7 @@ class TestRevokeMldsaCertificate:
         assert r.status_code == 403
         body = r.get_json()
         assert body['type'] == 'urn:ietf:params:acme:error:unauthorized'
-        if by == 'jwk':
-            assert 'ML-DSA-44' in body['detail'] and 'account that ordered it' in body['detail'], body
-        else:
-            assert body['detail'] == 'Not authorized to revoke this certificate', body
+        assert body['detail'] == 'Not authorized to revoke this certificate', body
         with app.app_context():
             assert not db.session.get(Certificate, cert_id).revoked
 

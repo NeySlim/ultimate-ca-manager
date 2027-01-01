@@ -21,7 +21,8 @@ from services.acme.devices.identifier import loggable as loggable_identifier
 from services.acme.caa_identities import directory_caa_identities
 from services.acme.mixins.issuance import SERVER_FAILURE_DETAIL
 from api.acme.routing_problems import refuse_large_body
-from services.acme.jws_problems import BAD_NONCE, UNKNOWN_ACCOUNT, jws_problem
+from services.acme.jws_problems import (
+    BAD_NONCE, UNKNOWN_ACCOUNT, algorithm_error, jws_problem, problem_members)
 from models.acme_models import (
     AcmeAccount,
     AcmeAuthorization,
@@ -31,6 +32,8 @@ from models.acme_models import (
 from config.settings import Config
 import logging
 import re
+from utils.acme_jwk import (
+    JWS_ALGORITHMS, ML_DSA_ALGS, accepted_algs, jws_alg_for_key, jws_signature_valid, mldsa_public_key)
 from utils.datetime_utils import utc_now
 from utils.acme_public_url import get_acme_public_origin, get_acme_expected_urls
 from utils.signature_check import LARGE_EXPONENT, MAX_EXPONENT_BITS
@@ -140,7 +143,8 @@ def acme_error(
     error_data = {
         "type": f"urn:ietf:params:acme:error:{error_type}",
         "detail": detail,
-        "status": status_code
+        "status": status_code,
+        **problem_members(error_type),
     }
     if subproblems:
         error_data['subproblems'] = subproblems
@@ -235,23 +239,36 @@ def _account_id_from_jws(jws_data: Dict[str, Any]) -> Optional[str]:
         return None
 
 
-# RFC 8555 §6.2 explicit allowlist: forbid 'none' (RFC 7518 §3.6 attack) and
-# any MAC-based algorithm. Asymmetric only.
-# PS256/PS384/PS512 (RSA-PSS) intentionally excluded — UCM only validates
-# RSASSA-PKCS1-v1_5 below; add here when PSS is wired.
-ALLOWED_JWS_ALGS = frozenset({
-    'RS256', 'RS384', 'RS512',
-    'ES256', 'ES384', 'ES512',
-})
-
-
 _BASE64URL = re.compile(r'[A-Za-z0-9_-]+')
 
 
 def _decode_jws_protected(protected_b64: str) -> Dict[str, Any]:
     """Decode a base64url JWS protected header. Raises on anything malformed."""
     padded = protected_b64 + '=' * (-len(protected_b64) % 4)
-    return json.loads(base64.urlsafe_b64decode(padded).decode('utf-8'))
+    header = json.loads(base64.urlsafe_b64decode(padded).decode('utf-8'))
+    if not isinstance(header, dict):
+        raise ValueError('not a JSON object')
+    return header
+
+
+def _jwk_public_key(jwk: Dict[str, Any]):
+    """The public key of a request or account JWK; ValueError names the refusal as jws_problem reads it."""
+    kty = jwk.get('kty')
+    if kty == 'AKP':
+        try:
+            return mldsa_public_key(jwk)
+        except ValueError as e:
+            raise ValueError(f'Invalid JWK: {e}') from None
+    if kty not in ('RSA', 'EC'):
+        raise ValueError(f"Unsupported key type: {str(kty)[:40]}")
+    import josepy as jose
+    try:
+        key = (jose.JWKRSA if kty == 'RSA' else jose.JWKEC).json_loads(json.dumps(jwk)).key
+    except Exception:
+        raise ValueError('Invalid JWK: malformed public key parameters') from None
+    if kty == 'RSA' and key.public_numbers().e.bit_length() > MAX_EXPONENT_BITS:
+        raise ValueError(f'Invalid JWK: {LARGE_EXPONENT}')
+    return key
 
 
 def _jws_url_error(protected: Dict[str, Any], expected_urls: list,
@@ -283,78 +300,33 @@ def _verify_jws_signature(protected: Dict[str, Any], signing_input: bytes,
         return url_error
 
     alg = protected.get('alg', '')
-    if alg not in ALLOWED_JWS_ALGS:
-        return f"Algorithm '{alg}' is not permitted (RFC 8555 §6.2)"
+    alg_error = algorithm_error(alg)
+    if alg_error:
+        return alg_error
 
     if not isinstance(key_to_verify, dict):
         return f"Key is not a dict, it's a {type(key_to_verify)}"
-
     try:
-        import josepy as jose
-    except ImportError:
-        logger.error("josepy library not installed. ACME JWS verification unavailable")
-        return "JWS verification unavailable: josepy not installed"
+        public_key = _jwk_public_key(key_to_verify)
+    except ValueError as e:
+        return str(e)
 
-    kty = key_to_verify.get('kty')
-    try:
-        if kty == 'RSA':
-            public_key = jose.JWKRSA.json_loads(json.dumps(key_to_verify))
-        elif kty == 'EC':
-            public_key = jose.JWKEC.json_loads(json.dumps(key_to_verify))
-        else:
-            return f"Unsupported key type: {kty}"
-    except Exception:
-        return 'Invalid JWK: malformed public key parameters'
-    if kty == 'RSA' and public_key.key.public_numbers().e.bit_length() > MAX_EXPONENT_BITS:
-        return f'Invalid JWK: {LARGE_EXPONENT}'
+    spec = JWS_ALGORITHMS[alg]
+    # RFC 9964 §3: an AKP key names the one algorithm it is used with
+    if spec.kty != key_to_verify['kty'] or (spec.kty == 'AKP' and key_to_verify['alg'] != alg):
+        return f"Key does not match algorithm '{alg}'"
+    # Each ES alg names its curve (RFC 7518 §3.4)
+    if spec.curve and public_key.curve.name != spec.curve:
+        return f"Key curve does not match algorithm '{alg}' (RFC 7518 §3.4)"
 
     try:
         signature_bytes = base64.urlsafe_b64decode(
             signature_b64 + '=' * (-len(signature_b64) % 4))
     except Exception:
         return "Signature verification failed"
-
-    if alg.startswith('RS'):  # RSA signatures (RS256, RS384, RS512)
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.primitives.asymmetric import padding
-
-        hash_alg = {'RS256': hashes.SHA256, 'RS384': hashes.SHA384,
-                    'RS512': hashes.SHA512}[alg]()
-        try:
-            public_key.key.verify(
-                signature_bytes, signing_input, padding.PKCS1v15(), hash_alg)
-        except Exception as e:
-            logger.error(f"RSA signature verification failed: {e}")
-            return "Signature verification failed"
-
-    elif alg.startswith('ES'):  # EC signatures (ES256, ES384, ES512)
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.primitives.asymmetric import ec, utils
-
-        hash_alg, key_size, curve = {
-            'ES256': (hashes.SHA256, 32, 'secp256r1'),
-            'ES384': (hashes.SHA384, 48, 'secp384r1'),
-            'ES512': (hashes.SHA512, 66, 'secp521r1'),
-        }[alg]
-        hash_alg = hash_alg()
-        # Each ES alg names its curve, and its signature is R||S of exactly twice the
-        # curve's size (RFC 7518 §3.4): a DER signature is not a JWS one
-        if getattr(public_key.key, 'curve', None) is None or public_key.key.curve.name != curve:
-            return f"Key curve does not match algorithm '{alg}' (RFC 7518 §3.4)"
-        if len(signature_bytes) != 2 * key_size:
-            return "Signature verification failed"
-        try:
-            r = int.from_bytes(signature_bytes[:key_size], 'big')
-            s = int.from_bytes(signature_bytes[key_size:], 'big')
-            der_signature = utils.encode_dss_signature(r, s)
-
-            public_key.key.verify(der_signature, signing_input, ec.ECDSA(hash_alg))
-        except Exception as e:
-            logger.error(f"EC signature verification failed: {e}")
-            return "Signature verification failed"
-    else:
-        return f"Unsupported signature algorithm: {alg}"
-
+    if not jws_signature_valid(alg, public_key, signing_input, signature_bytes):
+        logger.error("ACME JWS signature verification failed (%s)", alg)
+        return "Signature verification failed"
     return None
 
 
@@ -417,9 +389,9 @@ def verify_jws(jws_data: Dict[str, Any], expected_url: str, account_key: Optiona
         # Reject a forbidden algorithm before doing any more work. The shared
         # gate below checks it again; this only keeps the error specific for a
         # request that is malformed in more than one way.
-        alg_early = protected.get('alg', '')
-        if alg_early not in ALLOWED_JWS_ALGS:
-            return False, None, None, f"Algorithm '{alg_early}' is not permitted (RFC 8555 §6.2)"
+        alg_error = algorithm_error(protected.get('alg', ''))
+        if alg_error:
+            return False, None, None, alg_error
 
         # Decode payload
         if 'payload' not in jws_data:
@@ -1781,12 +1753,9 @@ def download_certificate_alternate(order_id: str, variant: str):
 
 # ==================== Certificate Revocation ====================
 
-_JWS_CURVES = frozenset({'secp256r1', 'secp384r1', 'secp521r1'})
-
 
 def _jws_incapable_key_label(cert_obj) -> Optional[str]:
     """Name of the certificate's key when it cannot sign an ACME JWS, None when it can."""
-    from cryptography.hazmat.primitives.asymmetric import ec, rsa
     from utils import key_algorithms
     try:
         key = cert_obj.public_key()
@@ -1795,9 +1764,7 @@ def _jws_incapable_key_label(cert_obj) -> Optional[str]:
         oid = cert_obj.public_key_algorithm_oid
         info = key_algorithms.post_quantum_info(oid)
         return info.label if info is not None else oid.dotted_string
-    if isinstance(key, rsa.RSAPublicKey):
-        return None
-    if isinstance(key, ec.EllipticCurvePublicKey) and key.curve.name in _JWS_CURVES:
+    if jws_alg_for_key(key) in accepted_algs():
         return None
     label = key_algorithms.label_for_public_key(key) or key_algorithms.key_algo_for_public_key(key)
     return label if label != 'Unknown' else type(key).__name__
@@ -1974,26 +1941,13 @@ def revoke_cert():
         if not authorized and jwk:
             # jwk path — embedded JWK must match cert's public key (proof of possession)
             try:
-                import josepy as jose
-                kty = jwk.get('kty')
-                if kty == 'RSA':
-                    jwk_obj = jose.JWKRSA.json_loads(json.dumps(jwk))
-                elif kty == 'EC':
-                    jwk_obj = jose.JWKEC.json_loads(json.dumps(jwk))
-                else:
-                    jwk_obj = None
-                
-                if jwk_obj is not None:
-                    jwk_pub_der = jwk_obj.key.public_bytes(
+                jwk_pub_der, cert_pub_der = (
+                    key.public_bytes(
                         encoding=serialization.Encoding.DER,
                         format=serialization.PublicFormat.SubjectPublicKeyInfo,
-                    )
-                    cert_pub_der = cert_obj.public_key().public_bytes(
-                        encoding=serialization.Encoding.DER,
-                        format=serialization.PublicFormat.SubjectPublicKeyInfo,
-                    )
-                    if jwk_pub_der == cert_pub_der:
-                        authorized = True
+                    ) for key in (_jwk_public_key(jwk), cert_obj.public_key()))
+                if jwk_pub_der == cert_pub_der:
+                    authorized = True
             except Exception as e:
                 logger.warning(f"ACME revoke jwk-path verification error: {e}")
         
@@ -2010,10 +1964,12 @@ def revoke_cert():
             if label is not None:
                 from models.acme_models import AcmeOrder
                 if AcmeOrder.query.filter_by(certificate_id=cert.id).first() is not None:
+                    able = ('P-384, P-521 and ML-DSA' if set(ML_DSA_ALGS) & set(accepted_algs())
+                            else 'P-384 and P-521')
                     return acme_error(
                         'unauthorized',
                         f"This certificate's key ({label}) cannot sign an ACME request "
-                        '(RSA, EC P-256, P-384 and P-521 only); revoke it with the account '
+                        f'(RSA, EC P-256, {able} only); revoke it with the account '
                         'that ordered it', 403)
             return acme_error('unauthorized', 'Not authorized to revoke this certificate', 403)
 
@@ -2150,7 +2106,7 @@ def key_change():
             return acme_error('malformed', 'Inner JWS url does not match outer')
 
         # Verify the inner JWS through the same gate as every other JWS:
-        # algorithm allowlist, RSA/EC keys only, real signature check. The
+        # algorithm allowlist, account key types only, real signature check. The
         # nonce is deliberately not re-validated — the outer JWS consumed it.
         inner_payload_b64 = outer_payload['payload']
         inner_error = _verify_jws_signature(

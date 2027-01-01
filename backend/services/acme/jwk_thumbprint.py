@@ -18,12 +18,14 @@ import json
 from typing import Any, Dict, Optional
 
 # RFC 7638 §3.2: the required members of each key type, and nothing else.
-# Optional members ('alg', 'kid', 'use', …) must not take part, or a client
+# Optional members ('kid', 'use', …) must not take part, or a client
 # that sends one turns a legitimate owner into a thumbprint mismatch.
+# 'alg' is one of them, except for AKP, which requires it (RFC 9964 §6).
 _REQUIRED_MEMBERS = {
     'RSA': ('e', 'kty', 'n'),
     'EC': ('crv', 'kty', 'x', 'y'),
     'OKP': ('crv', 'kty', 'x'),
+    'AKP': ('alg', 'kty', 'pub'),
 }
 
 

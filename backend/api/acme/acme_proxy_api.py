@@ -44,12 +44,13 @@ from services.acme.account_requests import (
     require_valid_account,
 )
 from services.acme import domain_match
-from services.acme.jws_problems import jws_problem
+from services.acme.jws_problems import jws_problem, problem_members
 from services.acme.identifiers import MAX_ORDER_IDENTIFIERS, TOO_MANY_IDENTIFIERS, validate_acme_identifier
 from services.acme.jwk_thumbprint import jwk_thumbprint_or_none
 from services.acme.requested_validity import parse_order_time
 from services.acme.upstream_problem import UpstreamProblem
 from utils.acme_csr import decode_csr_b64
+from utils.acme_jwk import mldsa_public_key
 from utils.acme_public_url import get_acme_public_origin, get_acme_proxy_public_base
 
 logger = logging.getLogger(__name__)
@@ -136,7 +137,8 @@ def proxy_error(error_type, detail, status_code=400):
     error_data = {
         "type": f"urn:ietf:params:acme:error:{error_type}",
         "detail": detail,
-        "status": status_code
+        "status": status_code,
+        **problem_members(error_type),
     }
     resp = make_response(jsonify(error_data), status_code)
     resp.headers['Content-Type'] = 'application/problem+json'
@@ -307,6 +309,8 @@ def _jwk_public_key_der(jwk):
                 int.from_bytes(_decode_b64url(jwk['y']), 'big'),
                 curve_type(),
             ).public_key()
+        elif jwk.get('kty') == 'AKP':
+            public_key = mldsa_public_key(jwk)
         else:
             return None
         return public_key.public_bytes(
