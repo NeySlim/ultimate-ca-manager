@@ -407,6 +407,9 @@ def test_acme_unapproved_account_key(session):
     for name, jwk in (('pq-client', {'kty': 'AKP', 'alg': 'ML-DSA-65', 'pub': 'AA'}),
                       ('ec-client', {'kty': 'EC', 'crv': 'P-256', 'x': 'AA', 'y': 'AA'})):
         session.add(AcmeAccount(account_id=name, jwk=json.dumps(jwk), jwk_thumbprint=name, status='valid'))
+    for status in ('deactivated', 'revoked'):  # closed: its key signs nothing any more
+        session.add(AcmeAccount(account_id=f'pq-{status}', jwk=json.dumps({'kty': 'AKP', 'alg': 'ML-DSA-65', 'pub': 'AA'}),
+                                jwk_thumbprint=status, status=status))
     session.flush()
     _assert_found('acme.unapproved_account_key', 3, 'acme.client.account_key_type: ML-DSA-44', 'pq-ca', 'pq-client')
 

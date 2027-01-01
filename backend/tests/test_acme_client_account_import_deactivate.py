@@ -263,3 +263,19 @@ class TestServiceDeactivateAccount:
             ok, msg = svc.deactivate_account()
             assert ok is False
             assert 'acknowledged' in msg
+
+    @pytest.mark.parametrize('body, told', [
+        ({'type': 'urn:ietf:params:acme:error:unauthorized', 'detail': 'Account is frozen'}, 'Account is frozen'),
+        ({'type': 'urn:ietf:params:acme:error:badSignatureAlgorithm', 'detail': 'no', 'algorithms': ['ES256']},
+         'no (the CA accepts ES256)'),
+        ({}, 'HTTP 403'), ('<html>', 'HTTP 403')])
+    def test_a_refusal_gives_the_reason_of_the_ca(self, app, fresh_account_table, body, told):
+        from services.acme.acme_client_service import AcmeClientService
+        from tests.acme_jose_support import Answer
+
+        with app.app_context():
+            svc = AcmeClientService(account=AcmeClientAccount(
+                directory_url='https://acme.example.com/directory', label='X', email='o@e.com',
+                account_url='https://acme.example.com/acct/9', account_key='ENC:fake'))
+            svc._post = lambda *a, **k: Answer(body, 403)
+            assert svc.deactivate_account() == (False, f'Account deactivation failed: {told}')
