@@ -14,7 +14,7 @@ from models import AcmeClientAccount, AcmeClientOrder, AuditLog, db
 from services.acme import account_key_change
 from services.acme.acme_client_service import AcmeClientService
 from tests.acme_jose_support import ERROR, AccountKey, Answer, StrictCa
-from tests.seeded_rows import delete_client_accounts
+from tests.seeded_rows import acme_client_state_kept
 from tests.test_acme_mldsa_client import master_key  # noqa: F401  (fixture)
 from tests.test_acme_mldsa_server import fips  # noqa: F401  (fixture)
 from utils import key_algorithms
@@ -27,16 +27,43 @@ needs_mldsa = pytest.mark.skipif(not key_algorithms.mldsa_supported(), reason='t
 
 @pytest.fixture(autouse=True)
 def _rows_leave(app):
-    with app.app_context():
-        before = [a.id for a in AcmeClientAccount.query]
-    yield
-    with app.app_context():
-        db.session.rollback()
-        AcmeClientOrder.query.filter(AcmeClientOrder.order_url.like(f'{StrictCa.BASE}%')).delete(
-            synchronize_session=False)
-        delete_client_accounts(AcmeClientAccount.query.filter(AcmeClientAccount.id.notin_(before)),
-                               synchronize_session=False)
-        db.session.commit()
+    with acme_client_state_kept(app, StrictCa.BASE):
+        yield
+
+
+def test_the_rows_of_these_tests_leave_even_when_one_fails(app):
+    """A setting left behind sent the proxy of the next file to the CA made up here."""
+    from models import SystemConfig
+    from models.generated_key import GeneratedKeyRecord, remember_generated_key
+
+    def state():
+        with app.app_context():
+            return ({(a.id, a.is_default) for a in AcmeClientAccount.query}, GeneratedKeyRecord.query.count(),
+                    {(c.key, c.value) for c in SystemConfig.query.filter(SystemConfig.key.like('acme%'))})
+
+    def fill(name):
+        with app.app_context():
+            AcmeClientAccount.query.update({'is_default': False})
+            db.session.add(AcmeClientAccount(directory_url=f'{StrictCa.BASE}/{name}', label=name,
+                                             email='ops@example.com', is_default=True))
+            row = SystemConfig.query.filter_by(key='acme.proxy.upstream_url').first()
+            if row is None:
+                row = SystemConfig(key='acme.proxy.upstream_url')
+                db.session.add(row)
+            row.value = f'{StrictCa.BASE}/{name}'
+            db.session.add(SystemConfig(key=f'acme.test.{name}', value=name))
+            remember_generated_key(key_algorithms.generate('ec-p256').public_key())
+            db.session.commit()
+    fill('before')
+    before = state()
+    with pytest.raises(ZeroDivisionError), acme_client_state_kept(app, StrictCa.BASE):
+        fill('during')
+        with app.app_context():
+            SystemConfig.query.filter_by(key='acme.test.before').delete()
+            db.session.commit()
+        assert state() != before
+        raise ZeroDivisionError
+    assert state() == before
 
 
 class Ca(StrictCa):
@@ -669,19 +696,12 @@ def test_a_forgotten_registration_forgets_the_next_key_too(app, auth_client, ca,
     ca.how = 'not received'
     _change(auth_client, account_id, 'RS256')
     ca.how = None
-    from models import SystemConfig
+    r = auth_client.patch('/api/v2/acme/client/settings', json={'proxy_acme_account_id': account_id})
+    assert r.status_code == 200, r.get_json()
+    assert auth_client.patch('/api/v2/acme/client/settings', json={'reset_proxy_account': True}).status_code == 200
     with app.app_context():
-        before = SystemConfig.query.filter_by(key='acme.proxy.acme_account_id').first()
-        kept = before.value if before else None
-    try:
-        r = auth_client.patch('/api/v2/acme/client/settings', json={'proxy_acme_account_id': account_id})
-        assert r.status_code == 200, r.get_json()
-        assert auth_client.patch('/api/v2/acme/client/settings', json={'reset_proxy_account': True}).status_code == 200
-        with app.app_context():
-            row = _row(account_id)
-            assert (row.account_key, row.next_account_key, row.account_url) == (None, None, None)
-    finally:
-        auth_client.patch('/api/v2/acme/client/settings', json={'proxy_acme_account_id': kept and int(kept)})
+        row = _row(account_id)
+        assert (row.account_key, row.next_account_key, row.account_url) == (None, None, None)
 
 
 def test_the_master_key_covers_the_next_key():
