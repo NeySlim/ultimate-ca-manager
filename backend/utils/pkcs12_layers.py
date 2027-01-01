@@ -21,6 +21,8 @@ from utils.key_cost import MAX_KEY_DER, RequestTooCostly
 
 # SafeContents nested in safeContentsBags deeper than this are refused
 MAX_NESTING = 4
+# An AlgorithmIdentifier: an OID, a salt, a few numbers; above, its parameters are not read
+MAX_ALGORITHM = 4096
 # Containers and bags of one PKCS#12
 MAX_PARTS = 1000
 TOO_MANY_PARTS = f'PKCS#12 refused: more than {MAX_PARTS} containers and bags'
@@ -156,6 +158,10 @@ def _python_cost(digest: str, iterations: int) -> tuple:
     return here, here * _LIBRARY_SHARE
 
 
+def _oversized(algorithm) -> bool:
+    return len(algorithm.contents or b'') > MAX_ALGORITHM
+
+
 def opening_cost(algorithm, size: int = 0) -> tuple:
     """(microseconds here, microseconds in the library) of opening *size* bytes sealed under an encryption
     AlgorithmIdentifier (DER or parsed) with one secret: its derivations, and RC2 when it runs in Python;
@@ -163,6 +169,8 @@ def opening_cost(algorithm, size: int = 0) -> tuple:
     try:
         if isinstance(algorithm, (bytes, bytearray)):
             algorithm = algos.EncryptionAlgorithm.load(bytes(algorithm))
+        if _oversized(algorithm):
+            return 0, 0
         name, params = algorithm['algorithm'].native, algorithm['parameters']
         python = size * _PYTHON_RC2_COST if _runs_python_rc2(name, params) else 0
         if name == 'pbes2':
@@ -194,6 +202,8 @@ def mac_cost(pfx: asn1_pkcs12.Pfx) -> tuple:
     if isinstance(mac, core.Void):
         return 0, 0
     algorithm = mac['mac']['digest_algorithm']
+    if _oversized(algorithm):  # refused by _mac
+        return 0, 0
     if algorithm['algorithm'].dotted != _PBMAC1:
         digest = _MAC_DIGESTS.get(algorithm['algorithm'].dotted, algorithm['algorithm'].native)
         return _python_cost(digest, mac['iterations'].native)
@@ -338,6 +348,8 @@ def _layer_scheme(layer: cms.EncryptedContentInfo) -> _Scheme:
 
 def _scheme(algorithm, ciphertext: bytes) -> _Scheme:
     """The decryption *algorithm* names, refused here (before any derivation) when it cannot run."""
+    if _oversized(algorithm):
+        raise LayerUnsupported('PKCS#12 encryption with parameters out of proportion')
     name = algorithm['algorithm'].native
     try:
         if name.startswith('pkcs12_sha1_'):
@@ -503,6 +515,8 @@ def _mac(pfx: asn1_pkcs12.Pfx):
     if isinstance(mac_data, core.Void):
         return None
     algorithm = mac_data['mac']['digest_algorithm']
+    if _oversized(algorithm):
+        raise LayerUnsupported('PKCS#12 MAC with parameters out of proportion')
     expected = mac_data['mac']['digest'].native
     content = pfx['auth_safe']['content'].native
     if algorithm['algorithm'].dotted == _PBMAC1:
