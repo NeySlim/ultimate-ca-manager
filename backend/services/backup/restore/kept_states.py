@@ -38,6 +38,9 @@ KEPT_STATES = {
     'acme_eab_credentials': (lambda row: row.status in ('used', 'revoked'),
                              ('status', 'used_at', 'used_by_account_id', 'revoked_at',
                               'revoked_by_user_id'), {}),
+    # RFC 8555 §7.3.5: the CA holds the key here; the archive's may have been replaced since, for a leak
+    'acme_client_accounts': (lambda row: row.holds_a_key_at_the_ca(),
+                             ('account_key', 'account_key_algorithm', 'next_account_key', 'key_change_at'), {}),
     'acme_dns_update_keys': (lambda row: row.status == 'revoked', ('status', 'revoked_at'), {}),
     # A recovered key is handed out once: an 'approved' archive row would hand it out again; an
     # approval expired here is never valid again

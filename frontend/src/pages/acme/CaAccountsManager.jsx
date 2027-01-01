@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Input, SecretInput, Select, Textarea, ToggleSwitch, Modal } from '../../components/atelier/Form'
+import { FormModal, Input, SecretInput, Select, Textarea, ToggleSwitch, Modal } from '../../components/atelier/Form'
 import { ActionMenu, Btn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
@@ -48,6 +48,7 @@ export default function CaAccountsManager({
   onUpdate,
   onDelete,
   onDeactivate,
+  onChangeKey,
   onSetDefault,
   onRegister,
   accountKeyTypes,
@@ -59,6 +60,8 @@ export default function CaAccountsManager({
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
+  // The account whose key is being changed, with the type chosen for the new one
+  const [keyChange, setKeyChange] = useState(null)
   // The open account and its section live in the URL (`item`, `section`)
   const { openId, setOpenId, section, setSection } = useDockId({ sections: ['overview', 'dnsupdate'] })
 
@@ -131,6 +134,16 @@ export default function CaAccountsManager({
     }
   }
 
+  const submitKeyChange = async () => {
+    setBusy(true)
+    try {
+      // The dialog stays open on a refusal: another type may be accepted
+      if (await onChangeKey(keyChange.id, keyChange.type)) setKeyChange(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // An imported key brings its own type
   const imported = !!form.account_key_pem?.trim()
 
@@ -162,6 +175,8 @@ export default function CaAccountsManager({
           <Btn icon="edit" write onClick={() => openEdit(open)}>{t('common.edit')}</Btn>
           <ActionMenu label={t('inspector.moreActions', { name: open.label })} name={open.label} items={[
             !open.is_default && { id: 'default', icon: 'check', label: t('acme.setDefault'), write: true, onClick: () => onSetDefault(open.id) },
+            canDelete && open.is_registered && onChangeKey && { id: 'change-key', icon: 'key', label: t('acme.changeKey'), write: true,
+              onClick: () => setKeyChange({ id: open.id, label: open.label, type: open.account_key_algorithm }) },
             canDelete && open.is_registered && onDeactivate && { id: 'deactivate', icon: 'pause', label: t('common.deactivate'), danger: true, write: true, onClick: () => onDeactivate(open.id) },
             canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => onDelete(open.id) },
           ]} />
@@ -173,6 +188,7 @@ export default function CaAccountsManager({
                 copyRow(t('acme.directoryUrl'), open.directory_url, 'url'),
                 fact(t('acme.contactEmail'), open.email),
                 fact(t('acme.accountKeyType'), open.account_key_algorithm),
+                open.key_change_pending && [t('acme.keyChange'), t('acme.keyChangePending', { name: open.key_change_pending })],
                 [t('common.default'), t(open.is_default ? 'common.yes' : 'common.no')],
                 open.eab_kid ? copyRow('EAB', open.eab_kid, undefined, { long: true }) : { label: 'EAB', absent: t('common.no') },
                 open.environment && open.environment !== 'custom' && [t('acme.environment'), environmentLabel(t, open.environment)],
@@ -266,6 +282,13 @@ export default function CaAccountsManager({
           </div>
         </form>
       </Modal>
+      <FormModal open={!!keyChange} onClose={() => setKeyChange(null)} title={t('acme.changeKey')} subtitle={keyChange?.label} size="sm"
+        onSubmit={submitKeyChange} submitLabel={t('acme.changeKey')} submitIcon="key" loading={busy} testId="acme-change-key-dialog">
+        <p className="field full">{t('acme.changeKeyText')}</p>
+        <Select id="acme-new-key" label={t('acme.newKeyType')} full value={keyChange?.type}
+          onChange={(type) => setKeyChange((k) => ({ ...k, type }))} options={accountKeyOptions(accountKeyTypes, keyChange?.type, t)}
+          hintMode="inline" helperText={isPostQuantum(keyChange?.type) ? t('acme.accountKeyMldsaSupport') : undefined} />
+      </FormModal>
     </>
   )
 }

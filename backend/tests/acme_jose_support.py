@@ -132,6 +132,7 @@ class StrictCa:
     def __init__(self, algs=('ES256', 'RS256', *MLDSA)):
         self.algs, self.accounts, self.orders, self.seen, self.revoked = algs, {}, {}, [], []
         self.nonces, self.key, self.leaves = set(), ec.generate_private_key(ec.SECP256R1()), {}
+        self.offers, self.closed = ['newNonce', 'newAccount', 'newOrder', 'revokeCert', 'keyChange'], set()
 
     def install(self, monkeypatch):
         from services.acme import outbound
@@ -151,8 +152,31 @@ class StrictCa:
         return Answer({'type': ERROR + kind, 'detail': detail, **more}, 400, self._nonce())
 
     def get(self, url):
-        return Answer({k: f'{self.BASE}/{k}' for k in ('newNonce', 'newAccount', 'newOrder', 'revokeCert')}
-                      | {'meta': {}})
+        return Answer({k: f'{self.BASE}/{k}' for k in self.offers} | {'meta': {}})
+
+    @staticmethod
+    def _signed(alg, jwk, jws):
+        data, signature = f"{jws['protected']}.{jws['payload']}".encode(), unb64u(jws['signature'])
+        if jwk['kty'] != {'E': 'EC', 'R': 'RSA', 'M': 'AKP'}[alg[0]]:
+            return False
+        try:
+            if jwk['kty'] == 'AKP':
+                assert set(jwk) == {'kty', 'alg', 'pub'}
+                if jwk['alg'] != alg:
+                    return False
+                _MLDSA_CLASSES[jwk['alg']][1].from_public_bytes(unb64u(jwk['pub'])).verify(signature, data)
+            elif jwk['kty'] == 'EC':
+                curve, _, size, digest = _ES[alg]
+                x, y = (int.from_bytes(unb64u(jwk[c]), 'big') for c in 'xy')
+                r, s = (int.from_bytes(part, 'big') for part in (signature[:size], signature[size:]))
+                ec.EllipticCurvePublicNumbers(x, y, curve()).public_key().verify(
+                    utils.encode_dss_signature(r, s), data, ec.ECDSA(digest()))
+            else:
+                n, e = (int.from_bytes(unb64u(jwk[c]), 'big') for c in 'ne')
+                rsa.RSAPublicNumbers(e, n).public_key().verify(signature, data, padding.PKCS1v15(), hashes.SHA256())
+        except InvalidSignature:
+            return False
+        return True
 
     def _verify(self, url, jws):
         """(header, payload) of a request whose signature holds, or the refusal."""
@@ -165,25 +189,32 @@ class StrictCa:
             return self._problem('badSignatureAlgorithm', f"JWS signature alg {header['alg']} is not supported",
                                  algorithms=list(self.algs))
         jwk = header.get('jwk') or self.accounts[header['kid']].jwk
-        data, signature = f"{jws['protected']}.{jws['payload']}".encode(), unb64u(jws['signature'])
-        try:
-            if jwk['kty'] == 'AKP':
-                assert set(jwk) == {'kty', 'alg', 'pub'} and jwk['alg'] == header['alg']
-                _MLDSA_CLASSES[jwk['alg']][1].from_public_bytes(unb64u(jwk['pub'])).verify(signature, data)
-            elif jwk['kty'] == 'EC':
-                curve, _, size, digest = _ES[header['alg']]
-                x, y = (int.from_bytes(unb64u(jwk[c]), 'big') for c in 'xy')
-                r, s = (int.from_bytes(part, 'big') for part in (signature[:size], signature[size:]))
-                ec.EllipticCurvePublicNumbers(x, y, curve()).public_key().verify(
-                    utils.encode_dss_signature(r, s), data, ec.ECDSA(digest()))
-            else:
-                n, e = (int.from_bytes(unb64u(jwk[c]), 'big') for c in 'ne')
-                rsa.RSAPublicNumbers(e, n).public_key().verify(signature, data, padding.PKCS1v15(), hashes.SHA256())
-        except InvalidSignature:
+        if not self._signed(header['alg'], jwk, jws):
             return self._problem('malformed', 'JWS verification error')
+        if header.get('kid') in self.closed:
+            return self._problem('unauthorized', 'Account is not valid, has status "deactivated"')
         self.seen.append((header['alg'], 'jwk' if 'jwk' in header else 'kid', url))
         return SimpleNamespace(jwk=jwk, kid=header.get('kid'),
                                payload=json.loads(unb64u(jws['payload'])) if jws['payload'] else None)
+
+    def _holder(self, jwk):
+        return next((kid for kid, account in self.accounts.items() if account.jwk == jwk), None)
+
+    def _change_key(self, url, request, headers):
+        """RFC 8555 §7.3.5, each step of the server."""
+        inner = request.payload
+        header, asked = (json.loads(unb64u(inner[part])) for part in ('protected', 'payload'))
+        assert set(header) == {'alg', 'jwk', 'url'} and header['url'] == url, header
+        if header['alg'] not in self.algs:
+            return self._problem('badSignatureAlgorithm', f"{header['alg']} is not supported", algorithms=list(self.algs))
+        assert self._signed(header['alg'], header['jwk'], inner), 'the new key did not sign'
+        assert asked == {'account': request.kid, 'oldKey': self.accounts[request.kid].jwk}
+        holder = self._holder(header['jwk'])
+        if holder:
+            return Answer({'type': ERROR + 'malformed', 'detail': 'New key is already in use'}, 409,
+                          {**headers, 'Location': holder})
+        self.accounts[request.kid].jwk = header['jwk']
+        return Answer({'status': 'valid'}, 200, headers)
 
     def _order(self, ident):
         order = self.orders[ident]
@@ -198,9 +229,20 @@ class StrictCa:
         kind, _, ident = url.removeprefix(f'{self.BASE}/').partition('/')
         status, headers = 200, self._nonce()
         if kind == 'newAccount':
+            kid = self._holder(request.jwk)
+            if kid:
+                return Answer({'status': 'deactivated' if kid in self.closed else 'valid'}, 200, {**headers, 'Location': kid})
+            if request.payload.get('onlyReturnExisting'):
+                return self._problem('accountDoesNotExist', 'No account has this key')
             kid = f'{self.BASE}/acct/{len(self.accounts) + 1}'
             self.accounts[kid] = request
             return Answer({'status': 'valid'}, 201, {**headers, 'Location': kid})
+        if kind == 'keyChange':
+            return self._change_key(url, request, headers)
+        if kind == 'acct':
+            if request.payload == {}:  # as Pebble
+                return self._problem('malformed', 'Use POST-as-GET to retrieve account data')
+            return Answer({'status': 'valid'}, 200, headers)
         if kind == 'newOrder':
             ident, status = uuid.uuid4().hex, 201
             self.orders[ident] = {'status': 'pending', 'owner': request.kid, **request.payload}

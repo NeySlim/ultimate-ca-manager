@@ -35,7 +35,7 @@ from models import db, SystemConfig, DnsProvider
 from security.encryption import encrypt_text, decrypt_text
 from utils.datetime_utils import utc_isoformat
 from services.acme.acme_client_service import AcmeClientService
-from services.acme import outbound
+from services.acme import account_key_change, outbound
 from services.acme.link_header import link_values as _link_values
 from services.acme.upstream_problem import UpstreamProblem, retry_after_of
 from services.acme.acme_proxy_account import (
@@ -449,6 +449,7 @@ class AcmeProxyService:
         self._account_id = account_id
         self._account = None
         self._key_loaded = False
+        self._key_client = None  # the client service that loaded the key
         self._private_key = None
         self._account_jwk = None
         self.verify_ssl = self._get_verify_ssl()
@@ -682,7 +683,7 @@ class AcmeProxyService:
         """Load upstream account private key from the linked AcmeClientAccount."""
         from services.acme.acme_client_service import AcmeClientService
 
-        client = AcmeClientService(account=self.account)
+        client = self._key_client = AcmeClientService(account=self.account)
         private_key = client._get_account_key()
         jwk_dict = client._build_jwk(private_key)
         return private_key, jwk_dict
@@ -900,6 +901,12 @@ class AcmeProxyService:
         This detects 401/403 "Account is not valid" and re-registers automatically.
         """
         resp = self._post_jws(url, payload, kid=self.account_url)
+        # Before any new registration: one made with a replaced key would open another account
+        client = self._key_client
+        if client is not None and client.key_replaced_since(resp):
+            self._private_key = client._get_account_key()
+            self._account_jwk = client._build_jwk(self._private_key)
+            resp = self._post_jws(url, payload, kid=self.account_url)
 
         if resp.status_code in [401, 403]:
             try:
@@ -1134,7 +1141,10 @@ class AcmeProxyService:
         if forwarded_replaces:
             payload['replaces'] = forwarded_replaces
 
+        if account_key_change.finish_before_order(self.account):
+            self._key_loaded = False
         resp = self._post_with_account(self.directory['newOrder'], payload)
+        opened_with = self._key_client.keys_read if self._key_client is not None else None
 
         if resp.status_code != 201:
             raise UpstreamProblem.from_response(resp)
@@ -1181,6 +1191,9 @@ class AcmeProxyService:
             # Use first domain's provider (provider dict contains 'provider' key with model)
             dns_provider_id=list(domain_providers.values())[0]['provider'].id if domain_providers else None
         )
+        if not account_key_change.order_may_be_stored(self.account, opened_with):
+            db.session.rollback()
+            raise RuntimeError(account_key_change.ORDER_OVERTAKEN)
         db.session.add(order)
         try:
             db.session.commit()

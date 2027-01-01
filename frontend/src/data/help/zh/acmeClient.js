@@ -22,7 +22,7 @@ export default {
           { label: 'EAB', text: '支持外部账户绑定，用于需要预注册的 CA（ZeroSSL、HARICA 等）' },
           { label: '密钥类型', text: '证书密钥支持 RSA-2048、RSA-4096、ECDSA P-256、ECDSA P-384、Brainpool P-256 或 P-384、ML-DSA-44、ML-DSA-65 或 ML-DSA-87；不含 ML-DSA 的构建中不提供 ML-DSA，FIPS 模块不批准它时 FIPS 模式下也不提供。已配置但本实例无法生成的默认类型会使订单失败，而不是回退到 RSA-2048 (v2.248)' },
           { label: 'FIPS 模式下重用密钥', text: '当 FIPS 模式不认可源证书的密钥（包括 ML-DSA）时，拒绝重用该密钥 (v2.248)' },
-          { label: '账户密钥', text: 'ACME 账户密钥支持 ES256 (P-256)、ES384 (P-384)、RS256 或后量子 ML-DSA-44、65、87 算法。在 ML-DSA 密钥中，Let\'s Encrypt 仅接受 ML-DSA-44' },
+          { label: '账户密钥', text: 'ACME 账户密钥支持 ES256 (P-256)、ES384 (P-384)、RS256 或后量子 ML-DSA-44、65、87 算法。在 ML-DSA 密钥中，Let\'s Encrypt 仅接受 ML-DSA-44。已注册账户的 ⋯ 菜单中的“更换密钥”可在 CA 处替换密钥，无需新建账户' },
           { label: 'DNS 提供商', text: '配置 DNS-01 挑战提供商（Cloudflare、Route53、Tencent DNSPod、Plesk 等）。Plesk 通过其 XML API；对于自签名面板可关闭 Verify TLS Certificate，并可添加 DNS 传播延迟' },
           { label: '自定义命令', text: '运行主机管理员安装在 /etc/ucm/dns-hooks 中的钩子来创建/删除 TXT 记录的 DNS 提供商类型，记录详情通过 DOMAIN、RECORD_NAME、RECORD_VALUE、TTL、ACTION 环境变量传递。命令先写钩子文件名（不含路径），再写其参数；不经过 shell，超时可配置' },
           { label: '域名', text: '将域名映射到 DNS 提供商以进行自动验证' },
@@ -111,7 +111,7 @@ export default {
     ],
     warnings: [
       '域名验证是必需的：您的服务器必须可达或已配置 DNS',
-      '更改账户密钥类型需要重新注册 ACME 账户',
+      '仅当账户没有等待验证的订单时才能更换其密钥：质询依赖于该密钥',
     ],
   },
   helpGuides: {
@@ -157,6 +157,7 @@ UCM 也是 ACME 客户端：它从任何符合 RFC 8555 的 CA（Let's Encrypt�
 - **目录 URL 留空**：默认为 Let's Encrypt 生产环境。
 - **默认账户**：当请求未选择账户时使用；基于 URL 的查找解析到默认账户。
 - **导入**：创建时导入现有账户的私钥：接受 PKCS#8、SEC1/X9.62（\`BEGIN EC PRIVATE KEY\`）和 PKCS#1（\`BEGIN RSA PRIVATE KEY\`）封装；算法从私钥自动推导。
+- **更换密钥**：位于已注册账户的 ⋯ 菜单中，在 CA 处替换其密钥（RFC 8555 §7.3.5），可选择新密钥类型；账户、其订单和证书均保留。账户有订单等待验证时，或 CA 不提供此功能时，将被拒绝。如果连接中断，UCM 会查明 CA 持有哪个密钥，并自行完成更换。
 - **专用代理端点**：每个账户可以使用自己的 slug 公开 \`/acme/proxy/<slug>/directory\`。
 
 ### 外部账户绑定（EAB）

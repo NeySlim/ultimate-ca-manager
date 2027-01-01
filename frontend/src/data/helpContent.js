@@ -1003,7 +1003,7 @@ export const helpContent = {
           { label: 'EAB', text: 'External Account Binding support for CAs that require pre-registration (ZeroSSL, HARICA, etc.)' },
           { label: 'Key Types', text: 'RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 or P-384, ML-DSA-44, ML-DSA-65 or ML-DSA-87 for certificate keys; ML-DSA is not offered on a build without it, nor in FIPS mode when the FIPS module does not approve it. A configured default this instance cannot generate fails the order instead of falling back to RSA-2048 (v2.248)' },
           { label: 'Reused key in FIPS mode', text: 'Reusing the key of a source certificate is refused when FIPS mode does not approve that key, ML-DSA included (v2.248)' },
-          { label: 'Account Keys', text: 'ES256 (P-256), ES384 (P-384), RS256, or post-quantum ML-DSA-44, 65 and 87 for ACME account keys. Of the ML-DSA keys, Let\'s Encrypt accepts only ML-DSA-44' },
+          { label: 'Account Keys', text: 'ES256 (P-256), ES384 (P-384), RS256, or post-quantum ML-DSA-44, 65 and 87 for ACME account keys. Of the ML-DSA keys, Let\'s Encrypt accepts only ML-DSA-44. Change the key, in the ⋯ menu of a registered account, replaces it at the CA without a new account' },
           { label: 'DNS Providers', text: 'Configure DNS-01 challenge providers (Cloudflare, Route53, Tencent DNSPod, Plesk, etc.). Plesk goes through its XML API; Verify TLS Certificate can be turned off for a self-signed panel and a DNS propagation delay added' },
           { label: 'Custom Command', text: 'DNS provider type running a hook the host administrator installed in /etc/ucm/dns-hooks for TXT create/delete, record details passed via DOMAIN, RECORD_NAME, RECORD_VALUE, TTL, ACTION environment variables. The command names the hook file (no path), then its arguments; no shell, configurable timeout' },
           { label: 'Domains', text: 'Map domains to DNS providers for automatic validation' },
@@ -1094,7 +1094,7 @@ export const helpContent = {
     ],
     warnings: [
       'Domain validation is required: your server must be reachable or DNS configured',
-      'Changing account key type requires re-registering your ACME account',
+      'An account key is replaced only while none of the account\'s orders awaits validation: its challenges depend on the key',
     ],
     related: ['ACME', 'Certificates']
   },

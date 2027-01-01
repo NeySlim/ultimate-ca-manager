@@ -30,6 +30,10 @@ class AcmeClientAccount(db.Model):
     account_url = db.Column(db.String(500), nullable=True)  # populated after registration
     account_key = db.Column(db.Text, nullable=True)  # PEM, encrypted at rest (ENC:...)
     account_key_algorithm = db.Column(db.String(20), nullable=False, default='ES256')  # RS256/ES256/ES384/ML-DSA-*
+    # Key change under way (services/acme/account_key_change.py): the key that takes over once the CA
+    # accepts it, stored like account_key, and when it was last asked for
+    next_account_key = db.Column(db.Text, nullable=True)
+    key_change_at = db.Column(db.DateTime, nullable=True)
     eab_kid = db.Column(db.String(255), nullable=True)
     _eab_hmac_key = db.Column('eab_hmac_key', db.Text, nullable=True)
     is_default = db.Column(db.Boolean, default=False, nullable=False)
@@ -106,16 +110,32 @@ class AcmeClientAccount(db.Model):
 
     def held_key_algorithm(self):
         """Algorithm of the account key already held, None while there is no key."""
-        if not self.account_key:
+        return self._algorithm_of(self.account_key, self.account_key_algorithm)
+
+    def next_key_algorithm(self):
+        """Algorithm of the key a change under way brings, None without one."""
+        return self._algorithm_of(self.next_account_key, 'unknown')
+
+    def holds_a_key_at_the_ca(self) -> bool:
+        """Registered, with a key this installation can read."""
+        return bool(self.account_url) and self._algorithm_of(self.account_key, None) is not None
+
+    def forget_registration(self):
+        """Drop the keys and the account URL: the next registration starts anew."""
+        self.account_url = self.account_key = self.next_account_key = self.key_change_at = None
+
+    @staticmethod
+    def _algorithm_of(stored, unread):
+        if not stored:
             return None
         from cryptography.hazmat.primitives import serialization
         from security.encryption import decrypt_text
         from utils.acme_jwk import jws_alg_for_key
         try:
-            key = serialization.load_pem_private_key(decrypt_text(self.account_key).encode(), password=None)
+            key = serialization.load_pem_private_key(decrypt_text(stored).encode(), password=None)
         except Exception:
-            return self.account_key_algorithm
-        return jws_alg_for_key(key) or self.account_key_algorithm
+            return unread
+        return jws_alg_for_key(key) or unread
 
     def to_dict(self, include_secrets: bool = False) -> dict:
         d = {
@@ -125,6 +145,7 @@ class AcmeClientAccount(db.Model):
             'email': self.email,
             'account_url': self.account_url,
             'account_key_algorithm': self.held_key_algorithm() or self.account_key_algorithm,
+            'key_change_pending': self.next_key_algorithm(),
             'eab_kid': self.eab_kid,
             'is_default': self.is_default,
             'proxy_slug': self.proxy_slug,

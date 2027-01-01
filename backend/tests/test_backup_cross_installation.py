@@ -262,6 +262,7 @@ SECRET_VALUES = {
     ('dns_providers', 'credentials'): '{"api_token": "xinst-dns-token"}',
     ('acme_eab_credentials', 'hmac_key_b64'): 'eGluc3QtZWFiLWhtYWMta2V5',
     ('acme_client_accounts', 'account_key'): 'xinst-acme-client-account-key',
+    ('acme_client_accounts', 'next_account_key'): 'xinst-acme-client-next-account-key',
     ('acme_client_accounts', 'eab_hmac_key'): 'xinst-acme-client-eab-key',
     # Standard base64 of bytes(range(32)): what a TSIG key file holds.
     ('acme_dns_update_keys', 'secret'): 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
@@ -336,6 +337,7 @@ def _has_encrypting_property(model, column):
 # layer the manifest's `secrets` contract is written against.
 WRAPPED_WITH_THE_MASTER_KEY = {
     ('acme_client_accounts', 'account_key'),
+    ('acme_client_accounts', 'next_account_key'),
     ('acme_client_accounts', 'eab_hmac_key'),
     ('deploy_targets', 'http_headers'),
     ('windows_enrollment_profiles', 'keytab'),
@@ -586,7 +588,7 @@ def _seed_source():
         directory_url='https://acme-b.example.test/directory',
         label='xinst-client-b-second', email='acme-b@example.test',
         account_key_algorithm='ec256', proxy_slug='xinst-proxy-b-second'))
-    for column in ('account_key', 'eab_hmac_key'):
+    for column in ('account_key', 'next_account_key', 'eab_hmac_key'):
         secret(client_accounts[1], 'acme_client_accounts', column)
     db.session.flush()
 
@@ -1467,6 +1469,7 @@ AT_REST_AFTER_A_RESTORE = {
     # the clear once the export was fixed; it goes back under the key the
     # product writes it with.
     ('acme_client_accounts', 'account_key'): 'key-encryption key',
+    ('acme_client_accounts', 'next_account_key'): 'key-encryption key',
     ('acme_client_accounts', 'eab_hmac_key'): 'key-encryption key',
     # Key material like a certificate's: under the target's master key
     ('acme_client_orders', 'pending_key'): 'key-encryption key',
