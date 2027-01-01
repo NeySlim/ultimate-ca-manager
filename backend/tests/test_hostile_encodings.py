@@ -977,6 +977,41 @@ def test_the_uploaded_crl_of_a_backup_comes_back_whatever_the_key_of_its_ca(larg
         assert _signed_by(_crl(ca, key), ca) and not _signed_by(_crl(ca, KEY), ca)
 
 
+# ---- Text before a PEM --------------------------------------------------------------------------
+
+BAG = ('Bag Attributes\n    friendlyName: appliance\n    localKeyID: 54 69 6D 65\n'
+       'Key Attributes: <No Attributes>\n')
+
+
+@pytest.mark.parametrize('before', [BAG, '# key of the appliance\n', '0 key of the appliance\n', '\ufeff'])
+@pytest.mark.parametrize('sealed', [False, True], ids=['plain', 'sealed'])
+def test_text_before_the_pem_of_a_key_is_skipped(before, sealed):
+    key = rsa.generate_private_key(65537, 2048)
+    text = before + (_sealed_pem(key) if sealed else key_pem(key))
+    read = load_private_key_any(text, PASSWORD.encode() if sealed else None)
+    assert read.private_numbers() == key.private_numbers()
+    with pytest.raises(ValueError):
+        load_private_key_any(before.encode() + b'no key here')
+
+
+def test_a_der_that_holds_the_text_of_a_pem_is_read_as_der():
+    """An attribute of a PKCS#8 may hold any text (RFC 5208): the key is the DER's own."""
+    inner = KEY.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
+                              serialization.NoEncryption())
+    [(_, start, end)] = key_cost._children(inner)
+    name = _seq(_oid('1.2.840.113549.1.9.20'), _tlv(0x31, _tlv(0x0c, key_pem(new_key()).encode())))
+    der = _seq(inner[start:end], _tlv(0xa0, name))
+    assert load_private_key_any(der).private_numbers() == KEY.private_numbers()
+
+
+@pytest.mark.parametrize('route', ['cas/{id}/restore', 'tools/match-keys', 'acme/client/accounts'])
+def test_a_key_as_openssl_pkcs12_writes_it_is_taken(
+        app, auth_client, monkeypatch, drop_new_cas_and_certificates, route):
+    text = _sealed_pem(KEY) if route == 'cas/{id}/restore' else key_pem(KEY)
+    r = ROUTES[route](app, auth_client, BAG + text, None, monkeypatch)
+    assert r.status_code in (200, 201), r.data
+
+
 # ---- Keys that verify signatures, family by family ------------------------------------------------
 
 def test_a_dsa_key_above_fips_186_4_verifies_nothing(dsa_4096):
