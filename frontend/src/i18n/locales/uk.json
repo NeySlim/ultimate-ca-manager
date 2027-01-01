@@ -750,7 +750,7 @@
     "exportDER": "Експортувати DER",
     "pkcs12Password": "Пароль PKCS#12",
     "includeChain": "Включити ланцюжок сертифікатів",
-    "sanPlaceholder": "DNS:example.com\\nDNS:www.example.com\\nIP:192.168.1.1",
+    "sanPlaceholder": "DNS:example.com\nDNS:www.example.com\nIP:192.168.1.1",
     "subtitle": "{{count}} сертифікатів",
     "renewPendingMsca": "Запит на поновлення надіслано до ЦС Microsoft: очікує на схвалення",
     "certType": "Тип сертифіката",

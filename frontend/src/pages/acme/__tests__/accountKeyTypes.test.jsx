@@ -103,3 +103,9 @@ it('names the ML-DSA key of an account being edited, without the note', async ()
   expect(list()).toBeDisabled()
   expect(screen.queryByText(NOTE)).toBeNull()
 })
+
+it('shows an example of a key on several lines', () => {
+  showForm(settings())
+  expect(screen.getByLabelText('acme.importAccountKey', { exact: false }).placeholder.split('\n')).toEqual(
+    ['-----BEGIN PRIVATE KEY-----', '...', '-----END PRIVATE KEY-----'])
+})

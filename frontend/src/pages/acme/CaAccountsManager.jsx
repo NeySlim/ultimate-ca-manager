@@ -233,7 +233,7 @@ export default function CaAccountsManager({
             {!editingId && (
               <Textarea id="acme-ca-key-pem" label={t('acme.importAccountKey')} mono rows={4} spellCheck={false} value={form.account_key_pem}
                 onChange={(e) => setForm(p => ({ ...p, account_key_pem: e.target.value }))}
-                placeholder="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----" helperText={t('acme.importAccountKeyHelper')} />
+                placeholder={'-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----'} helperText={t('acme.importAccountKeyHelper')} />
             )}
             <Input id="acme-ca-eab-kid" label={t('acme.eabKid')} value={form.eab_kid} onChange={(e) => setForm(p => ({ ...p, eab_kid: e.target.value }))}
               placeholder="key-id-from-ca" helperText={t('acme.eabKidHelper')} />
