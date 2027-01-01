@@ -93,7 +93,7 @@ function AcmeServer() {
         <ViewSwitch id="acme-view" label={t('protocols.view')} value={view} onChange={show}
           options={VIEWS.map(([v, label]) => ({ value: v, label: t(label), count: count(v) }))}>
           <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
-            {view === 'accounts' && <AccountsView {...known} />}
+            {view === 'accounts' && <AccountsView {...known} accountKeyTypes={settings?.account_key_types} />}
             {view === 'localorders' && <LocalOrdersView onTotal={onTotal} />}
             {view === 'localdomains' && <LocalDomainsView {...known} />}
             {view === 'eab' && <EabView {...known} />}

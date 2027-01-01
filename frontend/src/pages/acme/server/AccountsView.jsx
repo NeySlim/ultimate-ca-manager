@@ -29,7 +29,7 @@ const SORT_KEYS = ['name', 'contact', 'created', 'state', 'orders']
 const SECTIONS = ['account', 'orders', 'challenges']
 const STATES = ['valid', 'deactivated', 'revoked']
 
-export default function AccountsView({ creating, onCreating, onTotal, needsCa }) {
+export default function AccountsView({ creating, onCreating, onTotal, needsCa, accountKeyTypes }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { showError, showConfirm } = useNotification()
@@ -152,7 +152,7 @@ export default function AccountsView({ creating, onCreating, onTotal, needsCa })
           onClose={() => select(null)} onDeactivate={deactivate} onDelete={remove} onChanged={(updated) => { select(updated); load() }} />
       )}</SlotDock>
       <Modal open={creating} onClose={() => onCreating(false)} title={t('acme.createAccountTitle')} size="sm" testId="acme-account-dialog">
-        <CreateAccountForm onSubmit={create} onCancel={() => onCreating(false)} />
+        <CreateAccountForm keyTypes={accountKeyTypes} onSubmit={create} onCancel={() => onCreating(false)} />
       </Modal>
     </>
   )

@@ -30,6 +30,11 @@ def _has_jwk(label) -> bool:
                                 or bool(set(alg.curve_names) & _JWK_CURVES))
 
 
+def account_key_types() -> list:
+    """The key types an account can be created with here and now."""
+    return [k for k in CERT_KEY_TYPES if _has_jwk(k) and not fips_key_type_refusal(k)]
+
+
 def _public_jwk(private_key) -> dict:
     """Public JWK of an account key; ValueError for a key no JWS algorithm of UCM takes."""
     return public_jwk(private_key.public_key())
@@ -125,12 +130,10 @@ def create_acme_account():
     # this route did not know fell through to P-256 while the JWK went on to
     # say P-256, and every other label fell through to the RSA branch, where
     # the bit count came from the label itself with no ceiling.
-    account_types = [k for k in CERT_KEY_TYPES if _has_jwk(k)]
+    account_types = account_key_types()
     if key_type not in account_types:
-        return error_response(f'Key type must be one of: {", ".join(account_types)}', 400)
-    refusal = fips_key_type_refusal(key_type)
-    if refusal:
-        return error_response(refusal, 400)
+        refusal = fips_key_type_refusal(key_type) if key_type in CERT_KEY_TYPES and _has_jwk(key_type) else None
+        return error_response(refusal or f'Key type must be one of: {", ".join(account_types)}', 400)
 
     # Same address = one whole element of the stored JSON contact list, in any case,
     # on both engines; `_` and `%` in it are literal, not wildcards

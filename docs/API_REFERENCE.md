@@ -2494,6 +2494,8 @@ GET /api/v2/truststore/export?format=pem&purpose=all
 ```http
 GET /api/v2/acme/settings
 ```
+`account_key_types` (`GET` only) lists the key types [an account](#acme-server-accounts) can be created with: ML-DSA-44, ML-DSA-65 and ML-DSA-87 are among them when the server has ML-DSA and FIPS mode allows it.
+
 `signing_ca` (`{id, name}`) is the CA that signs the orders today: the one chosen (`issuing_ca_id`), else the first intermediate able to sign that is not hidden from the issuance pickers (`issuance_hidden`), is not in CA/Browser Forum mode and has no name constraints nor an extended key usage without server authentication, nor extensions that cannot be read, on it or on an intermediate above, else the first able to sign, a root included. It is `null` when the chosen CA cannot sign, or when none can.
 
 ### Update Settings
@@ -2591,7 +2593,7 @@ Content-Type: application/json
 
 { "email": "ops@example.com", "key_type": "...", "agree_tos": true }
 ```
-Permission `write:acme`. `email` is required (`400`); `key_type` must be one of the accepted account key types, ML-DSA-44, ML-DSA-65 and ML-DSA-87 included when the server has ML-DSA and FIPS mode allows it (`400` lists them); an existing email answers `409`.
+Permission `write:acme`. `email` is required (`400`); `key_type` is one of the `account_key_types` of the [settings](#get-settings), `RSA-2048` by default (`400` lists them); an existing email answers `409`.
 
 ```http
 GET /api/v2/acme/accounts/{account_id}

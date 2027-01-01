@@ -414,6 +414,44 @@ def test_an_administrator_creates_an_mldsa_account(app, client, auth_client, alg
     assert next(a['key_type'] for a in listed if a['account_id'] == account_id) == alg
 
 
+def _offered(auth_client):
+    return auth_client.get('/api/v2/acme/settings').get_json()['data']['account_key_types']
+
+
+def _makes(auth_client, key_type):
+    r = auth_client.post('/api/v2/acme/accounts', json={
+        'email': f'{uuid.uuid4().hex[:8]}@example.test', 'key_type': key_type, 'agree_tos': True})
+    assert r.status_code in (200, 400), r.get_json()
+    return r.status_code == 200, r.get_json().get('message')
+
+
+CLASSICAL = ['RSA-2048', 'RSA-4096', 'EC-P256', 'EC-P384']
+
+
+@pytest.mark.parametrize('approved, offered', [
+    (None, [*CLASSICAL, *MLDSA]), (('ML-DSA-65',), [*CLASSICAL, 'ML-DSA-65']), ((), CLASSICAL)],
+    ids=['no FIPS mode', 'a module that approves one', 'a module that approves none'])
+def test_the_settings_offer_exactly_what_the_route_makes(auth_client, fips, approved, offered):
+    if approved is not None:
+        fips(*approved)
+    assert _offered(auth_client) == offered
+    made = [k for k in [*CLASSICAL, *MLDSA, 'EC-BP256', 'EC-P521'] if _makes(auth_client, k)[0]]
+    assert made == offered
+    # The refusal of an unknown type names the same ones
+    assert _makes(auth_client, 'nope')[1] == f"Key type must be one of: {', '.join(offered)}"
+
+
+def test_a_build_without_mldsa_offers_and_makes_none(auth_client, no_mldsa_build):
+    assert _offered(auth_client) == CLASSICAL
+    assert not _makes(auth_client, 'ML-DSA-44')[0]
+
+
+def test_the_list_is_shown_and_never_saved(auth_client):
+    r = auth_client.patch('/api/v2/acme/settings', json={'account_key_types': ['EC-P256']})
+    assert r.status_code == 200, r.get_json()
+    assert _offered(auth_client) == [*CLASSICAL, *MLDSA]
+
+
 def test_fips_refuses_to_create_one_the_module_does_not_approve(auth_client, fips):
     fips()
     r = auth_client.post('/api/v2/acme/accounts', json={
