@@ -70,6 +70,78 @@ test('the key is copied from the click to the clipboard, audited, and nowhere on
   expect(stored).not.toContain(line)
 })
 
+test('the last key copied is the one on the clipboard, however late an earlier one comes', async ({ page, api, browserName }) => {
+  if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const [a, b] = [await issuedOrder(api), await issuedOrder(api)]
+  const key = async ({ cert }) => (await api.bytes('POST', `/certificates/${cert.id}/export`, { format: 'key' })).toString()
+  const keyOfB = await key(b)
+  // Both answers wait for their turn: the older one comes last
+  const answer: Record<string, () => void> = {}
+  const answered: Record<string, Promise<unknown>> = {}
+  for (const [name, { cert }] of Object.entries({ a, b })) {
+    const turn = new Promise<void>((done) => { answer[name] = done })
+    await page.route(`**/api/v2/certificates/${cert.id}/export`, async (route) => { await turn; await route.continue() })
+    answered[name] = page.waitForResponse((r) => r.url().endsWith(`/certificates/${cert.id}/export`)).then((r) => r.finished())
+  }
+  const dock = page.locator('#inspector')
+  const copyKey = dock.getByRole('button', { name: 'Copy Key' })
+  const show = async ({ cert, order }) => {
+    await page.locator(`.page-content [data-open="${order}"]:visible`).first().click()
+    await expect(dock.getByRole('heading', { name: cert.common_name })).toBeVisible()
+    await expect(copyKey).toBeEnabled()
+  }
+  await page.goto('/acme?tab=letsencryptorders')
+  await show(a)
+  await copyKey.click()
+  await show(b)
+  await copyKey.click()
+  answer.b()
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toBeVisible()
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(0)
+  answer.a()
+  await answered.a
+  await page.waitForTimeout(500) // time for a copy that should not come
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(0)
+  await expect(page.getByText('the key was not copied')).toHaveCount(0)
+  expect(await pasted(page)).toBe(keyOfB)
+})
+
+test('a page in place of the key is said, and not copied', async ({ page, api, browserName }) => {
+  if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { cert, order } = await issuedOrder(api)
+  await page.route(`**/api/v2/certificates/${cert.id}/export`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Sign in to the proxy</body></html>' }))
+  await page.goto(address(order))
+  const dock = page.locator('#inspector')
+  await dock.getByRole('button', { name: 'Copy PEM' }).first().click()
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(1)
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(0)
+  await dock.getByRole('button', { name: 'Copy Key' }).click()
+  await expect(page.getByText('The server did not answer with a private key: nothing was copied.').first()).toBeVisible()
+  await expect(dock.getByRole('button', { name: 'Copied!' })).toHaveCount(0)
+  expect(await pasted(page)).toBe(await dock.getByTestId('order-certificate').textContent())
+})
+
+test('a PEM that scrolls is read from the keyboard, in the focus loop of the panel', async ({ page, api }) => {
+  const { order } = await issuedOrder(api)
+  await page.goto(address(order))
+  const dock = page.locator('#inspector')
+  const frame = dock.getByRole('region', { name: 'Certificate request (CSR)' })
+  await expect(dock.getByTestId('order-csr')).toBeVisible()
+  await expect(frame).toHaveCount(0) // whole beside the list: no stop
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(frame).toHaveAttribute('tabindex', '0')
+  await expect(dock.getByRole('region', { name: 'PEM Certificate' })).toHaveAttribute('tabindex', '0')
+  // The frame ends the panel: back from the first control, and on from it to that control
+  const first = dock.locator('button:visible, a[href]:visible, [tabindex="0"]:visible').first()
+  await first.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(frame).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await page.keyboard.press('Tab')
+  await expect(first).toBeFocused()
+})
+
 test('an account without the right sees both key buttons off, and why', async ({ api, signIn }) => {
   const { order } = await issuedOrder(api)
   const user = await createUser(api, 'operator')
