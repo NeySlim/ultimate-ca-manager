@@ -11,11 +11,11 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
 from sqlalchemy import event
 
-from models import db
+from models import CA, db
 from models.truststore import TrustedCertificate
 from services.import_bundle import _pem_keys
 from services.import_service import KeyPasswordError, load_import_private_key
-from services.smart_import import chain_builder, parser, validator
+from services.smart_import import chain_builder, importer, parser, validator
 from services.smart_import.chain_builder import ChainBuilder
 from services.smart_import.parser import ObjectType, ParsedObject, SmartParser
 from tests.chain_pki_support import key_pem, new_key, pem, sign
@@ -142,6 +142,9 @@ def test_the_key_of_a_pkcs12_is_priced_before_the_library_loads_it(auth_client, 
     monkeypatch.setattr(parser, 'load_key_and_certificates', lambda *a: loaded.append(a))
     monkeypatch.setattr(key_cost, 'MAX_KEY_COST', 1)
     assert auth_client.post(ANALYZE, json=body).status_code == 413 and loaded == []
+    if 'password' not in body:  # decode-cert takes none
+        r = auth_client.post(DECODE, json={'pem': 'BASE64:' + base64.b64encode(data).decode()})
+        assert r.status_code == 413 and loaded == []
 
 
 def _rsa_der(p, q):
@@ -408,6 +411,24 @@ def test_a_certificate_already_stored_is_still_named(auth_client, drop_new_cas_a
     assert first.get_json()['data']['certificates_imported'] == 1 and first.get_json()['data']['cas_imported'] == 1
     warnings = auth_client.post(ANALYZE, json={'content': text}).get_json()['data']['validation']['warnings']
     assert sum('already exists in database' in w for w in warnings) == 2
+
+
+def test_the_cas_of_one_name_an_import_verifies_are_bounded(app, auth_client, monkeypatch, drop_new_cas_and_certificates):
+    keys = [new_key() for _ in range(4)]
+    roots = [sign('Namesake CA', key, ca=True) for key in keys]
+    cas = ''.join(map(pem, roots))
+    text = ''.join(pem(sign(f'namesake{i}.example.test', KEY, roots[0], keys[0])) for i in range(3))
+    monkeypatch.setattr(importer, 'MAX_NAMESAKES', 4 * 3 * importer.CA_WEIGHT - 1)
+    assert auth_client.post(EXECUTE, json={'content': cas}).status_code == 413
+    monkeypatch.setattr(importer, 'MAX_NAMESAKES', 4 * 3 * importer.CA_WEIGHT)
+    assert auth_client.post(EXECUTE, json={'content': cas}).status_code == 200
+    with app.app_context():
+        assert CA.query.filter_by(subject='CN=Namesake CA').count() == 4
+    # Stored CAs count as those of the file, the first of the name does not
+    monkeypatch.setattr(importer, 'MAX_NAMESAKES', 3 * 3 - 1)
+    assert auth_client.post(EXECUTE, json={'content': text}).status_code == 413
+    monkeypatch.setattr(importer, 'MAX_NAMESAKES', 3 * 3)
+    assert auth_client.post(EXECUTE, json={'content': text}).get_json()['data']['certificates_imported'] == 3
 
 
 # ---- ACME orders ---------------------------------------------------------------------------------

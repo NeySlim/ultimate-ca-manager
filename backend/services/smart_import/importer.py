@@ -14,6 +14,7 @@ import json
 import logging
 import secrets
 from typing import List, Dict, Optional, Any
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from cryptography import x509
@@ -127,6 +128,12 @@ def _is_ca_import_target(obj: ParsedObject) -> bool:
     routing so they cannot slip into the leaf-certificate import path.
     """
     return obj.is_ca or obj.key_cert_sign
+
+
+# Verifications one import runs with the CAs that share the name of an issuer, the first of each name not counted;
+# a CA is verified several times with each: 19 of one name
+MAX_NAMESAKES = 3000
+CA_WEIGHT = 8
 
 
 @dataclass
@@ -389,6 +396,8 @@ class SmartImporter:
                     result.errors.extend(refused)
                     return result
 
+            self._refuse_namesakes(objects)
+
             # Build chains
             chains = self.chain_builder.build_chains(objects)
             
@@ -438,6 +447,17 @@ class SmartImporter:
         if committed:
             self._after_commit(result, submitted, username)
         return result
+
+    @staticmethod
+    def _refuse_namesakes(objects: List[ParsedObject]):
+        """Before any write: storing a certificate verifies it with each CA of its issuer's name, stored or
+        imported with it; past the first one of each name, their number is bounded."""
+        certs = [o for o in objects if o.type == ObjectType.CERTIFICATE]
+        named = Counter(o.subject for o in certs if _is_ca_import_target(o))
+        if certs:
+            named.update(dict(db.session.query(CA.subject, db.func.count(CA.id)).group_by(CA.subject).all()))
+        if sum(max(named[o.issuer] - 1, 0) * (CA_WEIGHT if _is_ca_import_target(o) else 1) for o in certs) > MAX_NAMESAKES:
+            raise RequestTooCostly('Too many CAs have the same name as an issuer of this file: import it in several parts')
 
     def stage_cas(self, content: str, username: str) -> ImportResult:
         """Import the CA certificates of *content* (PEM) as ``execute`` does, audit entries included, in the

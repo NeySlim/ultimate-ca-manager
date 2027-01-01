@@ -15,6 +15,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Import and tools: private keys are checked once, only when stored, and refused beforehand (`413`) past one RSA-8192, 16 RSA-4096 or 128 RSA-2048 per import.
 - Import and tools: password derivations are limited to 4 million iterations per request, and **Convert** and **Match keys** read 1 MB at most (`413`).
 - Import analysis: issuers are searched once by exact name in the CAs and the trust store, and certificates inside PKCS#7 and PKCS#12 files count towards the 5,000 limit.
+- Import: a file whose certificates would be verified with too many CAs of the same name, 20 such CAs for instance, is refused (`413`).
 - ACME server and proxy: an order takes at most 250 names; larger ones could occupy UCM for tens of seconds.
 
 ## [3.15] - 2026-12-31

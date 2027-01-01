@@ -188,6 +188,7 @@ Database migrations run automatically at startup.
 | **Imports with many RSA keys** | At most one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 keys at once (`413`) | Split the import; other key types are not affected |
 | **Imports with large PKCS#7 or PKCS#12 files** | Their certificates count towards the 5,000 objects (`413`) | Split the import |
 | **Imports of many certificates under a very large CA** | The chains, repeated CAs included, hold 64 MB at most (`413`) | Split the import |
+| **Imports under an issuer name that several CAs share** | At most 19 new CAs of one name, or 3,000 certificates counted once per CA of that name after the first (`413`) | Split the import |
 | **Files with strong password protection** | 4,000,000 iterations per request in all; the rest is not opened | Import these files one by one |
 | **Convert** and **Match keys** | 1 MB per request (`413`) | Split the input |
 | **Restoring an offline CA** | A key above RSA-8192 is refused (`400`) | None below that size |
