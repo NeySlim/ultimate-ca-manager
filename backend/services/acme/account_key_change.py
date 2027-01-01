@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives import serialization
 from sqlalchemy import and_, false, inspect as sa_inspect, or_
 from sqlalchemy.exc import SQLAlchemyError
 
+from fips_mode import FipsRestricted
 from models import db
 from models.acme_client_account import AcmeClientAccount
 from models.acme_models import AcmeClientOrder
@@ -108,9 +109,11 @@ def _told(pem):
 
 
 def _client(account, pem, directory=None):
-    """A client of *account* that signs with the key *pem*, whatever is stored."""
+    """A client of *account* that signs with the key *pem*, whatever is stored. FipsRestricted for a key
+    FIPS mode lets sign nothing."""
     from services.acme.acme_client_service import AcmeClientService
     client, key = AcmeClientService(account=account), _load(pem)
+    key_algorithms.refuse_unapproved_mldsa([key], f'the ACME account {account.label}')
     client.account_key, client.directory = key, directory
     return client
 
@@ -493,6 +496,9 @@ def _change_key(account_id, key_type, username):
     old_pem = plain(account.account_key)
     try:
         client = _client(account, old_pem)
+    except FipsRestricted:
+        raise KeyChangeRefused(f'FIPS mode does not let the present key ({account.held_key_algorithm()}) sign its own '
+                               'replacement: nothing was changed. To use another key, add a new account', 400) from None
     except ValueError:
         raise KeyChangeRefused('The present key of this account cannot be read: nothing was changed', 400) from None
     if key_type is None:

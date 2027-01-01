@@ -455,6 +455,22 @@ def test_a_change_not_yet_sent_to_the_database_is_not_committed_either(app, auth
 
 # ------------------------------------------------------------------ FIPS mode
 
+@needs_mldsa
+def test_in_fips_mode_an_unapproved_key_does_not_sign_its_own_change(app, auth_client, ca, account, fips):  # noqa: F811
+    account_id = account('ML-DSA-44')
+    with app.app_context():
+        before = _keys(account_id)
+    fips()
+    ca.seen.clear()
+    for alg in ('ES256', None):
+        r = _change(auth_client, account_id, alg)
+        assert r.status_code == 400, r.get_json()
+        assert 'FIPS' in r.get_json()['message'] and 'new account' in r.get_json()['message']
+    assert ca.seen == []
+    with app.app_context():
+        assert _keys(account_id) == before
+
+
 def test_a_cut_request_is_not_taken_for_a_refusal(app, auth_client, ca, account, monkeypatch):
     account_id = account()
 
