@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from cryptography.hazmat.primitives.serialization import load_ssh_public_key
 
-from utils.signature_check import refuse_large_exponent
+from utils.signature_check import refuse_key
 
 MAGIC = b'SSHSIG'
 BEGIN = '-----BEGIN SSH SIGNATURE-----'
@@ -108,7 +108,7 @@ def verify(armored, message, namespace, openssh_public_key):
                 raise SignatureError('invalid ECDSA signature')
             key.verify(encode_dss_signature(r, s), signed, ec.ECDSA(_ECDSA[algorithm]))
         elif isinstance(key, rsa.RSAPublicKey) and algorithm in _RSA:
-            refuse_large_exponent(key)
+            refuse_key(key)
             key.verify(raw, signed, padding.PKCS1v15(), _RSA[algorithm])
         else:
             raise SignatureError(f'signature algorithm {algorithm} does not fit the key')

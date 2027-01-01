@@ -20,7 +20,6 @@ from cryptography.hazmat.primitives import serialization
 
 from models import CA, Certificate
 from utils.serial_format import canonical_serial, serial_variants
-from utils.signature_check import verify_directly_issued_by
 
 logger = logging.getLogger(__name__)
 
@@ -400,7 +399,8 @@ def issuing_ca_for(cert: x509.Certificate) -> Optional[CA]:
         if ca_cert is None:
             continue
         try:
-            verify_directly_issued_by(cert, ca_cert)
+            # Whatever the key of a stored CA: a client it revoked must not pass as one of an unknown authority
+            cert.verify_directly_issued_by(ca_cert)
             return ca
         except Exception:
             continue

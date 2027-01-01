@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, padding, rsa
 
 from utils import key_algorithms
-from utils.signature_check import refuse_large_exponent
+from utils.signature_check import key_refusal
 
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,9 @@ def verify_certificate_signature(cert: x509.Certificate, public_key) -> None:
         cert.signature_hash_algorithm
     except UnsupportedAlgorithm as e:
         raise UnsupportedIssuerKey(f"signature algorithm cannot be checked: {e}") from e
-    refuse_large_exponent(public_key)
+    refusal = key_refusal(public_key)
+    if refusal:
+        raise UnsupportedIssuerKey(refusal)  # not checked, so not disproved: a stored chain keeps its CA
     if isinstance(public_key, rsa.RSAPublicKey):
         params = getattr(cert, 'signature_algorithm_parameters', None)
         public_key.verify(

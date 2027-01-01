@@ -20,8 +20,7 @@ from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, p
 from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
 
 from models import CA, Certificate, db
-from services.smart_import import importer, parser, validator
-from services.smart_import.parser import SmartParser
+from services.smart_import import parser, validator
 from tests.test_acme_account_requests import _post
 from tests.test_requests_stay_short import (
     ANALYZE, CONVERT, DECODE, EXECUTE, KEY, MATCH, PASSWORD, _armour, _integer, _tlv, key_pem, new_key, pem, sign)
@@ -394,7 +393,7 @@ def _request(key, names=()):
 
 
 def test_a_key_with_a_large_exponent_verifies_nothing(large_exponent):
-    from utils.cert_issuer import verify_certificate_signature
+    from utils.cert_issuer import UnsupportedIssuerKey, verify_certificate_signature
     from utils.signature_check import crl_signature_valid, csr_signature_valid, verify_directly_issued_by
     ca = _certificate(large_exponent, ca=True)
     leaf = _certificate(KEY, large_exponent, ca.subject, cn='leaf')
@@ -404,10 +403,10 @@ def test_a_key_with_a_large_exponent_verifies_nothing(large_exponent):
     csr = _request(large_exponent)
     leaf.verify_directly_issued_by(ca)  # the library finds each of these signatures good
     assert csr.is_signature_valid and crl.is_signature_valid(ca.public_key())
-    for check in (lambda: verify_directly_issued_by(leaf, ca),
-                  lambda: verify_certificate_signature(leaf, ca.public_key())):
-        with pytest.raises(InvalidSignature, match='exponent'):
-            check()
+    with pytest.raises(InvalidSignature, match='exponent'):
+        verify_directly_issued_by(leaf, ca)
+    with pytest.raises(UnsupportedIssuerKey, match='exponent'):
+        verify_certificate_signature(leaf, ca.public_key())
     assert csr_signature_valid(csr) is False and crl_signature_valid(crl, ca.public_key()) is False
 
 
@@ -449,17 +448,6 @@ def _signed_csr(key):
 def _decoded_csr(key):
     from api.v2.tools import csr_to_dict
     return csr_to_dict(_request(key))['is_signature_valid']
-
-
-def _mtls(key):
-    from services.mtls_enrollment import issuing_ca_for
-    leaf, ca = _leaf_and_ca(key)
-    row = CA(refid=secrets.token_hex(8), descr='Exponent CA', crt=_b64(pem(ca)), subject=ca.subject.rfc4514_string())
-    db.session.add(row)
-    db.session.flush()
-    found = issuing_ca_for(leaf)
-    db.session.rollback()
-    return found is not None
 
 
 def _external_crl(key):
@@ -521,12 +509,6 @@ def _client_order(key):
         return False
 
 
-def _restored_crl(key):
-    from services.backup.restore.uploaded_crls import _signed_by
-    ca = _certificate(key, ca=True)
-    return _signed_by(_crl(ca, key), ca)
-
-
 def _ssh_signature(key):
     from utils import sshsig
     public = key.public_key().public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH).decode()
@@ -573,10 +555,10 @@ def _key_attached_to_a_ca(key):
 
 READERS = {
     'EST': _est, 'WSTEP': _wstep, 'WSTEP renewal': _wstep_renewal, 'issued CSR': _signed_csr,
-    'decoded CSR': _decoded_csr, 'mTLS enrolment': _mtls, 'uploaded CRL': _external_crl, 'AD CS CRL': _adcs_crl,
+    'decoded CSR': _decoded_csr, 'uploaded CRL': _external_crl, 'AD CS CRL': _adcs_crl,
     'related certificate': _related, 'SCEP message': _cms, 'SCEP renewal': _scep_renewal,
     'device order': _device_order, 'HSM key of a CA': _key_attached_to_a_ca, 'device attestation': _attestation_link, 'ACME client order': _client_order,
-    'restored CRL': _restored_crl, 'SSH signature': _ssh_signature,
+    'SSH signature': _ssh_signature,
 }
 
 
@@ -894,6 +876,116 @@ def test_an_appliance_import_takes_a_bounded_number_of_items(auth_client, monkey
     monkeypatch.setattr(import_opnsense, '_encoded_cert', lambda row: pytest.fail('read'))
     r = _opnsense([{'uuid': str(i), 'refid': str(i)} for i in range(3)], auth_client, monkeypatch)
     assert r.status_code == 413 and 'at most 2' in r.get_json()['message']
+
+# ---- What is stored already ---------------------------------------------------------------------
+
+def _stored_ca(app, key, cert, **fields):
+    return _without_key(app, CA, crt=_b64(pem(cert)), subject=cert.subject.rfc4514_string(),
+                        issuer=cert.issuer.rfc4514_string(), serial_number=str(cert.serial_number),
+                        prv=_b64(key_pem(key)), **fields)
+
+
+@pytest.fixture(scope='module')
+def dsa_4096():
+    return dsa.generate_private_key(4096)
+
+
+@pytest.mark.parametrize('kind', ['exponent', 'DSA'])
+def test_a_stored_ca_whose_key_verifies_nothing_is_still_read_and_exported(
+        app, auth_client, large_exponent, dsa_4096, drop_new_cas_and_certificates, kind):
+    """A limit on what arrives takes nothing away from what UCM already holds: the chain of its CA stays whole."""
+    from services.mtls_enrollment import issuing_ca_for
+    key = large_exponent if kind == 'exponent' else dsa_4096
+    root = _certificate(key, ca=True, cn=f'Stored root {kind}')
+    below = _certificate(KEY, key, root.subject, ca=True, cn=f'Stored CA {kind}')
+    leaf = _certificate(KEY, KEY, below.subject, cn=f'stored-{kind}.example.test')
+    root_id, ca_id = _stored_ca(app, key, root), _stored_ca(app, KEY, below)
+    with app.app_context():
+        rows = {i: db.session.get(CA, i) for i in (root_id, ca_id)}
+        rows[ca_id].caref = rows[root_id].refid
+        cert = Certificate(refid=secrets.token_hex(8), descr='stored leaf', caref=rows[ca_id].refid,
+                           crt=_b64(pem(leaf)), prv=_b64(key_pem(KEY)), serial_number=str(leaf.serial_number),
+                           subject=leaf.subject.rfc4514_string(), issuer=leaf.issuer.rfc4514_string())
+        db.session.add(cert)
+        db.session.commit()
+        cert_id = cert.id
+        assert rows[ca_id].issuing_ca() is rows[root_id]
+        # A client certificate it revoked is still recognised as its own
+        assert issuing_ca_for(below) is rows[root_id]
+    assert auth_client.get(f'/api/v2/cas/{root_id}').status_code == 200
+    listed = auth_client.get('/api/v2/cas?per_page=100').get_json()['data']
+    assert {root_id, ca_id} <= {row['id'] for row in listed}
+    whole = auth_client.get(f'/api/v2/certificates/{cert_id}/export?format=pem&include_chain=true&include_root=true&require_chain=true')
+    assert whole.status_code == 200 and whole.data.count(b'BEGIN CERTIFICATE') == 3, whole.data
+    for path in (f'/api/v2/cas/{root_id}', f'/api/v2/certificates/{cert_id}'):
+        r = auth_client.post(f'{path}/export', json={'format': 'pkcs12', 'password': PASSWORD, 'include_chain': True,
+                                                      **({} if 'cas' in path else {'include_root': True})})
+        assert r.status_code == 200, r.data
+        held, _, others = pkcs12.load_key_and_certificates(r.data, PASSWORD.encode())
+        assert held is not None and len(others) == (0 if 'cas' in path else 2)
+
+
+def test_the_uploaded_crl_of_a_backup_comes_back_whatever_the_key_of_its_ca(large_exponent, dsa_4096):
+    from services.backup.restore.uploaded_crls import _signed_by
+    for key in (large_exponent, dsa_4096):
+        ca = _certificate(key, ca=True)
+        assert _signed_by(_crl(ca, key), ca) and not _signed_by(_crl(ca, KEY), ca)
+
+
+# ---- Keys that verify signatures, family by family ------------------------------------------------
+
+def test_a_dsa_key_above_fips_186_4_verifies_nothing(dsa_4096):
+    from utils.cert_issuer import UnsupportedIssuerKey, certificate_signed_by
+    from utils.signature_check import LARGE_DSA, RefusedKey, crl_signature_valid, csr_signature_valid
+    from utils.signature_check import verify_directly_issued_by
+    for key, refused in ((dsa.generate_private_key(3072), False), (dsa_4096, True)):
+        leaf, ca = _leaf_and_ca(key)
+        leaf.verify_directly_issued_by(ca)  # the library finds both good
+        assert csr_signature_valid(_request(key)) is not refused
+        assert crl_signature_valid(_crl(ca, key), ca.public_key()) is not refused
+        if refused:
+            with pytest.raises(RefusedKey, match=LARGE_DSA):
+                verify_directly_issued_by(leaf, ca)
+            with pytest.raises(UnsupportedIssuerKey, match=LARGE_DSA):
+                certificate_signed_by(leaf, ca)
+        else:
+            verify_directly_issued_by(leaf, ca)
+            assert certificate_signed_by(leaf, ca)
+
+
+@pytest.mark.parametrize('order,refused', [(256, False), (264, True)])
+def test_a_dsa_subgroup_above_fips_186_4_verifies_nothing(order, refused):
+    """The library loads a public key with any subgroup; its size is the length of the exponents."""
+    from utils.signature_check import key_refusal
+    key = serialization.load_der_public_key(_seq(
+        _seq(_oid('1.2.840.10040.4.1'), _seq(*(_integer(1 << (bits - 1) | 1) for bits in (2048, order, 2047)))),
+        _tlv(0x03, b'\0' + _integer(5))))
+    assert bool(key_refusal(key)) is refused
+
+
+def test_every_public_key_costs_something():
+    from utils.signature_check import verification_cost
+
+    def cost(key):
+        return verification_cost(SimpleNamespace(public_key=lambda: key))
+
+    def unloadable():
+        raise UnsupportedAlgorithm('SLH-DSA')
+    assert min(cost(key.public_key()) for key in _keys()) > 0.1  # an RSA-1024 key with the exponent 3 is the least
+    small = dsa.generate_private_key(1024).public_key()
+    assert cost(small) < cost(dsa.generate_private_key(2048).public_key())
+    assert cost(ec.generate_private_key(ec.BrainpoolP512R1()).public_key()) == 15
+    # A family nobody priced is counted as the dearest key there is
+    assert cost(x25519.X25519PrivateKey.generate().public_key()) == cost(object()) == 64
+    assert verification_cost(SimpleNamespace(public_key=unloadable)) == 1
+
+
+def test_five_thousand_certificates_of_the_usual_families_fit_in_one_import():
+    from utils.signature_check import verification_cost
+    for key in (rsa.generate_private_key(65537, 4096), ec.generate_private_key(ec.SECP521R1()),
+                ed448.Ed448PrivateKey.generate()):
+        assert parser.MAX_OBJECTS * verification_cost(SimpleNamespace(public_key=key.public_key)) \
+            <= parser.MAX_VERIFICATION_COST
 
 
 # ---- This line only -----------------------------------------------------------------------------

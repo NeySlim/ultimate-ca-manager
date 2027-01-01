@@ -9,7 +9,7 @@ from models import db
 from models.ssh import SSHCertificateAuthority, SSHCertificate
 from services.ssh_ca_service import SSHCAService
 from utils.key_codec import refuse_eddsa_key
-from utils.signature_check import refuse_large_exponent
+from utils.signature_check import refuse_key
 from utils import ssh_serials as SSHSerials
 from utils.validity import is_no_expiry
 from .signing import ssh_instant
@@ -50,7 +50,7 @@ class SSHCertificateDecodeMixin:
                             for k, v in cert.critical_options.items()}
 
         try:
-            refuse_large_exponent(ca_key)
+            refuse_key(ca_key)
             cert.verify_cert_signature()
             signature_valid = True
         except Exception:
