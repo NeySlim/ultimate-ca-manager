@@ -19,8 +19,10 @@ from models.sso import SAMLMessageId
 from utils.key_codec import load_pem_bytes
 from utils.datetime_utils import utc_now
 from utils.public_endpoints import get_admin_base_url, get_admin_canonical_origin
+from utils import xml_transforms
 
 logger = logging.getLogger(__name__)
+xml_transforms.install()
 
 ENTITY_PATH = '/api/v2/sso'
 ACS_PATH = '/api/v2/sso/callback/saml'
@@ -37,6 +39,7 @@ BINDING_REDIRECT = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect'
 REQUEST_COOKIE = 'ucm_saml_request'
 REQUEST_TTL = timedelta(minutes=10)
 MAX_MESSAGE_ID_LENGTH = 256
+MAX_RESPONSE = 1024 * 1024  # characters of a SAMLResponse; thousands of groups fit
 
 
 def configured_origin():
