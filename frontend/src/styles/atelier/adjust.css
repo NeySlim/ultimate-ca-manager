@@ -678,8 +678,10 @@
 :root .atl .module-table td .empty .btn{min-height:32px}
 /* A digest or a serial compared: its equal lines of bytes one under the other. */
 :root .atl .compare-table .hex-lines>.line{display:block}
-/* An empty table keeps room for its sortable columns past the name, so their headers do not pile up at its right edge. */
+/* An empty table keeps room for its sortable columns past the name, so their headers do not pile up at its right edge.
+   The growing column takes the rest: held too, it left the excess to every column, the checkbox's included. */
 :root .atl .module-table:has(>tbody>tr>td>.empty)>thead th[aria-sort]:not(:first-child,.check-col+th){width:10em}
+:root .atl .module-table:has(>tbody>tr>td>.empty)>thead th.col-description[aria-sort]:not(:first-child,.check-col+th){width:auto}
 /* Dark modes: a muted pill's words lifted toward the text, so they keep 4.5:1 on its tint over an opened or hovered row. */
 :root[data-mode="dark"] .atl .badge.muted{color:color-mix(in srgb,var(--muted) 70%,var(--text))}
 /* A notice's console link on a line of its own under the steps, not on the last step's line. */
