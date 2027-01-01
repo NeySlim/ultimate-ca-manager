@@ -7,6 +7,7 @@ from typing import Dict, Any, Optional, Tuple
 from sqlalchemy import or_
 
 from models import db, AcmeEabCredential
+from utils.acme_jwk import private_member_error
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,9 @@ class EabMixin:
                 payload_jwk = json.loads(payload_bytes)
             except Exception:
                 return False, "EAB payload is not valid JSON"
+            private = private_member_error(payload_jwk)
+            if private:
+                return False, private
 
             # Full JWK match — compare canonical thumbprints (RFC 7638) so
             # equivalent JWKs differing only by member ordering still match,
