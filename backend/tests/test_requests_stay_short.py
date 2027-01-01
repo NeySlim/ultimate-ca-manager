@@ -5,7 +5,10 @@ import datetime
 import time
 
 import pytest
+from asn1crypto import algos
+from asn1crypto import core as asn1_core
 from asn1crypto import keys as asn1_keys
+from asn1crypto import parser as asn1_parser
 from asn1crypto import pkcs12 as asn1_pkcs12
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -268,12 +271,35 @@ ATTRIBUTES = _tlv(0xa0, bytes.fromhex('300506012a3100') * 400_000)
     ('PRIVATE KEY', _tlv(0x30, _integer(0) + _tlv(0x30, bytes.fromhex('0609608648016503040312')) + _tlv(0x04, FULL))),
     ('PRIVATE KEY', _tlv(0x30, _integer(0) + _tlv(0x30, bytes.fromhex('0609608648016503040312')) + _tlv(0x04, b'\x30\x00') + ATTRIBUTES)),
     ('ENCRYPTED PRIVATE KEY', _tlv(0x30, _tlv(0x30, bytes.fromhex('06092a864886f70d010503') + FULL) + _tlv(0x04, b'x' * 16))),
-], ids=['ML-DSA', 'ML-DSA attributes', 'PBES1'])
-def test_a_key_full_of_small_elements_is_not_decoded_whole(label, der):
-    """Decoded without a schema: a dozen seconds for three megabytes; not at all, well under one."""
-    started = time.monotonic()
+    ('ENCRYPTED PRIVATE KEY', _tlv(0x30, _tlv(0x30, bytes.fromhex('06092a864886f70d01050d') + FULL) + _tlv(0x04, b'x' * 16))),
+], ids=['ML-DSA', 'ML-DSA attributes', 'PBES1', 'PBES2'])
+def test_a_key_full_of_small_elements_is_not_decoded_whole(elements_read, label, der):
+    """A million and a half elements, and seconds, when it is."""
     SmartParser().parse(_armour(label, der), PASSWORD)
-    assert time.monotonic() - started < 6
+    assert len(elements_read) < 1000
+
+
+@pytest.fixture
+def elements_read(monkeypatch):
+    """One entry for each ASN.1 element asn1crypto reads."""
+    seen = []
+    for module in (asn1_core, asn1_parser):
+        def spy(*args, _real=module._parse, **kwargs):
+            seen.append(1)
+            return _real(*args, **kwargs)
+        monkeypatch.setattr(module, '_parse', spy)
+    return seen
+
+
+def test_the_mac_of_a_pkcs12_full_of_small_elements_is_refused(elements_read):
+    pfx = asn1_pkcs12.Pfx.load(pkcs12.serialize_key_and_certificates(
+        b'k', KEY, None, None, serialization.BestAvailableEncryption(PASSWORD.encode())))
+    pfx['mac_data']['mac']['digest_algorithm'] = algos.DigestAlgorithm.load(
+        _tlv(0x30, bytes.fromhex('06092a864886f70d01050e') + FULL))
+    assert pkcs12_layers.mac_cost(pfx) == (0, 0)
+    with pytest.raises(pkcs12_layers.LayerUnsupported, match='out of proportion'):
+        pkcs12_layers._mac(pfx)
+    assert len(elements_read) < 1000
 
 
 # ---- objects, sizes ---------------------------------------------------------------------
