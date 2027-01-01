@@ -1457,6 +1457,8 @@ def create_app(config_name=None):
             if request.max_content_length == restore_body_limit():
                 return _json_error(413, restore_body_too_large_message())
             return _json_error(413, 'Request too large')
+        if is_acme_path(request.path):
+            return routing_problem(e)
         return e
     
     @app.errorhandler(500)

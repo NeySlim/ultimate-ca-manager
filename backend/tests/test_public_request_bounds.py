@@ -1,6 +1,7 @@
 """What anyone may send without signing in costs a bounded time, and the answer says why it is refused."""
 import base64
 import hashlib
+import io
 import secrets
 from datetime import timedelta
 
@@ -11,11 +12,17 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509 import ocsp
 
 import api.ocsp_routes as ocsp_routes
+from api.acme.routing_problems import MAX_BODY_BYTES
 from models import CA, User, db
 from security import password_policy
 from security.password_policy import MAX_PASSWORD_CHARS, PasswordPolicy, validate_password
+from services.acme.account_requests import MAX_CONTACT_CHARS, MAX_CONTACTS
+from tests.test_acme_account_requests import _SLUG, _key, _post, _type, slug_endpoint  # noqa: F401
 from tests.test_ocsp_service import _build_asn1_request
 from utils.datetime_utils import utc_now
+
+
+CHUNKED = {'environ_overrides': {'wsgi.input_terminated': True}}
 
 
 # ---- OCSP ---------------------------------------------------------------------------------
@@ -129,3 +136,59 @@ def test_the_new_password_is_read_only_for_a_valid_reset_token(client, reset_tok
     assert r.status_code == 400 and 'token' in r.get_json()['message'] and not read
     assert send(reset_token, 'short').status_code == 400 and read == ['short']
     assert send(reset_token, 'Kept-Passw0rd!7').status_code == 200  # the refusal left the token valid
+
+
+# ---- ACME ---------------------------------------------------------------------------------
+
+PROXY = f'/acme/proxy/{_SLUG}/new-account'
+
+
+def _too_large(r):
+    assert r.status_code == 413 and r.mimetype == 'application/problem+json', r.data[:200]
+    assert _type(r) == 'malformed' and r.headers['Replay-Nonce'] and 'rel="index"' in r.headers['Link']
+
+
+@pytest.mark.parametrize('announced', [True, False], ids=['Content-Length', 'chunks'])
+@pytest.mark.parametrize('path', ['/acme/new-account', PROXY])
+def test_the_body_of_an_acme_request_is_bounded(client, slug_endpoint, path, announced):  # noqa: F811
+    def send(size):
+        body = b'{"payload": "' + b'a' * (size - 15) + b'"}'
+        given = {'data': body} if announced else {'input_stream': io.BytesIO(body), **CHUNKED}
+        return client.post(path, content_type='application/jose+json', **given)
+    _too_large(send(MAX_BODY_BYTES + 1))
+    assert send(MAX_BODY_BYTES).status_code == 400  # read, and not a JWS
+
+
+@pytest.mark.parametrize('path', ['/acme/new-account', PROXY])
+def test_an_acme_body_over_the_limit_of_the_server_is_a_problem_document(
+        app, client, slug_endpoint, monkeypatch, path):  # noqa: F811
+    monkeypatch.setitem(app.config, 'MAX_CONTENT_LENGTH', 1000)
+    _too_large(client.post(path, data=b'a' * 1001, content_type='application/jose+json'))
+
+
+def test_a_413_raised_outside_the_acme_hook_is_a_problem_document(app, client, monkeypatch):
+    """Whatever reads the body first, the answer under /acme/ has one shape."""
+    from werkzeug.exceptions import RequestEntityTooLarge
+
+    from api.acme import acme_api
+
+    def read_too_much():
+        raise RequestEntityTooLarge()
+    hooks = app.before_request_funcs[acme_api.acme_bp.name]
+    monkeypatch.setitem(app.before_request_funcs, acme_api.acme_bp.name, [read_too_much, *hooks])
+    _too_large(client.post('/acme/new-account', data=b'{}', content_type='application/jose+json'))
+
+
+@pytest.mark.parametrize('contact,kind', [
+    ([f'mailto:a{n}@example.test' for n in range(MAX_CONTACTS + 1)], 'malformed'),
+    (['mailto:' + 'a' * MAX_CONTACT_CHARS + '@example.test'], 'invalidContact')], ids=['many', 'long'])
+@pytest.mark.parametrize('path', ['/acme/new-account', PROXY])
+def test_the_contacts_of_an_acme_account_are_bounded(client, slug_endpoint, path, contact, kind):  # noqa: F811
+    key, jwk = _key()
+    refused = _post(client, path, {'termsOfServiceAgreed': True, 'contact': contact}, key, jwk=jwk)
+    assert refused.status_code == 400 and _type(refused) == kind, refused.data
+    fits = [f'mailto:a{n}@example.test' for n in range(MAX_CONTACTS - 1)]
+    fits.append('mailto:' + 'a' * (MAX_CONTACT_CHARS - 20) + '@example.test')
+    assert len(fits) == MAX_CONTACTS and len(fits[-1]) == MAX_CONTACT_CHARS
+    created = _post(client, path, {'termsOfServiceAgreed': True, 'contact': fits}, key, jwk=jwk)
+    assert created.status_code == 201 and created.get_json()['contact'] == fits, created.data

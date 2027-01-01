@@ -20,6 +20,7 @@ from services.acme.account_requests import (
 from services.acme.devices.identifier import loggable as loggable_identifier
 from services.acme.caa_identities import directory_caa_identities
 from services.acme.mixins.issuance import SERVER_FAILURE_DETAIL
+from api.acme.routing_problems import refuse_large_body
 from services.acme.jws_problems import BAD_NONCE, UNKNOWN_ACCOUNT, jws_problem
 from models.acme_models import (
     AcmeAccount,
@@ -181,6 +182,9 @@ def require_jose_content_type():
             415,
         )
     return None
+
+
+acme_bp.before_request(refuse_large_body)
 
 
 # Identifier syntax is judged in `services/acme/identifiers.py`, which the
