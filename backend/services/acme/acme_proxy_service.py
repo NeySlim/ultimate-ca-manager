@@ -35,7 +35,7 @@ from models import db, SystemConfig, DnsProvider
 from security.encryption import encrypt_text, decrypt_text
 from utils.datetime_utils import utc_isoformat
 from services.acme.acme_client_service import AcmeClientService
-from services.acme import account_key_change, outbound
+from services.acme import account_key_change, ca_word, outbound
 from services.acme.link_header import link_values as _link_values
 from services.acme.upstream_problem import UpstreamProblem, retry_after_of
 from services.acme.acme_proxy_account import (
@@ -2590,7 +2590,9 @@ class AcmeProxyService:
             raise UpstreamProblem.from_response(resp)
         self.retry_after = retry_after_of(resp)
 
-        order = resp.json()
+        order = ca_word.order_of(resp)
+        if not order:  # not the CA's answer: it closes nothing here
+            raise UpstreamProblem(resp.status_code)
         _finalize_url_cache.put(order_url, order.get('finalize'))
         # RFC 8555 §7.5.2: a deactivated authorization never issues, even once the shared
         # upstream order is valid through another client's order; valid is final (§7.1.6).

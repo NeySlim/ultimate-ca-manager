@@ -26,6 +26,12 @@ def problem(status, kind, detail='refused by the CA', **more):
     return _response(status, {'type': urn, 'detail': detail, 'status': status, **more})
 
 
+def order_body(held, url):
+    """An order object (RFC 8555 §7.1.3)."""
+    return {'status': held['status'], 'identifiers': [{'type': 'dns', 'value': name} for name in held['names']],
+            'authorizations': [f'{url}/authz'], 'finalize': f'{url}/finalize'}
+
+
 class FakeCA:
     def __init__(self, base='https://ca.example'):
         self.base = base
@@ -77,11 +83,13 @@ class FakeCA:
             o = self.orders[url]
             if isinstance(o['status'], Exception):
                 raise o['status']
+            if hasattr(o['status'], 'status_code'):
+                return o['status']  # an answer as it is, the CA's or not
             if isinstance(o['status'], int):
                 return _response(o['status'])
             if o['status'] == 'gone':
                 return _response(404, {'type': 'urn:ietf:params:acme:error:malformed'})
-            body = {'status': o['status'], 'finalize': f'{url}/finalize'}
+            body = order_body(o, url)
             if o['status'] == 'valid':
                 body['certificate'] = f'{url}/cert'
             return _response(200, body)
@@ -97,7 +105,7 @@ class FakeCA:
             o['status'] = self.finalize_status
             if self.on_finalize:
                 self.on_finalize(order_url)
-            body = {'status': o['status']}
+            body = order_body(o, order_url)
             if o['status'] == 'valid':
                 body['certificate'] = f'{order_url}/cert'
             return _response(200, body)

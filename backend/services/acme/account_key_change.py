@@ -18,6 +18,7 @@ from models import db
 from models.acme_client_account import AcmeClientAccount
 from models.acme_models import AcmeClientOrder
 from security.encryption import decrypt_text, encrypt_text
+from services.acme import ca_word
 from services.acme.acme_proxy_account import lock_accounts
 from services.acme.jwk_thumbprint import jwk_thumbprint
 from services.audit.staging import stage_audit_entry
@@ -34,17 +35,13 @@ LEASE_DURATION = timedelta(minutes=10)
 LATE = timedelta(days=1)
 # An order in one of these may still have a challenge to answer, whose proof is made from the key (§8.1)
 _MAY_AWAIT = ('pending', 'processing', 'validating', 'error')
-_ORDER_STATUSES = ('pending', 'ready', 'processing', 'valid', 'invalid')  # §7.1.6
 # Time one try spends reading orders at the CA; those left count as awaiting, the next try reads them
 READ_FOR_SECONDS = 30
 _clock = time.monotonic
 # What is kept of a text of the CA, for an answer or the audit
 _SAID = 300
-_PROBLEM = 'urn:ietf:params:acme:error:'
-# Problems that say nothing of the key
-_NO_VERDICT = tuple(f'{_PROBLEM}{kind}' for kind in ('rateLimited', 'badNonce', 'serverInternal'))
 # The CA judged the new key itself: asked again or late, it refuses it all the same
-_KEY_JUDGED = (f'{_PROBLEM}badSignatureAlgorithm', f'{_PROBLEM}badPublicKey')
+_KEY_JUDGED = (f'{ca_word.PROBLEM}badSignatureAlgorithm', f'{ca_word.PROBLEM}badPublicKey')
 
 BUSY = 'The key of this account is already being changed: try again in a few minutes'
 MOVED = 'The key of this account changed meanwhile: read the account again'
@@ -123,32 +120,17 @@ def _client(account, pem, directory=None):
     return client
 
 
-def _member(resp, name):
-    try:
-        value = resp.json().get(name)
-    except Exception:  # not a JSON object: an intermediary answered
-        return ''
-    return value if isinstance(value, str) else ''
-
-
-def _refused(resp):
-    """Whether the answer is a refusal by the CA itself, of the request and not of the moment."""
-    kind = _member(resp, 'type')
-    return (400 <= resp.status_code < 500 and resp.status_code not in (408, 429)
-            and kind.startswith(_PROBLEM) and kind not in _NO_VERDICT)
-
-
 def _proof(resp):
     """What an answer proves of the key that signed the request: the account is open to it (True), or
     closed to it (False). None: nothing, as any answer that has not the form of the CA's (§7.1.2)."""
     if resp.status_code == 200:
-        return {'valid': True, 'deactivated': False, 'revoked': False}.get(_member(resp, 'status'))
-    return False if _refused(resp) else None
+        return {'valid': True, 'deactivated': False, 'revoked': False}.get(ca_word.member(resp, 'status'))
+    return False if ca_word.refused(resp) else None
 
 
 def _said(resp):
     if resp.status_code == 200:
-        status = _member(resp, 'status')
+        status = ca_word.member(resp, 'status')
         return f'this account is {status[:20]}' if status else 'the answer is not one of an ACME CA'
     from services.acme.acme_client_service import AcmeClientService
     return AcmeClientService._problem_detail(resp)[:_SAID]
@@ -166,7 +148,7 @@ def _ask(client):
         url = client._get_account_url()
         resp = client._post(client._fetch_directory()['newAccount'], {'onlyReturnExisting': True}, use_jwk=True)
         named = _proof(resp) is not None and resp.headers.get('Location') == url
-        unknown = _refused(resp) and _member(resp, 'type') == f'{_PROBLEM}accountDoesNotExist'
+        unknown = ca_word.refused(resp) and ca_word.member(resp, 'type') == f'{ca_word.PROBLEM}accountDoesNotExist'
         if url and not (named or unknown):
             resp = client._post(url, '')  # POST-as-GET (§6.3), signed for this account
     except Exception as exc:
@@ -186,21 +168,6 @@ def _same_account(account_id):
     return [row, *twins]
 
 
-def _order_at_ca(client, order):
-    """(status of the order at the CA, URL of its certificate); 'gone' when the CA itself says so, by a problem
-    (§6.7). None for any answer that is not an order (§7.1.3): it says nothing of this one."""
-    resp = client._post(order.order_url, '')  # POST-as-GET
-    if resp.status_code in (404, 410) and _refused(resp):
-        return 'gone', ''
-    try:
-        answer = resp.json() if resp.status_code == 200 else None
-    except ValueError:
-        answer = None
-    is_order = isinstance(answer, dict) and isinstance(answer.get('identifiers'), list)
-    state = answer['status'] if is_order and answer.get('status') in _ORDER_STATUSES else None
-    return state, _member(resp, 'certificate')
-
-
 def _awaiting(client, rows):
     """(number of orders of the account that await a validation, ids read at the CA as past it). What is read
     is recorded where the order's own next step allows it: the next try has fewer to read."""
@@ -209,14 +176,14 @@ def _awaiting(client, rows):
         state, was = None, order.status
         if _clock() < until:
             try:
-                state, certificate = _order_at_ca(client, order)
+                state, said = client.read_order(order)
             except Exception as exc:
                 logger.warning('ACME order %s not read before a key change: %s', order.id, str(exc)[:_SAID])
         if state in (None, 'pending'):
             waiting += 1
             continue
         past.add(order.id)
-        read.append((order, was, state, certificate))
+        read.append((order, was, state, said.get('certificate')))
     for row in read:
         try:
             _record_read(client, *row)
@@ -237,7 +204,7 @@ def _record_read(client, order, was, state, certificate):
         _move_order(order_id, was, state)
     elif state == 'ready' and not proxy:
         _move_order(order_id, was, state)
-    elif state == 'valid' and proxy and certificate:
+    elif state == 'valid' and proxy and isinstance(certificate, str) and certificate:
         from services.acme.acme_proxy_service import AcmeProxyService
         AcmeProxyService._persist_certificate_url(order, certificate, issued=True)
 
@@ -369,12 +336,12 @@ def _send(client, new_pem):
     except Exception as exc:
         return False, str(exc)[:_SAID], False
     why = _said(resp)
-    if resp.status_code == 200 or not _refused(resp):
+    if resp.status_code == 200 or not ca_word.refused(resp):
         return False, '' if resp.status_code == 200 else why, False
     if resp.status_code == 409:
         return True, f'The CA already has an account with this new key ({why}): try again, UCM makes another key', False
     return (True, f'The CA refused the new key: {why}. Choose another key type, or ask the CA',
-            _member(resp, 'type') in _KEY_JUDGED)
+            ca_word.member(resp, 'type') in _KEY_JUDGED)
 
 
 def _nothing_pending():

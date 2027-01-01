@@ -83,7 +83,7 @@ class _FinalizeResponse:
     status_code = 200
 
     def json(self):
-        return {'status': 'processing', 'certificate': 'https://ca.example/cert/1'}
+        return {'status': 'processing', 'identifiers': [], 'certificate': 'https://ca.example/cert/1'}
 
 
 class _CertResponse:

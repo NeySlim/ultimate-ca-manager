@@ -5656,7 +5656,8 @@ on that answer alone: the order is not read again at the CA. The key is the clie
 `can_send_again` whether they send the same request again when called without a body (`malformed` and `badPublicKey` only).
 
 `holds_sent_key` is `true` while the order holds a key it sent and the CA has not refused: a certificate may exist for it.
-An order whose request was sent and not refused becomes `error`, not `invalid`, when the CA answers 404 for it.
+An order whose request was sent and not refused becomes `error`, not `invalid`, when the CA answers
+404 for it with an ACME problem. A 404 without one leaves the order as it is.
 
 ### Turn Automatic Renewal On or Off
 ```http

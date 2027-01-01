@@ -122,7 +122,7 @@ class TestAcmeClientKeySourceApi:
             status_code = 200
 
             def json(self):
-                return {'status': 'processing', 'certificate': 'https://acme.example/cert/1'}
+                return {'status': 'processing', 'identifiers': [], 'certificate': 'https://acme.example/cert/1'}
 
         class FakeCertResp:
             status_code = 200
@@ -169,7 +169,7 @@ class TestAcmeClientFinalizeReuse:
             status_code = 200
 
             def json(self):
-                return {'status': 'processing', 'certificate': 'https://acme.example/cert/2'}
+                return {'status': 'processing', 'identifiers': [], 'certificate': 'https://acme.example/cert/2'}
 
         class FakeCertResp:
             status_code = 200
