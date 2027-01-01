@@ -22,7 +22,7 @@ export default {
           { label: 'EAB', text: 'Prise en charge de la liaison de compte externe pour les AC nécessitant une pré-inscription (ZeroSSL, HARICA, etc.)' },
           { label: 'Types de clés', text: 'RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 ou P-384, ML-DSA-44, ML-DSA-65 ou ML-DSA-87 pour les clés de certificat ; ML-DSA n’est pas proposé sur un build qui ne l’inclut pas, ni en mode FIPS quand le module FIPS ne l’approuve pas. Un défaut configuré que cette instance ne sait pas générer fait échouer la commande au lieu de retomber sur RSA-2048 (v2.248)' },
           { label: 'Clé réutilisée en mode FIPS', text: 'Réutiliser la clé d’un certificat source est refusé quand le mode FIPS n’approuve pas cette clé, ML-DSA compris (v2.248)' },
-          { label: 'Clés de compte', text: 'Algorithmes ES256 (P-256), ES384 (P-384), RS256 ou post-quantiques ML-DSA-44, 65 et 87 pour les clés de compte ACME. Parmi les clés ML-DSA, Let’s Encrypt n’accepte que ML-DSA-44' },
+          { label: 'Clés de compte', text: 'Algorithmes ES256 (P-256), ES384 (P-384), RS256 ou post-quantiques ML-DSA-44, 65 et 87 pour les clés de compte ACME. Parmi les clés ML-DSA, Let’s Encrypt n’accepte que ML-DSA-44. Changer la clé, dans le menu ⋯ d’un compte enregistré, la remplace auprès de l’AC sans nouveau compte' },
           { label: 'Fournisseurs DNS', text: 'Configurer les fournisseurs de défi DNS-01 (Cloudflare, Route53, Tencent DNSPod, Plesk, etc.). Plesk passe par son API XML ; Verify TLS Certificate peut être désactivé pour un panneau auto-signé et un délai de propagation DNS ajouté' },
           { label: 'Custom Command', text: 'Type de fournisseur DNS exécutant un hook installé par l’administrateur de l’hôte dans /etc/ucm/dns-hooks pour créer/supprimer les TXT, détails de l’enregistrement passés via les variables d’environnement DOMAIN, RECORD_NAME, RECORD_VALUE, TTL, ACTION. La commande nomme le fichier du hook (sans chemin), puis ses arguments ; sans shell, timeout configurable' },
           { label: 'Domaines', text: 'Associer des domaines aux fournisseurs DNS pour la validation automatique' },
@@ -111,7 +111,7 @@ export default {
     ],
     warnings: [
       'La validation de domaine est requise : votre serveur doit être accessible ou le DNS configuré',
-      'Changer le type de clé du compte nécessite de ré-enregistrer votre compte ACME',
+      'La clé d’un compte ne se remplace que si aucune de ses commandes n’attend une validation : les défis d’une commande dépendent de la clé',
     ],
   },
   helpGuides: {
@@ -157,6 +157,7 @@ Gérez tous les comptes externes avec lesquels UCM s’enregistre :
 - **URL de répertoire vide** : vaut par défaut Let’s Encrypt Production.
 - **Compte par défaut** : utilisé quand une demande ne sélectionne aucun compte ; les recherches par URL renvoient le compte par défaut.
 - **Import** : importez la clé privée d’un compte existant à la création : les enveloppes PKCS#8, SEC1/X9.62 (\`BEGIN EC PRIVATE KEY\`) et PKCS#1 (\`BEGIN RSA PRIVATE KEY\`) sont acceptées ; l’algorithme est déduit automatiquement.
+- **Changer la clé** : dans le menu ⋯ d’un compte enregistré, remplace sa clé auprès de l’AC (RFC 8555 §7.3.5), avec le type de clé de votre choix ; le compte, ses commandes et ses certificats restent. Refusé tant qu’une commande du compte attend une validation, et par une AC qui ne le propose pas. Si la connexion est coupée, UCM retrouve quelle clé l’AC connaît et termine seul le changement.
 - **Point de terminaison proxy dédié** : chaque compte peut exposer \`/acme/proxy/<slug>/directory\` avec son propre slug.
 
 ### Liaison de compte externe (EAB)

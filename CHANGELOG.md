@@ -13,6 +13,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - ACME server, client and proxy: account keys can be post-quantum, ML-DSA-44, ML-DSA-65 or ML-DSA-87 (RFC 9964); see [UPGRADE](UPGRADE.md#upgrading-to-v317) before using one (#539).
 - Code signing by API: a CI signs Windows programs (EXE, DLL, MSI) with a key bound to a signing profile; the private key stays in UCM and every signature is recorded; see the [admin guide](docs/ADMIN_GUIDE.md#code-signing) (#537).
+- ACME client: **Change the key** replaces the key of an account at its CA, with the key type you choose, and the account stays (RFC 8555 §7.3.5); see the [admin guide](docs/ADMIN_GUIDE.md#changing-the-key-of-an-account-at-a-ca).
+
+### Changed
+
+- Backup: merging an archive keeps the key an ACME CA account has here, since an archived key may have been replaced.
 
 ### Fixed
 

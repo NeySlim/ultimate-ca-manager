@@ -709,7 +709,8 @@ def create_app(config_name=None):
                 func=scheduled_order_recovery,
                 interval=900,
                 description="Set ACME orders interrupted by a restart back to pending, "
-                            "release proxy TXT records whose deletion a restart lost"
+                            "release proxy TXT records whose deletion a restart lost, "
+                            "finish the CA account key changes cut short"
             )
         except ImportError:
             pass

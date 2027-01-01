@@ -1,0 +1,34 @@
+name: Feature request
+description: Something UCM doesn't do yet
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One request per issue. How requests are chosen: [CONTRIBUTING](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CONTRIBUTING.md#feature-requests).
+  - type: textarea
+    id: situation
+    attributes:
+      label: Your situation
+      description: Who needs this, to do what, and how often? A real case helps more than a description of the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: missing
+    attributes:
+      label: What is missing today
+      description: What did you try in UCM, and where did it stop?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea (optional)
+      description: How it could work. For a standard, link the text and name a product or CA that implements it.
+  - type: input
+    id: version
+    attributes:
+      label: UCM version
+      description: At the foot of the side menu
+    validations:
+      required: true

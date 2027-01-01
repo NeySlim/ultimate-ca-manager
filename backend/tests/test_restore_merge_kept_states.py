@@ -452,7 +452,8 @@ def test_every_section_with_a_revoked_state_is_covered():
     # a revoked or kept serial, compromised key or SSH tombstone is a record of a revocation, added, never lowered
     assert revocable - {'certificates', 'certificate_authorities', 'revoked_serials',
                         'kept_revocations', 'compromised_keys', 'ssh_revocation_tombstones'} <= set(KEPT_STATES)
-    assert set(KEPT_STATES) == {name.split(':')[0] for name in CASES}
+    # An account key held at a CA is kept, not revoked: tests/test_backup_acme_account_key_change.py
+    assert set(KEPT_STATES) - {'acme_client_accounts'} == {name.split(':')[0] for name in CASES}
 
 
 def test_an_archive_revoking_a_credential_used_here_keeps_its_use(installation):

@@ -14,6 +14,7 @@ Routes (all under /api/v2):
   DELETE /acme/client/accounts/<id>         delete (409 while issued orders or the proxy use it)
   POST   /acme/client/accounts/<id>/register  register with the CA
   POST   /acme/client/accounts/<id>/default   mark as default
+  POST   /acme/client/accounts/<id>/change-key replace the account key (RFC 8555 §7.3.5)
   POST   /acme/client/accounts/<id>/deactivate deactivate upstream (RFC 8555 §7.3.6) + remove
 """
 
@@ -21,7 +22,7 @@ import logging
 
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from flask import request
+from flask import g, request
 from sqlalchemy import or_
 
 from api.v2.acme_client import bp
@@ -38,6 +39,7 @@ from models.acme_dns_update import AcmeDnsUpdateKey
 from models.acme_models import AcmeClientOrder
 from services.acme.acme_client_service import (
     ACCOUNT_KEY_TYPES, AcmeClientService, account_key_type_refusal, fips_private_key_refusal)
+from services.acme import account_key_change
 from services.acme.acme_proxy_account import chosen_account_id, lock_account, lock_accounts
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from services.acme.dns_update import records as dns_update_records
@@ -452,8 +454,7 @@ def _forget_registration(acct: AcmeClientAccount, account_url: str) -> dict:
     rows = AcmeClientAccount.query.filter(
         or_(AcmeClientAccount.id == acct.id, AcmeClientAccount.account_url == account_url)).all()
     for row in rows:
-        row.account_url = None
-        row.account_key = None
+        row.forget_registration()
     return {row.id: row.label for row in rows}
 
 
@@ -535,6 +536,31 @@ def deactivate_ca_account(account_id):
         success=True,
     )
     return success_response(message=f'Account {label} deactivated')
+
+
+@bp.route('/api/v2/acme/client/accounts/<int:account_id>/change-key', methods=['POST'])
+@require_auth(['delete:acme'])
+def change_ca_account_key(account_id):
+    """Replace the account key at the CA and here (RFC 8555 §7.3.5); the account stays the same.
+
+    Body: { account_key_algorithm? }, by default the type of the present key. 409 while orders of the
+    account await a validation or another change runs; 502 when the CA refuses or does not confirm.
+    """
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return error_response('Request body must be a JSON object', 400)
+    user = getattr(g, 'current_user', None)
+    try:
+        account_key_change.change_key(account_id, data.get('account_key_algorithm'),
+                                      username=getattr(user, 'username', None))
+    except account_key_change.KeyChangeRefused as exc:
+        return error_response(str(exc), exc.status)
+    except Exception as exc:
+        db.session.rollback()
+        logger.error(f'ACME CA account {account_id}: key change failed: {type(exc).__name__}')
+        return error_response('Key change failed', 500)
+    acct = db.session.get(AcmeClientAccount, account_id, populate_existing=True)
+    return success_response(data=acct.to_dict(), message=f'Key of account {acct.label} changed')
 
 
 @bp.route('/api/v2/acme/client/accounts/<int:account_id>/default', methods=['POST'])

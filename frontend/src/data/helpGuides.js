@@ -1374,6 +1374,7 @@ Manage every external CA account UCM registers with:
 - **Empty Directory URL**: defaults to Let's Encrypt Production.
 - **Default account**: picked when a request selects no CA account; URL-based lookups resolve to the default.
 - **Import**: bring an existing account's private key at creation: PKCS#8, SEC1/X9.62 (\`BEGIN EC PRIVATE KEY\`) and PKCS#1 (\`BEGIN RSA PRIVATE KEY\`) envelopes are all accepted; the algorithm is derived automatically.
+- **Change the key**: in the ⋯ menu of a registered account, replaces its key at the CA (RFC 8555 §7.3.5), with the key type you choose; the account, its orders and its certificates stay. Refused while an order of the account awaits validation, and by a CA that does not offer it. If the connection breaks, UCM finds out which key the CA holds and finishes the change by itself.
 - **Per-account proxy endpoint**: each account can expose \`/acme/proxy/<slug>/directory\` with its own slug.
 
 ### External Account Binding (EAB)

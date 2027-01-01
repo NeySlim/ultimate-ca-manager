@@ -47,6 +47,7 @@ from services.settings_registry import effective
 from services.acme.dns_txt_lock import txt_record_lock
 from services.acme.single_txt_value import apex_and_wildcard_refusal, keep_for_another_order, txt_lock_name
 from services.acme.order_lease import LEASE_LOST
+from services.acme import account_key_change
 from services import compromised_keys
 from utils.kept_keys import kept_message
 
@@ -282,6 +283,9 @@ class AcmeClientService:
     LE_PRODUCTION = "https://acme-v02.api.letsencrypt.org/directory"
 
     _order_retry_after = None
+
+    # account_key_change.read_keys when the key was loaded; None for a key given by the caller
+    keys_read = None
 
     def __init__(self, environment: str = None, directory_url: str = None,
                  account: 'AcmeClientAccount' = None,
@@ -669,15 +673,19 @@ class AcmeClientService:
         if self.account_key:
             return self.account_key
 
-        if self.account.account_key:
-            # Stored value may be encrypted (ENC:...) or legacy plain PEM —
-            # decrypt_text() is transparent for both cases.
-            from security.encryption import decrypt_text
+        # Stored values may be encrypted (ENC:...) or legacy plain PEM: both are read
+        stored, staged, asked_at = account_key_change.read_keys(self.account)
+        pem = None
+        if stored and staged:  # a key change under way: the CA says which key it holds
+            pem = account_key_change.settle(self.account.id, self.directory)
+            stored, staged, asked_at = account_key_change.read_keys(self.account)
+        if stored:
             key = serialization.load_pem_private_key(
-                decrypt_text(self.account.account_key).encode(),
+                (pem or stored).encode(),
                 password=None,
                 backend=default_backend()
             )
+            self.keys_read = (stored, staged, asked_at)
             key_algorithms.refuse_unapproved_mldsa([key], f'the ACME account {self.account.label}')
             self.account_key = key
             return self.account_key
@@ -702,6 +710,8 @@ class AcmeClientService:
         from security.encryption import encrypt_text
         self.account.account_key = encrypt_text(pem)
         self.account.account_key_algorithm = acct_alg
+        self.account.next_account_key = self.account.key_change_at = None
+        self.keys_read = (pem, None, None)
         try:
             db.session.commit()
         except Exception as e:
@@ -792,7 +802,10 @@ class AcmeClientService:
                 raise ValueError("No account registered. Register first.")
             protected["kid"] = account_url
         
-        # Encode protected header
+        return self._flattened_jws(key, protected, payload)
+
+    def _flattened_jws(self, key, protected: dict, payload: Any) -> Dict[str, str]:
+        """*payload* ("" for POST-as-GET) signed by *key* under the header *protected*."""
         protected_b64 = base64.urlsafe_b64encode(
             json.dumps(protected).encode()
         ).rstrip(b'=').decode()
@@ -819,8 +832,23 @@ class AcmeClientService:
     def _post(self, url: str, payload: Any, use_jwk: bool = False) -> requests.Response:
         """POST signed JWS to ACME endpoint, retrying on badNonce (RFC 8555 §6.5)."""
         self._validate_outbound_acme_url(url)
-        return outbound.post_with_bad_nonce_retries(
-            lambda nonce: self._sign_and_post(url, payload, use_jwk=use_jwk, nonce=nonce), url)
+
+        def send():
+            return outbound.post_with_bad_nonce_retries(
+                lambda nonce: self._sign_and_post(url, payload, use_jwk=use_jwk, nonce=nonce), url)
+        resp = send()
+        return send() if not use_jwk and self.key_replaced_since(resp) else resp
+
+    def key_replaced_since(self, resp) -> bool:
+        """Whether *resp* refuses a request signed with an account key replaced since it was loaded, by
+        another node or by a change the CA made late; the key it holds now is loaded."""
+        if self.keys_read is None or getattr(resp, 'status_code', None) not in (400, 401, 403):
+            return False
+        present, staged, _at = account_key_change.read_keys(self.account)
+        if present is None or (present == self.keys_read[0] and staged is None):
+            return False
+        used, self.account_key = self._build_jwk(self.account_key), None
+        return self._build_jwk(self._get_account_key()) != used
 
     def _sign_and_post(self, url: str, payload: Any, use_jwk: bool = False,
                        nonce: Optional[str] = None) -> requests.Response:
@@ -1080,6 +1108,9 @@ class AcmeClientService:
         try:
             directory = self._fetch_directory()
             new_account_url = directory['newAccount']
+            refusal = account_key_change.registration_refusal(self)
+            if refusal:
+                return False, refusal, None
 
             payload = {"termsOfServiceAgreed": True}
             if email:
@@ -1097,6 +1128,9 @@ class AcmeClientService:
             
             if resp.status_code in [200, 201]:
                  account_url = resp.headers.get('Location')
+                 if not account_key_change.same_keys(self.account, self.keys_read):
+                     db.session.rollback()
+                     return False, account_key_change.REGISTRATION_OVERTAKEN, None
                  self._save_account_url(account_url)
 
                  # Persist the email used for registration (keep the existing
@@ -1264,6 +1298,8 @@ class AcmeClientService:
                 return False, msg, None
 
             # Create order at the external ACME CA.
+            if account_key_change.finish_before_order(self.account):
+                self.account_key = None
             directory = self._fetch_directory()
 
             payload = {"identifiers": identifiers}
@@ -1300,6 +1336,7 @@ class AcmeClientService:
             
             order_data = resp.json()
             order_url = resp.headers.get('Location')
+            opened_with = self.keys_read
             
             # Create local order record
             order = AcmeClientOrder(
@@ -1359,6 +1396,9 @@ class AcmeClientService:
                             break
             
             order.set_challenges_dict(challenges_data)
+            if not account_key_change.same_keys(self.account, opened_with):
+                db.session.rollback()
+                return False, account_key_change.ORDER_OVERTAKEN, None
             db.session.add(order)
             db.session.commit()
             

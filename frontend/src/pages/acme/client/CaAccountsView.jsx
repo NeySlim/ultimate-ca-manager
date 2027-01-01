@@ -48,6 +48,8 @@ export default function CaAccountsView({ data, creating, onCreating }) {
       // The account key goes with a deletion
       onDelete={async (id) => await askDeletion(showConfirm, t, 'acmeCaAccount', accounts.find((a) => a.id === id)?.label || `#${id}`)
         && run(() => acmeService.deleteCaAccount(id), 'acme.caAccountDeleted', 'messages.errors.deleteFailed.generic')}
+      // Read again after a refusal too: a change the CA did not confirm shows on the account
+      onChangeKey={(id, type) => run(() => acmeService.changeCaAccountKey(id, type), 'acme.caAccountKeyChanged', 'acme.caAccountKeyChangeFailed', { anyway: true })}
       // Read again after a refusal too: the CA may have deactivated the account before it
       onDeactivate={async (id) => await confirmed(t('acme.confirmDeactivateCaAccount'), t('acme.deactivateAccountTitle'), t('common.deactivateAccount'))
         && run(() => acmeService.deactivateCaAccount(id), 'acme.caAccountDeactivated', 'acme.accountDeactivationFailed',

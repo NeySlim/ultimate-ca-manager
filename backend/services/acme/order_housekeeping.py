@@ -61,16 +61,20 @@ def recover_interrupted_orders() -> int:
 
 def scheduled_order_recovery() -> dict:
     """Scheduler task: an order a restart cut short resumes within about 15 minutes of its last
-    activity, and the proxy TXT deletions a restart lost are dispatched again."""
+    activity, the proxy TXT deletions a restart lost are dispatched again, and the key changes of CA
+    accounts cut short are finished."""
+    from services.acme.account_key_change import finish_left_changes
     from services.acme.acme_proxy_service import AcmeProxyService
     count = recover_interrupted_orders()
+    settled = finish_left_changes()
     released = AcmeProxyService.release_lost_txt_deletions()
-    if not count and not released:
+    if not count and not released and not settled:
         return {'status': 'skipped', 'reason': 'no_interrupted_order'}
     reason = '; '.join(part for part in (
         count and f'{count} order(s) set back to pending',
-        released and f'TXT records of {released} proxy order(s) released') if part)
-    return {'status': 'ok', 'reason': reason, 'recovered': count, 'txt_released': released}
+        released and f'TXT records of {released} proxy order(s) released',
+        settled and f'key change of {settled} CA account(s) finished') if part)
+    return {'status': 'ok', 'reason': reason, 'recovered': count, 'txt_released': released, 'key_changes': settled}
 
 
 def delete_order(order) -> list:

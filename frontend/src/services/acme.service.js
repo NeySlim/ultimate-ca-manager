@@ -207,6 +207,11 @@ export const acmeService = {
     return apiClient.post(`/acme/client/accounts/${id}/register`, email ? { email } : {})
   },
 
+  // RFC 8555 §7.3.5; without a type, the new key has the type of the present one
+  async changeCaAccountKey(id, accountKeyAlgorithm) {
+    return apiClient.post(`/acme/client/accounts/${id}/change-key`, accountKeyAlgorithm ? { account_key_algorithm: accountKeyAlgorithm } : {})
+  },
+
   async deactivateCaAccount(id) {
     return apiClient.post(`/acme/client/accounts/${id}/deactivate`)
   },

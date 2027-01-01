@@ -14,6 +14,21 @@ the database backend (SQLite or PostgreSQL), how it was installed (Docker, deb,
 rpm, Helm), and what you expected instead. Logs from `/var/log/ucm/ucm.log` are
 usually where the answer is.
 
+## Feature requests
+
+UCM helps an organisation run its own PKI. A request is considered when it says:
+
+1. **Your situation**: who needs it, to do what, how often.
+2. **What is missing**: what you tried in UCM, and where it stopped. If UCM can already do it another
+   way, that is the answer.
+
+What decides: how many organisations running their own PKI it would serve, and what it costs to build and
+maintain. Selling certificates, with customers, resellers and their quotas, is a different product.
+
+- One request per issue. Once it is delivered the issue is closed, and what comes next is a new issue.
+- A feature built on a standard waits for a stable text and an implementation to test against.
+- An accepted request has no promised date.
+
 ## Contributor licence agreement
 
 Your first pull request has to carry your signature of the [CLA](CLA.md). It is one

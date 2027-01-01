@@ -22,7 +22,7 @@ export default {
           { label: 'EAB', text: 'Soporte de External Account Binding para CAs que requieren pre-registro (ZeroSSL, HARICA, etc.)' },
           { label: 'Tipos de clave', text: 'RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 o P-384, ML-DSA-44, ML-DSA-65 o ML-DSA-87 para claves de certificado; ML-DSA no se ofrece en una compilación que no lo incluya ni en modo FIPS cuando el módulo FIPS no lo aprueba. Un valor predeterminado configurado que esta instancia no puede generar hace fallar el pedido en lugar de recurrir a RSA-2048 (v2.248)' },
           { label: 'Clave reutilizada en modo FIPS', text: 'Reutilizar la clave de un certificado de origen se rechaza cuando el modo FIPS no aprueba esa clave, ML-DSA incluido (v2.248)' },
-          { label: 'Claves de cuenta', text: 'Algoritmos ES256 (P-256), ES384 (P-384), RS256 o poscuánticos ML-DSA-44, 65 y 87 para claves de cuenta ACME. De las claves ML-DSA, Let\'s Encrypt solo acepta ML-DSA-44' },
+          { label: 'Claves de cuenta', text: 'Algoritmos ES256 (P-256), ES384 (P-384), RS256 o poscuánticos ML-DSA-44, 65 y 87 para claves de cuenta ACME. De las claves ML-DSA, Let\'s Encrypt solo acepta ML-DSA-44. Cambiar la clave, en el menú ⋯ de una cuenta registrada, la reemplaza en la CA sin abrir otra cuenta' },
           { label: 'Proveedores DNS', text: 'Configura proveedores de desafío DNS-01 (Cloudflare, Route53, Tencent DNSPod, Plesk, etc.). Plesk usa su API XML; se puede desactivar Verify TLS Certificate para un panel autofirmado y añadir un retardo de propagación DNS' },
           { label: 'Custom Command', text: 'Tipo de proveedor DNS que ejecuta un hook instalado por el administrador del host en /etc/ucm/dns-hooks para crear/eliminar registros TXT, los detalles del registro se pasan mediante las variables de entorno DOMAIN, RECORD_NAME, RECORD_VALUE, TTL, ACTION. El comando nombra el archivo del hook (sin ruta) y luego sus argumentos; sin shell, tiempo límite configurable' },
           { label: 'Dominios', text: 'Mapea dominios a proveedores DNS para validación automática' },
@@ -111,7 +111,7 @@ export default {
     ],
     warnings: [
       'La validación de dominio es obligatoria: su servidor debe ser accesible o el DNS debe estar configurado',
-      'Cambiar el tipo de clave de cuenta requiere volver a registrar su cuenta ACME',
+      'La clave de una cuenta solo se reemplaza si ninguno de sus pedidos espera una validación: los desafíos de un pedido dependen de la clave',
     ],
   },
   helpGuides: {
@@ -157,6 +157,7 @@ Gestione todas las cuentas de CA externas con las que UCM se registra:
 - **URL de directorio vacía**: equivale por defecto a Let's Encrypt Production.
 - **Cuenta predeterminada**: se usa cuando una solicitud no selecciona ninguna cuenta de CA; las búsquedas por URL resuelven a la predeterminada.
 - **Importar**: importe la clave privada de una cuenta existente al crearla: se aceptan los envoltorios PKCS#8, SEC1/X9.62 (\`BEGIN EC PRIVATE KEY\`) y PKCS#1 (\`BEGIN RSA PRIVATE KEY\`); el algoritmo se deriva automáticamente.
+- **Cambiar la clave**: en el menú ⋯ de una cuenta registrada, reemplaza su clave en la CA (RFC 8555 §7.3.5), con el tipo de clave que elija; la cuenta, sus pedidos y sus certificados se conservan. Se rechaza mientras un pedido de la cuenta espera una validación, y si la CA no lo ofrece. Si se corta la conexión, UCM averigua qué clave tiene la CA y termina el cambio por sí mismo.
 - **Endpoint proxy dedicado**: cada cuenta puede exponer \`/acme/proxy/<slug>/directory\` con su propio slug.
 
 ### External Account Binding (EAB)
