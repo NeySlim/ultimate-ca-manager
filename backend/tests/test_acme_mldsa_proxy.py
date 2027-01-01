@@ -12,6 +12,7 @@ from models import AcmeAccount, AcmeClientAccount, AcmeClientOrder, DnsProvider,
 from tests.acme_jose_support import ERROR, AccountKey, AcmeCaller, StrictCa, b64u
 from tests.leak_marks import with_fixtures
 from tests.seeded_rows import delete_client_accounts
+from tests.test_acme_mldsa_server import fips  # noqa: F401  (fixture)
 from utils import key_algorithms
 
 pytestmark = with_fixtures(pytest.mark.skipif(not key_algorithms.mldsa_supported(),
@@ -136,3 +137,74 @@ def test_a_bad_key_is_refused_by_the_proxy_too(app, client, proxy, change):
     assert key.jwk['pub'][:30] not in json.dumps(r.get_json())
     with app.app_context():
         assert AcmeAccount.query.count() == before
+
+
+# -- an upstream key UCM cannot sign with ---------------------------------------------------------
+
+def _order_urls(ca, mine, root, domain):
+    """An order through the proxy and the URL of each of its resources, {'order', 'authz', ...}."""
+    r = mine.post(f'{root}/new-order', {'identifiers': [{'type': 'dns', 'value': domain}]})
+    assert r.status_code == 201, r.get_json()
+    authz = r.get_json()['authorizations'][0]
+    chall = mine.post(authz, None).get_json()['challenges'][0]['url']
+    return {'order': r.headers['Location'], 'authz': authz, 'challenge': chall, 'finalize': r.get_json()['finalize']}
+
+
+SIGNING_ROUTES = ['new-order', 'order', 'authz', 'authz deactivation', 'challenge', 'finalize', 'certificate',
+                  'revocation']
+
+
+@pytest.fixture
+def refused_upstream(client, ca, proxy, fips):  # noqa: F811
+    """{route: (path, payload)} of a proxy whose ML-DSA CA account FIPS mode now refuses, and its caller."""
+    root = proxy('ML-DSA-44')
+    mine, key = _caller(client, root, 'ES256'), ec.generate_private_key(ec.SECP256R1())
+    done, kept = (_order_urls(ca, mine, root, f'{name}.fips.example.com') for name in ('done', 'kept'))
+    csr = {'csr': _csr('kept.fips.example.com', key)}
+    ca.validate_everything()
+    url = mine.post(done['finalize'], {'csr': _csr('done.fips.example.com', key)}).get_json()['certificate']
+    leaf = x509.load_pem_x509_certificate(mine.post(url, None).data)
+    fips()
+    new = {'identifiers': [{'type': 'dns', 'value': 'new.fips.example.com'}]}
+    return mine, leaf, root, dict(zip(SIGNING_ROUTES, [
+        (f'{root}/new-order', new), (kept['order'], None), (kept['authz'], None),
+        (kept['authz'], {'status': 'deactivated'}), (kept['challenge'], {}), (kept['finalize'], csr), (url, None),
+        (f'{root}/revoke-cert', {'certificate': b64u(leaf.public_bytes(serialization.Encoding.DER))})]))
+
+
+def _assert_hidden(r, label):
+    assert (r.status_code, r.get_json()['type']) == (500, f'{ERROR}serverInternal'), r.get_json()
+    for word in (label, 'FIPS', 'ML-DSA', 'key', 'account'):
+        assert word not in r.get_json()['detail'], r.get_json()
+
+
+@pytest.mark.parametrize('route', SIGNING_ROUTES)
+def test_the_client_never_learns_which_upstream_key_is_refused(ca, refused_upstream, caplog, route):
+    mine, _, root, routes = refused_upstream
+    label, signed = root.rsplit('/', 1)[1], len(ca.seen)
+    caplog.clear()
+    _assert_hidden(mine.post(*routes[route]), label)
+    assert f'ML-DSA-44 key of the ACME account {label} not available in FIPS mode' in caplog.text
+    assert len(ca.seen) == signed and ca.revoked == []
+
+
+def test_renewal_information_signs_nothing_and_stays_open(client, ca, refused_upstream):
+    _, leaf, root, _ = refused_upstream
+    aki = leaf.extensions.get_extension_for_class(x509.AuthorityKeyIdentifier).value.key_identifier
+    serial = leaf.serial_number.to_bytes(leaf.serial_number.bit_length() // 8 + 1, 'big')
+    r = client.get(f'{root}/renewal-info/{b64u(aki)}.{b64u(serial)}')
+    assert r.status_code == 200 and set(r.get_json()) == {'suggestedWindow'}, r.get_json()
+
+
+@pytest.mark.parametrize('state', ['never registered', 'unreadable key'])
+def test_nor_any_other_trouble_with_the_upstream_key(app, client, ca, proxy, fips, state):  # noqa: F811
+    root = proxy('ML-DSA-44')
+    label, mine = root.rsplit('/', 1)[1], _caller(client, root, 'ES256')
+    if state == 'never registered':
+        fips()
+    else:
+        with app.app_context():
+            account = AcmeClientAccount.query.filter_by(proxy_slug=label).one()
+            account.account_key, account.account_url = 'not a key', f'{ca.BASE}/acct/1'
+            db.session.commit()
+    _assert_hidden(mine.post(f'{root}/new-order', {'identifiers': [{'type': 'dns', 'value': 'a.example.com'}]}), label)

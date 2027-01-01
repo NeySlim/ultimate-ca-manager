@@ -233,4 +233,5 @@ class StrictCa:
                 .serial_number(x509.random_serial_number())
                 .not_valid_before(now - timedelta(hours=1)).not_valid_after(now + timedelta(days=90))
                 .add_extension(csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value, False)
+                .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(self.key.public_key()), False)
                 .sign(self.key, hashes.SHA256()))

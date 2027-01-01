@@ -188,6 +188,11 @@ def _dns_failed_state(status) -> bool:
     return is_failed_state(status)
 
 
+class ProxyUpstreamKeyError(RuntimeError):
+    """UCM cannot sign with the key of the CA account (FIPS mode, unreadable key). The text names
+    that account: for the log, never for the client of the proxy."""
+
+
 class ProxyChallengeIdentifierError(RuntimeError):
     """The identifier a challenge validates could not be determined, so no
     DNS record may be written for it."""
@@ -513,7 +518,10 @@ class AcmeProxyService:
         linked AcmeClientAccount to be configured)."""
         if self._key_loaded:
             return
-        self._private_key, self._account_jwk = self._load_or_create_account_key()
+        try:
+            self._private_key, self._account_jwk = self._load_or_create_account_key()
+        except ValueError as exc:  # the routes answer a ValueError as the client's own mistake
+            raise ProxyUpstreamKeyError(str(exc)) from exc
         self._key_loaded = True
 
     @property
