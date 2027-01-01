@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 import fips_mode
 from utils.key_algorithms import fips_rsa_bits_approved
+from utils.signature_check import LARGE_EXPONENT, has_large_exponent
 from utils.ssrf_protection import safe_request_get, validate_url_not_cloud_metadata
 
 logger = logging.getLogger(__name__)
@@ -323,6 +324,8 @@ def _public_key_from_jwk(jwk, algorithm):
     try:
         if key_kty == 'RSA':
             key = rsa.RSAPublicNumbers(_jwk_int(jwk, 'e'), _jwk_int(jwk, 'n')).public_key()
+            if has_large_exponent(key):
+                raise OIDCValidationError(f'JWKS key refused: {LARGE_EXPONENT}')
             if key.key_size < _MIN_RSA_BITS:
                 raise OIDCValidationError(f'JWKS RSA key is shorter than {_MIN_RSA_BITS} bits')
             if fips_mode.enabled() and not fips_rsa_bits_approved(key.key_size):

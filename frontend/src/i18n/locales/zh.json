@@ -4056,6 +4056,7 @@
           "pending_refused": "未安装到 {{target}}",
           "cross_certificate_refused": "交叉证书被拒绝",
           "weak_key": "密钥太弱",
+          "key_refused": "私钥被拒绝",
           "compromised_key": "密钥已因泄露被吊销",
           "duplicate_serial": "序列号为 {{serial}} 的另一个证书已存储在此 CA 下",
           "held_meanwhile": "导入期间 {{target}} 已收到此证书",

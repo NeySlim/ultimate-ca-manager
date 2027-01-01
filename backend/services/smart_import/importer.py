@@ -489,7 +489,7 @@ class SmartImporter:
         """Sessions, announcements and webhooks once the import holds: each step, one per object
         for the webhooks, is best effort, a failure is logged and never cancels what was committed."""
         from auth.certificate_sessions import close_under_new_cas
-        from services.ca import cross_certs
+        from services.ca import cross_certs, parent_confirmation
         from services.webhook_service import emit_ca_created, emit_cert_imported, emit_csr_submitted
 
         def ca_created(ca_id):
@@ -510,14 +510,15 @@ class SmartImporter:
         steps.extend((lambda i=cid: cert_imported(i))
                      for cid in result.imported_ids.get('certificates', []))
         steps.extend((lambda c=csr: emit_csr_submitted(c, actor=username)) for csr in submitted)
-        for step in steps:
-            give_turn()
-            try:
-                step()
-            except Exception as e:  # noqa: BLE001 - the import is committed, the rest is best effort
-                logger.error(f"Work after the import commit failed: {e}", exc_info=True)
-                # A database error leaves the transaction aborted (PostgreSQL): the next step starts clean
-                db.session.rollback()
+        with parent_confirmation.one_reading():
+            for step in steps:
+                give_turn()
+                try:
+                    step()
+                except Exception as e:  # noqa: BLE001 - the import is committed, the rest is best effort
+                    logger.error(f"Work after the import commit failed: {e}", exc_info=True)
+                    # A database error leaves the transaction aborted (PostgreSQL): the next step starts clean
+                    db.session.rollback()
     
     def _import_cas(
         self,
@@ -543,6 +544,8 @@ class SmartImporter:
         # Map old subject to new refid for parent linking
         subject_to_refid: Dict[str, str] = {}
         ski_to_refid: Dict[str, str] = {}
+        from services.smart_import.validator import SameSerial, find_existing_cert_by_identity
+        same_serial: Dict[str, SameSerial] = {}
         bundle_roots = [o for o in ca_objects if o.is_self_signed and o.ski]
         from services.import_service import (  # imported late: import_service imports this package
             ImportConflict, attach_to_revoke, new_ca_refusal, relink_parent_caref)
@@ -614,10 +617,11 @@ class SmartImporter:
                     if existing is None and not ca_obj.is_self_signed and same_ski:
                         existing = same_ski[0]
                 if not existing and ca_obj.serial_number:
-                    from services.smart_import.validator import find_existing_cert_by_identity
+                    if ca_obj.serial_number not in same_serial:
+                        same_serial[ca_obj.serial_number] = SameSerial(
+                            CA.query.filter_by(serial_number=ca_obj.serial_number))
                     existing = find_existing_cert_by_identity(
-                        CA, ca_obj.serial_number, ca_obj.issuer, ca_obj.raw_pem
-                    )
+                        CA, ca_obj.serial_number, ca_obj.issuer, ca_obj.raw_pem, same_serial[ca_obj.serial_number])
                 if existing:
                     result.warnings.append(f"Skipped duplicate CA: {self._get_cn(ca_obj)}")
                     subject_to_refid[ca_obj.subject] = existing.refid
@@ -668,7 +672,9 @@ class SmartImporter:
 
             db.session.add(ca)
             db.session.flush()
-            
+            if ca.serial_number in same_serial:
+                same_serial[ca.serial_number].take(ca)
+
             subject_to_refid[ca_obj.subject] = refid
             if ca_obj.ski:
                 ski_to_refid[ca_obj.ski] = refid
@@ -829,27 +835,30 @@ class SmartImporter:
         keys = KeyMatcher.keys_by_object(objects, matching)
         candidates = lru_cache(maxsize=None)(signing_ca_candidates)
         pending = pending_csrs_by_key()
+        by_serial: Dict = {}
         for start in range(0, len(cert_objects), WRITTEN_TOGETHER):
             give_turn()
             self._import_certificates_together(cert_objects[start:start + WRITTEN_TOGETHER], keys, candidates,
-                                               pending, result, username, skip_duplicates)
+                                               pending, by_serial, result, username, skip_duplicates)
 
-    def _import_certificates_together(self, cert_objects, keys, candidates, pending, result, username, skip_duplicates):
-        """One read of what the serials of *cert_objects* already name, then one insert of the rows to store."""
+    def _import_certificates_together(self, cert_objects, keys, candidates, pending, by_serial, result, username,
+                                      skip_duplicates):
+        """One read of what the serials of *cert_objects* already name, kept in *by_serial* for the whole import,
+        then one insert of the rows to store."""
         from models import RevokedSerial
         from services.cert.issued_lookup import apply_persisted_revocation
-        from services.smart_import.validator import find_existing_cert_by_identity
+        from services.smart_import.validator import SameSerial, find_existing_cert_by_identity
         from utils.serial_format import canonical_serial
 
         serials = {canonical_serial(o.serial_number) for o in cert_objects if o.serial_number}
-        by_serial = self._rows_by_serial(serials)
+        self._read_serials(serials - by_serial.keys(), by_serial)
         recorded = {serial for (serial,) in db.session.query(RevokedSerial.serial_number).filter(
             RevokedSerial.serial_number.in_(serials)).distinct()}
 
         stored, new = [], []
         for cert_obj in cert_objects:
             serial = canonical_serial(cert_obj.serial_number)
-            same_serial = by_serial.setdefault(serial, [])
+            same_serial = by_serial.setdefault(serial, SameSerial())
             # Check duplicate via (serial_number, issuer) + SHA-256 fingerprint (#85)
             if skip_duplicates and find_existing_cert_by_identity(
                     Certificate, cert_obj.serial_number, cert_obj.issuer, cert_obj.raw_pem, same_serial):
@@ -865,7 +874,7 @@ class SmartImporter:
                 pass
 
             # The unique (caref, serial_number) index holds whatever skip_duplicates says
-            if caref and serial and any(row.caref == caref for row in same_serial):
+            if caref and serial and caref in same_serial.carefs:
                 result.warnings.append(f"Skipped certificate {self._get_cn(cert_obj)}: "
                                        f"serial {cert_obj.serial_number} {Certificate.DUPLICATE_SERIAL}")
                 continue
@@ -880,7 +889,7 @@ class SmartImporter:
             if completed is not None:
                 if completed.prv and key_obj is None:
                     result.keys_matched += 1
-                same_serial.append(completed)
+                same_serial.take(completed)
                 stored.append(("certificate_imported", completed))
                 result.warnings.append(
                     f"Certificate {self._get_cn(cert_obj)} attached to its pending CSR"
@@ -891,7 +900,7 @@ class SmartImporter:
             row.caref = caref
             if serial in recorded:
                 apply_persisted_revocation(row)
-            same_serial.append(row)
+            same_serial.take(row)
             new.append(row)
             stored.append(("import_certificate", row))
 
@@ -904,11 +913,12 @@ class SmartImporter:
             self._log_audit(action, row.id, row.descr, username)
 
     @staticmethod
-    def _rows_by_serial(serials) -> Dict[str, List[Certificate]]:
-        found: Dict[str, List[Certificate]] = {}
+    def _read_serials(serials, by_serial) -> None:
+        from services.smart_import.validator import SameSerial
+        for serial in serials:
+            by_serial[serial] = SameSerial()
         for row in Certificate.query.filter(Certificate.serial_number.in_(serials)).order_by(Certificate.id):
-            found.setdefault(row.serial_number, []).append(row)
-        return found
+            by_serial[row.serial_number].take(row)
 
     def _prepare(self, objects, matching, username, import_cas, import_certs, import_csrs):
         """Encrypt the keys and build the rows of the certificates and requests to import, nothing written:

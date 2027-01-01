@@ -9,6 +9,7 @@ from services.acme.client_certificates import csr_key_refusal
 from services.audit.staging import stage_audit_entry
 from services.compromised_keys import CompromisedKey, refuse_compromised_csr, told
 from utils.acme_csr import load_pem_csr
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ def checked_external_csr(csr_pem, domains) -> str:
     refusal = fips_csr_refusal(csr)
     if refusal:
         raise OrderKeyRefused(refusal)
-    if not csr.is_signature_valid:
+    if not csr_signature_valid(csr):
         raise OrderKeyRefused('CSR signature is invalid')
     match_ok, match_msg = csr_identifiers_match_order(csr, domains)
     if not match_ok:

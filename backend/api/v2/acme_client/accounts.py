@@ -24,6 +24,8 @@ from sqlalchemy import or_
 
 from api.v2.acme_client import bp
 from auth.unified import require_auth
+from utils.key_codec import MalformedKey, load_private_key_any
+from utils.key_cost import RequestTooCostly
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from models import db
@@ -45,12 +47,13 @@ def _validate_imported_account_key(pem: str) -> str:
     """Validate an unencrypted PEM private key for use as an imported ACME
     account key. Returns the matching JWS algorithm (RS256/ES256/ES384).
     Raises ValueError on any problem."""
-    from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa, ec
 
     pem = pem.strip()
     try:
-        key = serialization.load_pem_private_key(pem.encode('utf-8'), password=None)
+        key = load_private_key_any(pem)
+    except (MalformedKey, RequestTooCostly) as e:
+        raise ValueError(f'Invalid account key: {e}') from e
     except Exception:
         raise ValueError(
             'Invalid account key: expected an unencrypted RSA or ECDSA private key in PEM format'

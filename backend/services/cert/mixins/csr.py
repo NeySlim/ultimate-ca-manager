@@ -22,6 +22,7 @@ from services.trust_store import TrustStoreService
 from utils.dn_parse import most_specific_common_name
 from utils.request_names import RequestRejected
 from utils.file_naming import cert_cert_path, cert_key_path, cert_csr_path, ca_cert_path, ca_key_path
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -341,7 +342,7 @@ class CSRMixin:
             unsignable = unsignable_csr_key(csr_obj)
             if unsignable:
                 raise RequestRejected(f"CSR public key rejected: {unsignable}")
-            if not csr_obj.is_signature_valid:
+            if not csr_signature_valid(csr_obj):
                 from utils.csr_diagnostics import weak_csr_hash_error
                 raise RequestRejected(weak_csr_hash_error(csr_obj)
                                       or "CSR signature is invalid (proof-of-possession failed)")

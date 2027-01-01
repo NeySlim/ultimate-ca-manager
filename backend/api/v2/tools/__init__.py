@@ -21,6 +21,7 @@ from utils.datetime_utils import utc_isoformat
 from utils.foreign_algorithms import describe_public_key, spki_der
 from utils.key_facts import key_facts
 from utils.signature_label import signature_algorithm_label
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +169,7 @@ def cert_to_dict(cert):
 def _csr_signature_valid(csr):
     """None when the signature algorithm cannot be checked here."""
     try:
-        return csr.is_signature_valid
+        return csr_signature_valid(csr)
     except UnsupportedAlgorithm:
         return None
 

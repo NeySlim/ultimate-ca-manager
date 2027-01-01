@@ -22,6 +22,7 @@ import fips_mode
 from fips_mode import FipsRestricted
 from services.scep.crypto_helpers import oaep_padding
 from utils import key_algorithms
+from utils.signature_check import refuse_large_exponent
 
 logger = logging.getLogger(__name__)
 
@@ -254,6 +255,7 @@ def verify_cms_signature(signed_data, signer_cert, signer_info=None) -> None:
         )
     except UnsupportedAlgorithm as exc:  # a key this provider cannot load, e.g. ML-DSA on a FIPS build
         raise ValueError(f"Unsupported CMS signer public key type: {exc}") from exc
+    refuse_large_exponent(public_key)
     if isinstance(public_key, rsa.RSAPublicKey) and sig_alg == "rsassa_pss":
         public_key.verify(
             bytes(signature), signed_bytes,
@@ -352,6 +354,8 @@ def _remove_pkcs7_padding(plaintext: bytes, block_size: int) -> bytes:
 
 # A key a request may be encrypted for; role names it for the caller ('ca' for the CA)
 Recipient = namedtuple('Recipient', 'key certificate role')
+# A client names the CA or its RA; each recipient is compared with every certificate of the endpoint
+MAX_RECIPIENTS = 100
 
 
 def _rid_names(rid, cert: x509.Certificate) -> bool:
@@ -401,6 +405,8 @@ def decrypt_for_recipients(encrypted_bytes: bytes, candidates, *, fallback=None,
 
     # asn1crypto handles both DER and BER, including indefinite-length BER.
     env = envdata["content"]
+    if len(env["recipient_infos"]) > MAX_RECIPIENTS:
+        raise ValueError("Too many recipients in the SCEP EnvelopedData")
     ktri_list = [info.chosen for info in env["recipient_infos"] if info.name == "ktri"]
 
     matching_ktri = recipient = None

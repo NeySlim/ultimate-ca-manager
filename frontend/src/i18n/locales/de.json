@@ -4056,6 +4056,7 @@
           "pending_refused": "Nicht auf {{target}} installiert",
           "cross_certificate_refused": "Cross-Zertifikat abgelehnt",
           "weak_key": "Schlüssel zu schwach",
+          "key_refused": "Privater Schlüssel abgelehnt",
           "compromised_key": "Schlüssel als kompromittiert widerrufen",
           "duplicate_serial": "Ein anderes Zertifikat mit der Seriennummer {{serial}} ist unter dieser CA bereits gespeichert",
           "held_meanwhile": "{{target}} hat dieses Zertifikat während des Imports erhalten",

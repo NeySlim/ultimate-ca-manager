@@ -44,7 +44,6 @@ DONE_PAGE = '/sso-test-complete'
 AUDIT_ACTION = 'sso_sign_in_test'
 _PROTOCOLS = ('oauth2', 'saml')
 _DETAIL_LENGTH = 2000
-_MAX_SAML_RESPONSE = 1024 * 1024
 
 
 def _digest(value):
@@ -181,7 +180,7 @@ def _saml_in_response_to():
     if request.method != 'POST':
         return None
     value = request.form.get('SAMLResponse')
-    if not value or len(value) > _MAX_SAML_RESPONSE:
+    if not value or len(value) > saml_sp.MAX_RESPONSE:
         return None
     try:
         from onelogin.saml2.utils import OneLogin_Saml2_Utils

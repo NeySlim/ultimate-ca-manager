@@ -5,6 +5,9 @@ from typing import Optional
 from cryptography import x509
 
 CANNOT_IMPORT = 'The certificate cannot be imported: '
+# Thousands of names fit; also the limit of a CSR
+MAX_CERTIFICATE_BYTES = 128 * 1024
+TOO_LARGE = f'it takes more than {MAX_CERTIFICATE_BYTES // 1024} KB'
 # pyca's ASN.1 error: ParseError { kind: X { ... }, location: ["Type::field", ..., 0, 2] }
 _PARSE_ERROR = re.compile(r'ParseError \{ kind: (\w+)(?:.*?location: \[([^\]]*)\])?')
 _LOCATION_FIELD = re.compile(r'"(\w+)::(\w+)"')
@@ -83,7 +86,10 @@ def raise_if_not_der(exc, labelled: bool = True) -> None:
 
 
 def require_readable_extensions(cert):
-    """Raise UnreadableCertificate when *cert* repeats an extension (RFC 5280 4.2) or carries a malformed one."""
+    """Raise UnreadableCertificate when *cert* repeats an extension (RFC 5280 4.2), carries a malformed one or is
+    larger than MAX_CERTIFICATE_BYTES: what is stored is read again by every page that lists it."""
+    if len(cert.tbs_certificate_bytes) > MAX_CERTIFICATE_BYTES:
+        raise UnreadableCertificate(CANNOT_IMPORT + TOO_LARGE)
     try:
         cert.extensions
     except x509.DuplicateExtension as e:

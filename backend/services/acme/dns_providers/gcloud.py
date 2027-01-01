@@ -11,6 +11,7 @@ import logging
 from urllib.parse import quote
 from typing import Tuple, Dict, Any, Optional, List
 
+from utils.key_codec import load_private_key_any
 from .base import BaseDnsProvider
 
 logger = logging.getLogger(__name__)
@@ -51,7 +52,7 @@ class GoogleCloudDnsProvider(BaseDnsProvider):
             return self._access_token
         
         try:
-            from cryptography.hazmat.primitives import serialization, hashes
+            from cryptography.hazmat.primitives import hashes
             from cryptography.hazmat.primitives.asymmetric import padding
         except ImportError:
             raise ImportError(
@@ -78,9 +79,7 @@ class GoogleCloudDnsProvider(BaseDnsProvider):
         signing_input = header + b'.' + claim_set
         
         # Sign with RSA private key
-        private_key = serialization.load_pem_private_key(
-            sa['private_key'].encode(), password=None
-        )
+        private_key = load_private_key_any(sa['private_key'])
         signature = private_key.sign(
             signing_input, padding.PKCS1v15(), hashes.SHA256()
         )

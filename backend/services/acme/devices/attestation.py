@@ -16,6 +16,7 @@ from cryptography import x509
 
 from services.acme.devices.apple_root import APPLE_ENTERPRISE_ATTESTATION_ROOT
 from utils.spki_digest import public_key_sha256
+from utils.signature_check import verify_directly_issued_by
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +109,7 @@ def _extensions(cert) -> dict:
 
 def _is_issued_by(cert, issuer) -> bool:
     try:
-        cert.verify_directly_issued_by(issuer)
+        verify_directly_issued_by(cert, issuer)
         return True
     except Exception:  # noqa: BLE001 - another name, another key, an unsupported algorithm
         return False

@@ -4056,6 +4056,7 @@
           "pending_refused": "{{target}} にインストールされていません",
           "cross_certificate_refused": "クロス証明書が拒否されました",
           "weak_key": "鍵が弱すぎます",
+          "key_refused": "秘密鍵が拒否されました",
           "compromised_key": "鍵は危殆化により失効しています",
           "duplicate_serial": "シリアル番号 {{serial}} の別の証明書がこの CA の下にすでに保存されています",
           "held_meanwhile": "インポート中に {{target}} がこの証明書を受け取りました",

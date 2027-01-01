@@ -726,6 +726,8 @@ def sso_callback(provider_type):
     elif provider.provider_type == 'saml':
         if request.method == 'GET' and 'SAMLRequest' in request.args:
             return _saml_logout_request(provider)
+        if len(request.form.get('SAMLResponse') or '') > saml_sp.MAX_RESPONSE:
+            return _reject_saml_login(provider, f'response of more than {saml_sp.MAX_RESPONSE // 1024} KB')
         sp_base = saml_sp.sp_base_url(request)
 
         # Dropped once the request is used up or gone, never by a refused POST.

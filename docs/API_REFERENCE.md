@@ -2983,7 +2983,7 @@ GET /api/v2/ssh/stats
 - `POST` signs a public key (`write:ssh`, `201`). Body: `ca_id` and `public_key` (required), `cert_type` (`user` by default, or `host`), `principals` (a list or a comma-separated string, at least one, no comma inside a name, 64 at most), `validity_seconds` (an integer of at least 60), or a range `valid_from` and `valid_to` (ISO 8601, UTC when no offset is given; `valid_to` alone starts now; `valid_from` may lie at most five minutes in the past; the range lasts at least 60 seconds; not combined with `validity_seconds`), or `no_expiry: true` (a JSON boolean, with neither), `key_id`, `extensions`, `critical_options`, `descr`. Every end falls before 9999-12-31T23:59:59Z, and an explicit `validity_seconds` or range beyond the CA's non-zero `max_ttl` is refused; only the CA's default is brought down to `max_ttl`. `no_expiry` is allowed under a CA whose `max_ttl` is `0` only: valid_before is then all ones (no expiry), the certificate reads `valid_to` `9999-12-31T23:59:59` and `no_expiry: true`, and only the KRL withdraws it. `400` for any invalid field or a CA policy refusal.
 - `POST /generate` takes the same fields without `public_key`, plus `key_type`: UCM creates the key pair and returns the certificate with the `private_key` once. Both answer `409` when the serial they take is held by another certificate of the CA even after its counter was moved past its certificates; try again.
 - `POST /import` stores an existing certificate: `certificate` (required), optional `descr` and `ssh_ca_id`; `201`.
-- `POST /verify` (`read:ssh`) decodes and verifies `certificate` (required) and returns the result.
+- `POST /verify` (`read:ssh`) decodes and verifies `certificate` (required, at most 32,768 characters, as for `/import`) and returns the result.
 - `export` returns the certificate in OpenSSH format. `revoke` takes an optional `reason` (default `unspecified`) and returns the certificate, with `revoked_with`: the ids of the other certificates of the CA that this revocation revoked with it, since the KRL revokes by serial, or by key ID for a certificate of serial 0: those holding the same serial, or bearing the same key ID whatever their serial (a certificate already revoked is not listed; empty but for a pair kept by an upgrade from 2.x or by the restore of a 2.x archive, and for a serial 0 certificate, which only an import brings), and `revoked_by`: the KRL entries that took them, in order, each `{"serial": n}` or `{"key_id": "..."}` (a key ID takes numbered certificates, whose serial then takes its other holders, so a serial 0 revocation may list its key ID and serials). Every certificate carries `serial_shared_with`, the ids of the other holders of its serial (always empty for serial 0). `DELETE` answers `204` or `409` when it cannot be deleted: a valid certificate is revoked first, and a revoked one waits for its end; a revoked certificate without expiry is deleted at once and its entry stays in the KRL until its CA is deleted. That entry revokes the key ID of a serial 0 certificate, otherwise its serial: a certificate bearing that key ID is refused (`400`) when issued or imported, and one holding that serial when imported; issuance never takes a serial again, since the CA's counter only rises.
 - `stats` returns the counts shown on the SSH dashboard.
 
@@ -5157,7 +5157,7 @@ Content-Type: application/json
 }
 ```
 
-`items` lists the ids of the CAs and certificates to import; an empty list imports every CA and certificate. Optional `port` (default 443) and `verify_ssl` (default `true`). Both routes need `write:certificates`, and importing a CA needs `write:cas` too.
+`items` lists the ids of the CAs and certificates to import; an empty list imports every CA and certificate; above 1,000 in all the answer is `413`. Optional `port` (default 443) and `verify_ssl` (default `true`). Both routes need `write:certificates`, and importing a CA needs `write:cas` too.
 
 The import lands on what UCM already holds. A CA waiting here for its certificate (pending, or holding a renewal request) is completed by the row whose certificate has its key, counted in `cas_completed`; the key the row carries is stored on it when it has none. The row is refused in `errors`, without creating anything, when the key it carries does not match its certificate or is too weak, when the waiting CA holds no key and the row carries none, when the waiting CA is offline, when its key changed during the import, when it already holds a certificate of this key issued no earlier, or when several waiting CAs hold its certificate's key. A waiting CA that took this very certificate during the import is skipped, as a CA already held. A CA already held is skipped: a self-signed row matches a self-signed CA of the same subject key identifier, another row any CA of that identifier, and either one the same serial number, issuer and fingerprint. A certificate already held is skipped too, and the certificates the appliance files under a CA held are linked to it. A certificate issued for a request pending here completes that request, which keeps its private key.
 
@@ -5178,6 +5178,7 @@ The import lands on what UCM already holds. A CA waiting here for its certificat
 | `pending_refused` | `refused` | `target`, `reason`: any other refusal of the waiting CA |
 | `cross_certificate_refused` | `refused` | `reason` |
 | `weak_key` | `refused` | `reason` |
+| `key_refused` | `refused` | `reason`: a DH key, one out of proportion, or an RSA key whose numbers are not valid |
 | `duplicate_serial` | `refused` | `serial`: another certificate of this serial number under the CA |
 | `held_meanwhile` | `held` | `target`: the waiting CA took this certificate during the import |
 | `ca_held` | `held` | none |
@@ -5426,7 +5427,11 @@ Content-Type: application/json
 }
 ```
 
-It needs `write:certificates`, as the import does. One import holds at most 1000 private keys and 5000 objects, those inside a PKCS#7 or PKCS#12 included (413 above). Its RSA keys are limited by what checking them costs: one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 (413 above); a larger key is refused. The analysis applies the same limits, but only the import checks that the primes of an RSA key are prime. Chains that would hold more than 64 MB of PEM, a CA counted in each of its chains, are refused with 413. So is an import of more than 3,000 certificates, counted once per CA of their issuer's name after the first, a CA counted 8 times. A PKCS#12 with a key derivation of more than 2,000,000 iterations, or whose derivations add up to more than 4,000,000, is not opened, and its entry says so; all the derivations of one request share 4,000,000 iterations, and what comes after is not opened.
+It needs `write:certificates`, as the import does. One import holds at most 1000 private keys and 5000 objects, those inside a PKCS#7 or PKCS#12 included (413 above). Its RSA keys are limited by what checking them costs: one RSA-8192, 16 RSA-4096, 37 RSA-3072 or 128 RSA-2048 (413 above); a larger key is refused. The analysis applies the same limits, but only the import checks that the primes of an RSA key are prime. Chains that would hold more than 64 MB of PEM, a CA counted in each of its chains, are refused with 413. So is an import of more than 3,000 certificates, counted once per CA of their issuer's name after the first, a CA counted 8 times. A PKCS#12 with a key derivation of more than 2,000,000 iterations, or whose derivations add up to more than 4,000,000, is not opened, and its entry says so. All the derivations of one request share about 2 seconds, counted beforehand, and what comes after is not opened: in one PKCS#12, two layers of 1,000,000 iterations open when its MAC has at most 2,000,000 iterations (AES, SHA-256) or 200,000 (3DES, SHA-1).
+
+Also refused with 413: a PKCS#12 of more than 1,000 containers and bags (5,000 in one import), a certificate or a request over 128 KB, and RSA public keys that would take too long to verify with (more than 5,000 RSA-4096 or 625 RSA-16384, fewer with a large exponent).
+
+On every route that takes a private key, a DH key, a key over 16 KB and a key with a number larger than its size allows are refused (400; an entry with an `error` here). An RSA key with a public exponent over 256 bits verifies no signature (FIPS 186-5, section 5.1).
 
 With `"include_pem": true` each `certificate` object of `data.objects` also carries its `pem`, and each `private_key` object its unencrypted PKCS#8 `pem` once the password opened it (a key still sealed has none). Without it no object has a `pem`.
 
@@ -6084,7 +6089,7 @@ GET /api/v2/sso/callback/{provider_type}
 POST /api/v2/sso/callback/{provider_type}
 ```
 
-Handles the SSO provider's callback after authentication. POST is used for SAML responses. No authentication required.
+Handles the SSO provider's callback after authentication. POST is used for SAML responses, of 1 MB at most. No authentication required.
 
 ### LDAP Login (public)
 ```http

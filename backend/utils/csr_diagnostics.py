@@ -13,6 +13,8 @@ HashAlgorithm=sha256. EST and WSTEP each carried a byte-identical copy of this;
 it lives here so every enrollment door can say the same thing.
 """
 
+from utils.signature_check import LARGE_EXPONENT, has_large_exponent
+
 WEAK_CSR_HASH_ALGORITHMS = {'md5', 'sha1'}
 
 
@@ -30,7 +32,9 @@ def weak_csr_hash_algorithm(csr):
 
 
 def weak_csr_hash_error(csr):
-    """The refusal every enrollment door gives a CSR signed with a weak hash, else None."""
+    """The refusal every enrollment door gives a CSR signed with a weak hash or too large an exponent, else None."""
+    if has_large_exponent(csr.public_key()):
+        return f'CSR key refused: {LARGE_EXPONENT}'
     weak = weak_csr_hash_algorithm(csr)
     if weak is None:
         return None

@@ -28,6 +28,7 @@ from utils import key_algorithms
 from utils.key_type import MIN_RSA_BITS
 from services.trust_store.constants import KEY_TYPES
 from cryptography.hazmat.primitives.asymmetric import rsa
+from utils.signature_check import csr_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -1100,7 +1101,7 @@ def sign_csr(msca_id, csr_id):
         _unsignable = unsignable_csr_key(_csr_obj)
         if _unsignable:
             return error_response(_unsignable, 400)
-        if not _csr_obj.is_signature_valid:
+        if not csr_signature_valid(_csr_obj):
             from utils.csr_diagnostics import weak_csr_hash_error
             return error_response(weak_csr_hash_error(_csr_obj) or "CSR signature is invalid", 400)
     except ValueError as e:

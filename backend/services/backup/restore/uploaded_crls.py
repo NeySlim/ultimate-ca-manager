@@ -13,6 +13,7 @@ from models import CA, db
 from models.crl import CRLMetadata, CRLNumberCounter
 
 from .transaction import tick
+from utils.signature_check import crl_signature_valid
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ def _certificate_of(ca) -> Optional[x509.Certificate]:
 
 def _signed_by(crl, issuer) -> bool:
     try:
-        return issuer is not None and crl.issuer == issuer.subject and crl.is_signature_valid(issuer.public_key())
+        return issuer is not None and crl.issuer == issuer.subject and crl_signature_valid(crl, issuer.public_key())
     except Exception as e:  # noqa: BLE001 - a key type that cannot verify it
         logger.warning("Restore: signature of an uploaded CRL not verified: %s", e)
         return False
