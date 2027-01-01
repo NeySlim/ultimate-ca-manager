@@ -94,9 +94,9 @@ def plain_safe_contents(pfx: asn1_pkcs12.Pfx) -> list:
             if info['content_type'].native == 'data']
 
 
-def shrouded_algorithms(safe_contents, depth: int = 0) -> list:
-    """DER of the encryptionAlgorithm of every pkcs8ShroudedKeyBag in a SafeContents (DER
-    or parsed), nested safeContentsBags included (OpenSSL opens those too)."""
+def sealed_keys(safe_contents, depth: int = 0, kinds=('pkcs8_shrouded_key_bag',)) -> list:
+    """The value of every key bag of *kinds* in a SafeContents (DER or parsed), nested
+    safeContentsBags included (OpenSSL opens those too)."""
     if depth > MAX_NESTING:
         raise LayerUnsupported('PKCS#12 bags nested too deep')
     if isinstance(safe_contents, (bytes, bytearray)):
@@ -104,11 +104,16 @@ def shrouded_algorithms(safe_contents, depth: int = 0) -> list:
     found = []
     for bag in safe_contents:
         kind = bag['bag_id'].native
-        if kind == 'pkcs8_shrouded_key_bag':
-            found.append(bag['bag_value']['encryption_algorithm'].dump())
+        if kind in kinds:
+            found.append(bag['bag_value'])
         elif kind == 'safe_contents':
-            found += shrouded_algorithms(bag['bag_value'], depth + 1)
+            found += sealed_keys(bag['bag_value'], depth + 1, kinds)
     return found
+
+
+def shrouded_algorithms(safe_contents) -> list:
+    """DER of the encryptionAlgorithm of every pkcs8ShroudedKeyBag in a SafeContents."""
+    return [key['encryption_algorithm'].dump() for key in sealed_keys(safe_contents)]
 
 
 def derivations(algorithm) -> int:
@@ -124,7 +129,7 @@ def open_pfx(pfx: asn1_pkcs12.Pfx, password, spend=lambda count: None) -> Opened
     """The SafeContents DER of every encryptedData of *pfx*, opened the way OpenSSL's
     PKCS12_parse does: the MAC picks the secret (an empty password is tried absent, then
     empty), each layer is opened with it. *spend(n)* runs before every n derivations."""
-    layers = [_scheme(layer) for layer in encrypted_layers(pfx)]
+    layers = [_layer_scheme(layer) for layer in encrypted_layers(pfx)]
     if not layers:
         # Nothing to open: pyca verifies the MAC, absent then empty for no password
         has_mac = not isinstance(pfx['mac_data'], core.Void)
@@ -146,7 +151,21 @@ def open_pfx(pfx: asn1_pkcs12.Pfx, password, spend=lambda count: None) -> Opened
 def open_layer(layer: cms.EncryptedContentInfo, password, spend=lambda count: None) -> bytes:
     """The SafeContents DER an encryptedData holds, decrypted with *password* (bytes or
     None; for None both an absent and an empty one), without the MAC to pick the secret."""
-    return _open(_scheme(layer), [password] if password else [None, b''], spend)
+    return _open(_layer_scheme(layer), [password] if password else [None, b''], spend)
+
+
+def open_key(info, password) -> bytes:
+    """The PKCS#8 an EncryptedPrivateKeyInfo (a shrouded key bag) holds, decrypted with *password* as
+    ``open_layer`` does; WrongPassword when it does not open, LayerUnsupported when it cannot be."""
+    scheme = _scheme(info['encryption_algorithm'], info['encrypted_data'].native)
+    for secret in dict.fromkeys(map(scheme.encode, [password] if password else [None, b''])):
+        try:
+            plain = _decrypt(scheme, secret)
+        except Exception:  # noqa: BLE001  # padding, the password's
+            continue
+        if plain[:1] == b'\x30':
+            return plain
+    raise WrongPassword('Incorrect password, could not decrypt key')
 
 
 _Scheme = namedtuple('_Scheme', 'encode derive decrypt block derivations ciphertext')
@@ -183,12 +202,15 @@ def _decrypt(scheme: _Scheme, secret: bytes) -> bytes:
     return _unpad(scheme.decrypt(key, iv, data), size)
 
 
-def _scheme(layer: cms.EncryptedContentInfo) -> _Scheme:
-    """The decryption *layer* names, refused here (before any derivation) when it cannot run."""
-    algorithm = layer['content_encryption_algorithm']
+def _layer_scheme(layer: cms.EncryptedContentInfo) -> _Scheme:
     ciphertext = layer['encrypted_content'].native
     if ciphertext is None:
         raise LayerUnsupported('PKCS#12 encryptedData without content')
+    return _scheme(layer['content_encryption_algorithm'], ciphertext)
+
+
+def _scheme(algorithm, ciphertext: bytes) -> _Scheme:
+    """The decryption *algorithm* names, refused here (before any derivation) when it cannot run."""
     name = algorithm['algorithm'].native
     try:
         if name.startswith('pkcs12_sha1_'):

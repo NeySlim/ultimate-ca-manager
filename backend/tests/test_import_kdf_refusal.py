@@ -22,6 +22,7 @@ from services.import_service import KeyPasswordError, load_import_private_key, p
 from services.smart_import.parser import MAX_KDF_ITERATIONS, UNINSPECTED_KEY, inspected_key
 from tests.conftest import get_json
 from tests.test_smart_import_kdf_budget import RIGHT, _key_sealed_in_a_layer, _pkcs12, _with_iterations
+from utils import key_cost
 
 COSTLY = f'{MAX_KDF_ITERATIONS + 1} iterations'
 GOOD_PWD = 'Sup3rStr0ng!Pass#2026'
@@ -111,7 +112,7 @@ def _openssl_p12(tmp_path, *options, password=RIGHT.decode()):
 def test_openssl_pkcs12_still_imports(tmp_path, loads, options):
     cert, key, kind = parse_certificate_file(_openssl_p12(tmp_path, *options), 'b.p12', RIGHT.decode())
     assert kind == 'pkcs12' and cert is not None and key is not None
-    assert loads == ['load_key_and_certificates']
+    assert loads == ['load_der_private_key', 'load_key_and_certificates']  # the key alone first, to price it
     with pytest.raises(KeyPasswordError, match='Invalid password for PKCS12 file'):
         parse_certificate_file(_openssl_p12(tmp_path, *options), 'b.p12', 'wrong')
 
@@ -260,6 +261,10 @@ def test_restoring_a_ca_from_a_costly_key_file_is_refused_unloaded(auth_client, 
     assert r.status_code == 400, r.data
     assert COSTLY in get_json(r)['message']
     assert loads == []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(key_cost, 'MAX_KEY_COST', 1)  # an RSA key is priced before its primes are checked
+        r = restore(export.data)
+        assert r.status_code == 400 and key_cost.TOO_COSTLY in get_json(r)['message']
     r = restore(export.data)
     assert r.status_code == 200, r.data
     assert get_json(r)['data']['offline'] is False

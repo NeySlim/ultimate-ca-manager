@@ -13,6 +13,7 @@ import base64
 import logging
 import secrets
 from typing import List, Dict, Optional, Any
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from cryptography import x509
@@ -21,6 +22,7 @@ from cryptography.hazmat.backends import default_backend
 from flask import has_request_context, request
 from fips_mode import FipsRestricted
 from utils.key_codec import refuse_eddsa_key
+from utils.key_cost import PREVIEWED, RequestTooCostly
 from utils.trusted_proxy import client_ip
 from models import db, Certificate, CA, AuditLog
 from .parser import ParsedObject, ObjectType, SmartParser
@@ -75,6 +77,12 @@ def _is_ca_import_target(obj: ParsedObject) -> bool:
     routing so they cannot slip into the leaf-certificate import path.
     """
     return obj.is_ca or obj.key_cert_sign
+
+
+# Verifications one import runs with the CAs that share the name of an issuer, the first of each name not counted;
+# a CA is verified several times with each: 19 of one name
+MAX_NAMESAKES = 3000
+CA_WEIGHT = 8
 
 
 @dataclass
@@ -177,7 +185,8 @@ class SmartImporter:
         """
         result = AnalysisResult()
         
-        # Parse content
+        # Parse content; nothing is stored
+        self.parser.use = PREVIEWED
         objects = self._parse_fresh(content, password)
         result.objects = [o.to_dict() for o in objects]
         
@@ -287,6 +296,8 @@ class SmartImporter:
                     result.errors.extend(refused)
                     return result
 
+            self._refuse_namesakes(objects)
+
             # Build chains
             chains = self.chain_builder.build_chains(objects)
             
@@ -323,7 +334,7 @@ class SmartImporter:
             except Exception as e:
                 logger.error(f"Webhook emit (import) failed: {e}")
 
-        except FipsRestricted:
+        except (FipsRestricted, RequestTooCostly):
             db.session.rollback()
             raise
         except Exception as e:
@@ -333,6 +344,17 @@ class SmartImporter:
 
         return result
     
+    @staticmethod
+    def _refuse_namesakes(objects: List[ParsedObject]):
+        """Before any write: storing a certificate verifies it with each CA of its issuer's name, stored or
+        imported with it; past the first one of each name, their number is bounded."""
+        certs = [o for o in objects if o.type == ObjectType.CERTIFICATE]
+        named = Counter(o.subject for o in certs if _is_ca_import_target(o))
+        if certs:
+            named.update(dict(db.session.query(CA.subject, db.func.count(CA.id)).group_by(CA.subject).all()))
+        if sum(max(named[o.issuer] - 1, 0) * (CA_WEIGHT if _is_ca_import_target(o) else 1) for o in certs) > MAX_NAMESAKES:
+            raise RequestTooCostly('Too many CAs have the same name as an issuer of this file: import it in several parts')
+
     def _import_cas(
         self,
         objects: List[ParsedObject],
@@ -525,6 +547,8 @@ class SmartImporter:
         
         # Get leaf certificates (not CAs)
         cert_objects = [o for o in objects if o.type == ObjectType.CERTIFICATE and not _is_ca_import_target(o)]
+        from services.import_service import pending_csrs_by_key
+        waiting = pending_csrs_by_key() if cert_objects else {}
         
         for cert_obj in cert_objects:
             # Check duplicate via (serial_number, issuer) + SHA-256 fingerprint (#85)
@@ -558,7 +582,7 @@ class SmartImporter:
 
             # A certificate issued elsewhere for a CSR pending here completes
             # that record, which keeps its private key (#341)
-            pending_csr = self._complete_pending_csr(cert_obj, caref, key_pem, username)
+            pending_csr = self._complete_pending_csr(cert_obj, caref, key_pem, username, waiting)
             if pending_csr is not None:
                 if pending_csr.prv and key_pem is None:
                     result.keys_matched += 1
@@ -669,8 +693,9 @@ class SmartImporter:
             # Audit log
             self._log_audit("import_csr", cert.id, cert.descr, username)
     
-    def _complete_pending_csr(self, cert_obj: ParsedObject, caref, key_pem, username: str):
-        """The pending CSR record this certificate completes, or None."""
+    def _complete_pending_csr(self, cert_obj: ParsedObject, caref, key_pem, username: str, waiting: Dict):
+        """The pending CSR record this certificate completes, or None; it leaves *waiting*
+        (``pending_csrs_by_key``)."""
         from cryptography import x509
         from cryptography.hazmat.backends import default_backend
         from services.import_service import find_pending_csr_for_certificate
@@ -679,9 +704,12 @@ class SmartImporter:
             cert = x509.load_pem_x509_certificate(cert_obj.raw_pem.encode(), default_backend())
         except Exception:
             return None
-        pending = find_pending_csr_for_certificate(cert)
+        pending = find_pending_csr_for_certificate(cert, waiting)
         if pending is None:
             return None
+        for records in waiting.values():
+            if pending in records:
+                records.remove(pending)
         # The caller commits the whole bundle at once
         return CertificateService.complete_external_csr(
             pending, cert, cert_obj.raw_pem.encode(),

@@ -14,7 +14,8 @@ from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 from utils.key_codec import MalformedKey, load_private_key_any, private_key_to_pem, refuse_eddsa_key
 from utils.pem_blocks import certificate_blocks, private_key_span
 from utils.pkcs12_import import refuse_pkcs12_import
-from services.smart_import.parser import PasswordNotTried, inspected_key, open_pkcs12
+from services.smart_import.parser import Attempts, PasswordNotTried, inspected_key, open_pkcs12
+from utils.key_cost import RequestTooCostly
 
 
 # As the smart import
@@ -32,14 +33,15 @@ class KeyPasswordError(ValueError):
 
 def load_import_private_key(key_pem, password=None):
     """Private key of an imported PEM block. An encrypted block the password does not
-    open, or none was given for, raises KeyPasswordError saying which."""
+    open, or none was given for, raises KeyPasswordError saying which; so does one too costly to load."""
     if isinstance(key_pem, str):
         key_pem = key_pem.encode('utf-8')
     if isinstance(password, str):
         password = password.encode('utf-8')
     try:
-        return load_private_key_any(*inspected_key(key_pem, password))
-    except PasswordNotTried as e:
+        attempts = Attempts()
+        return load_private_key_any(*inspected_key(key_pem, password, attempts), budget=attempts.keys)
+    except (PasswordNotTried, RequestTooCostly) as e:
         raise KeyPasswordError(str(e)) from e
     except (FipsRestricted, MalformedKey):
         raise
@@ -120,7 +122,7 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
         refuse_pkcs12_import()
         try:
             private_key, cert, chain = open_pkcs12(file_data, password.encode() if password else None)
-        except PasswordNotTried as e:
+        except (PasswordNotTried, RequestTooCostly) as e:
             raise KeyPasswordError(str(e)) from e
         except UnsupportedForKeyAlgorithm:
             raise
@@ -720,30 +722,35 @@ def find_existing_certificate(cert_info, cert):
     return _select_existing(candidates, cert, 'certificate')
 
 
-def find_pending_csr_for_certificate(cert):
+def pending_csrs_by_key() -> dict:
+    """The pending CSR records by public key (SPKI), the newest first; a request nobody can read is left out."""
+    from models import Certificate
+    from utils.cert_status import pending_requests
+    found = {}
+    for record in pending_requests().order_by(Certificate.id.desc()).all():
+        try:
+            stored = record.csr
+            csr_pem = stored.encode('utf-8') if stored.startswith('-----BEGIN') else base64.b64decode(stored)
+            spki = _spki_of(x509.load_pem_x509_csr(csr_pem, default_backend()))
+        except Exception:
+            continue
+        found.setdefault(spki, []).append(record)
+    return found
+
+
+def find_pending_csr_for_certificate(cert, pending=None):
     """
     The pending CSR record (request stored, no certificate yet) whose public
     key is this certificate's, or None (#341).
 
     A certificate issued by an external CA for a CSR generated here has an
     issuer the CSR record never had, so subject/issuer matching cannot find
-    it; the key pair is the one thing the two share.
+    it; the key pair is the one thing the two share. *pending*: ``pending_csrs_by_key``
+    already read, for a caller asking for many certificates.
     """
-    from models import Certificate
     wanted = _spki_of(cert)
-    from utils.cert_status import pending_requests
-    pending = pending_requests().order_by(Certificate.id.desc()).all()
-    for record in pending:
-        try:
-            stored = record.csr
-            csr_pem = stored.encode('utf-8') if stored.startswith('-----BEGIN') else base64.b64decode(stored)
-            csr = x509.load_pem_x509_csr(csr_pem, default_backend())
-            spki = _spki_of(csr)
-        except Exception:
-            continue
-        if spki == wanted and not _issued_for_request(record.csr, cert):
-            return record
-    return None
+    found = (pending_csrs_by_key() if pending is None else pending).get(wanted, ())
+    return next((record for record in found if not _issued_for_request(record.csr, cert)), None)
 
 
 def _issued_for_request(stored_csr, cert):

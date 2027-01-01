@@ -13,9 +13,14 @@ from utils.response import success_response, error_response
 from utils.export_password import validate_export_password
 from utils.algorithm_refusal import refuse_unexportable_key
 from utils.key_codec import refuse_eddsa_key
+from utils.key_cost import READ, RequestTooCostly
 from cryptography.hazmat.primitives.serialization import pkcs7
 
 from . import tools_bp, logger, TOOL_KEY_SCOPES
+from .decoder import _check_size
+
+# What convert and match-keys read at once, all fields together
+MAX_TOOL_BYTES = 1024 * 1024
 
 
 @tools_bp.route('/convert', methods=['POST'])
@@ -39,10 +44,13 @@ def convert_certificate():
 
     if not input_data:
         return error_response('Input data is required', 400)
+    err = _check_size(input_data, chain_pem, key_pem, limit=MAX_TOOL_BYTES)
+    if err:
+        return err
 
     try:
-        # The parses below share one password budget: they all serve this one request
-        parser = SmartParser(shared_budget=True)
+        # The parses below share one budget: they all serve this one request
+        parser = SmartParser(shared_budget=True, use=READ)
 
         # Decode binary input if BASE64: prefixed (from file upload)
         is_binary = input_data.startswith('BASE64:')
@@ -58,17 +66,11 @@ def convert_certificate():
         if chain_pem:
             refuse_eddsa_key(chain_pem, 'the converted chain')
 
-        # Guard rail: binary files (PKCS12/PFX) require a password
-        if is_binary and not password:
-            # Check if it looks like PKCS12 (starts with ASN.1 SEQUENCE)
-            is_likely_pkcs12 = isinstance(raw_input, bytes) and len(raw_input) > 4 and raw_input[0] == 0x30
-            # Try DER cert/key first — those don't need passwords
-            test_objects = parser.parse(raw_input, password=None)
-            if not test_objects and is_likely_pkcs12:
-                return error_response('Password is required for PKCS12/PFX files', 400)
-
         # Parse with SmartParser — same engine as certificate import page
         objects = parser.parse(raw_input, password=password)
+        # Binary files that look like a PKCS12/PFX (an ASN.1 SEQUENCE) require a password
+        if is_binary and not password and not objects and len(raw_input) > 4 and raw_input[0] == 0x30:
+            return error_response('Password is required for PKCS12/PFX files', 400)
         if not objects and password:
             objects = parser.parse(raw_input, password=None)
 
@@ -99,10 +101,8 @@ def convert_certificate():
                     elif obj.raw_der:
                         certs.append(x509.load_der_x509_certificate(obj.raw_der, default_backend()))
                 elif obj.type == ObjectType.PRIVATE_KEY:
-                    if obj.raw_pem:
-                        keys.append(serialization.load_pem_private_key(obj.raw_pem.encode(), password=None, backend=default_backend()))
-                    elif obj.raw_der:
-                        keys.append(serialization.load_der_private_key(obj.raw_der, password=None, backend=default_backend()))
+                    if obj.loaded_key is not None:
+                        keys.append(obj.loaded_key)
                 elif obj.type == ObjectType.CSR:
                     if obj.raw_pem:
                         csrs.append(x509.load_pem_x509_csr(obj.raw_pem.encode(), default_backend()))
@@ -277,6 +277,8 @@ def convert_certificate():
 
     except FipsRestricted:
         raise  # the app handler answers 400 with the FIPS problem type
+    except RequestTooCostly as e:
+        return error_response(str(e), 413)
     except Exception as e:
         logger.error(f'Conversion failed: {e}')
         return error_response('Conversion failed', 400)

@@ -17,6 +17,7 @@ from cryptography.hazmat.backends import default_backend
 
 from .parser import ParsedObject, ObjectType
 from .chain_builder import ChainInfo, find_ca_by_ski
+from utils.cert_issuer import verify_certificate_signature
 from utils.key_type import unsignable_csr_key
 
 
@@ -128,6 +129,7 @@ class ImportValidator:
             ValidationResult with errors and warnings
         """
         result = ValidationResult()
+        self._issuers, self._anchors, self._unnamed = {}, {}, None
         
         for obj in objects:
             self._validate_object(obj, result, check_duplicates)
@@ -258,11 +260,11 @@ class ImportValidator:
                     top_cert = chain.intermediates[-1]
                 
                 # 1. Look for issuer in managed CAs (by AKI→SKI first, then subject)
-                existing_ca = None
-                if top_cert.aki:
-                    existing_ca = find_ca_by_ski(top_cert.aki)
-                if not existing_ca:
-                    existing_ca = CA.query.filter(CA.subject == issuer).first()
+                wanted = (top_cert.aki, issuer)  # searched once per issuer
+                if wanted not in self._issuers:
+                    self._issuers[wanted] = (find_ca_by_ski(top_cert.aki) if top_cert.aki else None) \
+                        or CA.query.filter(CA.subject == issuer).first()
+                existing_ca = self._issuers[wanted]
                 
                 if existing_ca:
                     result.add_info(
@@ -294,70 +296,41 @@ class ImportValidator:
             for error in chain.errors:
                 result.add_error(error)
     
-    def _find_in_trust_store(self, cert) -> Optional[Dict]:
-        """Look for the issuer of a certificate in the Trust Store"""
-        import sqlite3
-        from flask import current_app
-        from cryptography import x509 as x509_mod
-        from cryptography.hazmat.backends import default_backend as dfb
-        
-        try:
-            db_path = current_app.config.get('DATABASE', '/opt/ucm/data/ucm.db')
-            conn = sqlite3.connect(db_path)
-            conn.row_factory = sqlite3.Row
-            
-            # Search by issuer subject match
-            rows = conn.execute(
-                "SELECT id, name, certificate_pem, subject, fingerprint_sha256 FROM trusted_certificates WHERE subject = ?",
-                (cert.issuer,)
-            ).fetchall()
-            
-            if not rows:
-                # Fallback: broader search
-                cn = self._get_cn(cert.issuer)
-                rows = conn.execute(
-                    "SELECT id, name, certificate_pem, subject, fingerprint_sha256 FROM trusted_certificates WHERE name LIKE ? OR subject LIKE ?",
-                    (f'%{cn}%', f'%{cn}%')
-                ).fetchall()
-            
-            # Verify AKI→SKI match if available
-            for row in rows:
+    def _trust_anchors(self, issuer: Optional[str]) -> list:
+        """(row, certificate) of each Trust Store certificate whose subject is *issuer*, read once per issuer."""
+        from models.truststore import TrustedCertificate
+
+        def certificates(rows):
+            for row in rows.order_by(TrustedCertificate.id):
                 try:
-                    trusted_cert = x509_mod.load_pem_x509_certificate(
-                        row['certificate_pem'].encode(), dfb()
-                    )
-                    # Check AKI→SKI
-                    if cert.aki:
-                        try:
-                            ski_ext = trusted_cert.extensions.get_extension_for_class(
-                                x509_mod.SubjectKeyIdentifier
-                            )
-                            trusted_ski = ski_ext.value.digest.hex()
-                            if trusted_ski == cert.aki:
-                                conn.close()
-                                return dict(row)
-                        except x509_mod.ExtensionNotFound:
-                            pass
-                    
-                    # Verify signature as fallback
-                    if cert.raw_pem:
-                        child_cert = x509_mod.load_pem_x509_certificate(
-                            cert.raw_pem.encode(), dfb()
-                        )
-                        from services.smart_import.chain_builder import ChainBuilder
-                        builder = ChainBuilder()
-                        builder._verify_signature(child_cert, trusted_cert.public_key())
-                        conn.close()
-                        return dict(row)
-                except Exception:
+                    yield row, x509.load_pem_x509_certificate(row.certificate_pem.encode(), default_backend())
+                except Exception:  # noqa: BLE001  # an unreadable row anchors nothing
                     continue
-            
-            conn.close()
-        except Exception:
-            pass
-        
+
+        if self._unnamed is None:  # rows without a recorded subject: their certificate names it
+            self._unnamed = {}
+            for row, cert in certificates(TrustedCertificate.query.filter(TrustedCertificate.subject.is_(None))):
+                self._unnamed.setdefault(cert.subject.rfc4514_string(), []).append((row, cert))
+        if issuer not in self._anchors:
+            named = TrustedCertificate.query.filter(TrustedCertificate.subject == issuer)
+            self._anchors[issuer] = [*certificates(named), *self._unnamed.get(issuer, [])] if issuer else []
+        return self._anchors[issuer]
+
+    def _find_in_trust_store(self, cert) -> Optional[Dict]:
+        """The Trust Store certificate that issued *cert*: its subject is the issuer's name and
+        its key verifies the signature."""
+        anchors = self._trust_anchors(cert.issuer)
+        if not anchors or not cert.raw_pem:
+            return None
+        child_cert = x509.load_pem_x509_certificate(cert.raw_pem.encode(), default_backend())
+        for row, trusted_cert in anchors:
+            try:  # raises when the trusted key did not sign the certificate
+                verify_certificate_signature(child_cert, trusted_cert.public_key())
+                return {'id': row.id, 'name': row.name}
+            except Exception:  # noqa: BLE001
+                continue
         return None
-    
+
     def _check_duplicate_cert(self, obj: ParsedObject) -> Optional[int]:
         """Check if certificate already exists in database (issue #85).
 

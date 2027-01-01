@@ -29,6 +29,7 @@ from services.ca_service import CAService
 from services.audit_service import AuditService
 from services.trust_store import TrustStoreService
 from services.smart_import.parser import PasswordNotTried, inspected_key
+from utils.key_cost import KeyBudget, RequestTooCostly, check_rsa
 import compliance_profiles
 from services.ca.signature_scheme import ca_pss_refusal, normalize_signature_scheme, pss_refusal
 from services.deletion_blockers import ca_deletion_blockers, first_blocker
@@ -1370,7 +1371,10 @@ def restore_ca(ca_id):
     try:
         load = (serialization.load_pem_private_key if key_data == encrypted_pem
                 else serialization.load_der_private_key)
-        priv = load(key_data, password=key_password, backend=default_backend())
+        priv = load(key_data, password=key_password, unsafe_skip_rsa_key_validation=True)
+        check_rsa(priv, KeyBudget())
+    except RequestTooCostly as e:
+        return error_response(str(e), 400)
     except (ValueError, TypeError) as e:
         # cryptography raises ValueError on bad password / malformed PEM
         logger.warning(f"restore_ca: password rejected for CA {ca_id}: {e}")

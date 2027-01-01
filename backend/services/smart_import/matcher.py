@@ -96,7 +96,7 @@ class KeyMatcher:
         try:
             pem = obj.raw_pem.encode()
             if obj.type == ObjectType.PRIVATE_KEY:
-                held = serialization.load_pem_private_key(pem, password=None, backend=default_backend())
+                held = obj.loaded_key
             elif obj.type == ObjectType.CERTIFICATE:
                 held = x509.load_pem_x509_certificate(pem, default_backend())
             else:

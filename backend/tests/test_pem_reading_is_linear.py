@@ -16,6 +16,7 @@ from services import import_service
 from services.certificate_parser import decode_forwarded_pem
 from services.import_service import ImportTooLarge, load_import_private_key, parse_certificate_file
 from services.msca.inventory import MicrosoftCAInventoryMixin
+from services.smart_import import parser
 from services.smart_import.importer import SmartImporter
 from services.smart_import.matcher import KeyMatcher
 from services.smart_import.parser import SmartParser
@@ -71,6 +72,12 @@ def at_most(seconds=30):
         signal.signal(signal.SIGALRM, before)
 
 
+@pytest.fixture
+def no_limit(monkeypatch):
+    """The expressions alone: a file of so many BEGIN lines is refused before them."""
+    monkeypatch.setattr(parser, 'MAX_OBJECTS', SIZE)
+
+
 def unclosed(label):
     line = f'-----BEGIN {label}-----\n'
     return line * (SIZE // len(line))
@@ -109,7 +116,7 @@ def test_the_readers_of_a_block(text, monkeypatch):
     *(pytest.param(f'-----BEGIN {label}-----' + ' \n' * (SIZE // 2), id=f'blanks {label}') for label in LABELS[:2]),
     pytest.param('-----BEGIN' + ' ' * SIZE, id='spaces after BEGIN'),
     pytest.param(pem(CERT).split('-----END')[0] + '-----END' + ' ' * SIZE, id='spaces after END')])
-def test_the_smart_import(app, text):
+def test_the_smart_import(app, no_limit, text):
     with app.app_context(), at_most():
         assert SmartImporter().analyze(text).objects == []
 
@@ -120,7 +127,7 @@ def _certs_and_foreign_keys(count):
     return objects
 
 
-def test_the_keys_of_a_file_are_matched_in_one_pass():
+def test_the_keys_of_a_file_are_matched_in_one_pass(no_limit):
     objects = _certs_and_foreign_keys(4000)
     with at_most():
         assert KeyMatcher().match_all(objects)['matched_pairs'] == []
@@ -144,7 +151,7 @@ def test_a_key_goes_to_the_first_certificate_then_request_of_its_own():
 def test_what_any_account_may_send(viewer_client, path, body):
     text = '-----BEGIN PRIVATE KEY-----' + '\n' * SIZE + unclosed('PRIVATE KEY')
     with at_most():
-        assert viewer_client.post(path, json=body(text)).status_code in (200, 400)
+        assert viewer_client.post(path, json=body(text)).status_code in (200, 400, 413)
 
 
 # ---------------------------------------------------------------- nothing read before is refused now
