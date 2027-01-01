@@ -419,27 +419,40 @@ def certificate_row_for(auth_cert) -> Optional[Certificate]:
     as decimal first; hexadecimal is tried only when no row exists for the
     decimal reading.
     """
-    raw = (auth_cert.cert_serial or '').strip()
-    enrolled = _load(auth_cert.cert_pem)
-    enrolled_der = enrolled.public_bytes(serialization.Encoding.DER) if enrolled else None
-    fingerprint = normalized_fingerprint(auth_cert.cert_fingerprint)
+    return certificate_rows_for([auth_cert])[0]
 
+
+def certificate_rows_for(auth_certs) -> list:
+    """The ``certificate_row_for`` of each of ``auth_certs``, in order: one query for them all."""
+    readings = [_serial_readings(auth_cert) for auth_cert in auth_certs]
+    wanted = {column for each in readings for _serial, column in each}
+    by_serial = {}
+    if wanted:
+        for row in Certificate.query.filter(Certificate.serial_number.in_(wanted)).order_by(Certificate.id):
+            by_serial.setdefault(row.serial_number, []).append(row)
+    return [_bound_row(auth_cert, each, by_serial) for auth_cert, each in zip(auth_certs, readings)]
+
+
+def _serial_readings(auth_cert) -> list:
+    """``(serial, canonical column)`` of the stored serial read as decimal, then as hexadecimal."""
+    raw = (auth_cert.cert_serial or '').strip()
     readings = []
     for base in (10, 16):
         try:
             serial = int(raw, base)
         except ValueError:
             continue
-        readings.append((serial, {canonical_serial(serial)}))
-    if not readings:
-        return None
-    # Both readings in one query, then split back so decimal still wins
-    candidates = Certificate.query.filter(
-        Certificate.serial_number.in_(set().union(*(v for _, v in readings)))
-    ).order_by(Certificate.id).all()
+        readings.append((serial, canonical_serial(serial)))
+    return readings
 
-    for serial, variants in readings:
-        rows = [row for row in candidates if row.serial_number in variants]
+
+def _bound_row(auth_cert, readings, by_serial) -> Optional[Certificate]:
+    """The row of ``by_serial`` (rows per serial column) that ``auth_cert`` is bound to, or None."""
+    enrolled = _load(auth_cert.cert_pem)
+    enrolled_der = enrolled.public_bytes(serialization.Encoding.DER) if enrolled else None
+    fingerprint = normalized_fingerprint(auth_cert.cert_fingerprint)
+    for serial, column in readings:
+        rows = by_serial.get(column)
         if not rows:
             continue
         for row in rows:
@@ -492,13 +505,19 @@ def account_refusal(cert: x509.Certificate) -> Optional[str]:
     return None
 
 
-def enrolment_revoked(auth_cert) -> bool:
-    """Whether the certificate an enrolment names is revoked here: by its row, or by its CA's
-    record of its serial when the row is gone."""
-    from services.cert.issued_lookup import REVOKED, issued_certificate_status, row_revoked
-    row = certificate_row_for(auth_cert)
-    if row is not None:
-        return row_revoked(row)
+def enrolment_states(auth_certs) -> list:
+    """``(row, revoked)`` of each of ``auth_certs``, in order: its ``certificate_row_for``, and whether
+    it is revoked here, by that row, or by its CA's record of its serial. The rows and their records
+    are read once for all; only an enrolment whose row is gone is looked up by itself."""
+    from services.cert.issued_lookup import persisted_revocations_of
+    rows = certificate_rows_for(auth_certs)
+    records = persisted_revocations_of([row for row in rows if row is not None])
+    return [(row, _revoked_without_row(auth_cert) if row is None else bool(row.revoked) or row.id in records)
+            for auth_cert, row in zip(auth_certs, rows)]
+
+
+def _revoked_without_row(auth_cert) -> bool:
+    from services.cert.issued_lookup import REVOKED, issued_certificate_status
     cert = _load(auth_cert.cert_pem)
     ca = issuing_ca_for(cert) if cert is not None else None
     return ca is not None and issued_certificate_status(ca, cert)[1] == REVOKED

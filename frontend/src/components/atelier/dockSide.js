@@ -15,8 +15,14 @@ export const widthBeside = (stage) => {
   return room >= DOCK_WIDTH[0] ? room : 0
 }
 
-// The defaults: a 460 px column beside the list; a 278 px band when the account puts it at the bottom
-export const DOCK_DEFAULTS = { position: 'right', height: 278, width: 460 }
+// The defaults: a column beside the list; a 278 px band when the account puts it at the bottom. No width: the
+// user set none, and the panel takes the one its content asks for, of the two below
+export const DOCK_DEFAULTS = { position: 'right', height: 278 }
+export const DOCK_LIST_WIDTH = 460
+// A panel that shows a PEM: 64 characters of 8 px at most, the frame and a scroll bar
+export const DOCK_PEM_WIDTH = 584
+/** Given by the dock to a PEM frame (PemFrame), which tells it that it shows one. */
+export const DockPemContext = createContext(null)
 
 /** The one dock preference of the user (position, height, width, fold), held by InspectorProvider. */
 export const DockPreferenceContext = createContext(null)

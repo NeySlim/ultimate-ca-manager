@@ -28,6 +28,15 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - OCSP: a request takes at most 100 certificates, and the CAs are searched once per issuer.
 - Passwords: the strength check refuses more than 4,096 characters, and a reset checks the link before it reads the new password.
 - SSH host agent: the 64 KB limit of a request applies whether or not it announces its length.
+### Added
+
+- ACME client: an issued order shows its certificate to copy, and **Copy Key** puts its private key on the clipboard, never on screen, with the right and audit entry of the download (#534).
+
+### Fixed
+
+- Interface: a PEM line is no longer cut in two, on ACME orders, certificates, CAs, signing requests, approvals and SCEP requests: the detail panel opens wider for it unless you set its width, and a narrow frame scrolls sideways, from the keyboard too (#534).
+- ACME client and account: **Download with key** (was **With Key**) and the key of a client certificate are no longer offered when UCM does not hold the key; the file came without it (#534).
+- Interface: **Copy the common name** of a certificate and the copy of system log lines now also work over plain HTTP (#534).
 
 ## [3.15] - 2026-12-31
 

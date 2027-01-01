@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import {
-  AtelierDialog, Btn, Dock, DockBody, EmptyBlock, Facts, FilterChips, Icon, IconBtn, ListView, NoMatch, Pill, SearchField, Section, Toolbar, useSortParam,
+  AtelierDialog, Btn, Dock, DockBody, EmptyBlock, Facts, FilterChips, Icon, IconBtn, ListView, NoMatch, Pill, SearchField, Section, Toolbar, useSortParam, PemFrame,
 } from '../../components/atelier'
 import { copyRow, fact } from '../../components/atelier/facts'
 import { asId, useDockSelection } from '../../components/atelier/useDockParam'
@@ -198,7 +198,7 @@ export default function RequestsView({ data, cas }) {
                   ]} />
                 </Section>
                 <RequestNames id={req.id} names={req.names} covered={req.held_by?.trigger_names} policy={req.held_by?.policy_name} />
-                {req.csr_pem && <Section title={t('common.csrContent')}><pre className="code-preview">{req.csr_pem}</pre></Section>}
+                {req.csr_pem && <Section title={t('common.csrContent')}><PemFrame label={t('common.csrContent')}>{req.csr_pem}</PemFrame></Section>}
               </div>
             </DockBody>
           </Dock>

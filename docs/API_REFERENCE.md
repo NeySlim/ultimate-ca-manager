@@ -547,7 +547,7 @@ Permission `admin:system`. Every field is optional; an empty body, or one that i
 ```http
 GET /api/v2/mtls/certificates
 ```
-Any signed-in user, session only. The caller's enrolled certificates, newest first.
+Any signed-in user, session only. The caller's enrolled certificates, newest first; `has_private_key` tells whether UCM holds the key.
 
 ```http
 POST /api/v2/mtls/certificates
@@ -611,7 +611,7 @@ Content-Type: application/json
 
 { "language": "fr", "theme_mode": "dark" }
 ```
-Any authenticated user, for their own account. Without `theme_family` or `theme_mode` the account follows the instance theme for that value (see Instance Theme). `PUT` replaces the stored preferences with the object sent; keys the server does not know are dropped and the persisted object is returned. `sidebar_collapsed` (boolean) keeps the side menu folded to its icons, and `dashboard` holds the layout of the overview: `order`, `hidden` and `folded` (lists of card ids) and `queueShowAll` (boolean). `pins`, the pinned pages of 3.0 to 3.12, is no longer a known key: it is dropped, whatever its value. `400` for a body that is not JSON, a `notifications_read` list that is not distinct item keys, or an invalid `inspector` value.
+Any authenticated user, for their own account. Without `theme_family` or `theme_mode` the account follows the instance theme for that value (see Instance Theme). `PUT` replaces the stored preferences with the object sent; keys the server does not know are dropped and the persisted object is returned. `sidebar_collapsed` (boolean) keeps the side menu folded to its icons, and `dashboard` holds the layout of the overview: `order`, `hidden` and `folded` (lists of card ids) and `queueShowAll` (boolean). `inspector` holds the detail panel: `position` (`right` or `bottom`), `height`, `width` and `width_set` (boolean): a `width` of 460 without it counts as never set. `pins`, the pinned pages of 3.0 to 3.12, is no longer a known key: it is dropped, whatever its value. `400` for a body that is not JSON, a `notifications_read` list that is not distinct item keys, or an invalid `inspector` value.
 
 ### Sessions
 

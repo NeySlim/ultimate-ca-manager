@@ -39,7 +39,7 @@ from utils import notices as notices_mod
 from utils import request_fields as fields
 from services.mtls_enrollment import (
     certificate_row_for, enrolments_of, issuing_ca_for, made_for_account, normalized_fingerprint,
-    enrolment_revoked, parse_validity_days, remove_enrolment, signs_in_under,
+    enrolment_states, parse_validity_days, remove_enrolment, signs_in_under,
 )
 from utils.json_body import optional_json_object, sent_json_object
 from utils.response import success_response, error_response, created_response
@@ -212,7 +212,9 @@ def list_mtls_certificates():
         AuthCertificate.created_at.desc()
     ).all()
 
-    return success_response(data=[dict(c.to_dict(), revoked=enrolment_revoked(c)) for c in certs])
+    return success_response(data=[
+        dict(c.to_dict(row=row), revoked=revoked, has_private_key=bool(row and row.prv))
+        for c, (row, revoked) in zip(certs, enrolment_states(certs))])
 
 
 @bp.route('/certificates', methods=['POST'])

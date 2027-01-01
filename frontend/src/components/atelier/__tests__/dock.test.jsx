@@ -15,8 +15,9 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile: size.isMobile }) }))
 
 import { Dock, DockBody } from '../Dock'
+import { PemFrame } from '../PemFrame'
 import { Zone } from '../Zone'
-import { DOCK_DEFAULTS, DockPreferenceContext, LIST_MIN, widthBeside } from '../dockSide'
+import { DOCK_DEFAULTS, DOCK_LIST_WIDTH, DockPreferenceContext, LIST_MIN, widthBeside } from '../dockSide'
 
 const frame = () => new Promise((r) => requestAnimationFrame(r))
 const sections = [['overview', 'Aperçu'], ['chain', 'Chaîne'], ['history', 'Historique']]
@@ -69,6 +70,64 @@ describe('the width of the panel', () => {
     expect(widthBeside(needs + 360)).toBe(360)
     expect(widthBeside(needs + 500)).toBe(500)
     expect(widthBeside(3000)).toBe(720)
+  })
+})
+
+describe('the width of a panel that shows a PEM', () => {
+  const panel = (content, more = {}) => <Zone dock={<Dock label="d" tabsLabel="t" tabs={[{ key: 1, title: 'vpn', icon: 'cert' }]} activeKey={1} onClose={() => {}} {...more}>{content}</Dock>}><p>list</p></Zone>
+  const width = () => screen.getByRole('separator').getAttribute('aria-valuenow')
+  const PEM = <PemFrame testId="pem">-----BEGIN CERTIFICATE-----</PemFrame>
+
+  it('makes room for its lines, and keeps it while the panel is open', () => {
+    const { rerender } = render(panel(<p>facts</p>))
+    expect(width()).toBe('460')
+    rerender(panel(PEM))
+    expect(screen.getByTestId('pem')).toHaveClass('code-preview')
+    expect(width()).toBe('584')
+    rerender(panel(<p>facts</p>))
+    expect(width()).toBe('584')
+  })
+  it('has it from the start where one is to come', () => {
+    render(panel(<p>facts</p>, { pem: true }))
+    expect(width()).toBe('584')
+  })
+  it('follows the width the user chose, and the room beside the list', () => {
+    const at = (w) => <DockPreferenceContext.Provider value={{ ...DOCK_DEFAULTS, width: w, setGeometry: () => {}, collapsed: false, setCollapsed: () => {} }}>{panel(PEM)}</DockPreferenceContext.Provider>
+    const { rerender } = render(at(400))
+    expect(width()).toBe('400')
+    rerender(at(700))
+    expect(width()).toBe('700')
+    const restore = stage(LIST_MIN + 16 + 500)
+    try { rerender(at(undefined)); expect(width()).toBe('500') } finally { restore() }
+  })
+  it('keeps the width the user chose where it is the one of a panel without a PEM', () => {
+    const at = (w) => <DockPreferenceContext.Provider value={{ ...DOCK_DEFAULTS, width: w, setGeometry: () => {}, collapsed: false, setCollapsed: () => {} }}>{panel(PEM)}</DockPreferenceContext.Provider>
+    const { rerender } = render(at(DOCK_LIST_WIDTH))
+    expect(width()).toBe('460')
+    rerender(at(undefined))
+    expect(width()).toBe('584')
+  })
+  it('is reached by the keyboard, under its name, only where its text runs past it', () => {
+    const observers = []
+    vi.stubGlobal('ResizeObserver', class { constructor(cb) { this.cb = cb; observers.push(this) } observe(el) { this.el = el } disconnect() {} })
+    const runs = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(0)
+    try {
+      render(<PemFrame testId="pem" label="Certificate">-----BEGIN CERTIFICATE-----</PemFrame>)
+      const frame = screen.getByTestId('pem')
+      expect(screen.queryByRole('region')).toBeNull()
+      expect(frame).not.toHaveAttribute('tabindex')
+      runs.mockReturnValue(520)
+      act(() => observers.filter((o) => o.el === frame).forEach((o) => o.cb()))
+      expect(screen.getByRole('region', { name: 'Certificate' })).toBe(frame)
+      expect(frame).toHaveAttribute('tabindex', '0')
+      runs.mockReturnValue(0)
+      act(() => observers.filter((o) => o.el === frame).forEach((o) => o.cb()))
+      expect(screen.queryByRole('region')).toBeNull()
+    } finally { runs.mockRestore(); vi.unstubAllGlobals() }
+  })
+  it('draws the frame outside any panel too', () => {
+    render(PEM)
+    expect(screen.getByTestId('pem')).toHaveTextContent('BEGIN CERTIFICATE')
   })
 })
 

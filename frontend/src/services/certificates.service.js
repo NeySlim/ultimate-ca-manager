@@ -1,8 +1,10 @@
 /**
  * Certificates Service
  */
+import i18next from 'i18next'
 import { apiClient, buildQueryString } from './apiClient'
 import { runInBatches } from '../lib/bulkChunks'
+import { privateKeyPem } from '../lib/pem'
 import { peekRead } from '../lib/sharedRequest'
 
 /** The list's query: an empty ca_tag, which buildQueryString drops, asks for the certificates without a tag (#499). */
@@ -94,6 +96,13 @@ export const certificatesService = {
       legacy: options.legacy ?? false,
       ...(options.chainVariant ? { chain_variant: options.chainVariant } : {}),
     }, { responseType: 'blob' })
+  },
+
+  /** The private key alone, as text: for the clipboard, never kept. Same route, right and audit entry as its download. Throws on an answer that is not a key. */
+  async exportKeyPem(id) {
+    const key = privateKeyPem(await apiClient.post(`/certificates/${id}/export`, { format: 'key' }))
+    if (!key) throw new Error(i18next.t('acme.copyKeyNotReceived'))
+    return key
   },
 
   async exportAll(format = 'pem', options = {}) {

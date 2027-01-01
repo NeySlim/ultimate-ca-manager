@@ -66,6 +66,7 @@ describe('SystemLogsPage', () => {
     vi.clearAllMocks()
     screenSize.isMobile = false
     Object.assign(navigator, { clipboard: { writeText: mocks.writeText } })
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true, writable: true })
   })
   afterEach(() => vi.useRealTimers())
 
@@ -319,6 +320,19 @@ describe('SystemLogsPage', () => {
       '2026-09-19 13:41:37 [api.v2] INFO log read\n'
       + '2026-09-19 13:41:36 [services.scep] WARNING failInfo=1',
     )
+  })
+
+  it.each([[true, 'showSuccess'], [false, 'showError']])('copies over plain HTTP too, and says what came of it (%s)', async (taken, told) => {
+    window.isSecureContext = false
+    const real = document.execCommand
+    document.execCommand = vi.fn(() => taken)
+    try {
+      await renderPage()
+      fireEvent.click(screen.getByText('logs.copyAll'))
+      await waitFor(() => expect(mocks[told]).toHaveBeenCalledWith('common.copy'))
+      expect(document.execCommand).toHaveBeenCalledWith('copy')
+      expect(mocks.writeText).not.toHaveBeenCalled()
+    } finally { document.execCommand = real }
   })
 
   it('copies only the ticked lines once any are ticked', async () => {

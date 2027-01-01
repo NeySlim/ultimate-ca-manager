@@ -11,6 +11,7 @@ import {
   BatchBar, DataTable, TableFooter, EmptyBlock, NoMatch, AtelierDialog, useSortParam,
 } from '../components/atelier'
 import { useNotification } from '../contexts'
+import { useClipboard } from '../hooks/useClipboard'
 import { systemService } from '../services'
 import { extractData } from '../lib/utils'
 import { titleKey } from '../navigation/registry'
@@ -59,6 +60,7 @@ export default function SystemLogsPage() {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || undefined
   const { showError, showSuccess } = useNotification()
+  const { copy } = useClipboard()
   const [source, setSource] = useState('app')
   const [component, setComponent] = useState('')
   const [level, setLevel] = useState('INFO')
@@ -140,14 +142,12 @@ export default function SystemLogsPage() {
   const clearPanel = () => { setSource('app'); setComponent(''); setSince(''); setUntil(''); setExclude('') }
 
   // Copied as the log wrote it, whatever the source, so a pasted line parses back here
-  const copy = (subset) => {
+  const copyLines = async (subset) => {
     const text = subset
       .map((l) => l.raw ?? [l.ts, l.logger && `[${l.logger}]`, l.level, l.message].filter(Boolean).join(' '))
       .join('\n')
-    navigator.clipboard.writeText(text).then(
-      () => showSuccess(t('common.copy')),
-      () => showError(t('common.copy')),
-    )
+    if (await copy(text)) showSuccess(t('common.copy'))
+    else showError(t('common.copy'))
   }
 
   // The filters the toolbar does not show, one chip each
@@ -250,7 +250,7 @@ export default function SystemLogsPage() {
           <Icon name="activity" /><span>{t('logs.follow')}</span>
         </button>
         {/* In the toolbar rather than the head: on a phone the head keeps only a primary action, the toolbar keeps its tools */}
-        <Btn icon="copy" data-action="copy-all" title={t('logs.copyAll')} disabled={!rows.length || undefined} onClick={() => copy(rows)}><span>{t('logs.copyAll')}</span></Btn>
+        <Btn icon="copy" data-action="copy-all" title={t('logs.copyAll')} disabled={!rows.length || undefined} onClick={() => copyLines(rows)}><span>{t('logs.copyAll')}</span></Btn>
         <IconBtn icon="refresh" data-action="refresh" label={t('logs.refresh')} disabled={loading || undefined} onClick={() => load()} />
       </Toolbar>
 
@@ -258,7 +258,7 @@ export default function SystemLogsPage() {
 
       {selectedIds.size > 0 && (
         <BatchBar count={t('logs.selected', { count: selectedIds.size })} onClear={() => setSelectedIds(new Set())}>
-          <Btn icon="copy" data-action="copy-selected" onClick={() => copy(rows.filter((r) => selectedIds.has(r.id)))}>{t('logs.copySelected')}</Btn>
+          <Btn icon="copy" data-action="copy-selected" onClick={() => copyLines(rows.filter((r) => selectedIds.has(r.id)))}>{t('logs.copySelected')}</Btn>
         </BatchBar>
       )}
 

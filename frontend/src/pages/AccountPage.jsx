@@ -782,7 +782,7 @@ export default function AccountPage() {
                 meta={[`${t(expired ? 'common.expired' : 'common.expires')} ${formatDate(cert.valid_until)}`, cert.last_used_at && `${t('common.used')} ${formatDate(cert.last_used_at)}`].filter(Boolean).join(' · ')}
                 action={<span className="row-actions">
                   <IconBtn icon="download" label={`${t('common.export')} ${name}`}
-                    onClick={() => setExportCert({ id: cert.id, name, hasPrivateKey: true, keyAlgorithm: cert.key_algorithm })} />
+                    onClick={() => setExportCert({ id: cert.id, name, hasPrivateKey: !!cert.has_private_key, keyAlgorithm: cert.key_algorithm })} />
                   <IconBtn icon="trash" write label={`${t('common.delete')} ${name}`} onClick={() => handleDeleteMTLS(cert.id, name)} />
                 </span>} />
             )

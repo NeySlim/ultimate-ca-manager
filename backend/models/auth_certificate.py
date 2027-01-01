@@ -9,6 +9,9 @@ from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
 
 
+_NOT_READ = object()
+
+
 class AuthCertificate(db.Model):
     """Client certificate for mTLS authentication"""
     __tablename__ = 'auth_certificates'
@@ -51,21 +54,26 @@ class AuthCertificate(db.Model):
 
     @property
     def key_facts(self) -> dict:
-        """Key facts of the enrolled certificate, from its stored PEM, else from its certificate row."""
+        return self._key_facts()
+
+    def _key_facts(self, row=_NOT_READ) -> dict:
+        """Key facts of the enrolled certificate, from its stored PEM, else from its certificate row
+        (``row``, looked up when the caller does not give it)."""
         from cryptography import x509
         from utils.key_facts import UNREADABLE, key_facts
         try:
             if self.cert_pem:
                 return key_facts(x509.load_pem_x509_certificate(bytes(self.cert_pem)))
             from services.mtls_enrollment import certificate_row_for
-            row = certificate_row_for(self)
+            if row is _NOT_READ:
+                row = certificate_row_for(self)
             return row.key_facts if row is not None else dict(UNREADABLE)
         except Exception:
             return dict(UNREADABLE)
 
-    def to_dict(self):
-        """Convert to dictionary"""
-        facts = self.key_facts
+    def to_dict(self, row=_NOT_READ):
+        """Convert to dictionary; ``row``: its certificate row, when already read."""
+        facts = self._key_facts(row)
         return {
             'id': self.id,
             'user_id': self.user_id,
