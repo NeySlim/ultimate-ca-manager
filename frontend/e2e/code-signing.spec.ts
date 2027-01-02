@@ -26,6 +26,9 @@ async function enableTimestamps(api: Api, caId: number) {
   }
 }
 
+// One after the other: both turn on the one time-stamping service of the instance
+test.describe.configure({ mode: 'default' })
+
 // The form offers what the server accepts, in the spelling of its key types
 for (const [label, keyOf] of [['RSA 3072', { key_type: 'RSA', key_size: 3072 }], ['ECDSA P-256', { key_type: 'ECDSA', key_size: 256 }]] as const) {
   test(`${label}: a profile, its key, a signature, the journal, then the emergency stop (#537)`, async ({ api, signIn, baseURL }) => {
