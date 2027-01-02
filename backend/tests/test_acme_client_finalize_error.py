@@ -14,6 +14,9 @@ from models.acme_models import AcmeClientOrder
 from services.acme.acme_client_service import AcmeClientService
 from tests.db_write_probe import watching_writes
 
+ORDER = {'identifiers': [{'type': 'dns', 'value': 'ca.example'}]}  # what makes an answer an order (RFC 8555 §7.1.3)
+
+
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
 
@@ -66,7 +69,7 @@ def _service_that_imports_with(import_certificate):
     svc._generate_cert_key = lambda _order: (ec.generate_private_key(ec.SECP256R1()), None)
     svc._build_csr_b64 = lambda *_args: 'csr'
     svc._post = lambda *_args: SimpleNamespace(
-        status_code=200, json=lambda: {'status': 'valid', 'certificate': 'https://ca.example/cert'})
+        status_code=200, json=lambda: {'status': 'valid', **ORDER, 'certificate': 'https://ca.example/cert'})
     svc._select_certificate_chain = lambda _resp: 'pem'
     svc._import_certificate = import_certificate
     return svc
@@ -164,7 +167,7 @@ def test_a_status_check_does_not_undo_an_import(app, before, after):
         db.session.commit()
         order_id = order.id
         svc = object.__new__(AcmeClientService)
-        svc._post = lambda *_args: SimpleNamespace(status_code=200, headers={}, json=lambda: {'status': 'valid'})
+        svc._post = lambda *_args: SimpleNamespace(status_code=200, headers={}, json=lambda: {'status': 'valid', **ORDER})
         status, _data = svc.check_order_status(order)
         assert status == 'valid'
         assert _stored(order_id).status == after
@@ -176,7 +179,7 @@ def test_a_download_the_ca_refuses_is_recorded(app):
         order_id = order.id
         svc = _service_that_imports_with(lambda **_kwargs: placeholder_certificate_id())
         responses = iter([
-            SimpleNamespace(status_code=200, headers={}, json=lambda: {'status': 'valid', 'certificate': 'https://ca.example/c'}),
+            SimpleNamespace(status_code=200, headers={}, json=lambda: {'status': 'valid', **ORDER, 'certificate': 'https://ca.example/c'}),
             SimpleNamespace(status_code=500, headers={}),
         ])
         svc._post = lambda *_args: next(responses)
@@ -198,7 +201,7 @@ def test_a_status_check_loses_to_an_import_during_its_round_trip(app):
             # This session's copy of the order still says processing
             db.session.execute(text(f"UPDATE {AcmeClientOrder.__tablename__} SET status = 'issued' "
                                     f"WHERE id = {order_id}"))
-            return SimpleNamespace(status_code=200, headers={}, json=lambda: {'status': 'valid'})
+            return SimpleNamespace(status_code=200, headers={}, json=lambda: {'status': 'valid', **ORDER})
 
         svc = object.__new__(AcmeClientService)
         svc._post = background_import_meanwhile
@@ -274,7 +277,7 @@ def test_no_write_is_pending_during_any_call_to_the_ca(app):
         svc = _service_that_imports_with(lambda **_kwargs: placeholder_certificate_id())
         seen = []
         responses = iter([
-            SimpleNamespace(status_code=200, headers={}, json=lambda: {'status': 'valid', 'certificate': 'https://ca.example/c'}),
+            SimpleNamespace(status_code=200, headers={}, json=lambda: {'status': 'valid', **ORDER, 'certificate': 'https://ca.example/c'}),
             SimpleNamespace(status_code=500, headers={}),
         ])
 
@@ -298,7 +301,7 @@ def test_a_second_finalize_does_not_undo_the_first_ones_import(app):
                                     f"WHERE id = {order_id}"))
             db.session.commit()
             return SimpleNamespace(status_code=200, headers={},
-                                   json=lambda: {'status': 'valid', 'certificate': 'https://ca.example/c'})
+                                   json=lambda: {'status': 'valid', **ORDER, 'certificate': 'https://ca.example/c'})
 
         svc = _service_that_imports_with(lambda **_kwargs: placeholder_certificate_id())
         responses = iter([imported_meanwhile, lambda *_args: SimpleNamespace(status_code=500, headers={})])

@@ -2607,6 +2607,7 @@
     "pendingChallenge": "Ausstehende Challenge",
     "dnsRecordName": "Eintragsname",
     "dnsRecordValue": "Eintragswert",
+    "copyZoneRecords": "Einträge kopieren (BIND-Format)",
     "http01Hint": "Leiten Sie /.well-known/acme-challenge/ von Port 80 der Domain an den HTTP-Port von UCM (standardmäßig 8080) weiter oder veröffentlichen Sie die Datei unten selbst. Klicken Sie dann auf „Challenge verifizieren“.",
     "http01NotReadyTitle": "Challenge-Datei nicht erreichbar",
     "http01NotReadyConfirmDesc": "UCM konnte die Challenge-Datei nicht abrufen für: {{domains}}. Die CA lehnt wahrscheinlich ab und die Bestellung muss neu erstellt werden. Verifizierung trotzdem erzwingen?",

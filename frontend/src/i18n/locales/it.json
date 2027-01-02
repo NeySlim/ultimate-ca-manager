@@ -2607,6 +2607,7 @@
     "pendingChallenge": "Sfida in attesa",
     "dnsRecordName": "Nome record",
     "dnsRecordValue": "Valore record",
+    "copyZoneRecords": "Copia i record (formato BIND)",
     "http01Hint": "Inoltra /.well-known/acme-challenge/ dalla porta 80 del dominio alla porta HTTP di UCM (8080 predefinita), o pubblica tu il file qui sotto. Poi fai clic su Verifica sfida.",
     "http01NotReadyTitle": "File della sfida non raggiungibile",
     "http01NotReadyConfirmDesc": "UCM non ha potuto recuperare il file della sfida per: {{domains}}. La CA probabilmente rifiuterà e l'ordine andrà ricreato. Forzare comunque la verifica?",

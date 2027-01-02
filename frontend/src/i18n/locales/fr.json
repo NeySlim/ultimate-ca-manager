@@ -234,6 +234,7 @@
     "pendingChallenge": "Challenge en attente",
     "dnsRecordName": "Nom de l’enregistrement",
     "dnsRecordValue": "Valeur de l’enregistrement",
+    "copyZoneRecords": "Copier les enregistrements (format BIND)",
     "http01Hint": "Redirigez /.well-known/acme-challenge/ du port 80 du domaine vers le port HTTP d’UCM (8080 par défaut), ou publiez vous-même le fichier ci-dessous. Puis cliquez sur Vérifier le challenge.",
     "http01NotReadyTitle": "Fichier de challenge inaccessible",
     "http01NotReadyConfirmDesc": "UCM n’a pas pu récupérer le fichier de challenge pour : {{domains}}. L’AC refusera probablement et la commande devra être recréée. Forcer la vérification ?",

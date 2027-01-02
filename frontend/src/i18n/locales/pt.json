@@ -2607,6 +2607,7 @@
     "pendingChallenge": "Desafio pendente",
     "dnsRecordName": "Nome do registro",
     "dnsRecordValue": "Valor do registro",
+    "copyZoneRecords": "Copiar os registros (formato BIND)",
     "http01Hint": "Encaminhe /.well-known/acme-challenge/ da porta 80 do domínio para a porta HTTP do UCM (8080 por padrão) ou publique você mesmo o arquivo abaixo. Depois clique em Verificar desafio.",
     "http01NotReadyTitle": "Arquivo do desafio inacessível",
     "http01NotReadyConfirmDesc": "O UCM não conseguiu obter o arquivo do desafio para: {{domains}}. A CA provavelmente recusará e o pedido terá de ser recriado. Forçar a verificação mesmo assim?",

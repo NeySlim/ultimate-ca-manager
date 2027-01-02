@@ -66,6 +66,8 @@ def _service():
 
 def _response(status=200, body=None, retry_after=None):
     headers = {'Retry-After': retry_after} if retry_after is not None else {}
+    if body and 'status' in body:  # an order (RFC 8555 §7.1.3)
+        body = {**body, 'identifiers': [{'type': 'dns', 'value': 'ca.example'}]}
     return SimpleNamespace(status_code=status, json=lambda: body or {}, headers=headers)
 
 
@@ -349,7 +351,7 @@ def test_an_absurd_retry_after_falls_back_to_the_interval(clock, order, value):
     answers = iter([_response(200, {'status': 'pending'}, retry_after=value), _response(200, {'status': 'ready'})])
     svc._post = lambda *_args: next(answers)
     status, data = svc.wait_for_order(order)
-    assert status == 'ready' and data == {'status': 'ready'} and clock.sleeps == [3]
+    assert status == 'ready' and data['status'] == 'ready' and clock.sleeps == [3]
 
 
 @pytest.mark.parametrize('status, detail, retried', [

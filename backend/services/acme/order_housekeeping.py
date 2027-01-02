@@ -6,6 +6,7 @@ from sqlalchemy import and_, or_
 
 from models import db
 from models.acme_models import AcmeClientOrder
+from services.acme.ca_word import PENDING_KEPT, NoWord
 from services.acme.order_lease import LEASE_DURATION, OrderLease
 from services.scheduler_leader import cluster_utc_now
 
@@ -13,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 INTERRUPTED = ('Interrupted by a restart of UCM before validation: verify the challenges '
                'again, or delete the order')
-PENDING_KEPT = timedelta(days=7)
 # A CA takes a finalize request until the order expires (RFC 8555 §7.1.3), then may take days to issue
 # and answer: a renewal's order that holds the key it sent is kept a month past that
 SENT_KEY_KEPT = timedelta(days=30)
@@ -114,6 +114,9 @@ def _may_still_issue(order, unreachable) -> bool:
     try:
         client = AcmeClientService.for_existing_order(order)
         return client is None or client.fetch_order_state(order) in ('valid', 'processing')
+    except NoWord as exc:  # this order alone: the CA may still speak of the others
+        logger.warning("ACME order %s not read before its removal, put off: %s", order.id, exc)
+        return True
     except Exception as exc:
         db.session.rollback()
         logger.warning("ACME order %s not read before its removal, put off: %s", order.id, exc)

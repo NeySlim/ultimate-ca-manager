@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select } from '../../components/atelier/Form'
 import { ActionMenu, Btn, Dock, DockBody, Section, Facts, Icon, Pill } from '../../components/atelier'
+import { useClipboard } from '../../hooks/useClipboard'
 import { downloadBlob } from '../../lib/utils'
 import { dateTimeOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
@@ -19,6 +20,7 @@ import { isCsrRefused, makesKeyLater, orderState } from './orderState'
 import OrderCertificate from './OrderCertificate'
 import OrderCsr from './OrderCsr'
 import { useOrderCsr } from './useOrderCsr'
+import { zoneRecords } from './zoneRecords'
 import ChangeOrderKeyDialog from './ChangeOrderKeyDialog'
 
 export const MANUAL_DNS = 'manual'
@@ -43,6 +45,8 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
   const providerOptions = [{ value: MANUAL_DNS, label: t('acme.manualDns') }, ...dnsProviders
     .filter((p) => p.enabled !== false || p.id === order.dns_provider_id).map((p) => ({ value: String(p.id), label: p.name }))]
   const byHand = writtenByHand(order, dnsProviders)
+  const { copy, isCopied } = useClipboard()
+  const zone = byHand ? zoneRecords(order.challenges) : ''
   const csr = useOrderCsr(order.id, readOrder, [order.status, order.order_url, order.error_message, order.key_type].join('|'))
   const keyType = keyTypeName(order.key_type || csr?.key_type)
   const origin = t(proxy ? 'acme.keyOriginClient' : KEY_ORIGINS[order.key_source] || KEY_ORIGINS.generate)
@@ -116,6 +120,11 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
           {(status === 'pending' || (byHand && ['processing', 'validating'].includes(status))) && order.challenges && (
             <Section title={t('acme.pendingChallenge')}>
               {byHand && status === 'pending' && <p className="muted small" data-testid="acme-by-hand">{t('acme.recordAddedHint')}</p>}
+              {zone && (
+                <div className="row-actions">
+                  <Btn icon={isCopied('zone') ? 'check' : 'copy'} id="acme-copy-zone" onClick={() => copy(zone, 'zone')}>{t(isCopied('zone') ? 'common.copied' : 'acme.copyZoneRecords')}</Btn>
+                </div>
+              )}
               {order.challenge_type === 'http-01' && <p className="muted small">{t('acme.http01Hint')}</p>}
               {Object.entries(order.challenges).map(([domain, data]) => (
                 <div key={domain} className="acme-challenge">

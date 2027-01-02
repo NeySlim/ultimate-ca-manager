@@ -42,6 +42,9 @@ def _longest(case):
     return PASSES_IN_A_WEEK if 'processing' in case else PASSES_IN_A_DAY
 
 
+# Answers that are not the CA's: a firewall, a maintenance page
+PAGE_404 = SimpleNamespace(status_code=404, headers={}, text='<html>', json=lambda: {})
+MAINTENANCE = SimpleNamespace(status_code=200, headers={}, text='', json=lambda: {'status': 'down'})
 TAKEN = SimpleNamespace(status_code=200, headers={}, text='', json=lambda: {'status': 'processing'})
 
 # (answer to the finalize request, what the CA says of the order from then on)
@@ -65,10 +68,12 @@ ANSWERS = {
     'taken, then 500': (TAKEN, 500),
     'taken, then no answer': (TAKEN, LOST),
     'no answer, then 404': (LOST, 'gone'),
+    'taken, then page 404': (TAKEN, PAGE_404),
+    'taken, then maintenance': (TAKEN, MAINTENANCE),
 }
 # What the CA says of an order whose request was sent by a renewal that was killed
 STATES = {'processing': 'processing', 'pending': 'pending', '404': 'gone', '400': 400, '403': 403, '500': 500,
-          'no answer': LOST, 'invalid': 'invalid'}
+          'no answer': LOST, 'invalid': 'invalid', 'page 404': PAGE_404, 'maintenance': MAINTENANCE}
 
 
 @pytest.fixture
@@ -238,7 +243,7 @@ def _most_in_a_week(times):
     return max(sum(start <= t < start + timedelta(days=7) for t in times) for start in times)
 
 
-STUCK = ['taken, processing for ever', 'taken, then 403', 'taken, then 404', 'no answer']
+STUCK = ['taken, processing for ever', 'taken, then 403', 'taken, then 404', 'taken, then page 404', 'no answer']
 
 
 @pytest.mark.parametrize('case', STUCK)

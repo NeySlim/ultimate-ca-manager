@@ -150,6 +150,24 @@ def _valid_order_view():
     return _Resp({'status': 'valid', 'finalize': f'{ORDER_URL}/finalize'})
 
 
+@pytest.mark.parametrize('said, status', [
+    ({'status': 'invalid'}, 'pending'), ({'maintenance': True}, 'pending'),
+    ({'status': 'invalid', 'finalize': f'{ORDER_URL}/finalize'}, 'invalid')],
+    ids=['only a status', 'maintenance', 'an order'])
+def test_an_order_is_closed_on_the_word_of_the_ca(app, monkeypatch, said, status):
+    from services.acme.upstream_problem import UpstreamProblem
+    with app.app_context():
+        order_id = _order(account_id='c1-alice').id
+        svc = _svc(monkeypatch, _Upstream({ORDER_URL: _Resp(said)}))
+        if status == 'pending':
+            with pytest.raises(UpstreamProblem):
+                svc.get_order(_b64(ORDER_URL), requester_account_id='c1-alice')
+        else:
+            assert svc.get_order(_b64(ORDER_URL), requester_account_id='c1-alice')['status'] == 'invalid'
+        db.session.expire_all()
+        assert db.session.get(AcmeClientOrder, order_id).status == status
+
+
 # ---------------------------------------------------------------- ownership
 
 class TestOwnership:
