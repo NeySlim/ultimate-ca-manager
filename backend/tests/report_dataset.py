@@ -146,7 +146,24 @@ def add_park(seed, now, n, certs, requests, carefs):
         made.append(cert)
     db.session.add_all(made)
     db.session.flush()
-    return made
+    # In every authority and in none: each sort of row the columns do not describe
+    odd = []
+    for i, caref in enumerate([*carefs, None]):
+        for sort, (crt, key_algo) in enumerate((
+                (certs['sm2'], 'SM2'), (certs['p256'], None), (certs['rsa2048'], 'HOMEBREW 1'), (None, None))):
+            cert = Certificate(refid=str(uuid.uuid4()), descr=f'{PREFIX}{seed}-odd-{i}-{sort}', caref=caref,
+                               subject=f'CN=odd{i}{sort}.example', source='manual', revoked=False,
+                               valid_to=now + timedelta(days=3 + sort, hours=i),
+                               valid_from=now - timedelta(days=30 * (i + 1)),
+                               csr=requests['csr_p384'] if crt is None else None)
+            if crt is not None:
+                cert.crt = crt
+            cert.serial_number = str(seed * 1_000_000 + 900_000 + 10 * i + sort)
+            cert.key_algo = key_algo
+            odd.append(cert)
+    db.session.add_all(odd)
+    db.session.flush()
+    return made + odd
 
 
 def add_authorities():

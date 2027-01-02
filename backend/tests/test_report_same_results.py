@@ -103,6 +103,37 @@ def test_the_exported_bytes_are_unchanged(park, report_type, fmt):
         assert new['summary']['total'] >= 270
 
 
+def _of_one_authority(park):
+    """The scope of a caller limited to the first authority, and a park that has rows of every sort
+    on both sides of it."""
+    where, ca_where = park
+    ca = CA.query.filter(*ca_where).order_by(CA.id).first()
+    return (*where, Certificate.caref == ca.refid), (*ca_where, CA.id == ca.id)
+
+
+def test_the_pdf_data_of_a_limited_caller_is_unchanged(park):
+    where, ca_where = _of_one_authority(park)
+    for sort in range(4):  # each undescribed sort is in the scope and outside it
+        named = Certificate.descr.like(f'{report_dataset.PREFIX}%-odd-%-{sort}')
+        assert 0 < Certificate.query.filter(named, *where).count() < Certificate.query.filter(named).count()
+    old = _comparable(report_old_code.collect_report_data(where, ca_where))
+    db.session.remove()
+    new = _comparable(formatters.collect_report_data(where, ca_where))
+    for key in sorted(set(old) | set(new)):
+        assert new.get(key) == old.get(key), key
+
+
+@pytest.mark.parametrize('report_type', sorted(ReportService.CERTIFICATE_REPORTS))
+def test_the_exports_of_a_limited_caller_are_unchanged(park, report_type):
+    where, ca_where = _of_one_authority(park)
+    for fmt in ('csv', 'json'):
+        params = {'format': fmt, 'days': 400}
+        old_content, old_summary = report_old_code.content(report_type, params, where, ca_where)
+        db.session.remove()
+        new = ReportService.generate_report(report_type, dict(params), where=where, ca_where=ca_where)
+        assert (new['summary'], new['content']) == (old_summary, old_content)
+
+
 def test_the_reason_filter_and_an_empty_export(park):
     where, ca_where = park
     for extra, w in (({'reason': 'superseded'}, where), ({}, (Certificate.id < 0,))):
