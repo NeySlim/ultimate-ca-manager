@@ -3,15 +3,17 @@
 Named differences of the PDF data: ``all_certs`` is gone (no section read it); the expiring
 certificates are ``expiring_30_count``, ``expiring_7_count`` and the first twenty in
 ``expiring_30``; ``lifetime_days`` comes sorted; ties of equal dates follow the ids."""
+import json
 import uuid
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from models import AuditLog, CA, Certificate, db
 from services.compliance_sql import lifetime_days
 from services.report_service import ReportService
+from services import report_service
 from services.reporting import formatters
 from services.reporting.pdf_generator import build_pdf
 from tests import report_dataset, report_old_code
@@ -208,3 +210,35 @@ def test_the_lifetime_is_counted_to_the_microsecond(park, micro):
         select(Certificate.descr, lifetime_days(db.engine.dialect.name))
         .where(Certificate.descr.like(f'{report_dataset.PREFIX}life-%'))).all())
     assert counted == {f'{report_dataset.PREFIX}life-{i}': (to - since).days for i, (since, to) in enumerate(spans)}
+
+
+@pytest.mark.parametrize('report_type', ['certificate_inventory', 'expiring_certificates', 'revoked_certificates'])
+@pytest.mark.parametrize('change', ['leaves the scope', 'stops matching'])
+def test_a_row_changed_between_two_slices_is_not_reported(park, monkeypatch, report_type, change):
+    where, ca_where = _of_one_authority(park)
+    monkeypatch.setattr(report_service, 'SLICE', 5)
+    params = {'format': 'json', 'days': 400}
+
+    def ids():
+        content = ReportService.generate_report(report_type, dict(params), where=where, ca_where=ca_where)['content']
+        return [item['id'] for item in json.loads(content)['items']]
+    before = ids()
+    assert len(before) > 5  # more than one slice
+    changed = before[-1]  # its slice is still to be read
+    if change == 'leaves the scope':
+        values = {'caref': None}
+    elif report_type == 'certificate_inventory':
+        values = {'version_of_id': before[0]}
+    elif report_type == 'expiring_certificates':
+        values = {'revoked': True}
+    else:
+        values = {'revoked': False}
+    done = []
+
+    def move():
+        if not done:
+            done.append(True)
+            db.session.execute(update(Certificate.__table__).where(Certificate.id == changed).values(**values))
+            db.session.commit()
+    monkeypatch.setattr(report_service, 'give_turn', move)
+    assert ids() == before[:-1]
