@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import event
 
 from models import CA, Certificate, db
+from services.report_service import ReportService
 from services.reporting.formatters import collect_report_data
 from tests import report_dataset
 from utils.datetime_utils import utc_now
@@ -95,3 +96,14 @@ def test_the_pdf_loads_no_key_and_no_certificate(park):
     park(1)
     columns = {name for names, _ in _reads(lambda: collect_report_data(where, ca_where)) for name in names}
     assert not columns & SECRET, columns & SECRET
+
+
+@pytest.mark.parametrize('report_type', sorted(ReportService.REPORT_TYPES))
+@pytest.mark.parametrize('fmt', ['csv', 'json'])
+def test_no_report_loads_a_key_or_a_certificate(park, report_type, fmt):
+    where, ca_where = _scope()
+    park(1)
+    found = _reads(lambda: ReportService.generate_report(report_type, {'format': fmt, 'days': 400},
+                                                         where=where, ca_where=ca_where))
+    columns = {name for names, _ in found for name in names}
+    assert found and not columns & SECRET, columns & SECRET

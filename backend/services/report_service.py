@@ -9,16 +9,97 @@ import csv
 import io
 import base64
 import html
+from sqlalchemy import select
+from sqlalchemy.orm import defer
+
 from models import db, Certificate, CA, User, AuditLog, SystemConfig
 from services.email_service import EmailService
 from utils.config_cas import config_compare_and_set
 import logging
-from utils.cert_status import current_condition
+from services.reporting.stored_facts import PemRow, stored_key_type
+from utils.cert_status import current_condition, holds_certificate
+from utils.cooperative import give_turn
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
 from utils.validity import is_no_expiry
 
 logger = logging.getLogger(__name__)
+
+# Rows read at a time: the worker serves other requests between two slices
+SLICE = 1000
+
+
+def _slices(columns, conditions, order=()):
+    """The rows of *conditions* in *order*, *columns* only, a slice at a time."""
+    # A column no index covers: the ids come by the access path of the whole rows, hence in their order
+    listed = select(Certificate.id, holds_certificate()).where(*conditions).order_by(*order)
+    ids = [row.id for row in db.session.execute(listed).all()]
+    give_turn()
+    for start in range(0, len(ids), SLICE):
+        chunk = ids[start:start + SLICE]
+        found = {r.id: r for r in db.session.execute(
+            select(*columns).where(*conditions, Certificate.id.in_(chunk))).all()}
+        yield [found[i] for i in chunk if i in found]
+        give_turn()
+
+
+def _key_types(rows):
+    """``{id: key_type}``; the PEM is read only where ``key_algo`` does not say it."""
+    known = {r.id: stored_key_type(r.key_algo) if r.has_certificate else None for r in rows}
+    unread = [i for i, key_type in known.items() if key_type is None]
+    if unread:
+        for row in db.session.execute(select(Certificate.id, Certificate.crt, Certificate.csr)
+                                      .where(Certificate.id.in_(unread))).all():
+            known[row.id] = PemRow(row).key_type
+            give_turn()
+    return known
+
+
+class _Writer:
+    """CSV or JSON written item by item, byte for byte what dumping the whole report wrote."""
+
+    def __init__(self, fmt, columns):
+        from utils.csv_cells import csv_dict
+        self.fmt, self.columns, self.count, self.cell = fmt, columns, 0, csv_dict
+        self.out = io.StringIO()
+        if fmt == 'csv':
+            self.csv = csv.DictWriter(self.out, fieldnames=columns, extrasaction='ignore')
+            self.csv.writeheader()
+        else:
+            self.out.write('{\n  "items": [')
+
+    def add(self, item):
+        if self.fmt == 'csv':
+            # Flatten nested dicts
+            flat_item = {}
+            for col in self.columns:
+                val = item.get(col, '')
+                if isinstance(val, (dict, list)):
+                    val = json.dumps(val)
+                elif isinstance(val, datetime) and is_no_expiry(val):
+                    val = 'No expiry'  # notAfter 99991231235959Z (#497)
+                flat_item[col] = val
+            self.csv.writerow(self.cell(flat_item))
+        else:
+            self.out.write((',' if self.count else '') + '\n    ' + _indented(item, 4))
+        self.count += 1
+
+    def content(self, summary):
+        if self.fmt != 'csv':
+            self.out.write(('\n  ' if self.count else '') + '],\n  "columns": ' + _indented(self.columns, 2)
+                           + ',\n  "summary": ' + _indented(summary, 2) + '\n}')
+        return self.out.getvalue()
+
+
+def _indented(value, spaces):
+    # A string never holds a raw newline once dumped, so only the layout moves
+    return json.dumps(value, indent=2, default=str).replace('\n', '\n' + ' ' * spaces)
+
+
+def _collected(report):
+    """The whole report of a streamed one, its items as a list."""
+    report['items'] = list(report['items'])
+    return report
 
 
 class ReportService:
@@ -92,17 +173,26 @@ class ReportService:
         if report_type not in generators:
             raise ValueError(f"Unknown report type: {report_type}")
         
+        written = format_type in cls.ATTACHMENT_TYPES
+        streams = {
+            'certificate_inventory': cls._stream_certificate_inventory,
+            'expiring_certificates': cls._stream_expiring_certificates,
+            'revoked_certificates': cls._stream_revoked_certificates,
+        }
         # Generate report data
-        if report_type in cls.CERTIFICATE_REPORTS:
+        if written and report_type in streams:
+            data = streams[report_type](params, where=tuple(where))
+        elif report_type in cls.CERTIFICATE_REPORTS:
             data = generators[report_type](params, where=tuple(where), ca_where=tuple(ca_where))
         else:
             data = generators[report_type](params)
         
-        # Format output
-        if format_type == 'csv':
-            content = cls._to_csv(data['items'], data.get('columns', []))
-        elif format_type == 'json':
-            content = json.dumps(data, indent=2, default=str)
+        # Format output; the summary is complete once the items are written
+        if written:
+            writer = _Writer(format_type, data['columns'])
+            for item in data['items']:
+                writer.add(item)
+            content = writer.content(data['summary'])
         else:
             content = data
         
@@ -132,32 +222,39 @@ class ReportService:
     @classmethod
     def _generate_certificate_inventory(cls, params: dict, where=(), ca_where=()) -> dict:
         """Generate certificate inventory report"""
-        certs = Certificate.query.filter(current_condition(), *where).all()
-        
-        items = []
+        return _collected(cls._stream_certificate_inventory(params, where))
+
+    @classmethod
+    def _stream_certificate_inventory(cls, params: dict, where=()) -> dict:
         stats = {'total': 0, 'valid': 0, 'expired': 0, 'revoked': 0, 'expiring': 0}
-        
-        for cert in certs:
-            status = cls._cert_status(cert)
-            stats['total'] += 1
-            if status in stats:
-                stats[status] += 1
-            
-            items.append({
-                'id': cert.id,
-                'common_name': cert.common_name,
-                'serial_number': cert.serial_number,
-                'status': status,
-                'issuer': cert.issuer,
-                'valid_from': cert.valid_from,
-                'valid_to': cert.valid_to,
-                'key_type': cert.key_type,
-                'source': cert.source,
-                'created_at': cert.created_at,
-            })
-        
+        columns = (Certificate.id, Certificate.subject, Certificate.san_dns, Certificate.descr,
+                   Certificate.serial_number, Certificate.issuer, Certificate.valid_from, Certificate.valid_to,
+                   Certificate.revoked, Certificate.source, Certificate.created_at, Certificate.key_algo,
+                   holds_certificate().label('has_certificate'))
+
+        def items():
+            for rows in _slices(columns, (current_condition(), *where)):
+                key_types = _key_types(rows)
+                for cert in rows:
+                    status = cls._cert_status(cert)
+                    stats['total'] += 1
+                    if status in stats:
+                        stats[status] += 1
+                    yield {
+                        'id': cert.id,
+                        'common_name': Certificate.common_name.fget(cert),
+                        'serial_number': cert.serial_number,
+                        'status': status,
+                        'issuer': cert.issuer,
+                        'valid_from': cert.valid_from,
+                        'valid_to': cert.valid_to,
+                        'key_type': key_types[cert.id],
+                        'source': cert.source,
+                        'created_at': cert.created_at,
+                    }
+
         return {
-            'items': items,
+            'items': items(),
             'columns': ['id', 'common_name', 'serial_number', 'status', 'issuer', 
                        'valid_from', 'valid_to', 'key_type', 'source'],
             'summary': stats,
@@ -166,90 +263,101 @@ class ReportService:
     @classmethod
     def _generate_expiring_certificates(cls, params: dict, where=(), ca_where=()) -> dict:
         """Generate expiring certificates report"""
+        return _collected(cls._stream_expiring_certificates(params, where))
+
+    @classmethod
+    def _stream_expiring_certificates(cls, params: dict, where=()) -> dict:
         days = params.get('days', 30)
         now = utc_now()
         threshold = now + timedelta(days=days)
-        
-        certs = Certificate.query.filter(
+        summary = {'total_expiring': 0, 'threshold_days': days}
+        conditions = (
             Certificate.valid_to != None,
             Certificate.valid_to <= threshold,
             Certificate.valid_to > now,
             Certificate.revoked == False,
             current_condition(),
             *where,
-        ).order_by(Certificate.valid_to).all()
-        
-        items = []
-        for cert in certs:
-            days_left = compute_days_remaining(cert.valid_to, now)
-            items.append({
-                'id': cert.id,
-                'common_name': cert.common_name,
-                'serial_number': cert.serial_number,
-                'issuer': cert.issuer,
-                'valid_to': cert.valid_to,
-                'days_remaining': days_left,
-                'source': cert.source,
-            })
-        
+        )
+        columns = (Certificate.id, Certificate.subject, Certificate.san_dns, Certificate.descr,
+                   Certificate.serial_number, Certificate.issuer, Certificate.valid_to, Certificate.source)
+
+        def items():
+            for rows in _slices(columns, conditions, (Certificate.valid_to,)):
+                for cert in rows:
+                    summary['total_expiring'] += 1
+                    yield {
+                        'id': cert.id,
+                        'common_name': Certificate.common_name.fget(cert),
+                        'serial_number': cert.serial_number,
+                        'issuer': cert.issuer,
+                        'valid_to': cert.valid_to,
+                        'days_remaining': compute_days_remaining(cert.valid_to, now),
+                        'source': cert.source,
+                    }
+
         return {
-            'items': items,
+            'items': items(),
             'columns': ['id', 'common_name', 'serial_number', 'issuer', 
                        'valid_to', 'days_remaining', 'source'],
-            'summary': {
-                'total_expiring': len(items),
-                'threshold_days': days,
-            },
+            'summary': summary,
         }
     
     @classmethod
     def _generate_revoked_certificates(cls, params: dict, where=(), ca_where=()) -> dict:
         """Certificates revoked in the last ``days`` days, optionally for one ``reason``."""
+        return _collected(cls._stream_revoked_certificates(params, where))
+
+    @classmethod
+    def _stream_revoked_certificates(cls, params: dict, where=()) -> dict:
         try:
             days = min(max(int(params.get('days', 30)), 1), 3650)
         except (TypeError, ValueError):
             days = 30
         since = utc_now() - timedelta(days=days)
-        query = Certificate.query.filter(
+        conditions = [
             Certificate.revoked == True,  # noqa: E712
             Certificate.revoked_at != None,  # noqa: E711
             Certificate.revoked_at >= since,
             *where,
-        )
+        ]
         reason = params.get('reason')
         if reason:
-            query = query.filter(Certificate.revoke_reason == str(reason)[:100])
+            conditions.append(Certificate.revoke_reason == str(reason)[:100])
+        summary = {'total_revoked': 0, 'period_days': days, 'by_reason': {}}
+        columns = (Certificate.id, Certificate.subject, Certificate.san_dns, Certificate.descr,
+                   Certificate.serial_number, Certificate.issuer, Certificate.revoked_at,
+                   Certificate.revoke_reason, Certificate.valid_to, Certificate.source)
 
-        items, by_reason = [], {}
-        for cert in query.order_by(Certificate.revoked_at.desc()).all():
-            cert_reason = cert.revoke_reason or 'unspecified'
-            by_reason[cert_reason] = by_reason.get(cert_reason, 0) + 1
-            items.append({
-                'id': cert.id,
-                'common_name': cert.common_name,
-                'serial_number': cert.serial_number,
-                'issuer': cert.issuer,
-                'revoked_at': cert.revoked_at,
-                'revoke_reason': cert_reason,
-                'valid_to': cert.valid_to,
-                'source': cert.source,
-            })
+        def items():
+            by_reason = summary['by_reason']
+            for rows in _slices(columns, conditions, (Certificate.revoked_at.desc(),)):
+                for cert in rows:
+                    cert_reason = cert.revoke_reason or 'unspecified'
+                    by_reason[cert_reason] = by_reason.get(cert_reason, 0) + 1
+                    summary['total_revoked'] += 1
+                    yield {
+                        'id': cert.id,
+                        'common_name': Certificate.common_name.fget(cert),
+                        'serial_number': cert.serial_number,
+                        'issuer': cert.issuer,
+                        'revoked_at': cert.revoked_at,
+                        'revoke_reason': cert_reason,
+                        'valid_to': cert.valid_to,
+                        'source': cert.source,
+                    }
 
         return {
-            'items': items,
+            'items': items(),
             'columns': ['id', 'common_name', 'serial_number', 'issuer',
                         'revoked_at', 'revoke_reason', 'valid_to', 'source'],
-            'summary': {
-                'total_revoked': len(items),
-                'period_days': days,
-                'by_reason': by_reason,
-            },
+            'summary': summary,
         }
 
     @classmethod
     def _generate_ca_hierarchy(cls, params: dict, where=(), ca_where=()) -> dict:
         """Generate CA hierarchy report"""
-        cas = CA.query.filter(*ca_where).all()
+        cas = CA.query.options(defer(CA.prv, raiseload=True)).filter(*ca_where).all()
         
         items = []
         stats = {'total': 0, 'root': 0, 'intermediate': 0}
@@ -287,6 +395,7 @@ class ReportService:
                 'ocsp_urls': ca.get_ocsp_urls(),
                 'cps_uri': ca.cps_uri if ca.cps_enabled else None,
             })
+            give_turn()
         
         return {
             'items': items,
@@ -428,22 +537,10 @@ class ReportService:
     @classmethod
     def _to_csv(cls, items: list, columns: list) -> str:
         """Convert items to CSV string"""
-        from utils.csv_cells import csv_dict
-        output = io.StringIO()
-        writer = csv.DictWriter(output, fieldnames=columns, extrasaction='ignore')
-        writer.writeheader()
+        writer = _Writer('csv', columns)
         for item in items:
-            # Flatten nested dicts
-            flat_item = {}
-            for col in columns:
-                val = item.get(col, '')
-                if isinstance(val, (dict, list)):
-                    val = json.dumps(val)
-                elif isinstance(val, datetime) and is_no_expiry(val):
-                    val = 'No expiry'  # notAfter 99991231235959Z (#497)
-                flat_item[col] = val
-            writer.writerow(csv_dict(flat_item))
-        return output.getvalue()
+            writer.add(item)
+        return writer.content({})
     
     @classmethod
     def send_scheduled_report(cls, report_type: str, recipients: list, params: dict = None) -> bool:
