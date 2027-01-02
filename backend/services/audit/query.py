@@ -3,9 +3,10 @@ import logging
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 from models import db, AuditLog
-from sqlalchemy import literal_column
+from sqlalchemy import literal_column, select
 
 from utils.datetime_utils import utc_now, to_naive_utc
+from utils.export_slices import in_slices, json_array
 from utils.sqlite_hints import indexed_by
 from ._constants import CATEGORIES
 
@@ -201,11 +202,15 @@ class AuditQueryMixin:
         include_foreign, success, search, category."""
         query = AuditQueryMixin._filtered_query(date_from=date_from, date_to=date_to, **filters)
 
-        query = query.order_by(AuditLog.timestamp.desc()).limit(limit)
-        logs = query.all()
+        # The ids first, by the access path of the whole rows (a column no index covers), then slices
+        listed = query.order_by(AuditLog.timestamp.desc()).limit(limit).with_entities(
+            AuditLog.id, AuditLog.details.is_(None)).all()
+        columns = AuditLog.__table__.columns
+        logs = (row for chunk in in_slices([row.id for row in listed], lambda part: db.session.execute(
+            select(*columns).where(AuditLog.id.in_(part))).all()) for row in chunk)
 
         if format == 'json':
-            return json.dumps([log.to_dict() for log in logs], indent=2, default=str)
+            return json_array((AuditLog.to_dict(log) for log in logs), default=str)
         elif format == 'csv':
             import csv
             import io

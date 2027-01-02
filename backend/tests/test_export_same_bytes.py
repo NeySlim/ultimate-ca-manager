@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
-from sqlalchemy import delete, insert
+from sqlalchemy import delete, func, insert
 
 from auth.ca_scope import ALL
 from models import AuditLog, Certificate, CertificateTemplate, DiscoveredCertificate, db
@@ -24,7 +24,6 @@ def pems():
 
 
 def _cleanup():
-    AuditLog.query.filter(AuditLog.resource_type == 'eqx').delete(synchronize_session=False)
     Certificate.query.filter(Certificate.descr.like(f'{MARK}%')).delete(synchronize_session=False)
     DiscoveredCertificate.query.filter(DiscoveredCertificate.target.like(f'{MARK}%')).delete(
         synchronize_session=False)
@@ -39,6 +38,8 @@ def park(app, pems):
     text = {name: base64.b64decode(pems[name]).decode() for name in names}
     with app.app_context():
         _cleanup()
+        # Entries added from here are a suffix of the hash chain: removed together, it stays whole
+        last_entry = db.session.query(func.max(AuditLog.id)).scalar() or 0
         certs = []
         for i in range(23):
             crt = pems[names[i % len(names)]]
@@ -94,6 +95,7 @@ def park(app, pems):
             yield
         finally:
             db.session.rollback()
+            AuditLog.query.filter(AuditLog.id > last_entry).delete(synchronize_session=False)
             _cleanup()
 
 
@@ -210,3 +212,9 @@ def _refused(response):
 def test_certificates_removed_while_read_are_no_file(auth_client, park, monkeypatch, fmt):
     _removing(monkeypatch, Certificate, Certificate.descr == f'{MARK}12')
     _refused(auth_client.get(f'/api/v2/certificates/export?format={fmt}'))
+
+
+@pytest.mark.parametrize('fmt', ['json', 'csv'])
+def test_audit_entries_purged_while_read_are_no_file(auth_client, park, monkeypatch, fmt):
+    _removing(monkeypatch, AuditLog, (AuditLog.resource_type == 'eqx') & (AuditLog.resource_id == '20'))
+    _refused(auth_client.get(f'/api/v2/audit/export?format={fmt}&resource_type=eqx'))
