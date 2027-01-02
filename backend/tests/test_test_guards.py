@@ -258,3 +258,10 @@ def test_the_ssrf_stand_in_refuses_a_name_no_resolver_takes():
     assert ssrf_protection.socket.getaddrinfo('a' * 63 + '.example.com', None)
     with pytest.raises(UnicodeError):
         ssrf_protection.socket.getaddrinfo('a' * 64 + '.example.com', None)
+
+
+def test_a_deploy_host_that_is_not_local_is_never_looked_up():
+    from services.deploy import ssh as deploy_ssh
+    key, _public = deploy_ssh.generate_keypair()
+    with pytest.raises(deploy_ssh.DeploySSHError, match='Name or service not known'):
+        deploy_ssh.open_client('web01.example.test', 22, 'deploy', key, None)

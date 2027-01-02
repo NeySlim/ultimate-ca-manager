@@ -309,6 +309,25 @@ def _deterministic_dns(monkeypatch):
     monkeypatch.setattr(_ssrf, 'socket', _GuardResolverProxy(_socket))
 
 
+@pytest.fixture(autouse=True)
+def _no_ssh_beyond_this_machine(monkeypatch):
+    """A deploy target that is not local is an unknown name: saving a binding pushes at once, in the
+    request. A local server, or a test's own client or open_client, is reached as written."""
+    try:
+        import paramiko
+    except ImportError:
+        return
+    connect = paramiko.SSHClient.connect
+
+    def local_only(client, hostname, *args, **kwargs):
+        if not _network_guard.is_local(hostname):
+            import socket as _socket
+            raise _socket.gaierror(_socket.EAI_NONAME, 'Name or service not known')
+        return connect(client, hostname, *args, **kwargs)
+
+    monkeypatch.setattr(paramiko.SSHClient, 'connect', local_only)
+
+
 @pytest.fixture
 def outside_unreachable(monkeypatch):
     """Nothing beyond this machine answers, and nothing is sent to find out: names are unknown,

@@ -102,6 +102,7 @@ Each test file covers 3 levels per endpoint:
 - A test file leaves the shared tables and settings as it found them: new certificates, CAs, accounts and settings are removed for it, anything else fails it with `<file> left the shared tables changed: …`, naming each table or `system_config` key (`UCM_TEST_LEAK_MODE=warn` only warns)
 - No test reaches outside the loopback, nor asks the resolver of `resolv.conf` (the `UCM_TEST_*` benches excepted): a resolution or a connection fails the test with `network guard: …` and the name or address, even if the product caught the error
 - To fix such a failure, simulate the network (the `outside_unreachable` fixture, or a double of the call); `@pytest.mark.reaches_outside` lifts the guard for an opt-in test
+- An SSH deploy target that is not local is always an unknown name, no fixture needed
 - The guard does not see subprocesses or libraries with sockets of their own (libpq, gRPC)
 - PostgreSQL mode: `UCM_TEST_APP_PG_URL` runs the same fixtures on PostgreSQL, see [testing/postgres-harness.md](testing/postgres-harness.md)
 - A test that restores through a restore route calls `tests/restore_support.post_to_the_end`: it asks for the job with `Prefer: respond-async` and reads its final answer, so a loaded host past the route's bounded wait never turns it into a 202

@@ -4,6 +4,7 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 
@@ -20,7 +21,12 @@ pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
 
 @pytest.fixture
-def bench(app):
+def bench(app, monkeypatch):
+    # The external CA does not answer a revocation (Bench's own client, a mock, is not this class)
+    def unreachable(*args, **kwargs):
+        raise requests.ConnectionError('the CA could not be reached')
+
+    monkeypatch.setattr('services.acme.acme_client_service.AcmeClientService.revoke_certificate', unreachable)
     with app.app_context():
         email = _set_config('acme.client.email', 'compromised@example.com')
         revoke = _set_config('acme.revoke_on_renewal', 'true')
