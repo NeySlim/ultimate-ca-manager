@@ -318,11 +318,13 @@ def test_an_address_without_the_account_does_not_prove_a_key_change(app, auth_cl
         _works_with_one_key(account_id, ca)
 
 
-@pytest.mark.parametrize('said', [Answer({}, 200, HERE), Answer('<html>Hi</html>', 200, HERE)], ids=['other', 'page'])
-def test_the_address_of_another_account_or_a_page_proves_no_key(app, auth_client, ca, account, monkeypatch, said):
+@pytest.mark.parametrize('said, url_kept', [
+    (Answer({}, 200, HERE), True), (Answer('<html>Hi</html>', 200, HERE), False), (Answer({}, 201, HERE), False)],
+    ids=['other', 'page', 'created'])
+def test_the_address_of_another_account_or_a_page_proves_no_key(app, auth_client, ca, account, monkeypatch, said, url_kept):
+    """Nor does a 201: an account just created is not the one asked about (RFC 8555 §7.3.1)."""
     account_id = account()
     both = _staged(app, auth_client, ca, account_id)
-    url_kept = said.text == '{}'
     with app.app_context():
         if not url_kept:
             _row(account_id).account_url = None
