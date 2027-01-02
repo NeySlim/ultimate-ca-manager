@@ -11337,6 +11337,7 @@
     "chooseCertificate": "Elija un certificado",
     "keyReserved": "Su clave privada ya no podrá exportarse.",
     "noCertificate": "Ningún certificado puede firmar código. Emita uno con el uso de firma de código y una clave RSA (2048 a 4096) o ECDSA del NIST guardada en UCM.",
+    "partialCertificates": "Se examinaron {{shown}} de {{total}} certificados, primero los más recientes: puede faltar uno más antiguo.",
     "errors": {
       "name": "Dé un nombre al perfil",
       "nameTaken": "Otro perfil tiene este nombre",

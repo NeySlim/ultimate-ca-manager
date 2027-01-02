@@ -11336,6 +11336,7 @@
     "chooseCertificate": "选择证书",
     "keyReserved": "其私钥将无法再导出。",
     "noCertificate": "没有可签名代码的证书。请签发一张带代码签名用途、私钥由 UCM 持有的 RSA (2048 至 4096) 或 NIST ECDSA 证书。",
+    "partialCertificates": "已检查 {{total}} 张证书中最新的 {{shown}} 张：较早的证书可能未列出。",
     "errors": {
       "name": "请为配置文件命名",
       "nameTaken": "已有同名配置文件",

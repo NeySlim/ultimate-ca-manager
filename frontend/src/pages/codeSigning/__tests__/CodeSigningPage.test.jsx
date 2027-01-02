@@ -220,6 +220,29 @@ describe('the form', () => {
     expect(dialog().getByRole('link')).toHaveAttribute('href', '/certificates')
   })
 
+  describe('with more certificates than the screen opens', () => {
+    const first = (rows) => m.certificates.mockImplementation(({ page }) => Promise.resolve({ data: page === 1 ? rows : [], meta: { total: 6000 } }))
+    const notice = (loaded) => T('partialCertificates', { shown: loaded, total: 6000 })
+
+    it('reads the newest first and says that one may be missing', async () => {
+      first([signingCertificate(), webCertificate()])
+      await openForm()
+      expect(await dialog().findByText(notice(2))).toBeVisible()
+      expect(m.certificates.mock.calls[0][0]).toMatchObject({ sort_by: 'created_at', sort_order: 'desc' })
+      expect(m.certificates).toHaveBeenCalledTimes(50)
+    })
+
+    it('never says that none can sign, in the form nor in the first steps', async () => {
+      first([webCertificate()])
+      m.signing.getProfiles.mockResolvedValue({ data: [] })
+      await open()
+      await waitFor(() => expect(document.getElementById('code-signing-step-certificate')).toHaveTextContent(enT('overview.tiles.state.unknown')))
+      fireEvent.click(document.getElementById('code-signing-go-profile'))
+      expect(await dialog().findByText(notice(1))).toBeVisible()
+      expect(dialog().queryByText(T('noCertificate'))).toBeNull()
+    })
+  })
+
   it('sends nothing while a field is wrong, and opens the options that hold it', async () => {
     await openForm()
     fireEvent.change(document.getElementById('cs-quota'), { target: { value: '0' } })

@@ -11336,6 +11336,7 @@
     "chooseCertificate": "Choose a certificate",
     "keyReserved": "Its private key can no longer be exported.",
     "noCertificate": "No certificate can sign code. Issue one with the code signing usage and an RSA (2048 to 4096) or NIST ECDSA key held by UCM.",
+    "partialCertificates": "Checked {{shown}} of {{total}} certificates, newest first: an older one may be missing.",
     "errors": {
       "name": "Give the profile a name",
       "nameTaken": "Another profile has this name",

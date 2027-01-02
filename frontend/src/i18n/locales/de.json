@@ -11336,6 +11336,7 @@
     "chooseCertificate": "Zertifikat wählen",
     "keyReserved": "Sein privater Schlüssel kann nicht mehr exportiert werden.",
     "noCertificate": "Kein Zertifikat kann Code signieren. Stellen Sie eines mit der Verwendung Codesignierung und einem von UCM gehaltenen RSA-Schlüssel (2048 bis 4096) oder NIST-ECDSA-Schlüssel aus.",
+    "partialCertificates": "{{shown}} von {{total}} Zertifikaten geprüft, die neuesten zuerst: Ein älteres kann fehlen.",
     "errors": {
       "name": "Geben Sie dem Profil einen Namen",
       "nameTaken": "Ein anderes Profil hat diesen Namen",

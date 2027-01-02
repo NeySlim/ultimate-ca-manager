@@ -951,7 +951,7 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
 
 1. Issue a **code signing** certificate, RSA 3072 or ECDSA P-256. UCM must hold its key.
 2. In **Enrollment > Timestamping**, set a dedicated RSA or ECDSA certificate and enable the service.
-3. In **Enrollment > Code Signing**, create a profile with the certificate. By API: `POST /api/v2/code-signing/profiles`.
+3. In **Enrollment > Code Signing**, create a profile with the certificate. By API: `POST /api/v2/code-signing/profiles`. The form checks the 5,000 newest certificates whose key UCM holds: name an older one by API.
 4. Open the profile, then **New key**. The key is shown once: store it among the secrets of the CI. Its reference, in the profile, names it for good.
 5. Paste in the CI the commands shown with the key. They need `osslsigncode` 2.17 and `jq`:
    ```bash

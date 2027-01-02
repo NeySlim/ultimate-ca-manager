@@ -11336,6 +11336,7 @@
     "chooseCertificate": "証明書を選択",
     "keyReserved": "この秘密鍵はエクスポートできなくなります。",
     "noCertificate": "コードに署名できる証明書がありません。コード署名の用途を持ち、UCMが RSA（2048～4096）または NIST ECDSA の鍵を保管する証明書を発行してください。",
+    "partialCertificates": "証明書 {{total}} 件のうち、新しい順に {{shown}} 件を確認しました。古い証明書は表示されない場合があります。",
     "errors": {
       "name": "プロファイル名を入力してください",
       "nameTaken": "同じ名前のプロファイルがあります",

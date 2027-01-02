@@ -23,11 +23,11 @@ const BADGES = { done: ['good', 'check', 'shell.setup.stateDone'], todo: ['warn'
 
 export default function FirstSteps({ onCreate }) {
   const { t } = useTranslation()
-  const { certificates, failure } = useSigningCertificates()
+  const { certificates, partial, failure } = useSigningCertificates()
   const timestamp = useTimestampState()
   if ((certificates === null && !failure) || timestamp === null) return <SkeletonPanel label={t('common.loading')} />
   const steps = [
-    { id: 'certificate', state: failure ? 'unknown' : certificates.length ? 'done' : 'todo', to: '/certificates', form: ISSUE_STATE },
+    { id: 'certificate', state: certificates?.length ? 'done' : failure || partial ? 'unknown' : 'todo', to: '/certificates', form: ISSUE_STATE },
     { id: 'timestamp', state: timestamp, to: timestamp === 'unknown' ? null : '/tsa-config?tab=config' },
     { id: 'profile', state: 'todo', onClick: onCreate },
   ]
