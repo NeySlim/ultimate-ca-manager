@@ -29,6 +29,8 @@ vi.mock('../../../lib/utils', async (original) => ({ ...(await original()), expo
 
 import CodeSigningPage from '../../CodeSigningPage'
 
+const LOCALES = import.meta.glob('../../../i18n/locales/*.json', { eager: true, import: 'default' })
+
 let where
 const Where = () => { where = useLocation(); return null }
 const open = async (path = '/code-signing') => {
@@ -140,6 +142,12 @@ describe('the profiles', () => {
     expect(panel.getByText(T('itsSignatures')).parentElement).toHaveTextContent(new RegExp(`^${T('itsSignatures')}$`))
     expect(panel.getByText(T('warnings.key_exported'))).toBeVisible()
     expect(panel.queryByText('raw')).toBeNull()
+  })
+
+  it('a key UCM did not generate, or cannot tell, is never said to be imported', async () => {
+    m.signing.getProfiles.mockResolvedValue({ data: [profile({ warnings: [{ code: 'key_imported', message: 'raw' }] })] })
+    expect((await openDock()).getByText('UCM did not generate this private key, or cannot tell: a copy may exist elsewhere.')).toBeVisible()
+    for (const [lang, { codeSigning }] of Object.entries(LOCALES)) expect(codeSigning.warnings.key_imported, lang).not.toMatch(/import|импорт|імпорт|インポート|导入/i)
   })
 
   it('revokes its own key by the account, a colleague\'s by the users', async () => {

@@ -11382,7 +11382,7 @@
     "warnings": {
       "key_exported": "La clave privada ya se exportó: una copia puede firmar fuera de UCM. Mejor use un certificado nuevo.",
       "key_deployed": "Un despliegue envió esta clave privada: una copia puede firmar fuera de UCM.",
-      "key_imported": "Se importó este certificado, u otro con la misma clave: su clave privada puede existir en otro lugar.",
+      "key_imported": "UCM no generó esta clave, o no puede saberlo: puede existir una copia en otro lugar.",
       "no_timestamp": "Sin sello de tiempo, las firmas dejan de ser válidas cuando caduca el certificado.",
       "rsa_2048": "Para firmar código se recomienda RSA 3072 o superior.",
       "timestamp_unavailable": "El servicio de sellado de tiempo no está listo"

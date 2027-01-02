@@ -11381,7 +11381,7 @@
     "warnings": {
       "key_exported": "La clé privée a déjà été exportée : une copie peut signer hors d’UCM. Préférez un nouveau certificat.",
       "key_deployed": "Un déploiement a envoyé cette clé privée : une copie peut signer hors d’UCM.",
-      "key_imported": "Ce certificat, ou un autre de même clé, a été importé : sa clé privée existe peut-être ailleurs.",
+      "key_imported": "UCM n’a pas généré cette clé, ou ne peut pas le savoir : une copie existe peut-être ailleurs.",
       "no_timestamp": "Sans horodatage, les signatures cessent d’être valables à l’expiration du certificat.",
       "rsa_2048": "RSA 3072 ou plus est recommandé pour signer du code.",
       "timestamp_unavailable": "L’horodatage n’est pas prêt"

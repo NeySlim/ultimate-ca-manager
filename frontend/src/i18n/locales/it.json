@@ -11381,7 +11381,7 @@
     "warnings": {
       "key_exported": "La chiave privata è già stata esportata: una copia può firmare fuori da UCM. Meglio un nuovo certificato.",
       "key_deployed": "Un deployment ha inviato questa chiave privata: una copia può firmare fuori da UCM.",
-      "key_imported": "Questo certificato, o un altro con la stessa chiave, è stato importato: la sua chiave privata può esistere altrove.",
+      "key_imported": "UCM non ha generato questa chiave, o non può saperlo: una copia può esistere altrove.",
       "no_timestamp": "Senza marca temporale, le firme non sono più valide alla scadenza del certificato.",
       "rsa_2048": "Per firmare codice è consigliato RSA 3072 o superiore.",
       "timestamp_unavailable": "La marcatura temporale non è pronta"

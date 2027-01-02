@@ -11381,7 +11381,7 @@
     "warnings": {
       "key_exported": "私钥曾被导出：副本可能在 UCM 之外签名。建议使用新证书。",
       "key_deployed": "某次部署发送过此私钥：副本可能在 UCM 之外签名。",
-      "key_imported": "此证书或同密钥的另一张证书是导入的：其私钥可能存在于别处。",
+      "key_imported": "此私钥不是由 UCM 生成的，或 UCM 无法确定：别处可能存在副本。",
       "no_timestamp": "没有时间戳时，证书过期后签名即失效。",
       "rsa_2048": "代码签名建议使用 RSA 3072 或更高。",
       "timestamp_unavailable": "时间戳服务未就绪"
