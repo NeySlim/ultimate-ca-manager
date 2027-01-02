@@ -7,7 +7,7 @@ without a separate hash that is neither EdDSA nor post-quantum scores 25 here, 1
 """
 from datetime import timedelta
 
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import Integer, and_, case, cast, func, or_
 
 from models import Certificate
 from services.compliance_service import GRADE_THRESHOLDS, key_algo_sort_points
@@ -22,6 +22,19 @@ def _lifetime_over(dialect, days):
     if dialect == 'sqlite':
         return func.julianday(Certificate.valid_to) - func.julianday(Certificate.valid_from) >= days + 1
     return Certificate.valid_to - Certificate.valid_from >= timedelta(days=days + 1)
+
+
+def lifetime_days(dialect):
+    """Whole days from valid_from to valid_to as timedelta.days counts them, NULL below one day."""
+    if dialect == 'sqlite':
+        # Integer microseconds: julianday's float rounds a whole number of days down
+        def micros(column):
+            return (cast(func.strftime('%s', column), Integer) * 1000000
+                    + cast(func.substr(column, 21, 6), Integer))
+        length = micros(Certificate.valid_to) - micros(Certificate.valid_from)
+        return case((length >= 86400000000, length // 86400000000))
+    seconds = func.extract('epoch', Certificate.valid_to - Certificate.valid_from)
+    return case((seconds >= 86400, cast(func.floor(seconds / 86400), Integer)))
 
 
 def _ca_type():

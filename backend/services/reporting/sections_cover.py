@@ -62,7 +62,7 @@ def _add_cover_page(pdf, data):
     x3 = x2 + panel_w + panel_gap
     _cover_panel(pdf, x3, panel_y, panel_w, panel_h,
                  'CERTIFICATES', str(data['total_certs']), C['primary'],
-                 '%d active, %d expiring' % (data['active_certs'], len(data['expiring_30'])))
+                 '%d active, %d expiring' % (data['active_certs'], data['expiring_30_count']))
 
     gauge_y = panel_y + panel_h + 10
     _risk_gauge(pdf, 10, gauge_y, 190, data['risk_score'])
@@ -79,8 +79,8 @@ def _add_cover_page(pdf, data):
     pdf.cell(0, 5, 'KEY FINDINGS')
 
     findings = []
-    if len(data['expiring_30']) > 0:
-        findings.append('%d certificate(s) expiring within 30 days' % len(data['expiring_30']))
+    if data['expiring_30_count'] > 0:
+        findings.append('%d certificate(s) expiring within 30 days' % data['expiring_30_count'])
     if data['expired_certs'] > 0:
         findings.append('%d expired certificate(s) in inventory' % data['expired_certs'])
     if data['revoked_certs'] > 0:
@@ -107,7 +107,7 @@ def _add_cover_page(pdf, data):
     gap = 3.75
     metrics = [
         (str(data['active_certs']), 'Active', C['success']),
-        (str(len(data['expiring_30'])), 'Expiring', C['warning']),
+        (str(data['expiring_30_count']), 'Expiring', C['warning']),
         (str(data['expired_certs']), 'Expired', C['danger']),
         (str(data['revoked_certs']), 'Revoked', C['slate500']),
         (str(data['total_cas']), 'CAs', C['primary']),

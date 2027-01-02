@@ -1,0 +1,33 @@
+"""What a report says of a certificate, from the columns its certificate was stored with.
+
+Only a row whose columns cannot say it (no certificate, a key the columns do not spell,
+unreadable) has its PEM read, by the same properties the model uses."""
+from models import Certificate
+from utils import key_algorithms
+
+CLASSICAL = ('RSA ', 'EC ', 'DSA ')
+
+
+def stored_key_type(key_algo):
+    """``Certificate.key_type`` as ``key_algo`` spells it; None when only the PEM can say it."""
+    if not key_algo:
+        return None
+    post_quantum = key_algorithms.post_quantum_info(key_algo)
+    if post_quantum:
+        return post_quantum.label
+    registered = key_algorithms.get(key_algo)
+    if registered is not None:
+        return registered.legacy_key_algo
+    return key_algo if key_algo.startswith(CLASSICAL) else None
+
+
+class PemRow:
+    """A row of selected columns that parses its certificate or request as the model does."""
+    _crt_or_csr = Certificate._crt_or_csr
+    key_facts = Certificate.key_facts
+    key_type = Certificate.key_type
+    signature_algorithm = Certificate.signature_algorithm
+    san_entries = Certificate.san_entries
+
+    def __init__(self, row):
+        self.__dict__.update(row._mapping)

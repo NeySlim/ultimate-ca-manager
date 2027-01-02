@@ -4,10 +4,17 @@ import logging
 from datetime import timedelta
 from collections import Counter
 
-from models import Certificate, CA, AuditLog
+from sqlalchemy import case, distinct, func, or_, select
+from sqlalchemy.orm import defer
+
+from models import db, Certificate, CA, AuditLog
 from services.compliance_service import calculate_compliance_score
-from utils.cert_status import current_condition
-from utils.datetime_utils import utc_now
+from services.compliance_sql import grade_of, lifetime_days
+from services.dashboard_aggregates import SCORE_PARTS, score_parts, utc_day
+from services.reporting.stored_facts import PemRow, stored_key_type
+from utils.cert_status import awaits_certificate, current_condition, holds_certificate
+from utils.cooperative import give_turn
+from utils.datetime_utils import utc_isoformat, utc_now
 from utils.days_remaining import days_remaining
 
 logger = logging.getLogger(__name__)
@@ -36,18 +43,6 @@ C = {
 }
 
 
-def cert_status(cert, now):
-    """Determine the status of a certificate."""
-    if cert.revoked:
-        return 'revoked'
-    if cert.valid_to:
-        if cert.valid_to < now:
-            return 'expired'
-        if (cert.valid_to - now).days <= 30:
-            return 'expiring'
-    return 'valid'
-
-
 def score_to_grade(score):
     """Convert a numeric compliance score to a letter grade."""
     if score >= 95:
@@ -63,91 +58,147 @@ def score_to_grade(score):
     return 'F'
 
 
+def _status(now):
+    """'revoked', 'expired', 'expiring' (less than 31 days left) or 'valid' (no date included)."""
+    return case((Certificate.revoked.is_(True), 'revoked'), (Certificate.valid_to < now, 'expired'),
+                (Certificate.valid_to < now + timedelta(days=31), 'expiring'), else_='valid')
+
+
+def _inventory(now, dialect, conditions):
+    """Counters by status, algorithm, source and lifetime, groups taken in order of first id."""
+    columns = (_status(now).label('status'),
+               func.coalesce(func.nullif(Certificate.source, ''), 'manual').label('source'),
+               Certificate.key_algo.label('key_algo'), lifetime_days(dialect).label('days'))
+    rows = select(*columns, Certificate.id.label('id')).where(*conditions).subquery()
+    keys = (rows.c.status, rows.c.source, rows.c.key_algo, rows.c.days)
+    status, algos, sources, lifetimes, spellings = Counter(), Counter(), Counter(), [], set()
+    for row in db.session.execute(select(*keys, func.count()).group_by(*keys)
+                                  .order_by(func.min(rows.c.id))).all():
+        state, source, key_algo, days, n = row
+        status[state] += n
+        sources[source] += n
+        spellings.add(key_algo)
+        if key_algo:
+            algos[key_algo.upper()] += n
+        if days is not None:
+            lifetimes += [int(days)] * n
+    lifetimes.sort()
+    return status, algos, sources, lifetimes, spellings
+
+
+def _expiring(now, conditions):
+    """``(how many expire within 30 days, within 7 days, the first twenty of the 30)``."""
+    due = (*conditions, Certificate.revoked.isnot(True), Certificate.valid_to > now,
+           Certificate.valid_to <= now + timedelta(days=30))
+    within_30, within_7 = db.session.execute(select(
+        func.count(), func.count(case((Certificate.valid_to <= now + timedelta(days=7), 1)))
+    ).where(*due)).one()
+    first = db.session.execute(select(
+        Certificate.id, Certificate.descr, Certificate.subject_cn, Certificate.issuer, Certificate.key_algo,
+        Certificate.valid_to).where(*due).order_by(Certificate.valid_to, Certificate.id).limit(20)).all()
+    return within_30, within_7, first
+
+
+def _python_score(row, now):
+    """calculate_compliance_score for a row only its PEM can describe."""
+    cert = PemRow(row)
+    facts = cert.key_facts
+    status = 'revoked' if cert.revoked else 'expired' if cert.valid_to and cert.valid_to < now else 'valid'
+    return calculate_compliance_score({
+        'key_type': facts['key_type'], 'key_algorithm': facts['key_algorithm'], 'key_size': facts['key_size'],
+        'key_algo': cert.key_algo, 'signature_algorithm': cert.signature_algorithm, 'status': status,
+        'days_remaining': days_remaining(cert.valid_to, now), 'cert_type': cert.cert_type,
+        'valid_from': utc_isoformat(cert.valid_from), 'valid_to': utc_isoformat(cert.valid_to),
+        'san_dns': cert.san_dns, 'san_ip': cert.san_ip, 'san_email': cert.san_email,
+        'san_combined': ', '.join(cert.san_entries)})
+
+
+def _scores(now, conditions, spellings):
+    """``(certificates, sum of scores, per-grade counts, per-category totals)``: counted in SQL,
+    except the rows whose columns do not describe them (a request without certificate, a key they
+    do not spell, an unreadable certificate), scored in Python a slice at a time."""
+    odd = [s for s in spellings if s is not None and stored_key_type(s) is None]
+    described = (holds_certificate(), Certificate.key_algo.isnot(None), Certificate.key_algo.notin_(odd))
+    total = score_sum = scored = 0
+    grades, parts_sum = Counter(), [0] * len(SCORE_PARTS)
+
+    def add(parts, n):
+        nonlocal total, score_sum, scored
+        score = sum(parts)
+        total += n
+        scored += n
+        score_sum += score * n
+        grades[grade_of(score)] += n
+        for i, points in enumerate(parts):
+            parts_sum[i] += points * n
+
+    for parts, n, _ in score_parts(db.session, now, (*conditions, *described), {}):
+        add(parts, n)
+    give_turn()
+
+    rest = or_(awaits_certificate(), Certificate.key_algo.is_(None), Certificate.key_algo.in_(odd))
+    ids = db.session.scalars(select(Certificate.id).where(*conditions, rest).order_by(Certificate.id)).all()
+    columns = [getattr(Certificate, name) for name in (
+        'id', 'crt', 'csr', 'key_algo', 'cert_type', 'valid_from', 'valid_to', 'revoked', 'san_dns', 'san_ip',
+        'san_email', 'san_uri', 'san_upn')]
+    for start in range(0, len(ids), 200):
+        for row in db.session.execute(select(*columns).where(Certificate.id.in_(ids[start:start + 200]))).all():
+            try:
+                result = _python_score(row, now)
+                add([result['breakdown'][name]['score'] for name, _ in SCORE_PARTS], 1)
+            except Exception:
+                logger.warning('Compliance score of certificate %s failed', row.id, exc_info=True)
+                total += 1
+                grades['F'] += 1
+            give_turn()
+
+    categories = {name: {'total': parts_sum[i], 'max': maximum * scored, 'count': scored}
+                  for i, (name, maximum) in enumerate(SCORE_PARTS)} if scored else {}
+    return total, score_sum, grades, categories
+
+
+def _audit(now, dialect):
+    """The audit figures of the last 30 days."""
+    recent = AuditLog.timestamp >= now - timedelta(days=30)
+    actions = Counter({action: n for action, n in db.session.execute(
+        select(AuditLog.action, func.count()).where(recent).group_by(AuditLog.action)
+        .order_by(func.min(AuditLog.id))).all()})
+    give_turn()
+    day = utc_day(AuditLog.timestamp)
+    daily = {str(d): n for d, n in db.session.execute(select(day, func.count()).where(recent).group_by(day)).all()}
+    give_turn()
+    users = db.session.execute(select(func.count(distinct(func.nullif(AuditLog.username, '')))).where(recent)).scalar()
+    return actions, daily, users
+
+
 def collect_report_data(where=(), ca_where=()):
     """Collect and aggregate all data needed for report generation; *where* and *ca_where*
-    (conditions on Certificate and on CA) keep the caller's scope (#464)."""
+    (conditions on Certificate and on CA) keep the caller's scope (#464).
+
+    Counted in the database: no certificate nor audit entry is loaded to be counted."""
     now = utc_now()
+    dialect = db.session.get_bind().dialect.name
+    conditions = (current_condition(), *where)
 
-    all_certs = Certificate.query.filter(current_condition(), *where).all()
-    active, expired, expiring_30, expiring_7, revoked = [], [], [], [], []
-    status_counts = Counter()
-    algo_counts = Counter()
-    source_counts = Counter()
-    lifetime_days = []
-    compliance_scores = []
-    compliance_breakdowns = []
-    grade_counts = Counter()
+    status_counts, algo_counts, source_counts, lifetimes, spellings = _inventory(now, dialect, conditions)
+    give_turn()
+    expiring_30, expiring_7, first_expiring = _expiring(now, conditions)
+    give_turn()
+    total_certs, score_sum, grade_counts, category_scores = _scores(now, conditions, spellings)
+    give_turn()
 
-    for cert in all_certs:
-        status = cert_status(cert, now)
-        status_counts[status] += 1
-        if cert.key_algo:
-            algo_counts[cert.key_algo.upper()] += 1
-        source_counts[cert.source or 'manual'] += 1
+    # CAs: a handful of rows, their private keys left unread
+    all_cas = CA.query.options(defer(CA.prv, raiseload=True)).filter(*ca_where).all()
+    roots = 0
+    for ca in all_cas:
+        roots += ca.is_root
+        give_turn()
 
-        if cert.valid_from and cert.valid_to:
-            lt = (cert.valid_to - cert.valid_from).days
-            if lt > 0:
-                lifetime_days.append(lt)
-
-        if status == 'valid':
-            active.append(cert)
-        elif status == 'expired':
-            expired.append(cert)
-        elif status == 'revoked':
-            revoked.append(cert)
-
-        if cert.valid_to and not cert.revoked:
-            days_left = days_remaining(cert.valid_to, now)
-            if days_left is not None and 0 < days_left <= 30:
-                expiring_30.append(cert)
-            if days_left is not None and 0 < days_left <= 7:
-                expiring_7.append(cert)
-
-        try:
-            cd = cert.to_dict() if hasattr(cert, 'to_dict') else cert
-            sd = calculate_compliance_score(cd)
-            compliance_scores.append(sd['score'])
-            compliance_breakdowns.append(sd.get('breakdown', {}))
-            grade_counts[sd['grade']] += 1
-        except Exception:
-            grade_counts['F'] += 1
-            compliance_scores.append(0)
-
-    # CAs
-    all_cas = CA.query.filter(*ca_where).all()
-    root_cas = [ca for ca in all_cas if ca.is_root]
-    intermediate_cas = [ca for ca in all_cas if not ca.is_root]
-
-    # Average compliance per category
-    category_scores = {}
-    for bd in compliance_breakdowns:
-        for cat, info in bd.items():
-            if isinstance(info, dict) and 'score' in info and 'max' in info:
-                if cat not in category_scores:
-                    category_scores[cat] = {'total': 0, 'max': 0, 'count': 0}
-                category_scores[cat]['total'] += info['score']
-                category_scores[cat]['max'] += info['max']
-                category_scores[cat]['count'] += 1
-
-    avg_score = round(sum(compliance_scores) / len(compliance_scores)) if compliance_scores else 0
+    avg_score = round(score_sum / total_certs) if total_certs else 0
     avg_grade = score_to_grade(avg_score)
-
-    # Audit (30 days)
-    thirty_days_ago = now - timedelta(days=30)
-    recent_logs = AuditLog.query.filter(AuditLog.timestamp >= thirty_days_ago).all()
-    action_counts = Counter()
-    daily_activity = Counter()
-    failed_logins = 0
-    unique_users = set()
-    for log in recent_logs:
-        action_counts[log.action] += 1
-        if log.timestamp:
-            daily_activity[log.timestamp.strftime('%Y-%m-%d')] += 1
-        if log.action == 'login_failed':
-            failed_logins += 1
-        if log.username:
-            unique_users.add(log.username)
+    action_counts, daily_activity, unique_users = _audit(now, dialect)
+    failed_logins = action_counts['login_failed']
+    give_turn()
 
     # Discovery scan info
     last_scan = None
@@ -166,18 +217,18 @@ def collect_report_data(where=(), ca_where=()):
     # Risk assessment
     risk_score = 0
     risk_items = []
-    if len(expiring_7) > 0:
+    if expiring_7 > 0:
         risk_score += 30
-        risk_items.append(('CRITICAL', '%d cert(s) expire within 7 days' % len(expiring_7)))
-    if len(expiring_30) > 3:
+        risk_items.append(('CRITICAL', '%d cert(s) expire within 7 days' % expiring_7))
+    if expiring_30 > 3:
         risk_score += 15
-        risk_items.append(('HIGH', '%d cert(s) expire within 30 days' % len(expiring_30)))
-    elif len(expiring_30) > 0:
+        risk_items.append(('HIGH', '%d cert(s) expire within 30 days' % expiring_30))
+    elif expiring_30 > 0:
         risk_score += 5
-        risk_items.append(('MEDIUM', '%d cert(s) expire within 30 days' % len(expiring_30)))
-    if len(expired) > 0:
+        risk_items.append(('MEDIUM', '%d cert(s) expire within 30 days' % expiring_30))
+    if status_counts['expired'] > 0:
         risk_score += 20
-        risk_items.append(('HIGH', '%d expired cert(s) still in inventory' % len(expired)))
+        risk_items.append(('HIGH', '%d expired cert(s) still in inventory' % status_counts['expired']))
     if avg_score < 50:
         risk_score += 25
         risk_items.append(('HIGH', 'Low compliance score (%d/100)' % avg_score))
@@ -213,30 +264,30 @@ def collect_report_data(where=(), ca_where=()):
     return {
         'generated_at': now,
         'version': version,
-        'total_certs': len(all_certs),
-        'active_certs': len(active),
-        'expired_certs': len(expired),
-        'expiring_30': expiring_30,
-        'expiring_7': expiring_7,
-        'revoked_certs': len(revoked),
+        'total_certs': total_certs,
+        'active_certs': status_counts['valid'],
+        'expired_certs': status_counts['expired'],
+        'expiring_30': first_expiring,
+        'expiring_30_count': expiring_30,
+        'expiring_7_count': expiring_7,
+        'revoked_certs': status_counts['revoked'],
         'status_counts': dict(status_counts),
         'algo_counts': dict(algo_counts),
         'source_counts': dict(source_counts),
-        'lifetime_days': lifetime_days,
+        'lifetime_days': lifetimes,
         'total_cas': len(all_cas),
-        'root_cas': len(root_cas),
-        'intermediate_cas': len(intermediate_cas),
+        'root_cas': roots,
+        'intermediate_cas': len(all_cas) - roots,
         'ca_list': all_cas,
         'avg_score': avg_score,
         'avg_grade': avg_grade,
         'grade_counts': dict(grade_counts),
         'category_scores': category_scores,
         'action_counts': dict(action_counts),
-        'daily_activity': dict(daily_activity),
+        'daily_activity': daily_activity,
         'failed_logins': failed_logins,
-        'unique_users': len(unique_users),
-        'total_audit_events': len(recent_logs),
-        'all_certs': all_certs,
+        'unique_users': unique_users,
+        'total_audit_events': sum(action_counts.values()),
         'risk_level': risk_level,
         'risk_score': risk_score,
         'risk_items': risk_items,
