@@ -293,3 +293,16 @@ def test_templates_removed_while_read_are_no_file(auth_client, park, monkeypatch
 def test_templates_turned_system_while_read_are_no_file(auth_client, park, monkeypatch):
     _changing(monkeypatch, CertificateTemplate, CertificateTemplate.name == f'{MARK}9 é', is_system=True)
     _refused(auth_client.get('/api/v2/templates/export'))
+
+
+@pytest.mark.parametrize('url, rows', [
+    ('/api/v2/certificates/export', 22), ('/api/v2/audit/export?resource_type=eqx', 37),
+    (f'/api/v2/discovery/export?search={MARK}', 17), ('/api/v2/truststore/export', 19),
+    ('/api/v2/templates/export', 10),
+])
+def test_an_export_gives_a_turn_between_slices(auth_client, park, monkeypatch, url, rows):
+    import utils.export_slices as export_slices
+    turns = []
+    monkeypatch.setattr(export_slices, 'give_turn', lambda: turns.append(True))
+    assert auth_client.get(url).status_code == 200
+    assert len(turns) >= rows // 3 + 1
