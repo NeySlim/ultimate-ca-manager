@@ -319,6 +319,38 @@ def test_a_threshold_of_two_thirds_holds_on_notafter_one_second_short():
     assert _order_due(90, 45, 60, short_of_a_second=True) is True
 
 
+HOUR = timedelta(hours=1)
+
+
+@pytest.mark.parametrize('backdated', [0, 1])
+@pytest.mark.parametrize('life, first, passes', [
+    (24, 9, 2), (30, 15, 2), (48, 32, 2), (49, 33, 2), (6 * 24, 4 * 24, 8), (90 * 24, 60 * 24, 120)])
+def test_a_certificate_of_a_day_has_two_passes_before_its_end(life, first, passes, backdated):
+    """Whenever the passes run, one every 6 hours; never due again as soon as it is issued."""
+    def due(age):
+        return _order_due(life / 24, (life - age) / 24, 30)
+    for start in range(6):
+        seen = [age for age in range(start + backdated, life, 6) if due(age)]
+        assert len(seen) >= passes and min(seen) >= first and min(seen) < first + 6, (start, seen)
+
+
+@pytest.mark.parametrize('life, first', [(20, 9), (16, 9), (12, 8), (3, 2)])
+def test_a_certificate_just_issued_is_not_due_however_short_its_life(life, first):
+    """Nine hours old, or in its last third."""
+    assert [_order_due(life / 24, (life - age) / 24, 30) for age in (first - 1, first)] == [False, True]
+
+
+def test_the_operators_threshold_and_the_cas_window_come_before(app):
+    assert _order_due(1.5, 1, 1) is True        # a day before the end, up to two thirds of the life
+    assert _order_due(2, 1, 1) is True
+    now = datetime(2026, 11, 5)
+    row = SimpleNamespace(id=1, certificate_id=1, acme_client_account_id=1, expires_at=now + 10 * HOUR)
+    window = {'suggested_window': {'start': now + 7 * HOUR, 'end': now + 8 * HOUR}}
+    with patch.object(renew_mod, '_cached_renewal_info', return_value=window), \
+            patch.object(renew_mod.db.session, 'get', return_value=SimpleNamespace(id=1)):
+        assert renew_mod._order_is_due(row, now, now + timedelta(days=30)) is False
+
+
 @pytest.mark.parametrize('account_url, renews', [('https://ca.example/acct/1', True), (None, False)])
 def test_only_a_registration_needs_the_email(app, order, account_url, renews):
     client = MagicMock()

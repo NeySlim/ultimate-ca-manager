@@ -153,8 +153,18 @@ def _order_row(account_id, ca, **fields):
     return order.id
 
 
+def _next_pass(account_id):
+    """The scheduled task goes by, once nobody is taken for sending a change any more."""
+    late = utc_now() - account_key_change.LEASE_DURATION - timedelta(seconds=1)
+    AcmeClientAccount.query.filter(AcmeClientAccount.id == account_id, AcmeClientAccount.key_change_at > late).update(
+        {'key_change_at': late})
+    db.session.commit()
+    account_key_change.finish_left_changes()
+
+
 def _works_with_one_key(account_id, ca):
-    """An order opens, its proof is made from the key the CA holds, and one key is left."""
+    """The next pass ends the change; an order opens, its proof is made from the key the CA holds."""
+    _next_pass(account_id)
     ok, message, order = _orders(account_id)
     assert ok, message
     row = _row(account_id)
@@ -270,7 +280,7 @@ def _cut(how, auth_client, account_id, ca, monkeypatch):
         if how == 'the database refuses the write':
             def refuse(*_a, **_k):
                 raise RuntimeError('database is locked')
-            patch.setattr(account_key_change, '_promote', refuse)
+            patch.setattr(account_key_change, '_keep', refuse)
             assert _change(auth_client, account_id, 'RS256').status_code == 502
             return
 
@@ -279,7 +289,7 @@ def _cut(how, auth_client, account_id, ca, monkeypatch):
 
         def stop(*_a, **_k):
             raise Stopped()
-        patch.setattr(account_key_change, '_send' if how == 'stopped before sending' else '_promote', stop)
+        patch.setattr(account_key_change, '_send' if how == 'stopped before sending' else '_keep', stop)
         with pytest.raises(Stopped):
             _change(auth_client, account_id, 'RS256')
 
@@ -295,6 +305,15 @@ def test_a_cut_change_leaves_both_keys_and_the_next_order_works(app, auth_client
         present, staged = _keys(account_id)
         assert present == before and staged not in (None, before)
         assert ca.accounts[_row(account_id).account_url].jwk in (present, staged)
+        if how == 'stopped before sending':      # taken for running until then
+            assert _orders(account_id)[1] == account_key_change.ORDER_OVERTAKEN
+            AcmeClientAccount.query.filter_by(id=account_id).update(
+                {'key_change_at': utc_now() - account_key_change.LEASE_DURATION})
+            db.session.commit()
+        ok, message, order = _orders(account_id)
+        assert ok, message
+        db.session.delete(order)
+        db.session.commit()
         _works_with_one_key(account_id, ca)
         assert _keys(account_id)[0] == staged     # the change asked for is finished, with the same key
         assert len(ca.accounts) == 1
@@ -398,7 +417,7 @@ def test_a_resumed_change_waits_for_an_order_opened_meanwhile(app, auth_client, 
         order_id = _order_row(account_id, ca)
         both = _keys(account_id)
         ca.seen.clear()
-        assert _orders(account_id)[0] is True
+        _next_pass(account_id)
         assert _keys(account_id) == both and KEY_CHANGE not in [url for *_, url in ca.seen]
         AcmeClientOrder.query.filter(AcmeClientOrder.acme_client_account_id == account_id).delete()
         db.session.commit()
@@ -671,7 +690,7 @@ def test_the_audit_names_who_what_and_the_public_fingerprints(app, auth_client, 
             assert entry.username == 'admin' and entry.resource_name == row.label
             assert all(part in entry.details for part in ('ES256', 'RS256', *thumbprints))
         # The change cut short is finished by nobody in particular
-        assert _orders(account_id)[0] is True
+        _next_pass(account_id)
         last = AuditLog.query.filter(AuditLog.id > floor).filter_by(
             action='acme_ca_account_key_change').order_by(AuditLog.id.desc()).first()
         assert last.username == 'system' and 'ES384' in last.details and last.success

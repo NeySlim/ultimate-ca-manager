@@ -14,7 +14,7 @@ vi.mock('../../../hooks', () => ({
   useClipboard: () => ({ copy: vi.fn() }), usePermission: () => ({ canWrite: () => true, canDelete: () => rights.canDelete }),
 }))
 vi.mock('../DnsUpdateKeysPanel', () => ({ default: () => null }))
-const api = vi.hoisted(() => ({ changeCaAccountKey: vi.fn() }))
+const api = vi.hoisted(() => ({ changeCaAccountKey: vi.fn(), registerCaAccount: vi.fn() }))
 vi.mock('../../../services', () => ({ acmeService: api }))
 
 import CaAccountsView from '../client/CaAccountsView'
@@ -100,8 +100,16 @@ it('says that a change awaits the CA, and nothing otherwise', async () => {
   expect(await screen.findByText('acme.keyChangePending:RS256')).toBeInTheDocument()
 })
 
+it('offers to register a registered account only while its key changes', async () => {
+  api.registerCaAccount.mockResolvedValue({ message: 'ok' })
+  const user = await open(account({ key_change_pending: 'RS256' }))
+  await user.click(await screen.findByRole('button', { name: 'acme.registerAccount' }))
+  expect(api.registerCaAccount).toHaveBeenCalledWith(7, 'a@example.com')
+})
+
 it('says nothing of a change when none is under way', async () => {
   await open()
   expect(await screen.findByText('acme.accountUrl')).toBeInTheDocument()
   expect(screen.queryByText('acme.keyChange')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'acme.registerAccount' })).toBeNull()
 })

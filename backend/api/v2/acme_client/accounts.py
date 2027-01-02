@@ -22,10 +22,10 @@ import logging
 
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from flask import g, request
+from flask import request
 from sqlalchemy import or_
 
-from api.v2.acme_client import bp
+from api.v2.acme_client import asked_by, bp
 from auth.unified import require_auth
 from utils.acme_jwk import jws_alg_for_key
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
@@ -549,10 +549,9 @@ def change_ca_account_key(account_id):
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
         return error_response('Request body must be a JSON object', 400)
-    user = getattr(g, 'current_user', None)
     try:
         account_key_change.change_key(account_id, data.get('account_key_algorithm'),
-                                      username=getattr(user, 'username', None))
+                                      username=asked_by())
     except account_key_change.KeyChangeRefused as exc:
         return error_response(str(exc), exc.status)
     except Exception as exc:
@@ -611,7 +610,7 @@ def register_ca_account(account_id):
 
     try:
         client = AcmeClientService(account=acct)
-        success, message, account_url = client.register_account(email)
+        success, message, account_url = client.register_account(email, chosen=asked_by())
         if not success:
             return error_response(message, 400)
 

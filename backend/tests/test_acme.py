@@ -1038,7 +1038,7 @@ class TestAcmeClientAccountRegistration:
         class _Client:
             account = SimpleNamespace(label='fake', directory_url='https://acme.test/dir')
 
-            def register_account(self, email):
+            def register_account(self, email, chosen=None):
                 answer['email'] = email
                 return answer['result']
 

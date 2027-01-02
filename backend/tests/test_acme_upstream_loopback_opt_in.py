@@ -87,7 +87,7 @@ def registered(monkeypatch):
         def __init__(self, account=None, **kw):
             self.account = account
 
-        def register_account(self, email):
+        def register_account(self, email, chosen=None):
             reached.append(self.account.directory_url)
             return True, 'Account registered', 'https://127.0.0.1:14000/acct/1'
     monkeypatch.setattr(accounts, 'AcmeClientService', _Service)

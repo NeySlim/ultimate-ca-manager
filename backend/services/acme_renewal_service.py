@@ -72,6 +72,9 @@ KEPT_PER_WEEK = 5
 A_WEEK = timedelta(days=7)
 # How long a renewal waits for the order an earlier one opened: over at the pass a day later, not before
 KEPT_WAIT = timedelta(days=1) - timedelta(seconds=RENEWAL_PASS_SECONDS) / 2
+# A third of a life this short may hold one pass only: it is due this long before its end, two passes at least,
+# but not before this age
+SHORT_LIFE, SHORT_LIFE_DUE, SHORT_LIFE_AGE = timedelta(days=2), timedelta(hours=15), timedelta(hours=9)
 # In the last passes before the certificate ends, nothing holds back another order but the weekly limit
 LAST_CHANCE = timedelta(seconds=RENEWAL_PASS_SECONDS) * 3 / 2
 # RFC 9773 §4.2: the renewal instant drawn per certificate, kept while its window is unchanged
@@ -153,7 +156,10 @@ def _order_is_due(order, now, fallback_threshold):
         # notAfter is inclusive (RFC 5280 §4.1.2.5): a 90-day certificate ends one second short
         lifetime = certificate.valid_to - certificate.valid_from + timedelta(seconds=1)
         if (fallback_threshold - now) * 3 > lifetime * 2:
-            fallback_threshold = now + lifetime / 3
+            last = lifetime / 3
+            if lifetime <= SHORT_LIFE:
+                last = max(last, min(SHORT_LIFE_DUE, lifetime - SHORT_LIFE_AGE))
+            fallback_threshold = now + last
     return order.expires_at <= fallback_threshold
 
 
