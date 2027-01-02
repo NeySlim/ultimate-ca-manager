@@ -85,6 +85,21 @@ describe('the first steps', () => {
     expect(within(await step('certificate')).getByRole('link')).toHaveAttribute('href', '/certificates')
   })
 
+  it('what it may not read is unknown, not to do, and the next step is one it can take', async () => {
+    m.tsa.mockRejectedValue(Object.assign(new Error('Insufficient permissions'), { status: 403 }))
+    await open()
+    expect(await step('timestamp')).toHaveTextContent(enT('overview.tiles.state.unknown'))
+    expect(await step('timestamp')).not.toHaveTextContent(enT('shell.setup.stateTodo'))
+    expect(within(await step('timestamp')).queryByRole('link')).toBeNull()
+    expect(await step('profile')).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('certificates that could not be read are unknown too', async () => {
+    m.certificates.mockRejectedValue(Object.assign(new Error('Insufficient permissions'), { status: 403 }))
+    await open()
+    expect(await step('certificate')).toHaveTextContent(enT('overview.tiles.state.unknown'))
+  })
+
   it('an account that only reads gets no step and asks nothing for them', async () => {
     m.permissions = ['read:code_signing']
     await open()
