@@ -10,6 +10,9 @@ from utils.response import success_response, error_response, created_response, n
 from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
+from utils.export_slices import in_slices, one_database
+from utils.cooperative import give_turn
+from sqlalchemy import select
 from models import db
 from models.truststore import TrustedCertificate
 from services.audit_service import AuditService
@@ -601,28 +604,41 @@ def export_trust_bundle():
         return error_response('Unsupported expiry. Use: ' + ', '.join(_EXPIRY_STATES), 400)
 
     try:
-        query = TrustedCertificate.query
+        conditions = []
         if purposes != ['all']:
-            query = query.filter(TrustedCertificate.purpose.in_(purposes))
+            conditions.append(TrustedCertificate.purpose.in_(purposes))
         if expiries:
-            query = query.filter(_expiry_condition(expiries))
-        
-        certs = query.order_by(TrustedCertificate.name).all()
-        
-        if not certs:
-            return error_response('No certificates found matching criteria', 404)
-        
-        # an entry is readable when its first certificate is, as when it was added
-        pems, skipped = readable_pems(((c.id, c.certificate_pem) for c in certs),
-                                      load=x509.load_pem_x509_certificate)
+            conditions.append(_expiry_condition(expiries))
+
+        with one_database():
+            # The ids first, by the access path of the whole rows (a column no index covers)
+            ids = [row.id for row in db.session.execute(
+                select(TrustedCertificate.id, TrustedCertificate.certificate_pem.is_(None))
+                .where(*conditions).order_by(TrustedCertificate.name)).all()]
+            if not ids:
+                return error_response('No certificates found matching criteria', 404)
+
+            names = {}  # by the blocks of each entry: of two alike, the later name
+
+            def entries():
+                for chunk in in_slices(ids, lambda part: db.session.execute(
+                        select(TrustedCertificate.id, TrustedCertificate.name, TrustedCertificate.certificate_pem)
+                        .where(*conditions, TrustedCertificate.id.in_(part))).all()):
+                    for entry in chunk:
+                        if entry.certificate_pem:
+                            names[certificate_blocks(entry.certificate_pem)] = entry.name
+                        yield entry.id, entry.certificate_pem
+
+            # an entry is readable when its first certificate is, as when it was added
+            pems, skipped = readable_pems(entries(), load=x509.load_pem_x509_certificate)
+
         if not pems:
             return nothing_readable(skipped)
         headers = skipped_headers(skipped)
-        by_pem = {certificate_blocks(c.certificate_pem): c for c in certs if c.certificate_pem}
         if fmt == 'pem':
             bundle_lines = []
             for pem in pems:
-                bundle_lines.append(f'# {by_pem[pem].name}')
+                bundle_lines.append(f'# {names[pem]}')
                 bundle_lines.append(pem.decode().strip())
                 bundle_lines.append('')
 
@@ -630,8 +646,11 @@ def export_trust_bundle():
             return Response('\n'.join(bundle_lines), mimetype='application/x-pem-file', headers=headers)
 
         headers['Content-Disposition'] = content_disposition(purpose, '-bundle.p7b', fallback='all', prefix='truststore-')
-        p7b = pkcs7.serialize_certificates([x509.load_pem_x509_certificate(p) for p in pems],
-                                           serialization.Encoding.DER)
+        certs = []
+        for pem in pems:
+            certs.append(x509.load_pem_x509_certificate(pem))
+            give_turn()
+        p7b = pkcs7.serialize_certificates(certs, serialization.Encoding.DER)
         return Response(p7b, mimetype='application/x-pkcs7-certificates', headers=headers)
 
     except Exception as e:

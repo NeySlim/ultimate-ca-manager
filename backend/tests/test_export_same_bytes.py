@@ -271,3 +271,15 @@ def test_discovered_counts_beyond_what_it_writes(app, park):
     with app.app_context():
         items, total = DiscoveryService().export_items(5, search=MARK)
         assert (len(list(items)), total) == (5, 17)
+
+
+@pytest.mark.parametrize('fmt', ['pem', 'p7b'])
+def test_anchors_removed_while_read_are_no_file(auth_client, park, monkeypatch, fmt):
+    _removing(monkeypatch, TrustedCertificate, TrustedCertificate.fingerprint_sha256 == f'{17:064x}')
+    _refused(auth_client.get(f'/api/v2/truststore/export?format={fmt}'))
+
+
+def test_anchors_leaving_the_purpose_while_read_are_no_file(auth_client, park, monkeypatch):
+    _changing(monkeypatch, TrustedCertificate, TrustedCertificate.fingerprint_sha256 == f'{15:064x}',
+              purpose='system')
+    _refused(auth_client.get('/api/v2/truststore/export?purpose=root_ca'))
