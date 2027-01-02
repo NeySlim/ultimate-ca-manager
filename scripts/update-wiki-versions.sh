@@ -9,6 +9,7 @@
 #   - API docs version strings
 #   - Version badge on Home.md
 #   - "Latest Stable" table row
+#   - Helm chart version, image tags quoted in Home.md and Installation-Guide.md
 #
 # It does NOT touch:
 #   - Historical "(vX.Y)" references (feature introduction dates)
@@ -75,6 +76,15 @@ sed -i "s/Ultimate Certificate Manager v[0-9.]*/Ultimate Certificate Manager v${
 
 # 8. Latest Stable table
 sed -i "s/| Latest Stable | [0-9.]* |/| Latest Stable | ${NEW_VERSION} |/" Home.md
+
+# 9. Helm chart version (UCM X.Y is chart X.Y.0), image tags quoted alone, page footer
+sed -E -i "s/(charts\/ucm --version )[0-9]+\.[0-9]+\.0/\1${NEW_VERSION}.0/g" ./*.md
+sed -E -i \
+    -e "s/UCM [0-9]+\.[0-9]+ is chart \`[0-9]+\.[0-9]+\.0\`/UCM ${NEW_VERSION} is chart \`${NEW_VERSION}.0\`/" \
+    -e "s/^(\*\*Image tags\.\*\* \`)[0-9]+\.[0-9]+\`/\1${NEW_VERSION}\`/" \
+    -e "s/^(\*\*Version\*\*: )[0-9]+\.[0-9]+/\1${NEW_VERSION}/" Installation-Guide.md
+sed -E -i "s/\`:?[0-9]+\.[0-9]+-fips\`, \`(:?)3-fips\`/\`\1${NEW_VERSION}-fips\`, \`\13-fips\`/" Installation-Guide.md
+sed -E -i "s/\`:[0-9]+\.[0-9]+-fips\` and/\`:${NEW_VERSION}-fips\` and/" Home.md
 
 # Summary
 UPDATED=$(git diff --name-only | wc -l)
