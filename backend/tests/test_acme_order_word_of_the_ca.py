@@ -194,6 +194,36 @@ def test_a_finalization_reads_on_to_its_certificate(bench, said):  # noqa: F811
         bench.extra_certs.append(cert_id)
 
 
+@pytest.mark.parametrize('renewed', [False, True])
+def test_a_request_answered_invalid_by_anyone_then_silence_loses_nothing(bench, renewed):  # noqa: F811
+    """The CA issued, and its certificate is found once it answers."""
+    once = [True]
+    bench.client._sleep_before_next_poll = lambda *_a: bool(once) and once.pop()
+
+    def taken(order_url, csr):
+        held = bench.ca.orders[order_url]
+        held['pem'], held['status'] = bench.ca.issue(csr.public_key(), held['names']), LOST
+        return ANYONE['json invalid']
+    bench.ca.on_finalize_request = taken
+    if renewed:
+        with pytest.raises(Exception):
+            bench.renew()
+        order_id = bench.extra_orders[-1]
+    else:
+        order_id = bench.child(renewal_enabled=True).id
+        assert not bench.client.finalize_order(_read_order(order_id))[0]
+    order = _read_order(order_id)
+    assert order is not None and order.status != 'invalid' and order.pending_key
+    _reads(bench, order_id, 'valid')
+    if renewed:
+        assert bench.renew()[0] and bench.row().serial_number != bench.old_serial
+        assert len(bench.extra_orders) == 1
+    else:
+        ok, message, cert_id = bench.client.finalize_order(_read_order(order_id))
+        assert ok, message
+        bench.extra_certs.append(cert_id)
+
+
 def test_a_refused_request_keeps_its_key_unless_the_ca_says_ready(bench):  # noqa: F811
     order = bench.child(renewal_enabled=True)
     sent = _answers(bench, problem(400, 'badCSR'), ANYONE['json ready'])

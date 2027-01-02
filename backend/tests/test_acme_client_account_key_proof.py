@@ -17,6 +17,7 @@ from utils.datetime_utils import utc_now
 NEW_ACCOUNT = f'{StrictCa.BASE}/newAccount'
 PAGE = Answer('<html>Please sign in to the network</html>')
 GATEWAY = Answer('<html>Bad gateway</html>', 502)
+NO_ACCOUNT = Answer({'type': f'{ERROR}accountDoesNotExist', 'detail': 'No account has this key'}, 400)
 NO_ORDER = Answer({'type': f'{ERROR}malformed', 'detail': 'No order for ID 7'}, 404)
 
 
@@ -262,17 +263,80 @@ def test_the_proxy_keeps_the_account_it_reads_as_not_valid(app, auth_client, ca,
         _works_with_one_key(account_id, ca)
 
 
-def _both_gone(app, account_id, keys):
+def _asked_at(account_id, when):
+    AcmeClientAccount.query.filter_by(id=account_id).update({'key_change_at': when})
+    db.session.commit()
+
+
+A_WHILE = timedelta(minutes=11)     # over how long a key change is taken for running
+
+
+def _next_key_kept(app, account_id, keys):
+    """The next key is the account's now: the CA may have taken it, and the present one is unknown there."""
     with app.app_context():
-        assert _keys(account_id) == (keys[0], None)
+        assert _keys(account_id) == (keys[1], None)
         last = AuditLog.query.filter_by(action='acme_ca_account_key_change', resource_id=str(account_id)).order_by(
             AuditLog.id.desc()).first()
-        assert not last.success and 'neither key' in last.details
+        assert 'neither key' in last.details
+
+
+def _late_replicas(ca, monkeypatch):
+    """The CA took the change, and those who answer the questions have not heard of it."""
+    taken = []
+
+    def late(url, jws, pass_on):
+        if url == KEY_CHANGE:
+            taken.append(pass_on())
+            assert taken[-1].status_code == 200
+            return taken[-1]
+        return NO_ACCOUNT if taken and _is_question(url, jws) else None
+    _between(ca, monkeypatch, late)
+
+
+def test_a_key_the_ca_took_is_not_lost_to_late_replicas(app, auth_client, ca, account, monkeypatch):
+    account_id = account()
+    (url,) = ca.accounts
+    with monkeypatch.context() as patch:
+        _late_replicas(ca, patch)
+        r = _change(auth_client, account_id, 'RS256')
+        assert r.status_code == 502 and 'ten minutes' in r.get_json()['message'], r.get_json()
+        assert 'keeps working' not in r.get_json()['message']
+        with app.app_context():
+            both = _keys(account_id)
+            assert both[1] == ca.accounts[url].jwk
+            assert _row(account_id).key_change_at is not None      # the ten minutes count from the request
+            account_key_change.settle(account_id, finish=True)
+            account_key_change.finish_left_changes()
+            assert _keys(account_id) == both
+    with app.app_context():     # they have
+        account_key_change.settle(account_id, finish=True)
+        assert _keys(account_id) == (both[1], None)
+        _works_with_one_key(account_id, ca)
+
+
+def test_a_key_the_ca_took_stays_however_late_the_replicas(app, auth_client, ca, account, monkeypatch):
+    """Registering with it finds the account again."""
+    account_id = account()
+    (url,) = ca.accounts
+    with monkeypatch.context() as patch:
+        _late_replicas(ca, patch)
+        assert _change(auth_client, account_id, 'RS256').status_code == 502
+        with app.app_context():
+            both = _keys(account_id)
+            _asked_at(account_id, utc_now() - timedelta(days=30))
+            account_key_change.finish_left_changes()
+    _next_key_kept(app, account_id, both)
+    done, message = _register('api', app, auth_client, account_id)
+    assert done, message
+    with app.app_context():
+        assert list(ca.accounts) == [url] and _row(account_id).account_url == url
+        _works_with_one_key(account_id, ca)
 
 
 @pytest.mark.parametrize('how', ['not received', 'answer lost'])
 @pytest.mark.parametrize('path', ['api', 'service', 'ensure without url'])
 def test_an_account_the_ca_has_under_neither_key_registers_again(app, auth_client, ca, account, path, how):
+    """Ten minutes after the last request; a request without a time counts from the first such answer."""
     account_id = account()
     both = _staged(app, auth_client, ca, account_id, how)
     ca.accounts.clear()
@@ -281,37 +345,69 @@ def test_an_account_the_ca_has_under_neither_key_registers_again(app, auth_clien
             _row(account_id).account_url = None
             db.session.commit()
     done, message = _register(path.split()[0], app, auth_client, account_id)
+    assert not done and 'ten minutes' in message and ca.accounts == {}
+    with app.app_context():
+        since = _row(account_id).key_change_at
+        assert _keys(account_id) == both and since is not None
+        account_key_change.settle(account_id, finish=True)
+        assert (_keys(account_id), _row(account_id).key_change_at) == (both, since)
+        _asked_at(account_id, utc_now() - A_WHILE)
+    done, message = _register(path.split()[0], app, auth_client, account_id)
     assert done, message
-    _both_gone(app, account_id, both)
+    _next_key_kept(app, account_id, both)
     with app.app_context():
         assert list(ca.accounts) == [_row(account_id).account_url]
         _works_with_one_key(account_id, ca)
 
 
-def test_a_change_for_an_account_the_ca_has_no_more_says_to_register(app, auth_client, ca, account):
+@pytest.mark.parametrize('asked', [None, 'RS256', 'ES384'])
+def test_a_change_for_an_account_the_ca_has_no_more_says_to_register(app, auth_client, ca, account, asked):
     account_id = account()
     both = _staged(app, auth_client, ca, account_id)
     ca.accounts.clear()
-    r = _change(auth_client, account_id, 'RS256')
-    assert r.status_code == 502 and 'egister' in r.get_json()['message'], r.get_json()
-    assert 'keeps working' not in r.get_json()['message']
-    _both_gone(app, account_id, both)
+    r = _change(auth_client, account_id, asked)
+    assert r.status_code == 502 and 'ten minutes' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        assert _keys(account_id) == both
+        _asked_at(account_id, utc_now() - A_WHILE)
+    r = _change(auth_client, account_id, asked)
+    assert r.status_code == 502 and 'Register the account again' in r.get_json()['message'], r.get_json()
+    _next_key_kept(app, account_id, both)
 
 
 def test_an_account_that_goes_during_its_change(app, auth_client, ca, account, monkeypatch):
     account_id = account()
-    with app.app_context():
-        before = _keys(account_id)
 
     def wipe(url, _jws, _on):
         if url == KEY_CHANGE:
             ca.accounts.clear()
             return GATEWAY
-    _between(ca, monkeypatch, wipe)
-    r = _change(auth_client, account_id, 'RS256')
-    assert r.status_code == 502 and 'egister' in r.get_json()['message'], r.get_json()
+    with monkeypatch.context() as patch:
+        _between(ca, patch, wipe)
+        r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 502 and 'ten minutes' in r.get_json()['message'], r.get_json()
     assert 'keeps working' not in r.get_json()['message']
-    _both_gone(app, account_id, before)
+    with app.app_context():
+        both = _keys(account_id)
+        assert None not in both
+        _asked_at(account_id, utc_now() - A_WHILE)
+        account_key_change.finish_left_changes()
+    _next_key_kept(app, account_id, both)
+
+
+def test_an_account_gone_whose_next_key_the_ca_refuses_registers_with_the_present_one(
+        app, auth_client, ca, account):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id)
+    ca.accounts.clear()
+    ca.algs = ('ES256',)
+    with app.app_context():
+        _asked_at(account_id, utc_now() - A_WHILE)
+    done, message = _register('api', app, auth_client, account_id)
+    assert done, message
+    with app.app_context():
+        assert _keys(account_id) == (both[0], None)
+        _works_with_one_key(account_id, ca)
 
 
 @pytest.mark.parametrize('silent', [2, 3])
@@ -326,6 +422,7 @@ def test_one_key_the_ca_does_not_know_proves_nothing_of_the_other(app, auth_clie
             asked.append(url)
             return GATEWAY if len(asked) == silent or '/acct/' in url else None
     with app.app_context():
+        _asked_at(account_id, utc_now() - A_WHILE)
         with monkeypatch.context() as patch:
             _between(ca, patch, one_silent)
             account_key_change.settle(account_id, finish=True)
@@ -600,6 +697,21 @@ def test_a_proxy_order_read_past_its_validation_still_ends(app, auth_client, ca,
         assert db.session.get(AcmeClientOrder, order_id).certificate_id
 
 
+@pytest.mark.parametrize('at_ca, held', [('pending', True), ('processing', False), ('valid', False)])
+def test_a_proxy_order_asked_for_too_soon_still_holds_the_change(app, auth_client, ca, account, at_ca, held):
+    """The proxy records the client's request before the CA answers, here orderNotReady."""
+    account_id = account()
+    with app.app_context():
+        order_id = _order_row(account_id, ca, at_ca=at_ca, is_proxy_order=True)
+        order = db.session.get(AcmeClientOrder, order_id)
+        order.sent_csr = 'the request'
+        order.finalize_problem = {'type': f'{ERROR}orderNotReady', 'status': 403, 'csr_refused': False}
+        db.session.commit()
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == (409 if held else 200), r.get_json()
+    assert not held or '1 order(s)' in r.get_json()['message']
+
+
 def test_a_deactivated_proxy_order_never_turns_valid(app, auth_client, ca, account):
     """RFC 8555 7.5.2: the order its client gave up gets no certificate through another one's."""
     import json
@@ -722,11 +834,6 @@ def test_in_fips_mode_an_unapproved_key_does_not_sign_its_own_change(app, auth_c
     assert ca.seen == []
     with app.app_context():
         assert _keys(account_id) == before
-
-
-def _asked_at(account_id, when):
-    AcmeClientAccount.query.filter_by(id=account_id).update({'key_change_at': when})
-    db.session.commit()
 
 
 @needs_mldsa
