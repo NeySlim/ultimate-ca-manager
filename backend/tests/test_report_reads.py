@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import event
 
-from models import CA, Certificate, db
+from models import CA, AuditLog, Certificate, db
 from services.report_service import ReportService
 from services.reporting.formatters import collect_report_data
 from tests import report_dataset
@@ -107,3 +107,18 @@ def test_no_report_loads_a_key_or_a_certificate(park, report_type, fmt):
                                                          where=where, ca_where=ca_where))
     columns = {name for names, _ in found for name in names}
     assert found and not columns & SECRET, columns & SECRET
+
+
+def test_the_audit_figures_do_not_multiply_users_by_actions_and_days(app, park):
+    """The rows read for the audit grow with actions by day plus users, not with their product."""
+    park(1)
+
+    def rows():
+        return next(r for columns, r in _reads(lambda: collect_report_data(*_scope())) if 'part' in columns)
+    before = rows()
+    now = utc_now()
+    db.session.add_all(AuditLog(action=f'eqr-{a}', username=f'eqr-user-{u}', details='eqr',
+                                timestamp=now - timedelta(days=d, minutes=1))
+                       for a in range(5) for d in range(4) for u in range(10))
+    db.session.commit()
+    assert rows() - before <= 5 * 5 + 10  # a day more where the entries straddle midnight

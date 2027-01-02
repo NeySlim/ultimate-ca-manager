@@ -5,7 +5,7 @@ from datetime import timedelta
 from collections import Counter, namedtuple
 from types import SimpleNamespace
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import String, and_, case, cast, func, literal, null, or_, select, union_all
 from sqlalchemy.orm import defer
 
 from models import db, Certificate, CA, AuditLog
@@ -178,18 +178,23 @@ def _certificate_figures(now, dialect, conditions):
 
 
 def _audit(now, dialect):
-    """The audit figures of the last 30 days, from one statement so that they agree."""
-    day = utc_day(AuditLog.timestamp)
-    keys = (AuditLog.action, day, AuditLog.username)
-    actions, daily, users = Counter(), Counter(), set()
-    for action, on, username, n in db.session.execute(
-            select(*keys, func.count()).where(AuditLog.timestamp >= now - timedelta(days=30))
-            .group_by(*keys).order_by(func.min(AuditLog.id))).all():
-        actions[action] += n
-        daily[str(on)] += n
-        if username:
-            users.add(username)
-    return actions, dict(daily), len(users)
+    """The audit figures of the last 30 days, from one statement so that they agree: the entries
+    by action and day, then the users, whose number does not multiply the rows of the first."""
+    recent = AuditLog.timestamp >= now - timedelta(days=30)
+    day = cast(utc_day(AuditLog.timestamp), String)
+    by_day = select(literal(0).label('part'), AuditLog.action.label('name'), day.label('day'),
+                    func.count().label('n'), func.min(AuditLog.id).label('first_id')
+                    ).where(recent).group_by(AuditLog.action, day)
+    by_user = select(literal(1), AuditLog.username, cast(null(), String), func.count(), func.min(AuditLog.id)
+                     ).where(recent, AuditLog.username != '').group_by(AuditLog.username)
+    actions, daily, users = Counter(), Counter(), 0
+    for part, name, on, n, _ in db.session.execute(union_all(by_day, by_user).order_by('first_id')).all():
+        if part:
+            users += 1
+        else:
+            actions[name] += n
+            daily[on] += n
+    return actions, dict(daily), users
 
 
 def collect_report_data(where=(), ca_where=()):
