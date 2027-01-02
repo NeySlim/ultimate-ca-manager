@@ -3,11 +3,14 @@
 Named differences of the PDF data: ``all_certs`` is gone (no section read it); the expiring
 certificates are ``expiring_30_count``, ``expiring_7_count`` and the first twenty in
 ``expiring_30``; ``lifetime_days`` comes sorted; ties of equal dates follow the ids."""
+import uuid
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import select
 
 from models import AuditLog, CA, Certificate, db
+from services.compliance_sql import lifetime_days
 from services.report_service import ReportService
 from services.reporting import formatters
 from services.reporting.pdf_generator import build_pdf
@@ -189,3 +192,19 @@ def test_the_pdf_data_read_in_many_ranges_is_unchanged(park, monkeypatch):
     new = _comparable(formatters.collect_report_data(where, ca_where))
     for key in sorted(set(old) | set(new)):
         assert new.get(key) == old.get(key), key
+
+
+@pytest.mark.parametrize('micro', [0, 1, 500_000, 999_499, 999_500, 999_900, 999_999])
+def test_the_lifetime_is_counted_to_the_microsecond(park, micro):
+    start = NOW.replace(microsecond=0) + timedelta(microseconds=micro)
+    spans = [(start, start.replace(microsecond=0) + timedelta(days=2, seconds=-1, microseconds=999_900)),
+             (start.replace(microsecond=0), start.replace(microsecond=0) + timedelta(days=2, microseconds=micro - 1_000_000)),
+             (start, start + timedelta(days=2)), (start, start + timedelta(days=2, microseconds=-1))]
+    for i, (valid_from, valid_to) in enumerate(spans):
+        db.session.add(Certificate(refid=str(uuid.uuid4()), descr=f'{report_dataset.PREFIX}life-{i}',
+                                   valid_from=valid_from, valid_to=valid_to))
+    db.session.commit()
+    counted = dict(db.session.execute(
+        select(Certificate.descr, lifetime_days(db.engine.dialect.name))
+        .where(Certificate.descr.like(f'{report_dataset.PREFIX}life-%'))).all())
+    assert counted == {f'{report_dataset.PREFIX}life-{i}': (to - since).days for i, (since, to) in enumerate(spans)}

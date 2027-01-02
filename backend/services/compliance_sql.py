@@ -29,7 +29,7 @@ def lifetime_days(dialect):
     if dialect == 'sqlite':
         # Integer microseconds: julianday's float rounds a whole number of days down
         def micros(column):
-            return (cast(func.strftime('%s', column), Integer) * 1000000
+            return (cast(func.strftime('%s', func.substr(column, 1, 19)), Integer) * 1000000
                     + cast(func.substr(column, 21, 6), Integer))
         length = micros(Certificate.valid_to) - micros(Certificate.valid_from)
         return case((length >= 86400000000, length // 86400000000))
