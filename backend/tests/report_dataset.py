@@ -2,8 +2,11 @@
 import base64
 import json
 import random
+import subprocess
+import tempfile
 import uuid
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -33,10 +36,22 @@ def pems():
         'ed25519': self_signed(ed25519.Ed25519PrivateKey.generate()),
         'ed448': self_signed(ed448.Ed448PrivateKey.generate(), None),
     }
+    out['sm2'] = sm2()
     for label in ('ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87', 'SLH-DSA-SHA2-128s'):
         if key_algorithms.get(label) is not None:
             out[label.lower()] = self_signed(key_algorithms.generate(label), None)
     return out
+
+
+def sm2():
+    """A key pyca cannot load, whose ``key_algo`` does not spell its ``key_type``."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out, key = Path(tmp) / 'c.pem', str(Path(tmp) / 'k.pem')
+        for command in (['genpkey', '-algorithm', 'SM2', '-out', key],
+                        ['req', '-x509', '-key', key, '-sm3', '-out', str(out), '-subj', '/CN=sm2.example',
+                         '-days', '30']):
+            subprocess.run(['openssl', *command], check=True, capture_output=True)
+        return base64.b64encode(out.read_bytes()).decode()
 
 
 def csrs():
