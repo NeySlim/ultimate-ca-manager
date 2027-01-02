@@ -126,7 +126,7 @@ def test_an_order_the_ca_made_invalid_for_its_csr_says_why(bench, renewed, kind)
     def taken_then_invalid(url, payload, use_jwk=False):
         answer = real_post(url, payload)
         if url in bench.ca.orders and bench.ca.orders[url]['status'] == 'invalid':
-            body = {'status': 'invalid', 'error': {'type': f'urn:ietf:params:acme:error:{kind}', 'detail': DETAIL}}
+            body = {'status': 'invalid', 'identifiers': [], 'error': {'type': f'urn:ietf:params:acme:error:{kind}', 'detail': DETAIL}}
             answer.json = lambda: body
         return answer
 

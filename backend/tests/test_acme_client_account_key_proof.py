@@ -17,6 +17,7 @@ from utils.datetime_utils import utc_now
 NEW_ACCOUNT = f'{StrictCa.BASE}/newAccount'
 PAGE = Answer('<html>Please sign in to the network</html>')
 GATEWAY = Answer('<html>Bad gateway</html>', 502)
+NO_ORDER = Answer({'type': f'{ERROR}malformed', 'detail': 'No order for ID 7'}, 404)
 
 
 def _between(ca, monkeypatch, answer):
@@ -40,9 +41,9 @@ def _is_question(url, jws):
     return (url == NEW_ACCOUNT and 'onlyReturnExisting' in _payload(jws)) or '/acct/' in url
 
 
-def _staged(app, auth_client, ca, account_id, how='not received'):
+def _staged(app, auth_client, ca, account_id, how='not received', alg='RS256'):
     ca.how = how
-    assert _change(auth_client, account_id, 'RS256').status_code == 502
+    assert _change(auth_client, account_id, alg).status_code == 502
     ca.how = None
     with app.app_context():
         both = _keys(account_id)
@@ -261,6 +262,113 @@ def test_the_proxy_keeps_the_account_it_reads_as_not_valid(app, auth_client, ca,
         _works_with_one_key(account_id, ca)
 
 
+def _both_gone(app, account_id, keys):
+    with app.app_context():
+        assert _keys(account_id) == (keys[0], None)
+        last = AuditLog.query.filter_by(action='acme_ca_account_key_change', resource_id=str(account_id)).order_by(
+            AuditLog.id.desc()).first()
+        assert not last.success and 'neither key' in last.details
+
+
+@pytest.mark.parametrize('how', ['not received', 'answer lost'])
+@pytest.mark.parametrize('path', ['api', 'service', 'ensure without url'])
+def test_an_account_the_ca_has_under_neither_key_registers_again(app, auth_client, ca, account, path, how):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, how)
+    ca.accounts.clear()
+    if 'without' in path:
+        with app.app_context():
+            _row(account_id).account_url = None
+            db.session.commit()
+    done, message = _register(path.split()[0], app, auth_client, account_id)
+    assert done, message
+    _both_gone(app, account_id, both)
+    with app.app_context():
+        assert list(ca.accounts) == [_row(account_id).account_url]
+        _works_with_one_key(account_id, ca)
+
+
+def test_a_change_for_an_account_the_ca_has_no_more_says_to_register(app, auth_client, ca, account):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id)
+    ca.accounts.clear()
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 502 and 'egister' in r.get_json()['message'], r.get_json()
+    assert 'keeps working' not in r.get_json()['message']
+    _both_gone(app, account_id, both)
+
+
+def test_an_account_that_goes_during_its_change(app, auth_client, ca, account, monkeypatch):
+    account_id = account()
+    with app.app_context():
+        before = _keys(account_id)
+
+    def wipe(url, _jws, _on):
+        if url == KEY_CHANGE:
+            ca.accounts.clear()
+            return GATEWAY
+    _between(ca, monkeypatch, wipe)
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 502 and 'egister' in r.get_json()['message'], r.get_json()
+    assert 'keeps working' not in r.get_json()['message']
+    _both_gone(app, account_id, before)
+
+
+@pytest.mark.parametrize('silent', [2, 3])
+def test_one_key_the_ca_does_not_know_proves_nothing_of_the_other(app, auth_client, ca, account, monkeypatch, silent):
+    """The next key, the present one, then the next one again: the last two answers are needed."""
+    account_id, asked = account(), []
+    both = _staged(app, auth_client, ca, account_id)
+    ca.accounts.clear()
+
+    def one_silent(url, jws, _on):
+        if _is_question(url, jws):
+            asked.append(url)
+            return GATEWAY if len(asked) == silent or '/acct/' in url else None
+    with app.app_context():
+        with monkeypatch.context() as patch:
+            _between(ca, patch, one_silent)
+            account_key_change.settle(account_id, finish=True)
+        assert len(asked) >= 2 and _keys(account_id) == both
+
+
+def test_a_change_made_between_two_questions_is_seen(app, auth_client, ca, account, monkeypatch):
+    """The CA does not know the next key, takes the change, then does not know the present one any more."""
+    account_id, asked = account(), []
+    ca.how = 'late'
+    assert _change(auth_client, account_id, 'RS256').status_code == 502
+    with app.app_context():
+        staged = _keys(account_id)[1]
+
+    def taken_meanwhile(url, jws, _on):
+        if _is_question(url, jws):
+            asked.append(url)
+            if len(asked) == 2:
+                assert ca.late().status_code == 200
+    with app.app_context():
+        with monkeypatch.context() as patch:
+            _between(ca, patch, taken_meanwhile)
+            account_key_change.settle(account_id, finish=True)
+        assert _keys(account_id) == (staged, None)
+        _works_with_one_key(account_id, ca)
+
+
+def test_a_change_taken_late_between_the_questions_that_follow_it(app, auth_client, ca, account, monkeypatch):
+    account_id, asked = account(), []
+    ca.how = 'late'
+
+    def taken_late(url, jws, _on):
+        if ca.late and _is_question(url, jws):
+            asked.append(url)
+            if len(asked) == 2:
+                assert ca.late().status_code == 200
+    _between(ca, monkeypatch, taken_late)
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 200 and len(asked) == 3, r.get_json()
+    with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
 def test_a_registration_overtaken_by_a_change_writes_nothing(app, auth_client, ca, account, monkeypatch):
     """It left with the old key before the change, and reaches the CA after it."""
     account_id, during = account(), []
@@ -354,18 +462,38 @@ def test_dead_orders_however_many_do_not_hold_the_account(app, auth_client, ca, 
         dead = [_order_row(account_id, ca, at_ca='invalid', is_proxy_order=True) for _ in range(40)]
         gone = _order_row(account_id, ca, is_proxy_order=True)
         gone_url = db.session.get(AcmeClientOrder, gone).order_url
-    _between(ca, monkeypatch, lambda url, *_a: Answer('', 404) if url == gone_url else None)
+    _between(ca, monkeypatch, lambda url, *_a: NO_ORDER if url == gone_url else None)
     assert _change(auth_client, account_id, 'RS256').status_code == 200
     with app.app_context():
         assert {db.session.get(AcmeClientOrder, n).status for n in (*dead, gone)} == {'invalid'}
 
 
-def test_orders_read_slowly_are_read_to_the_end_over_several_tries(app, auth_client, ca, account, monkeypatch):
+@pytest.mark.parametrize('proxy', [False, True], ids=['client', 'proxy'])
+@pytest.mark.parametrize('said', [
+    Answer('', 404), Answer('<html>Not found</html>', 404), Answer({'error': 'no route'}, 410), Answer({'hello': 1}),
+    Answer({'status': 'ok'}), Answer({'status': 'invalid'}), Answer({'status': 'valid'}), PAGE],
+    ids=['empty 404', 'page 404', 'json 410', 'no status', 'other status', 'only invalid', 'only valid', 'page'])
+def test_an_order_is_over_only_on_the_word_of_the_ca(app, auth_client, ca, account, monkeypatch, said, proxy):
+    """Another answer closes no order, and the change waits for it."""
+    account_id = account()
+    with app.app_context():
+        order_id = _order_row(account_id, ca, is_proxy_order=proxy)
+    _between(ca, monkeypatch, lambda url, *_a: said if '/order/' in url else None)
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 409 and '1 order(s)' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        order = db.session.get(AcmeClientOrder, order_id)
+        assert (order.status, order.error_message) == ('pending', None)
+
+
+@pytest.mark.parametrize('at_ca, proxy', [('invalid', True), ('invalid', False), ('ready', False), ('valid', True)])
+def test_orders_read_slowly_are_read_to_the_end_over_several_tries(app, auth_client, ca, account, monkeypatch,
+                                                                   at_ca, proxy):
     """What one try has not the time to read counts as awaiting; what it read is not read again."""
     account_id, clock = account(), [0.0]
     with app.app_context():
         for _ in range(5):
-            _order_row(account_id, ca, at_ca='invalid', is_proxy_order=True)
+            _order_row(account_id, ca, at_ca=at_ca, is_proxy_order=proxy)
 
     def slow(url, _jws, _on):
         if '/order/' in url:
@@ -375,6 +503,131 @@ def test_orders_read_slowly_are_read_to_the_end_over_several_tries(app, auth_cli
     said = [_change(auth_client, account_id, 'RS256') for _ in range(3)]
     assert [r.status_code for r in said] == [409, 409, 200]
     assert ['3 order(s)' in said[0].get_json()['message'], '1 order(s)' in said[1].get_json()['message']] == [True, True]
+
+
+@pytest.mark.parametrize('local', ['pending', 'processing', 'validating', 'error'])
+def test_an_order_read_ready_is_still_finalized(app, auth_client, ca, account, local):
+    account_id = account()
+    with app.app_context():
+        ok, message, order = _orders(account_id, f'{local}.example.com')
+        assert ok, message
+        order_id, order.status, order.key_type = order.id, local, 'EC-P256'
+        db.session.commit()
+    ca.validate_everything()
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert db.session.get(AcmeClientOrder, order_id).status == 'ready'
+    r = auth_client.post(f'/api/v2/acme/client/orders/{order_id}/finalize', json={})
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        order = db.session.get(AcmeClientOrder, order_id)
+        assert order.status == 'issued' and order.certificate_id
+
+
+@pytest.mark.parametrize('local', ['processing', 'error'])
+def test_an_order_whose_request_was_sent_is_not_read_and_gets_its_certificate(app, auth_client, ca, account,
+                                                                              monkeypatch, local):
+    """UCM asks for a certificate once the CA has validated the order: it awaits no validation."""
+    account_id = account()
+    with app.app_context():
+        ok, message, order = _orders(account_id, f'sent-{local}.example.com')
+        assert ok, message
+        order.key_type = 'EC-P256'
+        db.session.commit()
+        ca.validate_everything()
+        order_id, order_url = order.id, order.order_url
+        client = AcmeClientService(account=_row(account_id))
+        with monkeypatch.context() as patch:     # the answer to the request is lost
+            def lost(url, _jws, pass_on):
+                if '/finalize/' in url:
+                    assert pass_on().status_code == 200
+                    raise requests.exceptions.ReadTimeout('cut')
+            _between(ca, patch, lost)
+            assert client.finalize_order(order)[0] is False
+        AcmeClientOrder.query.filter_by(id=order_id).update({'status': local})
+        db.session.commit()
+    ca.seen.clear()
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    assert order_url not in [url for *_, url in ca.seen]
+    with app.app_context():
+        assert db.session.get(AcmeClientOrder, order_id).status == local     # the status its next step starts from
+    r = auth_client.get(f'/api/v2/acme/client/orders/{order_id}/status')
+    assert r.status_code == 200 and r.get_json()['data']['status'] == 'issued', r.get_json()
+
+
+@pytest.mark.parametrize('local', ['processing', 'error'])
+def test_an_order_of_ucm_read_valid_keeps_the_status_its_import_starts_from(app, auth_client, ca, account, local):
+    """Asked for by a version that kept no request: the interface offers no next step on a valid order."""
+    account_id = account()
+    with app.app_context():
+        order_id = _order_row(account_id, ca, at_ca='valid', status=local)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        order = db.session.get(AcmeClientOrder, order_id)
+        assert (order.status, order.certificate_url) == (local, None)
+
+
+@pytest.mark.parametrize('at_ca', ['ready', 'valid'])
+def test_a_proxy_order_read_past_its_validation_still_ends(app, auth_client, ca, account, at_ca):
+    """Read ready, it stays pending here, as the proxy expects; read valid, its certificate is found."""
+    import base64
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from tests.test_acme_mldsa_proxy import _csr
+    account_id, name, thumbprint = account(), f'{at_ca}.proxy.example.com', f'kc-{at_ca}'
+    with app.app_context():
+        order_id = _order_row(account_id, ca, at_ca='ready', is_proxy_order=True, client_jwk_thumbprint=thumbprint)
+        order = db.session.get(AcmeClientOrder, order_id)
+        url = order.upstream_order_url = order.order_url
+        order.domains = f'["{name}"]'
+        db.session.commit()
+    csr = _csr(name, ec.generate_private_key(ec.SECP256R1()))
+    ident = url.rsplit('/', 1)[1]
+    if at_ca == 'valid':      # the client asked, and has not come back for the answer
+        ca.orders[ident]['status'] = 'valid'
+        ca.leaves[ident] = ca._issue(base64.urlsafe_b64decode(csr + '=='))
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        proxy, row = _proxy(account_id), db.session.get(AcmeClientOrder, order_id)
+        known = f'{ca.BASE}/cert/{ident}'
+        assert (row.status, row.certificate_url) == (('pending', None) if at_ca == 'ready' else ('valid', known))
+        if at_ca == 'ready':
+            pem = '-----BEGIN CERTIFICATE REQUEST-----\n' + base64.b64encode(
+                base64.urlsafe_b64decode(csr + '==')).decode() + '\n-----END CERTIFICATE REQUEST-----\n'
+            proxy.finalize_order(proxy._proxy_id(url), pem, requester_thumbprint=thumbprint)
+        assert proxy.get_order(proxy._proxy_id(url), requester_thumbprint=thumbprint)['status'] == 'valid'
+        proxy.get_certificate(proxy._proxy_id(known), requester_thumbprint=thumbprint)
+        db.session.expire_all()
+        assert db.session.get(AcmeClientOrder, order_id).certificate_id
+
+
+def test_a_deactivated_proxy_order_never_turns_valid(app, auth_client, ca, account):
+    """RFC 8555 7.5.2: the order its client gave up gets no certificate through another one's."""
+    import json
+    account_id = account()
+    with app.app_context():
+        order_id = _order_row(account_id, ca, at_ca='valid', is_proxy_order=True,
+                              deactivated_authz_urls=json.dumps([f'{ca.BASE}/authz/1']))
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert db.session.get(AcmeClientOrder, order_id).status == 'pending'
+
+
+@pytest.mark.parametrize('at_ca', ['ready', 'invalid'])
+def test_an_order_that_moved_on_while_others_were_read_keeps_its_status(app, auth_client, ca, account, monkeypatch,
+                                                                        at_ca):
+    account_id = account()
+    with app.app_context():
+        first, second = (_order_row(account_id, ca, at_ca=at_ca) for _ in range(2))
+        second_url = db.session.get(AcmeClientOrder, second).order_url
+
+    def moves_on(url, _jws, _on):
+        if url == second_url:
+            AcmeClientOrder.query.filter_by(id=first).update({'status': 'expired'}, synchronize_session=False)
+            db.session.commit()
+    _between(ca, monkeypatch, moves_on)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert [db.session.get(AcmeClientOrder, n).status for n in (first, second)] == ['expired', at_ca]
 
 
 def test_an_order_that_holds_a_change_left_unfinished_is_told(app, auth_client, ca, account):
@@ -469,6 +722,82 @@ def test_in_fips_mode_an_unapproved_key_does_not_sign_its_own_change(app, auth_c
     assert ca.seen == []
     with app.app_context():
         assert _keys(account_id) == before
+
+
+def _asked_at(account_id, when):
+    AcmeClientAccount.query.filter_by(id=account_id).update({'key_change_at': when})
+    db.session.commit()
+
+
+@needs_mldsa
+def test_fips_mode_gives_up_a_next_key_it_does_not_approve_after_a_day(app, auth_client, ca, account, fips):  # noqa: F811
+    """The mode is turned on during the change: the next key cannot be tried, the present one is judged alone."""
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, alg='ML-DSA-44')
+    fips()
+    ca.seen.clear()
+    r = _change(auth_client, account_id, 'ES384')
+    assert r.status_code == 409, r.get_json()
+    assert 'FIPS' in r.get_json()['message'] and 'keeps working' not in r.get_json()['message']
+    with app.app_context():
+        assert _keys(account_id) == both
+        # The request had no answer, nor a time: the day counts from here
+        since = _row(account_id).key_change_at
+        assert since is not None
+        account_key_change.finish_left_changes()
+        assert (_keys(account_id), _row(account_id).key_change_at) == (both, since)
+        _asked_at(account_id, utc_now() - timedelta(days=2))
+    assert _change(auth_client, account_id, 'ES384').status_code == 200
+    with app.app_context():
+        assert _row(account_id).account_key_algorithm == 'ES384' and len(ca.accounts) == 1
+        _works_with_one_key(account_id, ca)
+        assert {alg for alg, *_ in ca.seen} == {'ES256', 'ES384'}
+
+
+@needs_mldsa
+def test_fips_mode_the_scheduled_task_gives_up_too_and_says_so(app, auth_client, ca, account, fips):  # noqa: F811
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, alg='ML-DSA-44')
+    fips()
+    with app.app_context():
+        _asked_at(account_id, utc_now() - timedelta(days=2))
+        account_key_change.finish_left_changes()
+        assert _keys(account_id) == (both[0], None)
+        last = AuditLog.query.filter_by(action='acme_ca_account_key_change', resource_id=str(account_id)).order_by(
+            AuditLog.id.desc()).first()
+        assert not last.success and 'FIPS' in last.details
+
+
+@needs_mldsa
+@pytest.mark.parametrize('how', ['answer lost', 'not received'])
+def test_fips_mode_keeps_the_next_key_without_a_proof_of_the_present_one(app, auth_client, ca, account, fips,  # noqa: F811
+                                                                          monkeypatch, how):
+    """The CA took the next key, or says nothing: it is the only one left, for when the mode is off."""
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id, how, alg='ML-DSA-44')
+    with monkeypatch.context() as patch:
+        fips()
+        if how == 'not received':
+            _between(ca, patch, lambda url, jws, _on: GATEWAY if _is_question(url, jws) else None)
+        with app.app_context():
+            _asked_at(account_id, utc_now() - timedelta(days=9))
+            account_key_change.finish_left_changes()
+            assert _keys(account_id) == both
+    import fips_mode
+    monkeypatch.setattr(fips_mode, 'enabled', lambda: False)
+    with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
+@needs_mldsa
+@pytest.mark.parametrize('alg', ['ML-DSA-65', 'ES256'])
+def test_fips_mode_a_change_left_by_a_key_it_refuses_says_to_add_an_account(app, auth_client, ca, account, fips,  # noqa: F811
+                                                                             alg):
+    account_id = account('ML-DSA-44')
+    _staged(app, auth_client, ca, account_id, alg=alg)
+    fips()
+    r = _change(auth_client, account_id, 'ES384')
+    assert r.status_code == 400 and 'new account' in r.get_json()['message'], r.get_json()
 
 
 def test_a_cut_request_is_not_taken_for_a_refusal(app, auth_client, ca, account, monkeypatch):

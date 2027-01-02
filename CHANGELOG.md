@@ -23,6 +23,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - ACME server and proxy: a request signed with an algorithm UCM does not accept is answered `badSignatureAlgorithm` with the accepted ones (RFC 8555 §6.2), no longer `malformed` (#539).
 - ACME server and proxy: a key sent with any private member is refused, `badPublicKey` (an account UCM already has keeps working by its URL), and a key change with an invalid inner payload is `malformed`; some were accepted or got a server error (#539).
+- ACME client and proxy: a 404 or a page from a firewall or a maintenance no longer closes an order, nor lets the cleanup delete the key of a certificate the CA may have issued; only an ACME answer does.
 - ACME proxy: when UCM cannot use the key of the CA account, clients get `serverInternal` without that account's name; the reason is in the log (#539).
 - Interface: on a slow session check, the page asked for loads first, no longer after the code of the whole menu.
 - Work queue: reading it, as every page does, holds the server about half as long; with 100,000 certificates on PostgreSQL it could take 25 seconds and now takes under one.

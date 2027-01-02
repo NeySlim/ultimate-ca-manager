@@ -47,7 +47,7 @@ from services.settings_registry import effective
 from services.acme.dns_txt_lock import txt_record_lock
 from services.acme.single_txt_value import apex_and_wildcard_refusal, keep_for_another_order, txt_lock_name
 from services.acme.order_lease import LEASE_LOST
-from services.acme import account_key_change
+from services.acme import account_key_change, ca_word
 from services import compromised_keys
 from utils.kept_keys import KEY_KEPT, key_kept
 
@@ -1496,8 +1496,10 @@ class AcmeClientService:
             resp = self._post(authz_url, '')
             if resp.status_code != 200:
                 return challenges[domain].get('authz_status', 'unknown'), {}
-            authz = resp.json()
-            status = authz.get('status', 'unknown')
+            authz = ca_word.authorization_of(resp)
+            if not authz:
+                return challenges[domain].get('authz_status', 'unknown'), {}
+            status = authz['status']
             challenges[domain]['authz_status'] = status
             if authz.get('error'):
                 challenges[domain]['authz_error'] = authz['error']
@@ -1573,7 +1575,7 @@ class AcmeClientService:
                 return True, f"Challenge submitted: {result.get('status')}"
             else:
                 detail = self._problem_detail(resp)
-                if 'invalid' in detail.lower():
+                if 'invalid' in detail.lower() and ca_word.refused(resp):
                     return False, f'{AUTHZ_INVALID_USER_MSG} ({detail})'
                 return False, f"Challenge submission failed: {detail}"
                 
@@ -1655,12 +1657,13 @@ class AcmeClientService:
 
     def fetch_order_state(self, order: AcmeClientOrder) -> str:
         """The order's status at the CA, written nowhere; 'gone' when the CA no longer has it."""
+        return self.read_order(order)[0]
+
+    def read_order(self, order: AcmeClientOrder) -> Tuple[str, Dict]:
+        """``fetch_order_state``, and the order object; raises when the CA does not say (``ca_word.word_on``)."""
         resp = self._post(order.order_url, "")  # POST-as-GET
-        if resp.status_code in (404, 410):
-            return 'gone'
-        if resp.status_code != 200:
-            raise RuntimeError(f"Status of order {order.id} unavailable: HTTP {resp.status_code}")
-        return resp.json().get('status') or 'gone'
+        self._note_retry_after(resp)
+        return ca_word.word_on(order, resp)
 
     @staticmethod
     def write_order_status(order, status: str) -> bool:
@@ -1675,25 +1678,21 @@ class AcmeClientService:
 
     def check_order_status(self, order: AcmeClientOrder) -> Tuple[str, Dict]:
         """
-        Check current order status from ACME server.
+        Check current order status from ACME server, and record it.
         
         Returns:
-            Tuple of (status, order_data)
+            Tuple of (status, order_data); the status stored here and {} when the CA does not say
         """
         try:
-            resp = self._post(order.order_url, "")  # POST-as-GET
-            self._note_retry_after(resp)
-            if resp.status_code in (404, 410):
+            status, data = self.read_order(order)
+            if status == 'gone':
                 self._record_order_gone(order)
-                return 'gone', {}
-            if resp.status_code == 200:
-                data = resp.json()
-                self.write_order_status(order, data.get('status', order.status))
-                if data.get('certificate'):
-                    order.certificate_url = data['certificate']
-                db.session.commit()
-                return data.get('status'), data
-            return order.status, {}
+                return status, data
+            self.write_order_status(order, status)
+            if data.get('certificate'):
+                order.certificate_url = data['certificate']
+            db.session.commit()
+            return status, data
         except Exception as e:
             logger.error(f"Status check error: {e}")
             if isinstance(e, SQLAlchemyError):
@@ -1703,7 +1702,7 @@ class AcmeClientService:
     
     @staticmethod
     def _record_order_gone(order) -> None:
-        """The CA answers 404 or 410 for an order: invalid here too, with the reason, unless its request
+        """The CA has the order no more (``ca_word.word_on``): invalid here too, with the reason, unless its request
         was sent. A 404 may pass, and proves nothing of the certificate: only an order read
         invalid at the CA has none to come (RFC 8555 §7.4). An issued order keeps its status."""
         AcmeClientOrder.query.filter(
@@ -1920,7 +1919,8 @@ class AcmeClientService:
                 resp = self._post(order.finalize_url, {"csr": csr_b64})
                 if resp.status_code not in [200, 201]:
                     return self._finalize_refused(order, renews, resp, lease)
-                order_data = resp.json()
+                # Another answer than an order: the CA may have taken the request, the order is read
+                order_data = ca_word.order_of(resp)
                 self.write_order_status(order, order_data.get('status', 'processing'))
                 db.session.commit()
                 if not order_data.get('certificate'):

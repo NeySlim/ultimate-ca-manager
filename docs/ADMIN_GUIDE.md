@@ -1137,10 +1137,12 @@ orders and its certificates stay. It takes the right `delete:acme`, as the deact
 | The CA does not offer key changes (no `keyChange` in its directory) | Add another account |
 | The CA refuses the key type | Choose another type |
 | FIPS mode is on and the present key is an ML-DSA key its module does not approve: it cannot sign its own replacement | Add another account |
+| FIPS mode was turned on during a change to such a key: UCM cannot ask the CA about it | Change the key again a day after that request: UCM drops the new key if the CA still holds the present one. Otherwise, add another account |
 
 UCM drops a key only when the CA proves which one it holds. If its answer is lost, or a proxy answers in its place, UCM
 keeps both keys. At the next use of the account, or within about 25 minutes, it asks the CA again and finishes the
-change; until then the account shows **Key change** and cannot be registered again.
+change; until then the account shows **Key change** and cannot be registered again. If the CA has no account with either
+key, UCM drops the new one and the account can be registered again.
 
 The audit log has an entry for the request (`acme_ca_account_key_change_request`) and one for its outcome
 (`acme_ca_account_key_change`), with the key types and public thumbprints. An archive made before the change holds the
@@ -1156,8 +1158,11 @@ certificate can exist for that key. After an outage, a rate limit or any other a
 attempt sends the same request.
 
 A CA that answers 404 for an order proves nothing either: once its request was sent, the order stays, in the state
-**Error**. The same holds for any order a renewal opened and could not finish, whatever the CA answers about it. The next
-automatic renewals treat such an order this way:
+**Error**. The same holds for any order a renewal opened and could not finish, whatever the CA answers about it. An answer
+that is not the CA's, from a firewall or a maintenance page, changes nothing: UCM reads the order again. If no request was
+sent, such an order ends at its expiry, or a week after its creation when the CA gave none.
+
+The next automatic renewals treat an order left unfinished this way:
 
 - they wait for it for a day at most when the CA refuses to read it, does not find it or refuses its request. When the CA
   took the request and reports the order as `processing`, they wait for a third of the time the certificate had left when
@@ -1184,7 +1189,7 @@ on what the CA answers, such as a rate limit or a refused key, or while another 
 
 An order left this way is removed when a renewal reads it `invalid` at the CA, or 30 days after its expiry at the CA (120
 days after its creation when the CA gave no expiry). If no other order has renewed the certificate, UCM reads it one last
-time first: when the CA has the certificate, still works on it or does not answer, the order stays 30 days more. A first
+time first: when the CA has the certificate, still works on it or gives no ACME answer, the order stays 30 days more. A first
 order stays until you delete it: use **Check Status** to read it again. Deleting an order that holds a key it sent is noted
 in the audit log.
 
