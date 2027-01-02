@@ -1178,8 +1178,10 @@ orders and its certificates stay. It takes the right `delete:acme`, as the deact
 
 UCM drops a key only when the CA proves which one it holds. If its answer is lost, or a proxy answers in its place, UCM
 keeps both keys. At the next use of the account, or within about 25 minutes, it asks the CA again and finishes the
-change; until then the account shows **Key change** and cannot be registered again. If the CA has no account with either
-key, UCM drops the new one and the account can be registered again.
+change; until then the account shows **Key change** and cannot be registered again.
+
+If the CA answers that it has no account with either key, UCM keeps both for ten minutes after the last request, as the CA
+may be late on the change. Then it keeps the new one: **Register** finds the account again with it, or opens a new one.
 
 The audit log has an entry for the request (`acme_ca_account_key_change_request`) and one for its outcome
 (`acme_ca_account_key_change`), with the key types and public thumbprints. An archive made before the change holds the
