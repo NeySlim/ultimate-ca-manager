@@ -193,7 +193,7 @@ def test_email_carries_the_attachment(app, monkeypatch):
             body_text='hi', notification_type='report',
             attachments=[('report.json', b'{"items": []}', 'application/json')])
     assert ok
-    msg = email.message_from_string(captured['message'])
+    msg = email.message_from_bytes(captured['message'])
     parts = [p for p in msg.walk() if p.get_filename()]
     assert [p.get_filename() for p in parts] == ['report.json']
     assert parts[0].get_content_type() == 'application/json'

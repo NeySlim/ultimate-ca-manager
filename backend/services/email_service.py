@@ -1,8 +1,10 @@
 """
 Email Service for sending notifications via SMTP
 """
+import base64
 import re
 import smtplib
+import uuid
 import ssl
 import logging
 from email.mime.text import MIMEText
@@ -12,6 +14,7 @@ from typing import List, Optional, Dict
 from datetime import datetime
 from models import db
 from models.email_notification import SMTPConfig, NotificationLog
+from utils.cooperative import give_turn
 from utils.datetime_utils import utc_now
 from services import smtp_oauth
 
@@ -32,6 +35,27 @@ def _log_instant(log_clock):
         except Exception as exc:
             logger.warning("Mail log dated on this host's clock: %s", type(exc).__name__)
     return utc_now()
+
+
+# 57 bytes make one base64 line: whole lines per chunk
+ATTACHMENT_CHUNK = 57 * 4096
+
+
+def _wire(msg, files):
+    """*msg* as ``sendmail`` takes it. With files, CRLF bytes, each file encoded in place of its
+    marker with a turn between chunks: writing them as one string held the worker."""
+    if not files:
+        return msg.as_string()
+    rest = re.sub(r'(?:\r\n|\n|\r(?!\n))', '\r\n', msg.as_string()).encode('ascii')
+    parts = []
+    for marker, content in files:
+        head, rest = rest.split(marker.encode() + b'\r\n', 1)
+        parts.append(head)
+        for start in range(0, len(content), ATTACHMENT_CHUNK):
+            parts.append(base64.encodebytes(content[start:start + ATTACHMENT_CHUNK]).replace(b'\n', b'\r\n'))
+            give_turn()
+    parts.append(rest)
+    return b''.join(parts)
 
 
 def _smtp_connect(config: SMTPConfig, timeout: int) -> smtplib.SMTP:
@@ -311,11 +335,15 @@ class EmailService:
                     msg.attach(MIMEText(body_text, 'plain', 'utf-8'))
                 msg.attach(MIMEText(body_html, 'html', 'utf-8'))
 
+            files = []  # (marker, content): encoded a chunk at a time once the message is written
             if attachments:
                 body_part, msg = msg, MIMEMultipart('mixed')
                 msg.attach(body_part)
                 for filename, content, mimetype in attachments:
-                    part = MIMEApplication(content, _subtype=mimetype.split('/', 1)[1])
+                    part = MIMEApplication(b'', _subtype=mimetype.split('/', 1)[1])
+                    if content:
+                        files.append((f'ucm-attachment-{uuid.uuid4().hex}', content))
+                        part.set_payload(files[-1][0] + '\n')
                     part.replace_header('Content-Type', mimetype)
                     part.add_header('Content-Disposition', 'attachment',
                                     filename=_sanitize_header_value(filename))
@@ -326,6 +354,7 @@ class EmailService:
             msg['From'] = f"{from_name} <{config.smtp_from}>" if from_name else config.smtp_from
             msg['To'] = ", ".join(recipients)
             msg['Date'] = utc_now().strftime('%a, %d %b %Y %H:%M:%S +0000')
+            data = _wire(msg, files)
 
             # Connect and send
             server = None
@@ -336,7 +365,7 @@ class EmailService:
                 _smtp_authenticate(server, config)
 
                 # Send to all recipients; the answer names those the server refused
-                refused = _refusals(server.sendmail(config.smtp_from, recipients, msg.as_string()))
+                refused = _refusals(server.sendmail(config.smtp_from, recipients, data))
             finally:
                 if server:
                     try:
