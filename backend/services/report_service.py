@@ -21,6 +21,7 @@ from utils.cert_status import current_condition, holds_certificate
 from utils.cooperative import give_turn
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
+from utils.export_slices import one_database
 from utils.validity import is_no_expiry
 
 logger = logging.getLogger(__name__)
@@ -32,15 +33,16 @@ SLICE = 1000
 def _slices(columns, conditions, order=()):
     """The rows of *conditions* in *order*, *columns* only, a slice at a time."""
     # A column no index covers: the ids come by the access path of the whole rows, hence in their order
-    listed = select(Certificate.id, holds_certificate()).where(*conditions).order_by(*order)
-    ids = [row.id for row in db.session.execute(listed).all()]
-    give_turn()
-    for start in range(0, len(ids), SLICE):
-        chunk = ids[start:start + SLICE]
-        found = {r.id: r for r in db.session.execute(
-            select(*columns).where(*conditions, Certificate.id.in_(chunk))).all()}
-        yield [found[i] for i in chunk if i in found]
+    with one_database():
+        listed = select(Certificate.id, holds_certificate()).where(*conditions).order_by(*order)
+        ids = [row.id for row in db.session.execute(listed).all()]
         give_turn()
+        for start in range(0, len(ids), SLICE):
+            chunk = ids[start:start + SLICE]
+            found = {r.id: r for r in db.session.execute(
+                select(*columns).where(*conditions, Certificate.id.in_(chunk))).all()}
+            yield [found[i] for i in chunk if i in found]
+            give_turn()
 
 
 def _key_types(rows):

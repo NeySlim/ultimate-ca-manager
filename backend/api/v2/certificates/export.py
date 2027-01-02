@@ -24,7 +24,7 @@ from utils.dn_parse import most_specific_common_name
 from utils.kept_keys import refuse_kept_key
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
-from utils.export_slices import in_slices
+from utils.export_slices import in_slices, one_database
 from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, not_built, without_chain
 import fips_mode
 from fips_mode import FipsRestricted
@@ -341,29 +341,30 @@ def export_all_certificates():
 
     # The ids first, in the order of the whole rows (a column no index covers), then their PEM alone
     conditions = issued_condition(scope=scope_of('read:certificates'))
-    listed = db.session.execute(select(Certificate.id, Certificate.crt.is_(None)).where(conditions)).all()
-    ids = [row.id for row in listed]
-    if not ids:
-        return error_response('No certificates to export', 404)
-
     try:
-        if export_format in ('pem', 'pkcs7', 'p7b'):
-            rows = (row for chunk in in_slices(ids, lambda part: db.session.execute(
-                select(Certificate.id, Certificate.crt).where(conditions, Certificate.id.in_(part))).all())
-                for row in chunk)
-            pems, skipped = readable_pems(((c.id, c.crt) for c in rows))
-            if not pems:
-                return nothing_readable(skipped)
-            headers = {**skipped_headers(skipped), **told}
-            if export_format == 'pem':
-                headers['Content-Disposition'] = 'attachment; filename="certificates.pem"'
-                return Response(b''.join(pem if pem.endswith(b'\n') else pem + b'\n' for pem in pems),
-                                mimetype='application/x-pem-file', headers=headers)
-            headers['Content-Disposition'] = 'attachment; filename="certificates.p7b"'
-            return Response(p7b_from_pems(pems), mimetype='application/x-pkcs7-certificates', headers=headers)
+        with one_database():
+            listed = db.session.execute(select(Certificate.id, Certificate.crt.is_(None)).where(conditions)).all()
+            ids = [row.id for row in listed]
+            if not ids:
+                return error_response('No certificates to export', 404)
 
-        else:
-            return error_response(f'Bulk export only supports PEM and P7B formats. Use individual export for DER/PKCS12/PFX', 400)
+            if export_format in ('pem', 'pkcs7', 'p7b'):
+                rows = (row for chunk in in_slices(ids, lambda part: db.session.execute(
+                    select(Certificate.id, Certificate.crt).where(conditions, Certificate.id.in_(part))).all())
+                    for row in chunk)
+                pems, skipped = readable_pems(((c.id, c.crt) for c in rows))
+                if not pems:
+                    return nothing_readable(skipped)
+                headers = {**skipped_headers(skipped), **told}
+                if export_format == 'pem':
+                    headers['Content-Disposition'] = 'attachment; filename="certificates.pem"'
+                    return Response(b''.join(pem if pem.endswith(b'\n') else pem + b'\n' for pem in pems),
+                                    mimetype='application/x-pem-file', headers=headers)
+                headers['Content-Disposition'] = 'attachment; filename="certificates.p7b"'
+                return Response(p7b_from_pems(pems), mimetype='application/x-pkcs7-certificates', headers=headers)
+
+            else:
+                return error_response(f'Bulk export only supports PEM and P7B formats. Use individual export for DER/PKCS12/PFX', 400)
 
     except Exception as e:
         logger.error(f"Bulk export failed: {e}")

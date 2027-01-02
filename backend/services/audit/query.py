@@ -6,7 +6,7 @@ from models import db, AuditLog
 from sqlalchemy import literal_column, select
 
 from utils.datetime_utils import utc_now, to_naive_utc
-from utils.export_slices import in_slices, json_array
+from utils.export_slices import in_slices, json_array, one_database
 from utils.sqlite_hints import indexed_by
 from ._constants import CATEGORIES
 
@@ -202,29 +202,30 @@ class AuditQueryMixin:
         include_foreign, success, search, category."""
         query = AuditQueryMixin._filtered_query(date_from=date_from, date_to=date_to, **filters)
 
-        # The ids first, by the access path of the whole rows (a column no index covers), then slices
-        listed = query.order_by(AuditLog.timestamp.desc()).limit(limit).with_entities(
-            AuditLog.id, AuditLog.details.is_(None)).all()
-        columns = AuditLog.__table__.columns
-        logs = (row for chunk in in_slices([row.id for row in listed], lambda part: db.session.execute(
-            select(*columns).where(AuditLog.id.in_(part))).all()) for row in chunk)
+        with one_database():
+            # The ids first, by the access path of the whole rows (a column no index covers), then slices
+            listed = query.order_by(AuditLog.timestamp.desc()).limit(limit).with_entities(
+                AuditLog.id, AuditLog.details.is_(None)).all()
+            columns = AuditLog.__table__.columns
+            logs = (row for chunk in in_slices([row.id for row in listed], lambda part: db.session.execute(
+                select(*columns).where(AuditLog.id.in_(part))).all()) for row in chunk)
 
-        if format == 'json':
-            return json_array((AuditLog.to_dict(log) for log in logs), default=str)
-        elif format == 'csv':
-            import csv
-            import io
-            output = io.StringIO()
-            writer = csv.writer(output)
-            writer.writerow(['id', 'timestamp', 'username', 'action', 'resource_type',
-                             'resource_id', 'details', 'ip_address', 'success', 'foreign_resource'])
-            from utils.csv_cells import csv_row
-            for log in logs:
-                writer.writerow(csv_row([
-                    log.id, log.timestamp, log.username, log.action,
-                    log.resource_type, log.resource_id, log.details,
-                    log.ip_address, log.success, bool(log.foreign_resource)
-                ]))
-            return output.getvalue()
+            if format == 'json':
+                return json_array((AuditLog.to_dict(log) for log in logs), default=str)
+            elif format == 'csv':
+                import csv
+                import io
+                output = io.StringIO()
+                writer = csv.writer(output)
+                writer.writerow(['id', 'timestamp', 'username', 'action', 'resource_type',
+                                 'resource_id', 'details', 'ip_address', 'success', 'foreign_resource'])
+                from utils.csv_cells import csv_row
+                for log in logs:
+                    writer.writerow(csv_row([
+                        log.id, log.timestamp, log.username, log.action,
+                        log.resource_type, log.resource_id, log.details,
+                        log.ip_address, log.success, bool(log.foreign_resource)
+                    ]))
+                return output.getvalue()
 
-        return ''
+            return ''

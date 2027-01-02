@@ -15,6 +15,7 @@ from services.dashboard_aggregates import SCORE_PARTS, score_parts, utc_day
 from services.reporting.stored_facts import PemRow, columns_say, stored_key_type
 from utils.cert_status import current_condition, holds_certificate
 from utils.cooperative import give_turn
+from utils.export_slices import one_database
 from utils.datetime_utils import utc_isoformat, utc_now
 from utils.days_remaining import days_remaining
 
@@ -192,6 +193,12 @@ def _audit(now, dialect):
 
 
 def collect_report_data(where=(), ca_where=()):
+    """``_collect`` over one database: a restore in between is no report."""
+    with one_database():
+        return _collect(where, ca_where)
+
+
+def _collect(where, ca_where):
     """Collect and aggregate all data needed for report generation; *where* and *ca_where*
     (conditions on Certificate and on CA) keep the caller's scope (#464).
 

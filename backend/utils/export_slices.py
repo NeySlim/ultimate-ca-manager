@@ -1,6 +1,7 @@
 """Exports read their rows a slice at a time: the worker serves other requests in between, and a file
 is whole or is not sent."""
 import json
+from contextlib import contextmanager
 
 from utils.cooperative import give_turn
 
@@ -8,7 +9,18 @@ SLICE = 500
 
 
 class ExportIncomplete(RuntimeError):
-    """A row listed for the export was gone when its turn to be read came."""
+    """What was read is not one state of the database: nothing of it is to be sent."""
+
+
+@contextmanager
+def one_database():
+    """Around every read of an export: a restore committed in between fails it. The files
+    generation is what a restore writes in the transaction of its rows."""
+    from services.file_regen_service import current_generation
+    before = current_generation()
+    yield
+    if current_generation() != before:
+        raise ExportIncomplete('the database was restored while the export was read')
 
 
 def in_slices(ids, fetch):
