@@ -5,10 +5,10 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
-from sqlalchemy import delete, func, insert
+from sqlalchemy import delete, func, insert, update
 
 from auth.ca_scope import ALL
-from models import AuditLog, Certificate, CertificateTemplate, DiscoveredCertificate, db
+from models import CA, AuditLog, Certificate, CertificateTemplate, DiscoveredCertificate, db
 from models.truststore import TrustedCertificate
 from tests import export_old_code as old
 from tests import report_dataset
@@ -218,3 +218,23 @@ def test_certificates_removed_while_read_are_no_file(auth_client, park, monkeypa
 def test_audit_entries_purged_while_read_are_no_file(auth_client, park, monkeypatch, fmt):
     _removing(monkeypatch, AuditLog, (AuditLog.resource_type == 'eqx') & (AuditLog.resource_id == '20'))
     _refused(auth_client.get(f'/api/v2/audit/export?format={fmt}&resource_type=eqx'))
+
+
+def test_certificates_leaving_the_scope_while_read_are_no_file(scoped, park, monkeypatch):  # noqa: F811
+    import utils.export_slices as export_slices
+    client = scoped.client(scoped=('read:certificates',), permissions=())
+    done = []
+
+    def move():
+        if not done:
+            done.append(True)
+            db.session.execute(update(Certificate.__table__).where(Certificate.descr == f'{MARK}12')
+                               .values(caref=None))
+            db.session.commit()
+    db.session.execute(update(Certificate.__table__).where(Certificate.descr.in_([f'{MARK}{i}' for i in range(8, 14)]))
+                       .values(caref=db.session.query(CA.refid).filter_by(id=scoped.ca1).scalar_subquery()))
+    db.session.commit()
+    db.session.remove()
+    monkeypatch.setattr(export_slices, 'give_turn', move)
+    _refused(client.get('/api/v2/certificates/export'))
+    assert done
