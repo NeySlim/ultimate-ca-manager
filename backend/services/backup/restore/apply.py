@@ -36,7 +36,7 @@ from utils.nul_text import NUL, escape_nul
 from ..export_generic import CHAIN_VARIANT_FINGERPRINT, REFERENCE_SUFFIX, load_model
 from ..manifest import SECTIONS
 from . import audit_ids
-from .kept_states import held_here, left_as_it_is, put_back, superseded_here
+from .kept_states import forget_key_dates, held_here, left_as_it_is, put_back, superseded_here
 from .plan import RestorePlan, RestoreValidationError, row_label
 from .transaction import tick
 from .windows_profiles import IDENTITY as _PROFILE_IDENTITY, PROFILES as _PROFILES, restored_identity
@@ -258,6 +258,8 @@ def _legacy_intune_app(row) -> dict:
 
 
 def _apply_row(section_name, section, instance, row, columns, attribute_of, plan, new=True):
+    if section_name == 'acme_client_accounts' and not new:
+        forget_key_dates(instance, row)
     for name, value in row.items():
         if name.startswith('_') or name.endswith(REFERENCE_SUFFIX):
             continue          # internal marker, or the identity of a reference
