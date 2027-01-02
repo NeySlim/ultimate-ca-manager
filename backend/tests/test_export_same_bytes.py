@@ -238,3 +238,28 @@ def test_certificates_leaving_the_scope_while_read_are_no_file(scoped, park, mon
     monkeypatch.setattr(export_slices, 'give_turn', move)
     _refused(client.get('/api/v2/certificates/export'))
     assert done
+
+
+@pytest.mark.parametrize('fmt', ['json', 'csv'])
+def test_discovered_removed_while_read_are_no_file(app, auth_client, park, monkeypatch, fmt):
+    _removing(monkeypatch, DiscoveredCertificate, DiscoveredCertificate.target == f'{MARK}9.example')
+    _refused(auth_client.get(f'/api/v2/discovery/export?format={fmt}&search={MARK}'))
+
+
+def test_discovered_leaving_the_filter_while_read_are_no_file(auth_client, park, monkeypatch):
+    _changing(monkeypatch, DiscoveredCertificate, DiscoveredCertificate.target == f'{MARK}9.example',
+              status='managed')
+    _refused(auth_client.get(f'/api/v2/discovery/export?search={MARK}&status=unmanaged'))
+
+
+def _changing(monkeypatch, model, condition, **values):
+    """The first pause of an export changes a row it listed."""
+    import utils.export_slices as export_slices
+    done = []
+
+    def change():
+        if not done:
+            done.append(True)
+            db.session.execute(update(model.__table__).where(condition).values(**values))
+            db.session.commit()
+    monkeypatch.setattr(export_slices, 'give_turn', change)

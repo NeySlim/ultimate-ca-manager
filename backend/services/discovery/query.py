@@ -5,13 +5,15 @@ import logging
 from datetime import timedelta
 from typing import List, Dict, Optional, Tuple
 
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import selectinload, defer
 
 from models import Certificate, db, DiscoveredCertificate, DiscoveryHostResult, ScanRun
 from utils.cooperative import give_turn
 from utils.datetime_utils import utc_isoformat, utc_now
 
 from .ledger import unlink_certificates
+
+from utils.export_slices import in_slices
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +63,35 @@ class QueryMixin:
         status can be str or list[str] for multi-select; *expiry* one of EXPIRY_VIEWS;
         *order_by* defaults to last seen first.
         """
+        query = self._matching(profile_id, status, search, expiry)
+        total = query.count()
+        order_by = order_by or [DiscoveredCertificate.last_seen.desc(), DiscoveredCertificate.id.desc()]
+        rows = (query.options(selectinload(DiscoveredCertificate.ucm_certificate)
+                              .load_only(Certificate.version_of_id, Certificate.replaced_at))
+                .order_by(*order_by).offset(offset).limit(limit).all())
+        return [r.to_dict() for r in rows], total
+
+    def export_items(self, limit: int, profile_id: int = None, status=None, search: str = None,
+                     expiry: str = None):
+        """``get_all`` for a file: ``(items, total)``, the items read a slice at a time, without
+        the certificate and chain a scan stored."""
+        query = self._matching(profile_id, status, search, expiry)
+        total = query.count()
+        # A column no index covers: the ids come by the access path of the whole rows
+        ids = [row.id for row in query.with_entities(DiscoveredCertificate.id, DiscoveredCertificate.subject)
+               .order_by(DiscoveredCertificate.last_seen.desc(), DiscoveredCertificate.id.desc())
+               .limit(limit).all()]
+        rows = query.options(
+            selectinload(DiscoveredCertificate.ucm_certificate)
+            .load_only(Certificate.version_of_id, Certificate.replaced_at),
+            defer(DiscoveredCertificate.pem_certificate, raiseload=True),
+            defer(DiscoveredCertificate.presented_chain, raiseload=True))
+        items = (row.to_dict() for chunk in in_slices(
+            ids, lambda part: rows.filter(DiscoveredCertificate.id.in_(part)).all()) for row in chunk)
+        return items, total
+
+    @staticmethod
+    def _matching(profile_id, status, search, expiry):
         query = DiscoveredCertificate.query
         if profile_id:
             query = query.filter_by(scan_profile_id=profile_id)
@@ -76,12 +107,7 @@ class QueryMixin:
                 search, DiscoveredCertificate.subject, DiscoveredCertificate.issuer, DiscoveredCertificate.target,
                 DiscoveredCertificate.serial_number, DiscoveredCertificate.dns_hostname,
                 DiscoveredCertificate.sni_hostname))
-        total = query.count()
-        order_by = order_by or [DiscoveredCertificate.last_seen.desc(), DiscoveredCertificate.id.desc()]
-        rows = (query.options(selectinload(DiscoveredCertificate.ucm_certificate)
-                              .load_only(Certificate.version_of_id, Certificate.replaced_at))
-                .order_by(*order_by).offset(offset).limit(limit).all())
-        return [r.to_dict() for r in rows], total
+        return query
 
     def get_stats(self, profile_id: int = None) -> Dict:
         """Return summary statistics."""
