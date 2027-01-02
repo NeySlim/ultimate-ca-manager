@@ -72,6 +72,8 @@ KEPT_PER_WEEK = 5
 A_WEEK = timedelta(days=7)
 # How long a renewal waits for the order an earlier one opened: over at the pass a day later, not before
 KEPT_WAIT = timedelta(days=1) - timedelta(seconds=RENEWAL_PASS_SECONDS) / 2
+# In the last passes before the certificate ends, nothing holds back another order but the weekly limit
+LAST_CHANCE = timedelta(seconds=RENEWAL_PASS_SECONDS) * 3 / 2
 # RFC 9773 §4.2: the renewal instant drawn per certificate, kept while its window is unchanged
 _ARI_PICKS = {}
 _ARI_MIN_RETRY = timedelta(minutes=1)
@@ -442,12 +444,14 @@ def _configured_renewal_days():
 def _attempt_allowed(order, now):
     """Every pass below the failure threshold; past it, a day after the last failure. A request refused
     maybe not for its key waits its day: nothing is tried, so nothing fails. Neither holds back the pass
-    that no longer waits for an order."""
+    that no longer waits for an order; the daily pace does not hold in LAST_CHANCE either."""
     if _a_wait_ended(order, now):
         return True
     if order.refusal_may_pass and not order.may_send_again(asked=False):
         return False
     if not order.renewal_retry_daily or order.last_error_at is None:
+        return True
+    if order.expires_at and now < order.expires_at <= now + LAST_CHANCE:
         return True
     return now - order.last_error_at >= DAILY_RETRY
 
@@ -460,7 +464,7 @@ def _a_wait_ended(order, now=None) -> bool:
     opened = [child for child in AcmeClientOrder.query.filter(
         AcmeClientOrder.renewal_of_order_id == order.id, AcmeClientOrder.status != 'issued').all()
         if not child.renewed_since(order)]
-    ends = [child.created_at + KEPT_WAIT for child in opened]
+    ends = [_waited_until(order, child, None) for child in opened]
     ends += [_waited_until(order, child, child.status) for child in opened]
     another = _another_opens_at(order, [
         child for child in opened if child.awaits_certificate or _being_validated(child)])
@@ -490,8 +494,7 @@ def _submit_again(acme_client, kept):
 
 
 def _third_of_life(order, since, at_least):
-    """A third of the time the certificate had left at ``since``, ``at_least`` that long, a week at most:
-    a wait so bounded ends before the certificate."""
+    """A third of the time the certificate had left at ``since``, ``at_least`` that long, a week at most."""
     left = order.expires_at - since if order.expires_at else timedelta(0)
     return max(at_least, min(A_WEEK, left / 3))
 
@@ -506,19 +509,26 @@ def _next_overwrites(order, kept) -> bool:
 
 
 def _waited_until(order, kept, state):
-    """Until when a renewal of ``order`` waits for ``kept``: longer once the CA took its request, or while
-    another order would undo its validation."""
-    return kept.created_at + (
-        _third_of_life(order, kept.created_at, KEPT_WAIT)
-        if state == 'processing' or _next_overwrites(order, kept) else KEPT_WAIT)
+    """Until when a renewal of ``order`` waits for ``kept``: a day, or a week once the CA took its request or
+    while another order would undo its validation. No more than a third of the time the certificate had
+    left, nor into LAST_CHANCE: another order has its turn before the end. A certificate already over, or
+    without a known end, has no such bound: a day."""
+    ends = order.expires_at
+    if ends is None or ends <= kept.created_at:
+        return kept.created_at + KEPT_WAIT
+    most = A_WEEK if state == 'processing' or _next_overwrites(order, kept) else KEPT_WAIT
+    return min(kept.created_at + min(most, (ends - kept.created_at) / 3), ends - LAST_CHANCE)
 
 
 def _another_opens_at(order, kept):
-    """When one more order may be opened beside ``kept``; None while they are fewer than KEPT_BESIDE."""
+    """When one more order may be opened beside ``kept``; None while they are fewer than KEPT_BESIDE. Within the
+    weekly limit, one has its turn in LAST_CHANCE."""
     if len(kept) < KEPT_BESIDE:
         return None
     opened = sorted((child.created_at for child in kept), reverse=True)
-    again = opened[0] + _third_of_life(order, opened[0], KEPT_BESIDE_PACE)
+    again, ends = opened[0] + _third_of_life(order, opened[0], KEPT_BESIDE_PACE), order.expires_at
+    if ends is not None and opened[0] < ends - LAST_CHANCE:
+        again = min(again, ends - LAST_CHANCE)
     if len(opened) >= KEPT_PER_WEEK:
         again = max(again, opened[KEPT_PER_WEEK - 1] + A_WEEK)
     return again
@@ -853,9 +863,8 @@ def _resume_kept_order(acme_client, order, account_id, lease, requester=None) ->
     """Finish an order an earlier renewal left at the CA: ``(certificate id, useless)``, the id None when
     another order is to be opened. ``useless`` are the ids of the orders certified for another key.
 
-    An order that may still bring a certificate is waited for during KEPT_WAIT, or a third of the
-    certificate's life left once the CA took its request, then left beside and read again by each
-    renewal: it never stops the renewal for longer, whatever the CA answers about it. So is one the CA
+    An order that may still bring a certificate is waited for (``_waited_until``), then left beside and read
+    again by each renewal: it never stops the renewal for longer, whatever the CA answers about it. So is one the CA
     is still validating, finished once read ready. One read invalid, or neither sent a request nor being
     validated, has none to come: removed.
 
@@ -1166,7 +1175,8 @@ def _renew_with_new_order(acme_client, order, account_id, old_certificate, lease
         db.session.rollback()
         new_order.last_error_at = utc_now()  # submitted: the next renewals read it (_being_validated)
         marked = commit_or_rollback(logger, f"Failure of the pending order {new_order.id} not saved")
-        if not marked or new_order.awaits_certificate or utc_now() - new_order.created_at < KEPT_WAIT:
+        if not marked or new_order.awaits_certificate or (
+                not reused_order or utc_now() < _waited_until(order, new_order, None)):
             raise
         logger.warning("Renewal of order %s opens another order than %s: %s", order.id, new_order.id, exc)
         return _renew_with_new_order(acme_client, order, account_id, old_certificate, lease, requester)

@@ -1,7 +1,7 @@
 """INVARIANT. While the CA is healthy, an old order never delays a renewal by more than a day, whatever error
-the CA answers about it and while it validates it; one the CA says it is processing, by no more than a
-third of the time the certificate had left (a day at least, a week at most). So no wait outlasts the
-certificate. The orders opened for one certificate stay bounded, whatever the answers: three, then one
+the CA answers about it and while it validates it; one the CA says it is processing, by a week at most.
+Neither by more than a third of the time the certificate had left, nor at the last passes before its end: no
+wait outlasts the certificate. The orders opened for one certificate stay bounded, whatever the answers: three, then one
 every third of that time (34 hours at least, a week at most), and never more than five in seven days.
 
 The matrix crosses the state of the order at the CA, the answer to its request and the passes, with a key
@@ -239,6 +239,22 @@ def _runs(bench, left, heals, answer, state, days):
             return clock[0], sorted(sent.values())
 
 
+@pytest.mark.parametrize('state', ['page 404', 'processing', '403'])
+@pytest.mark.parametrize('left, hours', [(9, 0), (18, 6), (30, 10), (48, 16), (72, 21), (720, 21)])
+def test_an_order_without_a_request_is_waited_for_a_third_of_the_time_left_a_day_at_most(bench, left, hours, state):
+    """Nothing can be lost of it. The last passes before the end of the certificate wait for nothing."""
+    order = bench.child(renewal_enabled=False, renewal_of_order_id=bench.parent_id)
+    bench.ca.orders[order.order_url]['status'] = STATES[state]
+    order.last_error_at = utc_now()     # submitted, and not read validated
+    bench.parent().expires_at = utc_now() + timedelta(hours=left)
+    db.session.commit()
+    if hours:
+        _elapse(bench, timedelta(hours=hours) - timedelta(minutes=30))
+        assert _passes(bench, 1, until_renewed=True) is None
+        _elapse(bench, timedelta(hours=1))
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
 def _most_in_a_week(times):
     return max(sum(start <= t < start + timedelta(days=7) for t in times) for start in times)
 
@@ -247,9 +263,8 @@ STUCK = ['taken, processing for ever', 'taken, then 403', 'taken, then 404', 'ta
 
 
 @pytest.mark.parametrize('case', STUCK)
-# Healthy again with less than a day left (6-day certificate, 3/4), no wait of a day can hold
-@pytest.mark.parametrize('life, share', [(life, share) for life in (6, 47, 90) for share in (0, 0.25, 0.5, 0.75)
-                                         if (life, share) != (6, 0.75)])
+@pytest.mark.parametrize('life', [1, 6, 47, 90])
+@pytest.mark.parametrize('share', [0, 0.25, 0.5, 0.75])
 def test_the_certificate_is_renewed_before_its_end_whenever_the_ca_heals(bench, life, share, case):
     left = timedelta(days=life) / 3
     renewed, sent = _runs(bench, left, left * share, *ANSWERS[case], days=life)
@@ -263,7 +278,8 @@ def test_a_ca_that_never_answers_well_issues_five_certificates_a_week_at_most(be
     _renewed, sent = _runs(bench, timedelta(days=left), None, *ANSWERS[case], days=21)
     assert _most_in_a_week(sent) <= 5
     gaps = [later - sooner for sooner, later in zip(sent[2:], sent[3:])]
-    assert gaps and min(gaps) >= timedelta(hours=34)
+    # One more is opened at the last passes before the end of the certificate, whatever the pace
+    assert gaps and sum(gap < timedelta(hours=34) for gap in gaps) <= (left in (2, 16))
     if left < 0:  # nothing in service any more: never a week without a try
         assert max(gaps) <= timedelta(days=2)
 
@@ -281,7 +297,7 @@ def test_past_three_orders_another_opens_after_a_third_of_the_time_left(bench, l
 
 
 @pytest.mark.parametrize('failures', [1, 9])
-@pytest.mark.parametrize('left, hours', [(-1, 21), (2, 21), (9, 72), (30, 168)])
+@pytest.mark.parametrize('left, hours', [(-1, 21), (2, 16), (9, 72), (30, 168)])
 def test_an_order_the_ca_is_processing_is_waited_for_a_third_of_the_time_left(bench, left, hours, failures):
     order, _key = _left(bench, 'processing')
     order.status = 'processing'
@@ -304,7 +320,9 @@ def test_the_pass_that_may_open_another_order_is_not_held_back_by_the_daily_pace
         _left(bench, 403)
     _elapse(bench, timedelta(hours=33))
     parent = bench.parent()
-    parent.expires_at, parent.renewal_failures, parent.last_error_at = utc_now(), failures, utc_now()
+    # Over before they were opened: 34 hours
+    parent.expires_at, parent.renewal_failures = utc_now() - timedelta(days=2), failures
+    parent.last_error_at = utc_now()
     db.session.commit()
     _elapse(bench, timedelta(hours=2))
     assert _passes(bench, 1, until_renewed=True) == 0
@@ -656,6 +674,36 @@ def test_an_order_never_validated_delays_the_renewal_by_a_day_at_most(bench, slo
     assert slow.proofs() == []
 
 
+@pytest.mark.parametrize('failures', [0, 4])
+@pytest.mark.parametrize('life', [1, 6, 90])
+@pytest.mark.parametrize('share', [0, 0.25, 0.5, 0.75])
+def test_a_page_read_for_an_order_never_lets_the_certificate_end(bench, slow, life, share, failures):
+    """A firewall answers about the orders opened before ``share`` of the time left; the CA about the others."""
+    left = timedelta(days=life) / 3
+    bench.parent().expires_at, bench.parent().renewal_failures = utc_now() + left, failures
+    db.session.commit()
+    create, clock, times = bench.client.create_order.side_effect, [timedelta(0)], []
+
+    def opened(**kwargs):
+        done = create(**kwargs)
+        times.append(clock[0])
+        bench.ca.orders[done[2].order_url]['status'] = 'ready' if clock[0] >= left * share else PAGE_404
+        return done
+    bench.client.create_order.side_effect = opened
+    while _passes(bench, 1, until_renewed=True) is None:
+        clock[0] += PASS
+        assert clock[0] < left, 'the certificate ended'
+        _elapse(bench, PASS)
+    assert _most_in_a_week(times) <= renew_mod.KEPT_PER_WEEK
+
+
+def test_a_pending_order_taken_up_again_at_the_last_pass_gives_way_at_once(bench, http01):
+    bench.ca.orders[http01().order_url]['status'] = PAGE_404
+    bench.parent().expires_at = utc_now() + timedelta(hours=8)
+    db.session.commit()
+    assert _passes(bench, 1, until_renewed=True) == 0
+
+
 def test_orders_never_validated_are_bounded(bench, slow):
     _passes(bench, 6 * PASSES_IN_A_DAY)
     assert len(slow.tokens) == renew_mod.KEPT_BESIDE == len(slow.proofs())
@@ -922,11 +970,11 @@ def test_a_ca_slower_than_a_day_validates_the_one_value_in_place(bench, one_valu
     assert len(one_value.tokens) == 1 and one_value.proofs() == []
 
 
-@pytest.mark.parametrize('left, days', [(2, 1), (9, 3), (30, 7)])
-def test_the_one_value_of_an_order_is_left_in_place_a_third_of_the_time_left(bench, one_value, left, days):
+@pytest.mark.parametrize('left, passes', [(2, 3), (9, 12), (30, 28)])
+def test_the_one_value_of_an_order_is_left_in_place_a_third_of_the_time_left(bench, one_value, left, passes):
     bench.parent().expires_at = utc_now() + timedelta(days=left)
     db.session.commit()
-    _passes(bench, days * PASSES_IN_A_DAY)
+    _passes(bench, passes)
     assert len(one_value.tokens) == 1
     _elapse(bench, PASS)
     _passes(bench, 1)

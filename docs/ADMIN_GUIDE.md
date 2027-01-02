@@ -1203,14 +1203,16 @@ sent, such an order ends at its expiry, or a week after its creation when the CA
 
 The next automatic renewals treat an order left unfinished this way:
 
-- they wait for it for a day at most when the CA refuses to read it, does not find it or refuses its request. When the CA
-  took the request and reports the order as `processing`, they wait for a third of the time the certificate had left when
-  the order was opened: a day at least, a week at most, so the wait ends before the certificate;
+- they wait for it for a day at most, or a week at most when the CA took the request and reports the order as
+  `processing`. Neither wait takes more than a third of the time the certificate had left when the order was opened;
+- in the last 9 hours of the certificate they wait for nothing, not even the daily pace of repeated failures: another
+  order opens, so that a short certificate (24 hours, 6 days) is renewed before its end;
 - then they leave it beside and open another order. They still read the old one each time they run;
 - a certificate the old order finally brings is imported only if no other order has renewed the certificate since, and if
   it ends later than the one in place. Otherwise the certificate in place is neither replaced nor revoked;
 - once three orders wait, another opens only after a third of the time the certificate had left when the newest was
-  opened: 34 hours at least, a week at most, and no more than five orders in seven days. These are the limits of Let's
+  opened: 34 hours at least, a week at most, or in the last 9 hours of the certificate. Never more than five orders in
+  seven days. These are the limits of Let's
   Encrypt for one set of names. A CA that answers neither its directory nor a new order gets none.
 
 A CA may also take hours or days to validate the names. The order of the renewal then stays, with its HTTP-01 file or its
@@ -1220,7 +1222,7 @@ the order is ready, invalid or replaced, or a week after its creation if it has 
 
 DuckDNS, Hurricane Electric and FreeDNS hold one TXT value per name: another order would overwrite the value the CA is
 looking for. With them, the automatic renewal leaves the value in place as long as for an order in `processing` (a third
-of the time left, a day at least, a week at most) before it opens another order.
+of the time left, a week at most) before it opens another order.
 
 These waits and bounds hold for the automatic renewal only. A renewal you ask for, with **Renew** or through the API,
 always goes: UCM reads the orders left at the CA, finishes the one that can be, else opens another at once. It stops only
