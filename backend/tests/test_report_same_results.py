@@ -124,8 +124,10 @@ def test_the_pdf_data_of_a_limited_caller_is_unchanged(park):
 
 
 @pytest.mark.parametrize('report_type', sorted(ReportService.CERTIFICATE_REPORTS))
-def test_the_exports_of_a_limited_caller_are_unchanged(park, report_type):
+@pytest.mark.parametrize('every_ca', [False, True])  # certificates narrower than the CAs, or alike
+def test_the_exports_of_a_limited_caller_are_unchanged(park, report_type, every_ca):
     where, ca_where = _of_one_authority(park)
+    ca_where = park[1] if every_ca else ca_where
     for fmt in ('csv', 'json'):
         params = {'format': fmt, 'days': 400}
         old_content, old_summary = report_old_code.content(report_type, params, where, ca_where)

@@ -185,7 +185,7 @@ def add_authorities():
         ca = CA(refid=str(uuid.uuid4()), descr=f'{PREFIX}CA {i}', caref=parent.refid if parent else None,
                 crt=base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode(), prv='secret',
                 subject=name.rfc4514_string(), issuer=issuer.rfc4514_string(), serial_number=str(1000 + i),
-                valid_from=now, valid_to=now + timedelta(days=3650), revoked=False)
+                valid_from=now, valid_to=now + timedelta(days=3650 if i < 3 else 30), revoked=False)
         db.session.add(ca)
         db.session.flush()
         made.append(ca)

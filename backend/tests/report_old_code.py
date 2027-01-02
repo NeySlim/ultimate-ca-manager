@@ -231,8 +231,26 @@ def _audit(params, where, ca_where):
 
 
 def _compliance(params, where, ca_where):
-    from services.report_service import ReportService
-    return ReportService._generate_compliance_status(params, where=where, ca_where=ca_where)
+    now = utc_now()
+    total_active = Certificate.query.filter(
+        Certificate.revoked == False, Certificate.valid_to > now, current_condition(), *where).count()  # noqa: E712
+    expired_cas = CA.query.filter(CA.valid_to < now, *ca_where).count()
+    expiring_soon = Certificate.query.filter(
+        Certificate.valid_to != None, Certificate.valid_to <= now + timedelta(days=30),  # noqa: E711
+        Certificate.valid_to > now, Certificate.revoked == False, current_condition(), *where).count()  # noqa: E712
+    items = [
+        {'check': 'Active Certificates', 'status': 'pass', 'count': total_active, 'severity': 'none'},
+        {'check': 'Expired CAs', 'status': 'pass' if expired_cas == 0 else 'fail', 'count': expired_cas,
+         'severity': 'high' if expired_cas > 0 else 'none'},
+        {'check': 'Certificates Expiring <30 Days', 'status': 'warning' if expiring_soon > 0 else 'pass',
+         'count': expiring_soon, 'severity': 'medium' if expiring_soon > 0 else 'none'},
+    ]
+    failed = sum(1 for i in items if i['status'] == 'fail')
+    warnings = sum(1 for i in items if i['status'] == 'warning')
+    overall = 'critical' if failed else 'warning' if warnings else 'healthy'
+    return {'items': items, 'columns': ['check', 'status', 'count', 'severity'],
+            'summary': {'overall_score': overall, 'total_checks': len(items),
+                        'passed': len(items) - failed - warnings, 'warnings': warnings, 'failed': failed}}
 
 
 def _to_csv(items, columns):
