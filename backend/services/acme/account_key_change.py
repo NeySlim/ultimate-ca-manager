@@ -222,11 +222,13 @@ def _move_order(order_id, was, state):
 
 def _open_orders(rows):
     """The orders of the account whose challenges may still be to answer. Not one whose certificate UCM asked
-    for: it does so once the CA has validated the order (§7.4)."""
+    for: it does so once the CA has validated the order (§7.4). A client of the proxy may ask sooner: its order
+    is read."""
     url = rows[0].account_url
     return AcmeClientOrder.query.filter(
         AcmeClientOrder.status.in_(_MAY_AWAIT),
-        AcmeClientOrder.sent_csr.is_(None), AcmeClientOrder._pending_key.is_(None),
+        or_(AcmeClientOrder.is_proxy_order.is_(True),
+            and_(AcmeClientOrder.sent_csr.is_(None), AcmeClientOrder._pending_key.is_(None))),
         or_(AcmeClientOrder.expires_at.is_(None), AcmeClientOrder.expires_at > cluster_utc_now()),
         or_(AcmeClientOrder.acme_client_account_id.in_([row.id for row in rows]),
             and_(AcmeClientOrder.acme_client_account_id.is_(None),
