@@ -970,7 +970,7 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
    ```bash
    osslsigncode verify -CAfile root.pem -TSA-CAfile tsa-root.pem -in setup-signed.exe
    ```
-   It downloads the CRLs the certificates name; offline, give them with `-CRLfile` and `-TSA-CRLfile`. Before 2.14, `attach-signature` also asks for the CA and CRL files.
+   It downloads the CRLs the certificates name. Offline, give them in PEM and turn the download off: `-CRLfile crl.pem -TSA-CRLfile tsa-crl.pem -ignore-cdp`. They are still checked. Before 2.14, `attach-signature` also asks for the CA and CRL files.
 
 **Who signs.** Only an API key created from a profile, with that profile. That key does nothing else. A session never signs, not even an administrator's.
 
