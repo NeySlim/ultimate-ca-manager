@@ -1,74 +1,74 @@
 export default {
   helpContent: {
-    title: 'Code Signing',
-    subtitle: 'Sign programs from a CI',
-    overview: 'A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. It sends the digest of the file only, and the private key stays in UCM.',
+    title: '代码签名',
+    subtitle: '从 CI 签名程序',
+    overview: 'CI 用 UCM 中的证书签名 Windows 程序 (EXE、DLL、MSI)。CI 只发送文件的摘要，私钥保留在 UCM 中。',
     sections: [
       {
-        title: 'Profiles',
+        title: '配置文件',
         items: [
-          { label: 'Profile', text: 'One certificate, what may be signed with it, and the API keys it accepts' },
-          { label: 'New key', text: 'The API key of a CI, shown once with the commands to paste. It signs with this profile and does nothing else' },
-          { label: 'Disable', text: 'Takes effect at once: no key of the profile signs any more' },
-          { label: 'Delete', text: 'Revokes its keys. The private key of its certificate can be exported again if no other profile uses it' },
+          { label: '配置文件', text: '一张证书、允许用它签名的内容，以及它接受的 API 密钥' },
+          { label: '新密钥', text: 'CI 的 API 密钥，只显示一次，并附带可粘贴的命令。它只能用此配置文件签名，不能做其他事' },
+          { label: '禁用', text: '立即生效：该配置文件的任何密钥都不能再签名' },
+          { label: '删除', text: '吊销其密钥。如果没有其他配置文件使用该证书，其私钥可再次导出' },
         ]
       },
       {
-        title: 'Signatures',
+        title: '签名记录',
         items: [
-          { label: 'Search', text: 'By the digest of the file first, then by profile, key, certificate, state and date' },
-          { label: 'File', text: 'The name the CI declared. UCM never sees the file, so it does not verify it' },
-          { label: 'Maybe signed', text: 'A signature may have been made, but UCM did not return it. It is not counted as signed' },
+          { label: '搜索', text: '先按文件摘要，再按配置文件、密钥、证书、状态和日期' },
+          { label: '文件', text: 'CI 声明的名称。UCM 从未看到文件，因此不做验证' },
+          { label: '可能已签名', text: '签名可能已生成，但 UCM 未将其返回。不计为已签名' },
         ]
       },
     ],
     tips: [
-      'Renew the certificate in place: the profile follows it',
-      'Give each CI its own key, limited to its addresses',
+      '原地续期证书：配置文件会自动跟随',
+      '每个 CI 使用自己的密钥，并限定其地址',
     ],
     warnings: [
-      'If a key leaks, revoke it, then search what it signed',
+      '密钥泄露时，先吊销它，再查找它签过什么',
     ],
     related: ['Certificates', 'TSA', 'My Account']
   },
   helpGuides: {
-    title: 'Code Signing',
+    title: '代码签名',
     content: `
-## Overview
+## 概述
 
-A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file stays on the CI and the private key stays in UCM.
+CI 用 UCM 中的证书签名 Windows 程序 (EXE、DLL、MSI)。文件保留在 CI 上，私钥保留在 UCM 中。
 
-## Setting Up
+## 设置步骤
 
-1. Issue a **code signing** certificate, RSA 3072 or ECDSA P-256. UCM must hold its key
-2. In **Timestamping**, set a dedicated RSA or ECDSA certificate and enable the service
-3. In **Code Signing**, create a profile with the certificate
-4. Open the profile, then **New key**. Store the key among the secrets of the CI: it is shown once
-5. Paste in the CI the commands shown with the key
+1. 签发一张**代码签名**证书：RSA 3072 或 ECDSA P-256，私钥须由 UCM 持有
+2. 在**时间戳**中设置专用的 RSA 或 ECDSA 证书，并启用服务
+3. 在**代码签名**中用该证书创建配置文件
+4. 打开配置文件，点击**新密钥**。密钥只显示一次，请存入 CI 的机密变量
+5. 将随密钥显示的命令粘贴到 CI 中
 
-The CI needs \`osslsigncode\` 2.17 and \`jq\`.
+CI 需要 \`osslsigncode\` 2.17 和 \`jq\`。
 
-## Profiles
+## 配置文件
 
-- **Who signs**: only an API key created from the profile. A session never signs, not even an administrator's
-- **Reserved key**: as long as a profile names the certificate, no export, recovery or deployment gives its private key out
-- **Cannot sign**: the panel of the profile says why, an expired certificate for instance
-- **Options**: the types of files, the digests, the timestamp and the number of signatures per hour
-- **Timestamp**: without one, a signature is no longer valid once the certificate expires
+- **谁能签名**：只有从该配置文件创建的 API 密钥。登录会话不能签名，管理员的也不行
+- **私钥保留**：只要有配置文件指定该证书，导出、恢复和部署都不会交出其私钥
+- **无法签名**：配置文件面板会说明原因，例如证书已过期
+- **选项**：文件类型、摘要算法、时间戳和每小时签名数
+- **时间戳**：没有时间戳时，证书过期后签名即失效
 
-## Signatures
+## 签名记录
 
-Every signature is recorded before UCM returns it. The journal is never purged.
+每个签名都先记录，UCM 才返回它。记录永不清除。
 
-- Search first by the digest the CI sent: \`osslsigncode verify\` shows it. The digest of the complete file does not match
-- The name of the file is the one the CI declared, **not verified**
-- **Maybe signed**: a signature may have been made, but UCM did not return it. It is never counted as signed
+- 先按 CI 发送的摘要搜索：\`osslsigncode verify\` 会显示它。完整文件的摘要并不匹配
+- 文件名由 CI 声明，**未经验证**
+- **可能已签名**：签名可能已生成，但 UCM 未将其返回。绝不计为已签名
 
-## If a Key Leaks
+## 密钥泄露时
 
-1. Revoke the key, or **Disable** the profile: both take effect at once
-2. Open **Its signatures** under the key. The search uses its reference, which never changes
-3. If a file should not have been signed, revoke the certificate. The dialog says how many files it signed, and since when
+1. 吊销密钥，或**禁用**配置文件：两者都立即生效
+2. 打开密钥下的**其签名记录**。搜索使用 API 密钥标识，该标识永不改变
+3. 如果某个文件本不该被签名，请吊销证书。对话框会显示它签过多少文件、从何时起
 `
   }
 }

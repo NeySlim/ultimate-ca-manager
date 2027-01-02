@@ -1,74 +1,74 @@
 export default {
   helpContent: {
-    title: 'Code Signing',
-    subtitle: 'Sign programs from a CI',
-    overview: 'A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. It sends the digest of the file only, and the private key stays in UCM.',
+    title: 'Подпись кода',
+    subtitle: 'Подпись программ из CI',
+    overview: 'CI подписывает программы Windows (EXE, DLL, MSI) сертификатом из UCM. Она отправляет только хеш файла, а закрытый ключ остаётся в UCM.',
     sections: [
       {
-        title: 'Profiles',
+        title: 'Профили',
         items: [
-          { label: 'Profile', text: 'One certificate, what may be signed with it, and the API keys it accepts' },
-          { label: 'New key', text: 'The API key of a CI, shown once with the commands to paste. It signs with this profile and does nothing else' },
-          { label: 'Disable', text: 'Takes effect at once: no key of the profile signs any more' },
-          { label: 'Delete', text: 'Revokes its keys. The private key of its certificate can be exported again if no other profile uses it' },
+          { label: 'Профиль', text: 'Один сертификат, что им можно подписывать и какие ключи API принимаются' },
+          { label: 'Новый ключ', text: 'Ключ API для CI, показывается один раз вместе с командами для вставки. Он только подписывает с этим профилем' },
+          { label: 'Отключить', text: 'Действует сразу: ни один ключ профиля больше не подписывает' },
+          { label: 'Удалить', text: 'Отзывает его ключи. Закрытый ключ сертификата снова можно экспортировать, если сертификат не использует другой профиль' },
         ]
       },
       {
-        title: 'Signatures',
+        title: 'Подписи',
         items: [
-          { label: 'Search', text: 'By the digest of the file first, then by profile, key, certificate, state and date' },
-          { label: 'File', text: 'The name the CI declared. UCM never sees the file, so it does not verify it' },
-          { label: 'Maybe signed', text: 'A signature may have been made, but UCM did not return it. It is not counted as signed' },
+          { label: 'Поиск', text: 'Сначала по хешу файла, затем по профилю, ключу, сертификату, состоянию и дате' },
+          { label: 'Файл', text: 'Имя, заявленное CI. UCM не видит файл и поэтому имя не проверяет' },
+          { label: 'Возможно, подписано', text: 'Подпись могла быть создана, но UCM её не вернул. Она не считается выполненной' },
         ]
       },
     ],
     tips: [
-      'Renew the certificate in place: the profile follows it',
-      'Give each CI its own key, limited to its addresses',
+      'Продлевайте сертификат на месте: профиль перейдёт на новый',
+      'Дайте каждой CI свой ключ, ограниченный её адресами',
     ],
     warnings: [
-      'If a key leaks, revoke it, then search what it signed',
+      'Если ключ утёк, отзовите его, затем найдите, что им подписано',
     ],
-    related: ['Certificates', 'TSA', 'My Account']
+    related: ['Сертификаты', 'TSA', 'Моя учётная запись']
   },
   helpGuides: {
-    title: 'Code Signing',
+    title: 'Подпись кода',
     content: `
-## Overview
+## Обзор
 
-A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file stays on the CI and the private key stays in UCM.
+CI подписывает программы Windows (EXE, DLL, MSI) сертификатом из UCM. Файл остаётся в CI, а закрытый ключ в UCM.
 
-## Setting Up
+## Настройка
 
-1. Issue a **code signing** certificate, RSA 3072 or ECDSA P-256. UCM must hold its key
-2. In **Timestamping**, set a dedicated RSA or ECDSA certificate and enable the service
-3. In **Code Signing**, create a profile with the certificate
-4. Open the profile, then **New key**. Store the key among the secrets of the CI: it is shown once
-5. Paste in the CI the commands shown with the key
+1. Выпустите сертификат **подписи кода**: RSA 3072 или ECDSA P-256. Его ключ должен храниться в UCM
+2. В разделе **Метки времени** укажите отдельный сертификат RSA или ECDSA и включите службу
+3. В разделе **Подпись кода** создайте профиль с этим сертификатом
+4. Откройте профиль и нажмите **Новый ключ**. Сохраните ключ в секретах CI: он показывается один раз
+5. Вставьте в CI команды, показанные вместе с ключом
 
-The CI needs \`osslsigncode\` 2.17 and \`jq\`.
+Для CI нужны \`osslsigncode\` 2.17 и \`jq\`.
 
-## Profiles
+## Профили
 
-- **Who signs**: only an API key created from the profile. A session never signs, not even an administrator's
-- **Reserved key**: as long as a profile names the certificate, no export, recovery or deployment gives its private key out
-- **Cannot sign**: the panel of the profile says why, an expired certificate for instance
-- **Options**: the types of files, the digests, the timestamp and the number of signatures per hour
-- **Timestamp**: without one, a signature is no longer valid once the certificate expires
+- **Кто подписывает**: только ключ API, созданный в профиле. Из сеанса подписать нельзя, даже администратору
+- **Закреплённый ключ**: пока сертификат указан в профиле, его закрытый ключ нельзя получить ни экспортом, ни восстановлением, ни развёртыванием
+- **Не может подписывать**: причину показывает панель профиля, например истёкший сертификат
+- **Параметры**: типы файлов, хеши, метка времени и число подписей в час
+- **Метка времени**: без неё подпись перестаёт действовать с истечением сертификата
 
-## Signatures
+## Подписи
 
-Every signature is recorded before UCM returns it. The journal is never purged.
+Каждая подпись записывается до того, как UCM её вернёт. Журнал никогда не очищается.
 
-- Search first by the digest the CI sent: \`osslsigncode verify\` shows it. The digest of the complete file does not match
-- The name of the file is the one the CI declared, **not verified**
-- **Maybe signed**: a signature may have been made, but UCM did not return it. It is never counted as signed
+- Сначала ищите по хешу, отправленному CI: его показывает \`osslsigncode verify\`. Хеш всего файла не совпадёт
+- Имя файла заявлено CI и **не проверено**
+- **Возможно, подписано**: подпись могла быть создана, но UCM её не вернул. Она никогда не считается выполненной
 
-## If a Key Leaks
+## Если ключ утёк
 
-1. Revoke the key, or **Disable** the profile: both take effect at once
-2. Open **Its signatures** under the key. The search uses its reference, which never changes
-3. If a file should not have been signed, revoke the certificate. The dialog says how many files it signed, and since when
+1. Отзовите ключ или нажмите **Отключить** у профиля: и то и другое действует сразу
+2. Откройте **Его подписи** под ключом. Поиск идёт по идентификатору ключа API, который не меняется
+3. Если файл не должен был быть подписан, отзовите сертификат. В диалоге показано, сколько файлов им подписано и с какого времени
 `
   }
 }

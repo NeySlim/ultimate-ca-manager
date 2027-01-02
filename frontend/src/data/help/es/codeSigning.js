@@ -1,74 +1,74 @@
 export default {
   helpContent: {
-    title: 'Code Signing',
-    subtitle: 'Sign programs from a CI',
-    overview: 'A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. It sends the digest of the file only, and the private key stays in UCM.',
+    title: 'Firma de código',
+    subtitle: 'Firmar programas desde una CI',
+    overview: 'Una CI firma programas de Windows (EXE, DLL, MSI) con un certificado de UCM. Solo envía el resumen del archivo, y la clave privada permanece en UCM.',
     sections: [
       {
-        title: 'Profiles',
+        title: 'Perfiles',
         items: [
-          { label: 'Profile', text: 'One certificate, what may be signed with it, and the API keys it accepts' },
-          { label: 'New key', text: 'The API key of a CI, shown once with the commands to paste. It signs with this profile and does nothing else' },
-          { label: 'Disable', text: 'Takes effect at once: no key of the profile signs any more' },
-          { label: 'Delete', text: 'Revokes its keys. The private key of its certificate can be exported again if no other profile uses it' },
+          { label: 'Perfil', text: 'Un certificado, lo que se puede firmar con él y las claves de API que acepta' },
+          { label: 'Nueva clave', text: 'La clave de API de una CI, mostrada una sola vez con los comandos que pegar. Firma con este perfil y no hace nada más' },
+          { label: 'Desactivar', text: 'Efecto inmediato: ninguna clave del perfil vuelve a firmar' },
+          { label: 'Eliminar', text: 'Revoca sus claves. La clave privada de su certificado vuelve a ser exportable si ningún otro perfil la usa' },
         ]
       },
       {
-        title: 'Signatures',
+        title: 'Firmas',
         items: [
-          { label: 'Search', text: 'By the digest of the file first, then by profile, key, certificate, state and date' },
-          { label: 'File', text: 'The name the CI declared. UCM never sees the file, so it does not verify it' },
-          { label: 'Maybe signed', text: 'A signature may have been made, but UCM did not return it. It is not counted as signed' },
+          { label: 'Búsqueda', text: 'Primero por el resumen del archivo; después por perfil, clave, certificado, estado y fecha' },
+          { label: 'Archivo', text: 'El nombre que declaró la CI. UCM nunca ve el archivo, así que no lo verifica' },
+          { label: 'Quizá firmado', text: 'Puede que se haya creado una firma, pero UCM no la devolvió. No cuenta como firmado' },
         ]
       },
     ],
     tips: [
-      'Renew the certificate in place: the profile follows it',
-      'Give each CI its own key, limited to its addresses',
+      'Renueve el certificado existente: el perfil lo sigue',
+      'Dé a cada CI su propia clave, limitada a sus direcciones',
     ],
     warnings: [
-      'If a key leaks, revoke it, then search what it signed',
+      'Si una clave se filtra, revóquela y busque lo que firmó',
     ],
     related: ['Certificates', 'TSA', 'My Account']
   },
   helpGuides: {
-    title: 'Code Signing',
+    title: 'Firma de código',
     content: `
-## Overview
+## Descripción general
 
-A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file stays on the CI and the private key stays in UCM.
+Una CI firma programas de Windows (EXE, DLL, MSI) con un certificado de UCM. El archivo permanece en la CI y la clave privada permanece en UCM.
 
-## Setting Up
+## Puesta en marcha
 
-1. Issue a **code signing** certificate, RSA 3072 or ECDSA P-256. UCM must hold its key
-2. In **Timestamping**, set a dedicated RSA or ECDSA certificate and enable the service
-3. In **Code Signing**, create a profile with the certificate
-4. Open the profile, then **New key**. Store the key among the secrets of the CI: it is shown once
-5. Paste in the CI the commands shown with the key
+1. Emita un certificado de **firma de código**, RSA 3072 o ECDSA P-256. UCM debe guardar su clave
+2. En **Sellado de tiempo**, indique un certificado RSA o ECDSA dedicado y active el servicio
+3. En **Firma de código**, cree un perfil con el certificado
+4. Abra el perfil y pulse **Nueva clave**. Guarde la clave entre los secretos de la CI: se muestra una sola vez
+5. Pegue en la CI los comandos que se muestran con la clave
 
-The CI needs \`osslsigncode\` 2.17 and \`jq\`.
+La CI necesita \`osslsigncode\` 2.17 y \`jq\`.
 
-## Profiles
+## Perfiles
 
-- **Who signs**: only an API key created from the profile. A session never signs, not even an administrator's
-- **Reserved key**: as long as a profile names the certificate, no export, recovery or deployment gives its private key out
-- **Cannot sign**: the panel of the profile says why, an expired certificate for instance
-- **Options**: the types of files, the digests, the timestamp and the number of signatures per hour
-- **Timestamp**: without one, a signature is no longer valid once the certificate expires
+- **Quién firma**: solo una clave de API creada desde el perfil. Una sesión nunca firma, ni siquiera la de un administrador
+- **Clave reservada**: mientras un perfil designe el certificado, ninguna exportación, recuperación ni despliegue entrega su clave privada
+- **No puede firmar**: el panel del perfil indica por qué, por ejemplo un certificado caducado
+- **Opciones**: los tipos de archivo, los resúmenes, el sello de tiempo y el número de firmas por hora
+- **Sello de tiempo**: sin él, una firma deja de ser válida cuando caduca el certificado
 
-## Signatures
+## Firmas
 
-Every signature is recorded before UCM returns it. The journal is never purged.
+Cada firma se registra antes de que UCM la devuelva. El registro nunca se purga.
 
-- Search first by the digest the CI sent: \`osslsigncode verify\` shows it. The digest of the complete file does not match
-- The name of the file is the one the CI declared, **not verified**
-- **Maybe signed**: a signature may have been made, but UCM did not return it. It is never counted as signed
+- Busque primero por el resumen que envió la CI: \`osslsigncode verify\` lo muestra. El resumen del archivo completo no coincide
+- El nombre del archivo es el que declaró la CI, **no verificado**
+- **Quizá firmado**: puede que se haya creado una firma, pero UCM no la devolvió. Nunca cuenta como firmado
 
-## If a Key Leaks
+## Si se filtra una clave
 
-1. Revoke the key, or **Disable** the profile: both take effect at once
-2. Open **Its signatures** under the key. The search uses its reference, which never changes
-3. If a file should not have been signed, revoke the certificate. The dialog says how many files it signed, and since when
+1. Revoque la clave o **desactive** el perfil: ambas acciones tienen efecto inmediato
+2. Abra **Sus firmas** bajo la clave. La búsqueda usa su referencia, que nunca cambia
+3. Si un archivo no debió firmarse, revoque el certificado. El diálogo indica cuántos archivos firmó y desde cuándo
 `
   }
 }
