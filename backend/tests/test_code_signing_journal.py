@@ -11,6 +11,7 @@ import services.code_signing.journal as journal
 from models import AuditLog, Certificate, db
 from models.code_signing import CodeSignature, CodeSigningProfile
 from services import code_signing
+from tests.ca_scope_support import world  # noqa: F401  (fixture)
 from tests.code_signing_support import BASE, Api, clear, request_of
 from tests.test_approval_revoke_renew import scoped  # noqa: F401  (fixture)
 from tests.test_code_signing import _configure, _row, pki  # noqa: F401  (fixture)
@@ -166,6 +167,26 @@ def test_the_journal_counts_what_was_signed_and_what_may_have_been(app, api, sig
             with engine.connect() as conn:
                 plan = ' '.join(row[3] for row in conn.exec_driver_sql(f'EXPLAIN QUERY PLAN {statement}', parameters))
             assert 'USING INDEX' in plan or 'USING COVERING INDEX' in plan, plan
+
+
+def test_an_account_limited_to_some_cas_counts_the_whole_journal(app, api, signer, tsa, world):  # noqa: F811
+    """read:code_signing is given whole or not at all (#464): limits on other permissions cut nothing here."""
+    made, key = signer
+    assert api.sign(key, made).status_code == 200
+    with app.app_context():
+        _lines(one=(2, 1), two=(0, 2))
+    elsewhere = world.ca()
+    role = world.role(['read:code_signing'], ['read:certificates', 'read:cas'], [elsewhere])
+    client, held = world.login(world.user(custom_role=role))
+    assert 'read:certificates' not in held['permissions'] and held['permissions'].count('read:code_signing') == 1
+    for filters, wanted in (({}, (3, 3)), ({'profile': 'one'}, (2, 1)), ({'state': 'pending'}, (0, 3)),
+                            ({'certificate': tsa['p256']}, (1, 0))):
+        seen, whole = (c.get(f'{BASE}/signatures', query_string=filters).get_json() for c in (client, api.admin))
+        assert seen == whole, filters
+        assert (seen['meta']['signed'], seen['meta']['pending'], len(seen['data'])) == (*wanted, sum(wanted)), filters
+    role = world.role([], ['read:certificates', 'read:cas'], [elsewhere])
+    client, _held = world.login(world.user(custom_role=role))
+    assert client.get(f'{BASE}/signatures').status_code == 403
 
 
 @pytest.mark.parametrize('change', ['enabled', 'certificate_refid'])
