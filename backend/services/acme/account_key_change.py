@@ -259,21 +259,13 @@ def _record_read(client, order, was, state, certificate):
     order_id, proxy = order.id, order.is_proxy_order
     if state == 'gone':
         client._record_order_gone(order)
-    elif state == 'invalid':
-        _move_order(order_id, was, state)
-    elif state == 'ready' and not proxy:
-        _move_order(order_id, was, state)
+    elif state == 'invalid' or state == 'ready' and not proxy:  # unless the order moved on since it was read
+        AcmeClientOrder.query.filter(AcmeClientOrder.id == order_id, AcmeClientOrder.status == was).update(
+            {'status': state}, synchronize_session=False)
+        db.session.commit()
     elif state == 'valid' and proxy and isinstance(certificate, str) and certificate:
         from services.acme.acme_proxy_service import AcmeProxyService
         AcmeProxyService._persist_certificate_url(order, certificate, issued=True)
-
-
-def _move_order(order_id, was, state):
-    """Unless the order moved on since it was read."""
-    AcmeClientOrder.query.filter(
-        AcmeClientOrder.id == order_id, AcmeClientOrder.status == was,
-    ).update({'status': state}, synchronize_session=False)
-    db.session.commit()
 
 
 def _open_orders(rows):
@@ -550,9 +542,8 @@ def finish_left_changes():
              or row.key_change_at <= now - SELDOM or _made_since(row, now - SOON)) for row in left]
     for account_id, again in left:
         settle(account_id, finish=again)
-    ids = [account_id for account_id, _again in left]
-    return len(left) - AcmeClientAccount.query.filter(
-        AcmeClientAccount.id.in_(ids), AcmeClientAccount.next_account_key.isnot(None)).count() if left else 0
+    return sum(not db.session.query(AcmeClientAccount.next_account_key).filter_by(id=account_id).scalar()
+               for account_id, _again in left)
 
 
 def _made_since(row, when):
