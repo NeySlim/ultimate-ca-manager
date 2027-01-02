@@ -318,6 +318,48 @@ def test_a_change_taken_late_between_the_questions_that_follow_it(app, auth_clie
         _works_with_one_key(account_id, ca)
 
 
+@pytest.mark.parametrize('taken', [True, False])
+def test_a_slow_answer_leaves_the_change_asked_for_since(app, auth_client, ca, account, monkeypatch, taken):
+    """The CA takes N; before its answer comes, the task finds N, and the user asks for a third key, whose answer is
+    lost. The slow answer proves N, which is the present key already."""
+    account_id, slow = account(), []
+
+    def slowly(url, _jws, pass_on):
+        if url != KEY_CHANGE or slow:
+            return None
+        slow.append(pass_on())
+        account_key_change.settle(account_id, finish=True)
+        ca.how = 'answer lost' if taken else 'not received'
+        with pytest.raises(account_key_change.KeyChangeRefused):
+            account_key_change.change_key(account_id, 'ES384', username='admin')
+        slow.extend(_keys(account_id))
+        ca.how = None
+        return slow[0]
+    _between(ca, monkeypatch, slowly)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert _keys(account_id) == tuple(slow[1:]) and None not in slow
+        _works_with_one_key(account_id, ca)
+        assert _keys(account_id) == (slow[2], None)
+
+
+def test_a_slow_answer_brings_back_the_key_given_up_since(app, auth_client, ca, account, monkeypatch):
+    """Two refusals of stale replicas made N leave; the slow answer proves it."""
+    account_id, proved = account(), []
+
+    def slowly(url, _jws, pass_on):
+        if url == KEY_CHANGE:
+            proved.append(_keys(account_id)[1])
+            AcmeClientAccount.query.filter_by(id=account_id).update({'next_account_key': None, 'key_change_at': None})
+            db.session.commit()
+            return pass_on()
+    _between(ca, monkeypatch, slowly)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert _keys(account_id) == (proved[0], None)
+        _works_with_one_key(account_id, ca)
+
+
 @pytest.mark.parametrize('path', ['api', 'service'])
 def test_a_request_taken_as_the_account_registers_opens_no_other(app, auth_client, ca, account, monkeypatch, path):
     """The CA held the present key when asked, and the next one when the registration reaches it."""

@@ -325,17 +325,16 @@ def _still_ours(account_id, new_pem, at):
 
 def _keep(look, pem, why, username, said='', url=None):
     """End the change with the key *pem*; whether it still was this one. A next key the CA proved takes over
-    whatever happened meanwhile."""
+    whatever happened meanwhile, but where it did already: another may be on its way since."""
     if pem == look.new_pem and why == PROVED:
         lock_accounts()
         rows = [row for row in _same_account(look.account_id)
-                if {look.old_pem, pem} & {plain(row.account_key), plain(row.next_account_key)}]
+                if plain(row.account_key) == look.old_pem or plain(row.next_account_key) == pem]
     else:
         rows = _still_ours(look.account_id, look.new_pem, look.at)
-    news = [row for row in rows if plain(row.account_key) != pem or row.next_account_key]
     _store(rows, pem, None, None, why, url)
-    if news:
-        _audit(news[0], 'acme_ca_account_key_change', look.old_pem, look.new_pem, username, pem == look.new_pem, said)
+    if rows:
+        _audit(rows[0], 'acme_ca_account_key_change', look.old_pem, look.new_pem, username, pem == look.new_pem, said)
     db.session.commit()
     return bool(rows)
 
