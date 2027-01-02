@@ -1,5 +1,6 @@
-"""No test talks to the outside: a name resolved or an address reached beyond the loopback
-fails the test in progress, even when the product swallowed the error (conftest registers this)."""
+"""No test talks to the outside: a name resolved or an address reached beyond the loopback, or the
+resolver of resolv.conf, fails the test in progress (conftest registers this).
+Not seen: subprocesses and libraries with sockets of their own (libpq, gRPC)."""
 import ipaddress
 import os
 import socket
@@ -14,6 +15,10 @@ _LOCAL_NAMES = {'', 'localhost', 'ip6-localhost', 'ip6-loopback', socket.gethost
 _allowed = set(_LOCAL_NAMES)
 _violations = []
 _asking = threading.local()
+_resolvers = set()
+_current = {'test': None, 'suspended': False}
+# The getaddrinfo install() puts in place: any other one is a replacement a test made
+installed_getaddrinfo = None
 
 
 class OutsideRefused(OSError):
@@ -76,13 +81,36 @@ def _bench_hosts():
     return hosts
 
 
+def _resolver_addresses(path):
+    """The nameservers of a resolv.conf: asking one is asking the outside, a local stub included."""
+    try:
+        with open(path, encoding='ascii', errors='replace') as conf:
+            lines = conf.read().splitlines()
+    except OSError:
+        return set()
+    return {_address(words[1]) for words in map(str.split, lines)
+            if len(words) > 1 and words[0] == 'nameserver'} - {None}
+
+
+def _reachable(address):
+    host, port = address[0], address[1]
+    return is_local(host) and not (port == 53 and _address(_text(host)) in _resolvers)
+
+
+def suspended():
+    """True during a test marked `reaches_outside`."""
+    return _current['suspended']
+
+
 def _refuse(what, error):
-    _violations.append(f'{what} (thread {threading.current_thread().name})')
+    thread = threading.current_thread()
+    since = getattr(thread, '_ucm_started_in', None)
+    _violations.append(f'{what} (thread {thread.name}' + (f', started during {since})' if since else ')'))
     raise error(f'the network guard of the tests refused: {what}')
 
 
 def _hook(event, args):
-    if not event.startswith('socket.'):
+    if not event.startswith('socket.') or _current['suspended']:
         return
     if event == 'socket.getaddrinfo':
         host, port = args[0], args[1]
@@ -101,7 +129,7 @@ def _hook(event, args):
         sock, address = args[0], args[1]
         if sock.family not in (socket.AF_INET, socket.AF_INET6) or not isinstance(address, tuple):
             return
-        if not is_local(address[0]):
+        if not _reachable(address):
             _refuse(f'{event[7:]} {_text(address[0])}:{address[1]}', OutsideRefused)
 
 
@@ -117,7 +145,18 @@ def _note_numeric_lookups():
         finally:
             _asking.numeric = before
 
-    socket.getaddrinfo = getaddrinfo
+    global installed_getaddrinfo
+    socket.getaddrinfo = installed_getaddrinfo = getaddrinfo
+
+
+def _note_the_test_of_each_thread():
+    start = threading.Thread.start
+
+    def started(thread):
+        thread._ucm_started_in = _current['test']
+        start(thread)
+
+    threading.Thread.start = started
 
 
 def install():
@@ -126,7 +165,9 @@ def install():
         return
     sys._ucm_network_guard = True
     _allowed.update(_bench_hosts())
+    _resolvers.update(_resolver_addresses(os.environ.get('UCM_TEST_RESOLV_CONF') or '/etc/resolv.conf'))
     _note_numeric_lookups()
+    _note_the_test_of_each_thread()
     sys.addaudithook(_hook)
 
 
@@ -135,6 +176,15 @@ def drain():
     seen = _violations[:]
     del _violations[:len(seen)]
     return seen
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item):
+    _current.update(test=item.nodeid, suspended=item.get_closest_marker('reaches_outside') is not None)
+    try:
+        return (yield)
+    finally:
+        _current.update(test=None, suspended=False)
 
 
 @pytest.hookimpl(wrapper=True)

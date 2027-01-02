@@ -351,6 +351,7 @@ def test_a_subordinate_inheriting_the_mode_is_not_created_without_the_lists(
 # ---- the real files (opt-in) --------------------------------------------------------------------
 
 @pytest.mark.skipif(os.environ.get('UCM_TEST_NETWORK') != '1', reason='downloads 134 MB: set UCM_TEST_NETWORK=1')
+@pytest.mark.reaches_outside
 def test_the_pinned_files_download_and_match_their_fingerprints(tmp_path, monkeypatch):
     monkeypatch.setattr(weak_key_lists, 'requests', requests)
     lists_support.use(monkeypatch, tmp_path / 'lists')

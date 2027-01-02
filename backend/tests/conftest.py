@@ -243,7 +243,7 @@ _db_encryption.get_cipher.cache_clear()
 
 class _GuardResolverProxy:
     """Stand-in for utils.ssrf_protection's `socket` module (and ONLY its): a name that is
-    not local gets a fixed TEST-NET-3 answer; everything else goes to the real module."""
+    not local gets a fixed TEST-NET-3 answer, unless the test replaced socket.getaddrinfo."""
 
     def __init__(self, real_socket):
         self._real = real_socket
@@ -252,8 +252,14 @@ class _GuardResolverProxy:
         return getattr(self._real, name)
 
     def getaddrinfo(self, host, *args, **kwargs):
-        if _network_guard.is_local(host) or _network_guard._address(str(host)) is not None:
-            return self._real.getaddrinfo(host, *args, **kwargs)
+        resolve = self._real.getaddrinfo
+        replaced = (resolve is not _network_guard.installed_getaddrinfo
+                    and not getattr(resolve, 'stands_for_unreachable', False))
+        if (replaced or _network_guard.suspended() or _network_guard.is_local(host)
+                or _network_guard._address(str(host)) is not None):
+            return resolve(host, *args, **kwargs)
+        if isinstance(host, str):
+            host.encode('idna')  # what the resolver refuses is refused here too
         return [(self._real.AF_INET, self._real.SOCK_STREAM, 6, '', ('203.0.113.10', 0))]
 
 
@@ -324,6 +330,8 @@ def outside_unreachable(monkeypatch):
     def no_record(*args, **kwargs):
         raise dns.resolver.NXDOMAIN()
 
+    # The SSRF stand-in keeps its fixed answer: this one only says nothing answers
+    getaddrinfo.stands_for_unreachable = True
     monkeypatch.setattr(_socket, 'getaddrinfo', getaddrinfo)
     monkeypatch.setattr(_socket.socket, 'connect', refuse)
     monkeypatch.setattr(dns.resolver.Resolver, 'resolve', no_record)
@@ -737,9 +745,12 @@ def _shared_tables_stay_in_their_module(request):
     if counts is None:
         # This file created the session app: compare with what the app held then
         counts, rows, accounts = (_BASELINE.get(part) for part in ('counts', 'rows', 'accounts'))
+    # Counted before the clean-ups, which remove orphan rows with the accounts and CAs they delete
+    orphans = {label: n for label, n in (_leak_counts() or {}).items()
+               if label == _ORPHAN_RECORDS or label in _ORPHAN_ACME}
     _drop_new_acme_accounts(accounts)
     _drop_new_rows(rows, tables=() if name in _LEAK_EXEMPT else _LEAK_DROPPED)
-    after = _leak_counts() or {}
+    after = {**(_leak_counts() or {}), **orphans}
     rows_after = _leak_rows()
     _detach_orphan_records()
     if name in _LEAK_EXEMPT or counts is None:

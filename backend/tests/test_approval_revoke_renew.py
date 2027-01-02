@@ -15,6 +15,7 @@ from cryptography import x509
 
 from models import CA, AuthCertificate, Certificate, db
 from models.policy import ApprovalRequest, CertificatePolicy
+from models.revoked_serial import RevokedSerial
 from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.usefixtures('drop_new_users', 'drop_new_cas_and_certificates')
@@ -118,6 +119,9 @@ def scoped(app, create_ca):
             row = db.session.get(Certificate, cid)
             if row:
                 db.session.delete(row)
+        # As a deletion through the service does: the revocation records stay, detached
+        RevokedSerial.query.filter(RevokedSerial.certificate_id.in_(made['certs'])).update(
+            {'certificate_id': None}, synchronize_session=False)
         db.session.commit()
 
 
