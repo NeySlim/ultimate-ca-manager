@@ -243,6 +243,22 @@ def _deployed(rows) -> bool:
     return False
 
 
+# imported_from of a row whose key came in with it; what the other values say of a key is not reliable
+_IMPORTS = ('manual', 'opnsense', 'smart_import')
+
+
+def _from_outside(rows, cas) -> bool:
+    """Whether the key these rows hold came from outside UCM, or may have: the register of the keys UCM
+    generated does not hold it, or only presumes it (held before 3.7), or an import brought it back.
+    A renewal leaves ``imported_from`` on a row whose key it replaced."""
+    from models.generated_key import GeneratedKeyRecord
+    held = [row for row in (*rows, *cas) if row.prv]
+    if any(row.imported_from in _IMPORTS and not getattr(row, 'renewed_at', None) for row in held):
+        return True
+    made_here = GeneratedKeyRecord.query.filter_by(public_key_sha256=key_digest(rows[0]), origin='generated').first()
+    return made_here is None
+
+
 def warnings(profile) -> list:
     """What the administrator should know of this profile: none of it holds the profile back."""
     found = []
@@ -255,9 +271,8 @@ def warnings(profile) -> list:
         if _deployed(rows):
             found.append(('key_deployed', 'A deployment sends the private key of this certificate: it stops '
                                           'receiving the key, and the copy already sent remains'))
-        if any(held.imported_from for held in (*rows, *cas)):
-            found.append(('key_imported', 'This certificate, or another of the same key, was imported: its private key may '
-                                          'exist elsewhere'))
+        if _from_outside(rows, cas):
+            found.append(('key_imported', 'UCM did not generate this private key, or cannot tell: a copy may exist elsewhere'))
         if (row.key_algo or '').upper().startswith('RSA') and row.key_bits and row.key_bits < 3072:
             found.append(('rsa_2048', 'RSA 3072 or more is recommended to sign code'))
     if not profile.timestamp:

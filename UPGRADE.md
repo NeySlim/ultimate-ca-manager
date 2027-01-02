@@ -189,6 +189,7 @@ Database migrations run automatically at startup.
 | **High availability** | The key of an account at an ACME CA can be changed; a node on 3.16 knows nothing of a change under way | Change no key before every node runs 3.17 |
 | **High availability**, or you may go back to 3.16, with code signing | A 3.16 node still exports the private key of a signing profile | UCM refuses a profile while a node runs 3.16; delete the profiles before going back |
 | **Auditor** role | It also reads code signing profiles and the journal | Nothing |
+| **SQL export of the database** (SQLite) as a backup | It no longer carries the private keys that never leave UCM: signing profiles, SCEP RA | Use an encrypted backup |
 
 On 3.16, ACME clients with an ML-DSA account key are refused, and the orders of a CA account that holds one fail. A CA account set to ML-DSA that has no key yet gets an ES256 key there.
 

@@ -15,6 +15,8 @@ class CodeSigningProfile(db.Model):
     __table_args__ = {'sqlite_autoincrement': True}
 
     id = db.Column(db.Integer, primary_key=True)
+    # What the profile is, whatever its name: a restore finds it by this
+    refid = db.Column(db.String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
     name = db.Column(db.String(100), unique=True, nullable=False)
     # By refid: a certificate renewed in place is followed
     certificate_refid = db.Column(db.String(36), nullable=False, index=True)

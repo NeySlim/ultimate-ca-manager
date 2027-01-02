@@ -1,7 +1,7 @@
 """Archived rows whose name is taken are renamed, never merged.
 
 DNS providers, ACME CA accounts and webhooks are found again by name, unique
-since migration 124. An older archive can hold one name twice, and a name
+since migration 124; code signing profiles by refid, under a unique name. An older archive can hold one name twice, and a name
 here can belong to something else: each archived row is matched to the row
 here that is the same thing, and any other row is given a free name.
 """
@@ -49,6 +49,9 @@ RULES = {
     # By URL, then name.
     'webhook_endpoints': _Rule('name', lambda row, here: row.get('url') == here.url,
                                lambda row: (row.get('url'),), lambda here: (here.url,)),
+    # By refid: renamed here, a profile keeps its name in a merge; another one that took it stays another.
+    'code_signing_profiles': _Rule('name', lambda row, here: row.get('refid') == here.refid,
+                                   lambda row: (row.get('refid'),), lambda here: (here.refid,)),
 }
 
 

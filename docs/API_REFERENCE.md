@@ -2870,11 +2870,11 @@ DELETE /api/v2/code-signing/profiles/{profile_id}
 
 - `PUT` changes only the fields sent.
 - The answer adds `certificate` (with `problem` when it cannot sign now), `keys`, `quota_used` (places taken over the last 60 minutes, `pending` lines included) and `warnings` (`code`, `message`): `key_exported`, `key_deployed`, `key_imported`, `rsa_2048`, `timestamp_unavailable`, `no_timestamp`.
-- `key_exported`, `key_deployed` and `key_imported` also look at the other certificates, requests and CAs of the same key. `key_exported` comes from the audit log: an export older than its retention is not seen, nor that of a copy deleted since.
+- `key_exported`, `key_deployed` and `key_imported` also look at the other certificates, requests and CAs of the same key. `key_exported` comes from the audit log: an export older than its retention is not seen, nor that of a copy deleted since. `key_imported`: UCM did not generate the key, or cannot tell (a key held before 3.7).
 - `400` when the certificate cannot sign, with the cause in `details.reason`. `409` for a name already taken, for the certificate of UCM's own HTTPS or another of its key, and in HA while a node runs a version older than 3.17.
 - `DELETE` revokes the keys of the profile. Its signatures stay in the journal. The key of its certificate can then be exported again, as after a change of certificate, unless another profile holds it: the audit log says which.
 
-**The private key is reserved.** While a profile names a certificate, enabled or not, its private key leaves UCM by no route: export, key recovery, a CA taken offline to a file, deployment, mTLS, HTTPS, SAML and ACME reuse answer `403`, an import over it and its deletion `409`. The same holds for every record with the same key, earlier versions included. The SQL dump leaves it out. Encrypted backups still carry it.
+**The private key is reserved.** While a profile names a certificate, enabled or not, its private key leaves UCM by no route: export, key recovery, a CA taken offline to a file, deployment, mTLS, HTTPS, SAML and ACME reuse answer `403`, an import over it and its deletion `409`. The same holds for every record with the same key, earlier versions included. The SQL dump leaves it out. Encrypted backups and the migration from SQLite to PostgreSQL still carry it.
 
 ### Code Signing API Keys
 ```http
