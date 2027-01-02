@@ -324,7 +324,8 @@ def test_diverted_content_is_refused():
     assert accepted == []
 
 
-@pytest.mark.parametrize('blob', [None, '', bytearray(_request()), memoryview(_request())], ids=repr)
+@pytest.mark.parametrize('blob', [None, '', bytearray(_request()), memoryview(_request())],
+                         ids=lambda b: type(b).__name__)
 def test_only_bytes_are_read(blob):
     with pytest.raises(ContentRefused):
         authenticode.read_signing_request(blob)
