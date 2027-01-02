@@ -1,5 +1,6 @@
-"""A report never holds the single worker: at 20,000 certificates, no stretch without a turn for the
-other greenlets lasts long. The limit is wide for a loaded CI machine; under 100 ms is the aim."""
+"""A report never holds the single worker at 20,000 certificates. Each report's time limit sits
+between what this code and the code that loaded whole tables hold it for, wide enough for a shared
+core; where that gap is too thin, and for each loop over slices, the turns given are counted."""
 import time
 from datetime import timedelta
 from types import SimpleNamespace
@@ -10,13 +11,17 @@ from sqlalchemy import insert
 
 from models import Certificate, db
 from services.pdf_report_service import PDFReportService
+from services import report_service
 from services.report_service import ReportService
+from services.reporting import formatters
 from tests import report_dataset
 from utils import cooperative
 from utils.datetime_utils import utc_now
 
 CERTIFICATES, REQUESTS = 20_000, 1_000
-LIMIT = 0.5
+# Seconds held, this code / the former one: 0.2 / 3.7 (PDF), 0.03 / 0.9 (inventory), 0.03 / 0.4 (expiring)
+LIMITS = {'pdf': 1.2, 'certificate_inventory': 0.4, 'expiring_certificates': 0.2}
+LIMIT = 0.5  # the reports whose code barely changed
 
 
 @pytest.fixture(scope='module')
@@ -72,7 +77,27 @@ REPORTS = {'pdf': lambda: PDFReportService.generate_executive_report(),
 def test_the_worker_is_never_held_long(app, park, monkeypatch, name):
     # gunicorn patches time.sleep; here only the turns the report gives reach the event loop
     monkeypatch.setattr(cooperative, 'time', SimpleNamespace(monotonic=time.monotonic, sleep=gevent.sleep))
+    limit = LIMITS.get(name.split('.')[0], LIMIT)
     with app.app_context():
+        REPORTS[name]()  # what a first call alone pays for: imports, compiled statements
+        db.session.remove()
         held = _longest_hold(REPORTS[name])
         db.session.remove()
-    assert held < LIMIT, f'{name}: {held * 1000:.0f} ms'
+    assert held < limit, f'{name}: {held * 1000:.0f} ms'
+
+
+@pytest.mark.parametrize('name, module, least', [
+    ('pdf', formatters, REQUESTS + CERTIFICATES // 2000),  # each request scored, each range of ids
+    ('certificate_inventory.csv', report_service, CERTIFICATES // 100),
+    ('expiring_certificates.csv', report_service, 100),
+    ('revoked_certificates.csv', report_service, 15),
+])
+def test_a_turn_is_given_between_slices(app, park, monkeypatch, name, module, least):
+    turns = []
+    monkeypatch.setattr(module, 'give_turn', lambda: turns.append(True))
+    if module is report_service:
+        monkeypatch.setattr(module, 'SLICE', 100)
+    with app.app_context():
+        REPORTS[name]()
+        db.session.remove()
+    assert len(turns) >= least, len(turns)
