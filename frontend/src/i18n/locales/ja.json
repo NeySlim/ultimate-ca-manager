@@ -3035,7 +3035,7 @@
     "changeKeyText": "UCM が新しい鍵を作成し、CA が現在の鍵と置き換えます。アカウント、オーダー、証明書はそのまま残ります。",
     "newKeyType": "新しい鍵の種類",
     "keyChange": "鍵の変更",
-    "keyChangePending": "{{name}} へ変更中、CA の確認待ち: UCM が自動で完了します",
+    "keyChangePending": "{{name}} へ変更中、CA の確認待ち。長引く場合: 「アカウント登録」",
     "caAccountKeyChanged": "アカウントキーを変更しました",
     "caAccountKeyChangeFailed": "アカウントキーは変更されませんでした",
     "accountKeyPostQuantum": "{{name}}（耐量子）",

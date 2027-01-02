@@ -3035,7 +3035,7 @@
     "changeKeyText": "UCM crea una clave nueva y la CA la pone en lugar de la actual. La cuenta, sus pedidos y sus certificados se conservan.",
     "newKeyType": "Tipo de la clave nueva",
     "keyChange": "Cambio de clave",
-    "keyChangePending": "A {{name}}, aún sin confirmar por la CA: UCM lo termina solo",
+    "keyChangePending": "A {{name}}, aún sin confirmar por la CA. Si se prolonga: «Registrar cuenta»",
     "caAccountKeyChanged": "Clave de la cuenta cambiada",
     "caAccountKeyChangeFailed": "La clave de la cuenta no se ha cambiado",
     "accountKeyPostQuantum": "{{name}} (poscuántica)",

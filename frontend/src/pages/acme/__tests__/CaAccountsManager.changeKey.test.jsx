@@ -107,6 +107,12 @@ it('offers to register a registered account only while its key changes', async (
   expect(api.registerCaAccount).toHaveBeenCalledWith(7, 'a@example.com')
 })
 
+it.each(['en', 'fr', 'es', 'de', 'it', 'pt', 'ru', 'uk', 'zh', 'ja'])('names the button that ends the change (%s)', async (lang) => {
+  const { acme } = (await import(`../../../i18n/locales/${lang}.json`)).default
+  expect(acme.keyChangePending).toContain('{{name}}')
+  expect(acme.keyChangePending).toContain(acme.registerAccount)
+})
+
 it('says nothing of a change when none is under way', async () => {
   await open()
   expect(await screen.findByText('acme.accountUrl')).toBeInTheDocument()
