@@ -292,6 +292,15 @@ def test_nothing_is_written_after_a_connection_that_took_all_the_time(own, bind,
     assert 'connect' in _row(app, binding_id=binding_id)['last_error']
 
 
+def test_no_step_begins_once_the_time_is_up(monkeypatch):
+    monkeypatch.setattr(deploy_ssh, 'PUSH_SECONDS', 0)
+    begun = []
+    with pytest.raises(deploy_ssh.DeploySSHError, match='took more than 0 s'):
+        with deploy_ssh.PushClock().step(paramiko.SSHClient(), 'The SFTP transfer'):
+            begun.append(True)
+    assert begun == []
+
+
 def test_an_api_that_never_ends_its_answer_is_a_failure_that_says_so(slow_api, monkeypatch):
     import utils.ssrf_protection as ssrf
     monkeypatch.setattr(ssrf, '_resolve_and_validate', lambda url, *a, **k: ('api.example.test', ['127.0.0.1']))
