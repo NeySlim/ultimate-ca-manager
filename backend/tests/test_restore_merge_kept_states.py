@@ -440,7 +440,7 @@ def _is(entry, row, section):
         'ssh_certificates': ('serial', 'fingerprint'), 'ssh_hosts': ('refid',),
         'ca_cross_certificates': ('fingerprint_sha256',),
         'ca_previous_certificates': ('fingerprint_sha256',), 'api_keys': ('key_hash',),
-        'auth_certificates': ('cert_fingerprint',), 'code_signing_profiles': ('name',), 'acme_accounts': ('account_id',),
+        'auth_certificates': ('cert_fingerprint',), 'code_signing_profiles': ('refid',), 'acme_accounts': ('account_id',),
         'acme_eab_credentials': ('kid',), 'acme_dns_update_keys': ('name',),
         'key_recovery_requests': ('cert_refid',), 'approval_requests': ('requester_comment',),
         'scep_requests': ('transaction_id',),

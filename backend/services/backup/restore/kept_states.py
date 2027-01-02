@@ -60,8 +60,10 @@ KEPT_STATES = {
 KEPT_IN_BOTH_MODES = ('ca_cross_certificates', 'ca_previous_certificates', 'ssh_certificates')
 
 
-# A line here is what was signed: an archive, in either mode, only adds those missing
-NEVER_REWRITTEN = frozenset({'code_signatures'})
+def left_as_it_is(section_name: str, merging: bool) -> bool:
+    """Sections whose rows here an archive never writes over, it only adds those missing: a line of the
+    signature journal, in either mode; in a merge, the profile a signing key is bound to."""
+    return section_name == 'code_signatures' or (merging and section_name == 'code_signing_profile_keys')
 
 
 def superseded_here(section_name: str, row: Dict[str, Any]) -> bool:

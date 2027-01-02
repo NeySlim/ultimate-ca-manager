@@ -983,7 +983,7 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
 
 **Journal.** Every signature has a line, recorded before UCM returns it. A `pending` line means a signature may have been made and was not returned. The journal is never purged, and a restore never removes nor changes a line.
 
-**After a restore.** A merge keeps a profile disabled here and a key revoked here as they are; one deleted here comes back. A full replacement puts the profiles and keys back as they were in the backup, even those disabled or revoked since: check them.
+**After a restore.** A merge keeps a profile disabled here and a key revoked here as they are. A profile renamed here is still the one of the backup: it keeps its name and its keys, and takes the other settings of the backup. One deleted here comes back, under a suffixed name if another took its own. A full replacement puts the profiles and keys back as they were in the backup, even those disabled or revoked since: check them.
 
 The calls and their errors are in the [API reference](API_REFERENCE.md#code-signing).
 

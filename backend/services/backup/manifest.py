@@ -486,7 +486,7 @@ SECTIONS: Dict[str, Section] = {
     # The code signing profiles (#537), the API key each one accepts and the journal of what was signed
     'code_signing_profiles': Section(
         model='models.code_signing:CodeSigningProfile',
-        identity=('name',),
+        identity=('refid',),
         exclude={**_SURROGATE},
     ),
     'code_signing_profile_keys': Section(

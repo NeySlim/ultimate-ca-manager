@@ -16,7 +16,7 @@ STEP = importlib.import_module(f'migrations._from_2_254.{NAME}')
 def _upgrade_twice(conn, target):
     STEP.upgrade(target)
     conn.execute(TABLES[0].insert().values(
-        name='kept', certificate_refid='r', digest_algorithms='[]', file_types='[]', timestamp=True,
+        refid='kept', name='kept', certificate_refid='r', digest_algorithms='[]', file_types='[]', timestamp=True,
         hourly_quota=60, enabled=True))
     STEP.upgrade(target)
     assert conn.execute(text('SELECT name FROM code_signing_profiles')).all() == [('kept',)]
@@ -50,8 +50,8 @@ def test_sqlite():
         _check(conn)
         # The number of a deleted profile or signature, which the audit names, is not given again
         conn.execute(text('DELETE FROM code_signing_profiles'))
-        conn.execute(text("INSERT INTO code_signing_profiles (name, certificate_refid, digest_algorithms, file_types, "
-                          "timestamp, hourly_quota, enabled) VALUES ('next', 'r', '[]', '[]', 1, 60, 1)"))
+        conn.execute(text("INSERT INTO code_signing_profiles (refid, name, certificate_refid, digest_algorithms, "
+                          "file_types, timestamp, hourly_quota, enabled) VALUES ('next', 'next', 'r', '[]', '[]', 1, 60, 1)"))
         assert conn.execute(text('SELECT id FROM code_signing_profiles')).scalar() == 2
     engine.dispose()
 

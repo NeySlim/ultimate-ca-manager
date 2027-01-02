@@ -10,6 +10,7 @@ TABLES = (
     """
 CREATE TABLE IF NOT EXISTS code_signing_profiles (
     id {serial},
+    refid VARCHAR(36) NOT NULL,
     name VARCHAR(100) NOT NULL,
     certificate_refid VARCHAR(36) NOT NULL,
     digest_algorithms TEXT NOT NULL,
@@ -23,6 +24,7 @@ CREATE TABLE IF NOT EXISTS code_signing_profiles (
     created_by VARCHAR(80),
     updated_at {timestamp},
     updated_by VARCHAR(80),
+    UNIQUE (refid),
     UNIQUE (name)
 )""",
     """
