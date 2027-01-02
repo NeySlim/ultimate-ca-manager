@@ -48,7 +48,7 @@ def test_pg_gated_tests_run_in_the_pg_application_step():
     assert not missing, missing
 
 
-@pytest.mark.parametrize('n', [1, 2, 3, 4, 7])
+@pytest.mark.parametrize('n', [1, 2, 3, 4, 5, 7])
 def test_the_shards_together_are_every_test_file_once(n):
     every = sorted(f'tests/{f.relative_to(ROOT / "backend" / "tests")}'
                    for f in (ROOT / 'backend' / 'tests').rglob('test_*.py'))
@@ -104,6 +104,7 @@ def test_the_durations_file_weighs_each_file_once():
 
 
 FAULTS = 'test-backend-faults'
+MARKED = 'test-backend-postgres-marked'
 # A part of test-backend: at most fifteen minutes on four workers
 PART_TARGET = 15 * 60
 
@@ -246,7 +247,7 @@ def _sharded_jobs():
 
 def test_the_workflow_runs_every_shard_it_cuts():
     jobs = _sharded_jobs()
-    assert {'test-backend', 'test-backend-postgres-app', FAULTS} <= set(jobs), sorted(jobs)
+    assert {'test-backend', 'test-backend-postgres-app', MARKED, FAULTS} <= set(jobs), sorted(jobs)
     for name, (job, runs) in jobs.items():
         matrix = job['strategy']['matrix']
         assert set(matrix) == {'shard'}, (name, matrix)  # no include or exclude
@@ -255,7 +256,7 @@ def test_the_workflow_runs_every_shard_it_cuts():
         assert len(runs) == 1 and f'shard-tests.sh ${{{{ matrix.shard }}}} {n}' in runs[0], (name, runs)
 
 
-@pytest.mark.parametrize('job', ['test-backend', 'test-backend-postgres-app', FAULTS])
+@pytest.mark.parametrize('job', ['test-backend', 'test-backend-postgres-app', MARKED, FAULTS])
 @pytest.mark.parametrize('shard_out, shard_rc, runs_pytest', [
     ('tests/test_a.py\ntests/test_b.py\n', 0, True),
     ('', 1, False),   # the script failed
@@ -279,7 +280,9 @@ def test_a_failed_or_empty_shard_list_stops_the_step(tmp_path, job, shard_out, s
     assert (result.returncode == 0) is runs_pytest, result.stderr
     assert called.exists() is runs_pytest
     if runs_pytest:
-        assert called.read_text().split()[-2:] == ['tests/test_a.py', 'tests/test_b.py']
+        # The marked job is given tests/ less the others' files: here the script deals everything to every part
+        last = ['postgres', 'tests/'] if job == MARKED else ['tests/test_a.py', 'tests/test_b.py']
+        assert called.read_text().split()[-2:] == last
 
 
 @pytest.mark.parametrize('content', [None, 'abc tests/test_a.py\n', '1.5\n'])
@@ -296,6 +299,88 @@ def test_every_weighed_file_still_exists():
     """A weight left for a removed file is a list nobody refreshes."""
     gone = [p for p in _weights(DURATIONS) if not (ROOT / 'backend' / p).is_file()]
     assert not gone, gone
+
+
+def test_the_marked_parts_together_are_every_test_file_once():
+    """Any file may gain a `postgres` test: the marker selects, so every file is dealt."""
+    job = load('tests.yml')['jobs'][MARKED]
+    run = next(s['run'] for s in job['steps'] if 'shard-tests.sh' in s.get('run', ''))
+    words = next(line.split() for line in run.splitlines() if line.strip().startswith('pytest '))
+    assert words[words.index('-m') + 1] == 'postgres' and words[-2:] == ['tests/', '$others'], words
+    parts = _job_shards(MARKED)
+    assert len(parts) == 3 and all(parts)
+    assert sorted(f for part in parts for f in part) == _every_test_file()
+
+
+def test_each_marked_part_ignores_the_files_of_the_others_and_no_other(tmp_path):
+    """pytest is given tests/ (named files collect several times slower) less the other parts."""
+    job = load('tests.yml')['jobs'][MARKED]
+    run = next(s['run'] for s in job['steps'] if 'shard-tests.sh' in s.get('run', ''))
+    (tmp_path / 'pytest').write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    (tmp_path / 'pytest').chmod(0o755)
+    env = {**os.environ, 'PATH': f'{tmp_path}:{os.environ["PATH"]}'}
+    for k, files in enumerate(_job_shards(MARKED), 1):
+        done = subprocess.run(['bash', '-e', '-c', run.replace('${{ matrix.shard }}', str(k))],
+                              cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+        ignored = [a.removeprefix('--ignore=') for a in done.stdout.split() if a.startswith('--ignore=')]
+        assert sorted(ignored) == sorted(set(_every_test_file()) - set(files))
+
+
+def test_a_file_added_later_falls_in_one_part(tmp_path):
+    (tmp_path / 'tests' / 'deeper').mkdir(parents=True)
+    names = ['tests/test_old.py', 'tests/test_new.py', 'tests/deeper/test_new_too.py']
+    for name in names:
+        (tmp_path / name).write_text('')
+    durations = tmp_path / 'durations.txt'
+    durations.write_text('9 tests/test_old.py\n')
+    env = {**os.environ, 'SHARD_DURATIONS': str(durations), 'SHARD_DEFAULT': '0.01'}
+    dealt = [f for k in (1, 2, 3) for f in subprocess.run(
+        [str(SHARD), str(k), '3'], cwd=tmp_path, capture_output=True, text=True, check=True, env=env).stdout.split()]
+    assert sorted(dealt) == sorted(names)
+
+
+def test_shard_default_replaces_the_median_and_must_be_a_number(tmp_path):
+    names, listed, durations = _five_files(tmp_path, {0: 10, 1: 10, 2: 10})
+    env = {**os.environ, 'SHARD_DURATIONS': str(durations), 'SHARD_DEFAULT': '1'}
+    args = [str(SHARD), '1', '2', str(listed)]
+    first = subprocess.run(args, cwd=ROOT / 'backend', capture_output=True, text=True, check=True, env=env)
+    # 10, 10, 10 alternate, then the two of weight 1 both to the second shard
+    assert first.stdout.split() == [names[0], names[2]]
+    bad = subprocess.run(args, cwd=ROOT / 'backend', capture_output=True, text=True,
+                         env={**env, 'SHARD_DEFAULT': 'x'})
+    assert bad.returncode == 2 and 'SHARD_DEFAULT' in bad.stderr and not bad.stdout
+
+
+@pytest.mark.parametrize('job, weights_file, default', [
+    (MARKED, 'pg-marked-durations.txt', 0.01), ('test-backend-postgres-app', 'pg-app-durations.txt', None)])
+def test_a_postgres_job_is_dealt_by_its_own_durations(job, weights_file, default):
+    weights = _weights(ROOT / 'scripts' / 'ci' / weights_file)
+    assert not [p for p in weights if not (ROOT / 'backend' / p).is_file()]
+    default = statistics.median(weights.values()) if default is None else default
+    totals = [sum(weights.get(f, default) for f in part) for part in _job_shards(job)]
+    assert max(totals) <= min(totals) * 1.1, totals
+    run = next(s['run'] for s in load('tests.yml')['jobs'][job]['steps'] if 'shard-tests.sh' in s.get('run', ''))
+    assert f'SHARD_DURATIONS=../scripts/ci/{weights_file} ' in run
+
+
+def test_the_durations_are_read_from_a_quiet_pytest_log():
+    """A line ends when its file does: the time since the previous line is that file's."""
+    log = ['2026-11-24T07:11:10.0000000Z collected 9 items / 2 deselected / 7 selected',
+           '2026-11-24T07:11:10.1000000Z ',
+           '2026-11-24T07:11:12.0000000Z tests/test_a.py ..s                       [ 40%]',
+           '2026-11-24T07:11:15.0000000Z tests/test_b.py ..',
+           '2026-11-24T07:11:19.0000000Z ..F                                       [100%]',
+           '2026-11-24T07:11:30.0000000Z =================== 1 failed in 20.00s ===================',
+           '2026-11-24T07:11:40.0000000Z tests/test_c.py ..']
+    assert _durations_module().from_quiet_log(log) == {'tests/test_a.py': 2.0, 'tests/test_b.py': 7.0}
+
+
+def test_the_durations_are_read_from_a_playwright_log():
+    log = ['2026-11-24T07:11:10.0Z   \u2713    2 [chromium] \u203a e2e/a.spec.ts:94:7 \u203a x (y) \u203a z (3.5s)',
+           '2026-11-24T07:11:10.0Z   \u2718    3 [chromium] \u203a e2e/a.spec.ts:99:7 \u203a w (500ms)',
+           '2026-11-24T07:11:10.0Z   \u2713    4 [restore] \u203a e2e/b.spec.ts:1:1 \u203a v (1.5m)',
+           '2026-11-24T07:11:10.0Z   -    5 [chromium] \u203a e2e/c.spec.ts:1:1 \u203a skipped']
+    assert _durations_module().from_playwright_log(log) == {'e2e/a.spec.ts': 4.0, 'e2e/b.spec.ts': 90.0}
 
 
 def _ha_files_the_marker_deselects():

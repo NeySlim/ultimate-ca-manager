@@ -1,5 +1,5 @@
 """What each run of tests.yml plays: one full run per commit (the push), a manual run adds only
-the one-process suite and the HA bench unless `full` is ticked, and the PostgreSQL job in two parts.
+the one-process suite and the HA bench unless `full` is ticked, and the PostgreSQL selections in their jobs.
 The fault scenarios start on every run (a push of dev may skip their steps, see test_workflow_fault_scope)."""
 import shlex
 
@@ -54,20 +54,14 @@ def test_pull_requests_and_the_nightly_run_keep_their_jobs():
     assert _running('schedule', 'refs/heads/main') == DISPATCH_ONLY | EVERY_RUN
 
 
-# The two pytest commands of the single PostgreSQL job before it was split
-BEFORE = [
-    ['-m', 'postgres', 'tests/'],
-    ['tests/test_backup_cross_installation.py', 'tests/test_restore_reference_resolution_pg.py',
-     'tests/test_database_migration_matrix.py', 'tests/test_database_migration_scale.py',
-     'tests/test_database_admin.py', 'tests/test_migration_runner_pg.py',
-     'tests/test_scep_intune_ca_lock_pg.py'],
-]
+# The opt-in command of the PostgreSQL job; the `-m postgres` one is cut in parts (test_workflow_pg_app_tests)
+OPT_IN = ['tests/test_backup_cross_installation.py', 'tests/test_restore_reference_resolution_pg.py',
+          'tests/test_database_migration_matrix.py', 'tests/test_database_migration_scale.py',
+          'tests/test_database_admin.py', 'tests/test_migration_runner_pg.py',
+          'tests/test_scep_intune_ca_lock_pg.py']
 
 
-def _pg_parts():
-    job = _jobs()['test-backend-postgres']
-    parts = job['strategy']['matrix']['include']
-    return job, parts
+PG_JOBS = ('test-backend-postgres', 'test-backend-postgres-marked')
 
 
 def _pytest_args(job, matrix):
@@ -75,21 +69,21 @@ def _pytest_args(job, matrix):
     text = render(run, {'matrix': matrix}).replace('\\\n', ' ')
     out = []
     for line in text.splitlines():
-        words = shlex.split(line, comments=True)
-        if words[:1] == ['pytest']:
+        words = shlex.split(line, comments=True) if line.strip().startswith('pytest ') else []
+        if words:
             out.append([w for w in words[1:] if w != '--tb=short'])
     return out
 
 
-def test_the_two_postgres_parts_together_run_the_commands_of_before():
-    job, parts = _pg_parts()
-    assert len(parts) == 2 and job['strategy'].get('fail-fast') is False
-    played = [args for part in parts for args in _pytest_args(job, part)]
-    assert sorted(played) == sorted(BEFORE)
+def test_the_postgres_jobs_run_the_two_selections():
+    assert _pytest_args(_jobs()['test-backend-postgres'], {}) == [OPT_IN]
+    assert _pytest_args(_jobs()['test-backend-postgres-marked'], {'shard': 1}) == [['-m', 'postgres', 'tests/', '$others']]
+    assert _jobs()['test-backend-postgres-marked']['strategy'].get('fail-fast') is False
 
 
-def test_each_postgres_part_has_its_service_and_the_unprivileged_role():
-    job, _ = _pg_parts()
+@pytest.mark.parametrize('name', PG_JOBS)
+def test_each_postgres_job_has_its_service_and_the_unprivileged_role(name):
+    job = _jobs()[name]
     assert job['services']['postgres']['image'].startswith('postgres:')
     role = next(s['run'] for s in job['steps'] if 'ucm_migtest' in s.get('run', ''))
     assert 'NOSUPERUSER' in role and 'CREATE DATABASE ucm_migtest' in role

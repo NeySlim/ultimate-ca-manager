@@ -50,7 +50,7 @@ def test_the_workflow_is_triggered_by_those_events():
 
 def test_the_job_is_bounded_and_reads_only():
     job = _job()
-    assert job['name'] == 'End-to-end (browser)'
+    assert job['name'] == 'End-to-end (browser ${{ matrix.part }}/3)'
     assert 0 < job['timeout-minutes'] <= 75
     assert job['permissions'] == {'contents': 'read'}
 
@@ -61,6 +61,15 @@ def test_the_report_and_traces_are_uploaded_when_it_fails():
     step = uploads[0]
     assert step['if'] == 'failure()'
     assert {'frontend/playwright-report/', 'frontend/test-results/'} <= set(step['with']['path'].split())
+
+
+def test_the_workflow_runs_every_part_it_cuts():
+    job = _job()
+    assert job['strategy'] == {'fail-fast': False, 'matrix': {'part': [1, 2, 3]}}
+    step = next(s for s in job['steps'] if 'e2e.sh' in s.get('run', ''))
+    assert step['env'] == {'UCM_E2E_PART': '${{ matrix.part }}/3'}
+    upload = next(s for s in job['steps'] if 'upload-artifact' in s.get('uses', ''))
+    assert upload['with']['name'] == 'e2e-report-${{ matrix.part }}'
 
 
 def test_the_job_installs_the_browser_libraries_then_runs_the_script(tmp_path):
