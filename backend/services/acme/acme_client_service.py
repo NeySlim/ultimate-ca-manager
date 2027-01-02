@@ -1109,7 +1109,7 @@ class AcmeClientService:
         """
         try:
             directory = self._fetch_directory()
-            refusal, change, keys = account_key_change.registration(self, chosen)
+            refusal, change, keys = account_key_change.registration(self, directory, chosen)
             if refusal:
                 return False, refusal, None
             for pem in keys or [None]:

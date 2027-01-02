@@ -484,12 +484,12 @@ def finish_before_order(account):
     return True
 
 
-def registration(client, chosen):
+def registration(client, directory, chosen):
     """How the account of *client* registers now: (refusal, change, keys). Without a change under way, as any
     account: (None, None, None). With one, no account is opened as long as the CA may hold one of the two keys:
     *keys* is None to only find it. Under neither, the keys to open one with, in turn, when a user has *chosen*
     it (their name); ``registered`` then ends the change."""
-    look = _look_at(client.account, client.directory)
+    look = _look_at(client.account, directory)
     if look is None:
         return None, None, None
     client.account_key = None
