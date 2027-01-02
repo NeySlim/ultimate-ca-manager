@@ -34,6 +34,7 @@ def loopback_server():
     server.shutdown()
 
 
+@pytest.mark.usefixtures('outside_unreachable')
 def test_a_rebound_name_cannot_reach_loopback(monkeypatch, loopback_server):
     """The guard sees a public address, the system resolver then answers loopback."""
     port, hits = loopback_server

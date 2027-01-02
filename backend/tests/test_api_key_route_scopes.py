@@ -12,6 +12,8 @@ from models import User
 from tests.ca_scope_scene import KeyClient
 from tests.ca_scope_support import world  # noqa: F401 (fixture)
 
+pytestmark = pytest.mark.usefixtures('outside_unreachable')
+
 SESSION, REFERENCE, VERIFY = 'session', 'reference', 'verify'
 TOOLS = ('read:certificates', 'write:certificates', 'read:csrs', 'write:csrs')
 

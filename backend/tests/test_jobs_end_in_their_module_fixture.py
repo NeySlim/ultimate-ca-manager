@@ -1,5 +1,5 @@
 """conftest's check that a file's job threads end with it follows UCM_TEST_LEAK_MODE:
-a failure in `fail`, a warning otherwise, as the database key check does."""
+a failure by default, a warning in `warn`, as the database key check does."""
 import pytest
 
 from services.jobs import runner
@@ -23,13 +23,13 @@ def _finish_with_a_job_left(monkeypatch):
         next(module)
 
 
-def test_a_job_left_running_fails_the_file_in_fail_mode(monkeypatch):
-    monkeypatch.setenv('UCM_TEST_LEAK_MODE', 'fail')
+def test_a_job_left_running_fails_the_file_by_default(monkeypatch):
+    monkeypatch.delenv('UCM_TEST_LEAK_MODE', raising=False)
     with pytest.raises(pytest.fail.Exception, match='job-left-running'):
         _finish_with_a_job_left(monkeypatch)
 
 
-def test_a_job_left_running_warns_otherwise(monkeypatch):
-    monkeypatch.delenv('UCM_TEST_LEAK_MODE', raising=False)
+def test_a_job_left_running_warns_in_warn_mode(monkeypatch):
+    monkeypatch.setenv('UCM_TEST_LEAK_MODE', 'warn')
     with pytest.warns(UserWarning, match='job-left-running'):
         _finish_with_a_job_left(monkeypatch)

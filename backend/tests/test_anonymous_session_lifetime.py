@@ -17,6 +17,8 @@ from tests.test_session_lock_unlock import PASSWORD, _lock, _next_code, _profile
 from tests.test_static_file_session import _login, frontend, store_app  # noqa: F401 (fixtures)
 from utils.session_store import SIGN_IN_LIFETIME
 
+pytestmark = pytest.mark.usefixtures('outside_unreachable')
+
 DAY, ANONYMOUS = 24 * 3600, SIGN_IN_LIFETIME.total_seconds()
 
 

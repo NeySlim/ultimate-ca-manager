@@ -31,6 +31,9 @@ def _nothing_leaves(monkeypatch):
             raise OSError(f'refused by the test: {address[0]}')
         return real(self, address)
     monkeypatch.setattr(socket.socket, 'connect', connect)
+    # google-auth looks a regional boundary up in a thread of its own, on Google's public API
+    from google.auth import _regional_access_boundary_utils as boundary
+    monkeypatch.setattr(boundary._RegionalAccessBoundaryRefreshManager, 'start_refresh', lambda *args: None)
     for name in ('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy'):
         monkeypatch.delenv(name, raising=False)
 

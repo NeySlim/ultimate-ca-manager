@@ -4,6 +4,8 @@ import pytest
 from tests.ad_connector_support import clear_connectors
 from tests.windows_profile_support import connectors_kept
 
+pytestmark = pytest.mark.usefixtures('outside_unreachable')
+
 URL = '/api/v2/ad-connectors'
 BASE = {'name': 'bundle-type', 'server': 'dc1.example.com', 'port': 636, 'use_ssl': True,
         'bind_dn': 'CN=svc,DC=example,DC=com', 'bind_password': 'irrelevant',

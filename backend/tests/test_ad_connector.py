@@ -12,6 +12,8 @@ from tests.ad_connector_support import connector_row, save_connector, saved_conn
 from models import db, ADConnectorConfig
 from tests.windows_profile_support import connectors_kept
 
+pytestmark = pytest.mark.usefixtures('outside_unreachable')
+
 
 @pytest.fixture(autouse=True)
 def _connectors_put_back(app):

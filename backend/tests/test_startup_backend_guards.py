@@ -57,9 +57,13 @@ def _stored(value):
 def test_app_version_never_moves_backwards(app, monkeypatch, stored, running, expected):
     monkeypatch.setattr(Config, 'APP_VERSION', running)
     with app.app_context():
-        _stored(stored)
-        ensure_system_config_defaults(app)
-        assert SystemConfig.query.filter_by(key='app.version').one().value == expected
+        found = SystemConfig.query.filter_by(key='app.version').one().value
+        try:
+            _stored(stored)
+            ensure_system_config_defaults(app)
+            assert SystemConfig.query.filter_by(key='app.version').one().value == expected
+        finally:
+            _stored(found)
 
 
 def test_a_non_sqlite_dialect_skips_the_helpers_even_on_this_backend(app, sqlite_connects, monkeypatch):

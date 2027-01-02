@@ -104,6 +104,10 @@ if 'DATABASE_PATH' not in os.environ or _xdist_worker:
 from sqlalchemy.dialects import registry as _sa_registry  # noqa: E402
 _sa_registry.register('postgresql', 'sqlalchemy.dialects.postgresql.psycopg', 'dialect')
 from tests import pg_app_harness as _pg_app  # noqa: E402
+# Before the schema is created: no test, fixture or import talks to the outside
+from tests import network_guard as _network_guard  # noqa: E402
+
+_network_guard.install()
 
 if _pg_app.ENABLED:
     os.environ['DATABASE_URL'] = _pg_app.app_url()
@@ -162,7 +166,8 @@ if _pg_app.ENABLED:
     _app_module.create_app = _pg_app.isolating(_app_module.create_app, _settings.TestingConfig)
 
 
-def pytest_addoption(parser):
+def pytest_addoption(parser, pluginmanager):
+    pluginmanager.register(_network_guard)
     parser.addoption('--order-seed', type=int, default=None,
                      help='shuffle the order of the test FILES with this seed, never the tests inside a file; the seed is '
                           'printed at the top of the report (one process; xdist assigns files itself)')
@@ -237,9 +242,8 @@ _db_encryption.get_cipher.cache_clear()
 
 
 class _GuardResolverProxy:
-    """Stand-in for utils.ssrf_protection's `socket` module (and ONLY its):
-    getaddrinfo falls back to a fixed TEST-NET-3 answer when the real
-    resolver fails; everything else forwards to the real socket module."""
+    """Stand-in for utils.ssrf_protection's `socket` module (and ONLY its): a name that is
+    not local gets a fixed TEST-NET-3 answer; everything else goes to the real module."""
 
     def __init__(self, real_socket):
         self._real = real_socket
@@ -248,11 +252,9 @@ class _GuardResolverProxy:
         return getattr(self._real, name)
 
     def getaddrinfo(self, host, *args, **kwargs):
-        try:
+        if _network_guard.is_local(host) or _network_guard._address(str(host)) is not None:
             return self._real.getaddrinfo(host, *args, **kwargs)
-        except self._real.gaierror:
-            return [(self._real.AF_INET, self._real.SOCK_STREAM, 6, '',
-                     ('203.0.113.10', 0))]
+        return [(self._real.AF_INET, self._real.SOCK_STREAM, 6, '', ('203.0.113.10', 0))]
 
 
 @contextlib.contextmanager
@@ -290,28 +292,41 @@ def _synthetic_debian_weak_key_lists(tmp_path_factory):
 def _deterministic_dns(monkeypatch):
     """Make the SSRF guards' hostname resolution deterministic.
 
-    The guards fail CLOSED on an unresolvable host (#256), which made every
-    test that validates a made-up hostname (hook.example.com, fake OIDC
-    issuers, ACME upstream stubs, ...) hostage to the runner's resolver: an
-    honest resolver NXDOMAINs those names and the guard refuses them, while
-    an NXDOMAIN-hijacking one resolves them and the guard does not. Neither
-    outcome is about the code under test.
-
-    Only utils.ssrf_protection's view of `socket` is replaced: real answers
-    win, and only a resolver failure falls back to a fixed TEST-NET-3
-    address, which the guards treat as public — so save-time URL validation
-    passes deterministically. Everything else (requests, ldap3, discovery)
-    keeps the REAL resolver, so an actual connection attempt to a made-up
-    host still fails fast with the same error as before, instead of hanging
-    on an unroutable address. SSRF-focused tests that need a specific answer
-    or a resolution FAILURE monkeypatch ssrf_protection.socket.getaddrinfo
-    themselves; that lands on this proxy instance and fully replaces the
-    fallback for the test's duration.
+    The guards fail CLOSED on an unresolvable host (#256), and tests validate made-up
+    names: utils.ssrf_protection's view of `socket`, and only it, answers a fixed public
+    address for them. A test needing another answer or a resolution failure monkeypatches
+    ssrf_protection.socket.getaddrinfo, which lands on this proxy.
     """
     import socket as _socket
     import utils.ssrf_protection as _ssrf
 
     monkeypatch.setattr(_ssrf, 'socket', _GuardResolverProxy(_socket))
+
+
+@pytest.fixture
+def outside_unreachable(monkeypatch):
+    """Nothing beyond this machine answers, and nothing is sent to find out: names are unknown,
+    connections refused, DNS queries say there is no such record. For code that reaches out."""
+    import socket as _socket
+    import dns.resolver
+    resolve, connect = _socket.getaddrinfo, _socket.socket.connect
+
+    def getaddrinfo(host, *args, **kwargs):
+        if _network_guard.is_local(host) or _network_guard._address(str(host)) is not None:
+            return resolve(host, *args, **kwargs)
+        raise _socket.gaierror(_socket.EAI_NONAME, 'Name or service not known')
+
+    def refuse(sock, address):
+        if isinstance(address, tuple) and not _network_guard.is_local(address[0]):
+            raise ConnectionRefusedError(111, 'Connection refused')
+        return connect(sock, address)
+
+    def no_record(*args, **kwargs):
+        raise dns.resolver.NXDOMAIN()
+
+    monkeypatch.setattr(_socket, 'getaddrinfo', getaddrinfo)
+    monkeypatch.setattr(_socket.socket, 'connect', refuse)
+    monkeypatch.setattr(dns.resolver.Resolver, 'resolve', no_record)
 
 
 @pytest.fixture(autouse=True)
@@ -524,10 +539,20 @@ _LEAK_TABLES = (
     'certificate_authorities', 'certificates', 'acme_orders', 'acme_domains',
     'users', 'certificate_templates', 'scep_profiles', 'certificate_policies',
     'windows_enrollment_profiles', 'hsm_providers', 'pro_sso_providers', 'user_sso_identities',
-    'ssh_cas', 'ssh_certificates', 'acme_accounts',
+    'ssh_cas', 'ssh_certificates', 'acme_accounts', 'acme_client_accounts',
 )
 # Tables whose rows are compared too: a default profile edited in place keeps the count.
-_LEAK_CONTENT = {'windows_enrollment_profiles': ('updated_at', 'updated_by')}
+_LEAK_CONTENT = {
+    'windows_enrollment_profiles': ('updated_at', 'updated_by'),
+    'pro_sso_providers': ('updated_at',),
+    'acme_client_accounts': ('updated_at',),
+}
+# Tables whose rows added by a file are removed after it; one it changed or deleted still fails it.
+# system_config rows go the same way, by key.
+_LEAK_DROPPED = ('certificate_authorities', 'certificates', 'users', 'windows_enrollment_profiles',
+                 'ssh_certificates', 'ssh_cas', 'acme_client_accounts')
+# What the session app holds once created: the reference of the file that created it
+_BASELINE = {}
 # Files allowed to change the shared tables: they reset or migrate the database.
 _LEAK_EXEMPT = {
     'test_api_routes.py', 'test_admin_seed_kwargs.py', 'test_system.py',
@@ -576,6 +601,86 @@ def _leak_counts():
     return counts
 
 
+def _leak_rows():
+    """(ids of the _LEAK_DROPPED tables, {key: value} of system_config), or None without the app."""
+    if not _SESSION_APP:
+        return None
+    from sqlalchemy import text as _text
+    from models import db
+    with _SESSION_APP[0].app_context():
+        present = set(db.inspect(db.engine).get_table_names())
+        ids = {table: {row[0] for row in db.session.execute(_text(f'SELECT id FROM "{table}"'))}
+               for table in _LEAK_DROPPED if table in present}
+        settings = dict(db.session.execute(_text('SELECT key, value FROM system_config')).all()
+                        if 'system_config' in present else ())
+        db.session.rollback()
+    return ids, settings
+
+
+def _delete_with_dependents(table, where, present):
+    """Delete the rows of `table` matching `where`, after what names them: a nullable
+    reference is cleared, any other row goes too (PostgreSQL enforces the foreign keys)."""
+    from models import db
+    for child in db.metadata.sorted_tables:
+        if child.name not in present:
+            continue
+        for fk in child.foreign_keys:
+            if fk.column.table is not table:
+                continue
+            named = fk.parent.in_(db.select(fk.column).where(where).scalar_subquery())
+            if fk.parent.nullable and not fk.parent.primary_key:
+                db.session.execute(child.update().where(named).values({fk.parent.name: None}))
+            elif child is not table:
+                _delete_with_dependents(child, named, present)
+    db.session.execute(table.delete().where(where))
+
+
+def _drop_new_rows(before, tables=_LEAK_DROPPED):
+    """The certificates, CAs, accounts and settings a file added leave with it."""
+    if before is None or not _SESSION_APP:
+        return
+    from sqlalchemy import text as _text
+    from models import db
+    from services.database_admin.helpers import _force_register_all_models
+    _force_register_all_models()
+    ids_before, settings_before = before
+    ids_now, settings_now = _leak_rows()
+    with _SESSION_APP[0].app_context():
+        try:
+            present = set(db.inspect(db.engine).get_table_names())
+            for name in tables:
+                new = sorted(ids_now.get(name, set()) - ids_before.get(name, set()))
+                table = db.metadata.tables.get(name)
+                if not new or table is None:
+                    continue
+                where = table.c.id.in_(new)
+                if name == 'users':
+                    # A restore can give the administrator a new id
+                    where = where & (table.c.username != 'admin')
+                _delete_with_dependents(table, where, present)
+                if name == 'certificates' and 'revoked_serials' in present:
+                    # No cascade on SQLite: the records of these certificates are detached, as a delete does
+                    db.session.execute(_text('UPDATE revoked_serials SET certificate_id = NULL'
+                                             ' WHERE certificate_id IN (%s)' % ','.join(map(str, new))))
+            for key in settings_now.keys() - settings_before.keys():
+                db.session.execute(_text('DELETE FROM system_config WHERE key = :k'), {'k': key})
+            db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            warnings.warn(f'rows of this file not removed: {type(exc).__name__}: {exc}', stacklevel=1)
+        finally:
+            db.session.remove()
+
+
+def _settings_changes(before, after):
+    """`system_config[key] old -> new` for each key a file changed or removed, or added and kept."""
+    def shown(settings, key):
+        return repr(settings[key])[:60] if key in settings else 'absent'
+    return [f'system_config[{key}] {shown(before, key)} -> {shown(after, key)}'
+            for key in sorted(before.keys() | after.keys())
+            if (key in before) != (key in after) or before.get(key) != after.get(key)]
+
+
 def _detach_orphan_records():
     """What deleting a certificate through the service does, for the rows a file deleted
     behind it: SQLite gives their ids to the next certificates of the worker."""
@@ -593,7 +698,6 @@ def _detach_orphan_records():
         except Exception as exc:
             # Rolled back: a write refused once must not fail every later file of the worker
             db.session.rollback()
-            import warnings
             warnings.warn(f'orphan revocation records not detached: {type(exc).__name__}', stacklevel=1)
         finally:
             db.session.remove()
@@ -617,32 +721,43 @@ def _drop_new_acme_accounts(kept):
     try:
         drop_accounts_but(_SESSION_APP[0], kept)
     except Exception as exc:
-        import warnings
         warnings.warn(f'ACME accounts of this file not removed: {type(exc).__name__}: {exc}', stacklevel=1)
 
 
 @pytest.fixture(autouse=True, scope='module')
 def _shared_tables_stay_in_their_module(request):
-    """Row counts of the shared tables before and after each file, its ACME accounts removed first.
-    UCM_TEST_LEAK_MODE is `warn` (default) or `fail`; a file in _LEAK_EXEMPT is never checked."""
+    """The shared tables and settings before and after each file. What it added to the
+    _LEAK_DROPPED tables, its settings and its ACME accounts are removed first; anything else
+    it left fails it. UCM_TEST_LEAK_MODE=warn only warns; a file in _LEAK_EXEMPT is never checked."""
     name = os.path.basename(str(request.fspath))
-    before = _leak_counts()
+    counts = _leak_counts()
+    rows = _leak_rows()
     accounts = _acme_account_ids()
     yield
+    if counts is None:
+        # This file created the session app: compare with what the app held then
+        counts, rows, accounts = (_BASELINE.get(part) for part in ('counts', 'rows', 'accounts'))
     _drop_new_acme_accounts(accounts)
+    _drop_new_rows(rows, tables=() if name in _LEAK_EXEMPT else _LEAK_DROPPED)
     after = _leak_counts() or {}
+    rows_after = _leak_rows()
     _detach_orphan_records()
-    if name in _LEAK_EXEMPT or before is None:
+    if name in _LEAK_EXEMPT or counts is None:
         return
-    changed = sorted(t for t in before if t in after and after[t] != before[t])
-    if not changed:
+    changed = sorted(t for t in counts if t in after and after[t] != counts[t])
+    left = [t if t.endswith(' content') else f'{t} {after[t] - counts[t]:+d}' for t in changed]
+    if rows and rows_after:
+        left += _settings_changes(rows[1], rows_after[1])
+    if not left:
         return
-    message = f'{name} left the shared tables changed: ' + ', '.join(
-        t if t.endswith(' content') else f'{t} {after[t] - before[t]:+d}' for t in changed)
-    if os.environ.get('UCM_TEST_LEAK_MODE', 'warn') == 'fail':
+    message = f'{name} left the shared tables changed: ' + ', '.join(left)
+    if _leaks_fail():
         pytest.fail(message)
-    import warnings
     warnings.warn(message, stacklevel=1)
+
+
+def _leaks_fail():
+    return os.environ.get('UCM_TEST_LEAK_MODE') != 'warn'
 
 
 def _drop_planner_statistics():
@@ -706,7 +821,6 @@ def _sweep_deliveries(webhook_endpoints_before=None):
             db.session.commit()
         except Exception as exc:
             db.session.rollback()
-            import warnings
             warnings.warn(f'deliveries not swept: {type(exc).__name__}', stacklevel=1)
         finally:
             db.session.remove()
@@ -839,9 +953,8 @@ def _database_key_stays_readable(request):
     if not problems:
         return
     message = f'{name} ' + '; '.join(problems)
-    if os.environ.get('UCM_TEST_LEAK_MODE', 'warn') == 'fail':
+    if _leaks_fail():
         pytest.fail(message)
-    import warnings
     warnings.warn(message, stacklevel=1)
 
 
@@ -857,9 +970,8 @@ def _jobs_end_in_their_module(request):
     if not left:
         return
     message = f'{os.path.basename(str(request.fspath))} left jobs running: {", ".join(left)}'
-    if os.environ.get('UCM_TEST_LEAK_MODE', 'warn') == 'fail':
+    if _leaks_fail():
         pytest.fail(message)
-    import warnings
     warnings.warn(message, stacklevel=1)
 
 
@@ -1138,6 +1250,7 @@ def app():
     # Module fixtures are built before the per-test autouse that clears the flag.
     clear_admin_password_flag(application)
     _SESSION_APP.append(application)
+    _BASELINE.update(counts=_leak_counts(), rows=_leak_rows(), accounts=_acme_account_ids())
     yield application
     _SESSION_APP.clear()
     _SESSION_ENGINE['engine'] = None

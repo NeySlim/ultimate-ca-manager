@@ -522,6 +522,7 @@ class TestADConnector:
         _refused(_send(auth_client, 'put', self.URL, dict(over, base_dn='DC=changed')))
         assert self._row(app) == before
 
+    @pytest.mark.usefixtures('outside_unreachable')
     def test_dropping_a_dc_or_typing_the_password_is_accepted(self, app, auth_client, saved):
         assert _send(auth_client, 'put', self.URL, {
             'servers': ['dc1.corp.local'], 'port': 636, 'bind_password': '***'}).status_code == 200

@@ -10,6 +10,8 @@ from services.ad_connector import health, lookup
 from tests.ad_connector_support import add_connector, clear_connectors, save_connector
 from tests.windows_profile_support import connectors_kept
 
+pytestmark = pytest.mark.usefixtures('outside_unreachable')
+
 DOMAIN_SID = 'S-1-5-21-1608104657-630783805-1473387121'
 URL = '/api/v2/ad-connectors'
 

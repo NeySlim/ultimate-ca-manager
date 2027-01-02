@@ -27,7 +27,7 @@ from tests.test_acme_server_rfc_conformance import (
 )
 from utils.datetime_utils import utc_now
 
-pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+pytestmark = pytest.mark.usefixtures('outside_unreachable', 'drop_new_cas_and_certificates')
 
 UNAUTHORIZED = 'urn:ietf:params:acme:error:unauthorized'
 

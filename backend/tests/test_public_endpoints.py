@@ -20,7 +20,7 @@ from utils.public_endpoints import (
     validate_protocol_base_url,
 )
 
-pytestmark = pytest.mark.usefixtures('clear_public_endpoint_settings')
+pytestmark = pytest.mark.usefixtures('outside_unreachable', 'clear_public_endpoint_settings')
 
 
 @pytest.fixture

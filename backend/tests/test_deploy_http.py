@@ -194,7 +194,7 @@ class TestBindings:
         listed = assert_success(auth_client.get(f"{BASE}/bindings?certificate_id={cert['id']}"))
         assert listed[0]['last_delivery']['event_type'] == 'initial'
 
-    def test_paths_and_reload_are_refused(self, auth_client, create_cert):
+    def test_paths_and_reload_are_refused(self, auth_client, create_cert, fake_http):
         target = _create_target(auth_client)
         cert = create_cert()
         r = post_json(auth_client, f'{BASE}/bindings', {
