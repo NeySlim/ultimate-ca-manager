@@ -27,13 +27,14 @@ class _Outside:
     """A CA UCM does not hold yet, and the certificates it signs for one name."""
 
     def __init__(self, name=None):
+        self.now = utc_now().replace(microsecond=0)  # one clock: two certificates may end at the same second
         self.key = ec.generate_private_key(ec.SECP256R1())
         self.name = name or x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f'Outside {uuid.uuid4().hex[:8]}')])
         self.leaf = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f'{uuid.uuid4().hex[:8]}.example.test')])
         self.cert = self._sign(self.name, self.key, 0, 3650, ca=True)
 
     def _sign(self, subject, key, start, days, ca=False):
-        begin = utc_now().replace(microsecond=0) - timedelta(days=30) + timedelta(days=start)
+        begin = self.now - timedelta(days=30) + timedelta(days=start)
         return (x509.CertificateBuilder().subject_name(subject).issuer_name(self.name).public_key(key.public_key())
                 .serial_number(x509.random_serial_number()).not_valid_before(begin)
                 .not_valid_after(begin + timedelta(days=days))
