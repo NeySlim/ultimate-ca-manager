@@ -615,9 +615,6 @@ def export_trust_bundle():
             ids = [row.id for row in db.session.execute(
                 select(TrustedCertificate.id, TrustedCertificate.certificate_pem.is_(None))
                 .where(*conditions).order_by(TrustedCertificate.name)).all()]
-            if not ids:
-                return error_response('No certificates found matching criteria', 404)
-
             names = {}  # by the blocks of each entry: of two alike, the later name
 
             def entries():
@@ -632,8 +629,10 @@ def export_trust_bundle():
             # an entry is readable when its first certificate is, as when it was added
             pems, skipped = readable_pems(entries(), load=x509.load_pem_x509_certificate)
 
-        if not pems:
-            return nothing_readable(skipped)
+        if not pems:  # every entry read is in one of the two: neither, none was left to read
+            if skipped:
+                return nothing_readable(skipped)
+            return error_response('No certificates found matching criteria', 404)
         headers = skipped_headers(skipped)
         if fmt == 'pem':
             bundle_lines = []

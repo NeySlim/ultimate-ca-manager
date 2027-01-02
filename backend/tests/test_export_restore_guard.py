@@ -7,7 +7,6 @@ from sqlalchemy import func, insert
 
 from models import AuditLog, Certificate, DiscoveredCertificate, CertificateTemplate, db
 from models.truststore import TrustedCertificate
-from services import report_service
 from services.file_regen_service import advance_generation
 from services.report_service import ReportService
 from services.reporting import formatters
@@ -83,7 +82,7 @@ def test_a_restore_while_exporting_is_no_file(auth_client, rows, monkeypatch, ur
 @pytest.mark.parametrize('report_type', ['certificate_inventory', 'expiring_certificates'])
 def test_a_restore_while_reporting_is_no_report(app, rows, monkeypatch, report_type):
     with app.app_context():
-        done = _restoring(monkeypatch, report_service)
+        done = _restoring(monkeypatch, export_slices)
         with pytest.raises(export_slices.ExportIncomplete):
             ReportService.generate_report(report_type, {'format': 'csv', 'days': 4000})
         assert done

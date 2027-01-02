@@ -1,5 +1,5 @@
-"""Exports read their rows a slice at a time: the worker serves other requests in between, and a file
-is whole or is not sent."""
+"""Exports read their rows a slice at a time: the worker serves other requests in between. A row gone
+since the listing is absent from the file, as from one asked a moment later."""
 import json
 from contextlib import contextmanager
 
@@ -24,14 +24,13 @@ def one_database():
 
 
 def in_slices(ids, fetch):
-    """The rows of *ids*, in that order, as ``fetch(chunk)`` returns them (each with ``id``)."""
+    """The rows of *ids*, in that order, as ``fetch(chunk)`` returns them (each with ``id``);
+    *fetch* keeps the conditions of the listing, so a row that left them is not returned."""
     give_turn()
     for start in range(0, len(ids), SLICE):
         chunk = ids[start:start + SLICE]
         found = {row.id: row for row in fetch(chunk)}
-        if len(found) != len(chunk):
-            raise ExportIncomplete(f'{len(chunk) - len(found)} row(s) removed while the export was read')
-        yield [found[i] for i in chunk]
+        yield [found[i] for i in chunk if i in found]
         give_turn()
 
 

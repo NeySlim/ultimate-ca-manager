@@ -73,8 +73,9 @@ class QueryMixin:
 
     def export_items(self, limit: int, profile_id: int = None, status=None, search: str = None,
                      expiry: str = None):
-        """``get_all`` for a file: ``(items, total)``, the items read a slice at a time, without
-        the certificate and chain a scan stored."""
+        """``get_all`` for a file: ``(items, count)``, the items read a slice at a time, without
+        the certificate and chain a scan stored. ``count()``, once they are read, is how many they
+        are, or how many matched when the file caps them."""
         query = self._matching(profile_id, status, search, expiry)
         total = query.count()
         # A column no index covers: the ids come by the access path of the whole rows
@@ -86,9 +87,16 @@ class QueryMixin:
             .load_only(Certificate.version_of_id, Certificate.replaced_at),
             defer(DiscoveredCertificate.pem_certificate, raiseload=True),
             defer(DiscoveredCertificate.presented_chain, raiseload=True))
-        items = (row.to_dict() for chunk in in_slices(
-            ids, lambda part: rows.filter(DiscoveredCertificate.id.in_(part)).all()) for row in chunk)
-        return items, total
+        written = 0
+
+        def file_items():
+            nonlocal written
+            for chunk in in_slices(ids, lambda part: rows.filter(DiscoveredCertificate.id.in_(part)).all()):
+                written += len(chunk)
+                for row in chunk:
+                    yield row.to_dict()
+
+        return file_items(), lambda: total if total > limit else written
 
     @staticmethod
     def _matching(profile_id, status, search, expiry):

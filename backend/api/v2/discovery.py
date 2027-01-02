@@ -556,7 +556,7 @@ def export_discovered():
     if err:
         return err
     with one_database():
-        items, total = _get_service().export_items(
+        items, count = _get_service().export_items(
             10000, profile_id=profile_id, status=status_list if status_list else None,
             search=search or None, expiry=expiry)
         if fmt == 'json':
@@ -578,7 +578,7 @@ def export_discovered():
             body = output.getvalue()
 
     kind = 'json' if fmt == 'json' else 'csv'
-    _audit('discovery_export', details=f"{kind.upper()} export: {total} certificates")
+    _audit('discovery_export', details=f"{kind.upper()} export: {count()} certificates")
     return Response(
         body,
         mimetype='application/json' if kind == 'json' else 'text/csv',

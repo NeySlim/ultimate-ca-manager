@@ -190,109 +190,128 @@ def test_templates(app, auth_client, park):
     _same(auth_client.get('/api/v2/templates/export'), headers, body)
 
 
-def _removing(monkeypatch, model, condition):
-    """The first pause of an export removes a row it listed."""
-    import utils.export_slices as export_slices
-    done = []
-
-    def remove():
-        if not done:
-            done.append(True)
-            db.session.execute(delete(model).where(condition))
-            db.session.commit()
-    monkeypatch.setattr(export_slices, 'give_turn', remove)
-
-
-def _refused(response):
-    assert response.status_code == 500, response.data[:200]
-    assert 'Content-Disposition' not in response.headers
-
-
-@pytest.mark.parametrize('fmt', ['pem', 'p7b'])
-def test_certificates_removed_while_read_are_no_file(auth_client, park, monkeypatch, fmt):
-    _removing(monkeypatch, Certificate, Certificate.descr == f'{MARK}12')
-    _refused(auth_client.get(f'/api/v2/certificates/export?format={fmt}'))
-
-
-@pytest.mark.parametrize('fmt', ['json', 'csv'])
-def test_audit_entries_purged_while_read_are_no_file(auth_client, park, monkeypatch, fmt):
-    _removing(monkeypatch, AuditLog, (AuditLog.resource_type == 'eqx') & (AuditLog.resource_id == '20'))
-    _refused(auth_client.get(f'/api/v2/audit/export?format={fmt}&resource_type=eqx'))
-
-
-def test_certificates_leaving_the_scope_while_read_are_no_file(scoped, park, monkeypatch):  # noqa: F811
-    import utils.export_slices as export_slices
-    client = scoped.client(scoped=('read:certificates',), permissions=())
-    done = []
-
-    def move():
-        if not done:
-            done.append(True)
-            db.session.execute(update(Certificate.__table__).where(Certificate.descr == f'{MARK}12')
-                               .values(caref=None))
-            db.session.commit()
-    db.session.execute(update(Certificate.__table__).where(Certificate.descr.in_([f'{MARK}{i}' for i in range(8, 14)]))
-                       .values(caref=db.session.query(CA.refid).filter_by(id=scoped.ca1).scalar_subquery()))
-    db.session.commit()
-    db.session.remove()
-    monkeypatch.setattr(export_slices, 'give_turn', move)
-    _refused(client.get('/api/v2/certificates/export'))
-    assert done
-
-
-@pytest.mark.parametrize('fmt', ['json', 'csv'])
-def test_discovered_removed_while_read_are_no_file(app, auth_client, park, monkeypatch, fmt):
-    _removing(monkeypatch, DiscoveredCertificate, DiscoveredCertificate.target == f'{MARK}9.example')
-    _refused(auth_client.get(f'/api/v2/discovery/export?format={fmt}&search={MARK}'))
-
-
-def test_discovered_leaving_the_filter_while_read_are_no_file(auth_client, park, monkeypatch):
-    _changing(monkeypatch, DiscoveredCertificate, DiscoveredCertificate.target == f'{MARK}9.example',
-              status='managed')
-    _refused(auth_client.get(f'/api/v2/discovery/export?search={MARK}&status=unmanaged'))
-
-
-def _changing(monkeypatch, model, condition, **values):
-    """The first pause of an export changes a row it listed."""
+def _at_first_pause(monkeypatch, statement):
+    """The first pause of an export, before it reads any row it listed, runs *statement*."""
     import utils.export_slices as export_slices
     done = []
 
     def change():
         if not done:
             done.append(True)
-            db.session.execute(update(model.__table__).where(condition).values(**values))
+            db.session.execute(statement)
             db.session.commit()
     monkeypatch.setattr(export_slices, 'give_turn', change)
 
 
-def test_discovered_counts_beyond_what_it_writes(app, park):
-    """The audit entry says how many match, not how many the file caps at."""
-    from services.discovery_service import DiscoveryService
+def _gone(model, condition):
+    return delete(model).where(condition)
+
+
+def _changed(model, condition, **values):
+    return update(model.__table__).where(condition).values(**values)
+
+
+def _discovery_as_asked_after(app, client, fmt, query, **filters):
+    response = client.get(f'/api/v2/discovery/export?format={fmt}&{query}')
     with app.app_context():
-        items, total = DiscoveryService().export_items(5, search=MARK)
-        assert (len(list(items)), total) == (5, 17)
+        headers, body, details = old.discovery(fmt, **filters)
+        last = AuditLog.query.filter_by(action='discovery_export').order_by(AuditLog.id.desc()).first()
+        assert last.details == details
+    _same(response, headers, body)
+    return details
+
+
+# A row gone between the listing and its slice is absent: the file of a second later
 
 
 @pytest.mark.parametrize('fmt', ['pem', 'p7b'])
-def test_anchors_removed_while_read_are_no_file(auth_client, park, monkeypatch, fmt):
-    _removing(monkeypatch, TrustedCertificate, TrustedCertificate.fingerprint_sha256 == f'{17:064x}')
-    _refused(auth_client.get(f'/api/v2/truststore/export?format={fmt}'))
+def test_a_certificate_removed_while_read_is_left_out(app, auth_client, park, monkeypatch, fmt):
+    _at_first_pause(monkeypatch, _gone(Certificate, Certificate.descr == f'{MARK}12'))
+    response = auth_client.get(f'/api/v2/certificates/export?format={fmt}')
+    with app.app_context():
+        _same(response, *old.certificates(fmt, ALL))
 
 
-def test_anchors_leaving_the_purpose_while_read_are_no_file(auth_client, park, monkeypatch):
-    _changing(monkeypatch, TrustedCertificate, TrustedCertificate.fingerprint_sha256 == f'{15:064x}',
-              purpose='system')
-    _refused(auth_client.get('/api/v2/truststore/export?purpose=root_ca'))
+def test_certificates_leaving_the_scope_while_read(app, scoped, park, monkeypatch):  # noqa: F811
+    client = scoped.client(scoped=('read:certificates',), permissions=())
+    ca1 = db.session.query(CA.refid).filter_by(id=scoped.ca1).scalar()
+    theirs = [i for (i,) in db.session.query(Certificate.id).filter_by(caref=ca1)]
+    db.session.execute(_changed(Certificate, Certificate.descr.in_([f'{MARK}{i}' for i in range(8, 14)]), caref=ca1))
+    db.session.commit()
+    _at_first_pause(monkeypatch, _changed(Certificate, Certificate.descr == f'{MARK}12', caref=None))
+    response = client.get('/api/v2/certificates/export')
+    _same(response, *old.certificates('pem', frozenset({scoped.ca1})))
+    try:  # then all of them: the answer of a scope with nothing to export
+        _at_first_pause(monkeypatch, _changed(Certificate, Certificate.caref == ca1, caref=None))
+        response = client.get('/api/v2/certificates/export')
+        assert (response.status_code, response.get_json()['message']) == (404, 'No certificates to export')
+    finally:
+        db.session.execute(_changed(Certificate, Certificate.id.in_(theirs), caref=ca1))
+        db.session.commit()
 
 
-def test_templates_removed_while_read_are_no_file(auth_client, park, monkeypatch):
-    _removing(monkeypatch, CertificateTemplate, CertificateTemplate.name == f'{MARK}9 é')
-    _refused(auth_client.get('/api/v2/templates/export'))
+@pytest.mark.parametrize('fmt', ['json', 'csv'])
+@pytest.mark.parametrize('which', [AuditLog.resource_id == '20', AuditLog.id > 0], ids=['one', 'all'])
+def test_audit_entries_purged_while_read_are_left_out(app, auth_client, park, monkeypatch, fmt, which):
+    _at_first_pause(monkeypatch, _gone(AuditLog, (AuditLog.resource_type == 'eqx') & which))
+    response = auth_client.get(f'/api/v2/audit/export?format={fmt}&resource_type=eqx')
+    with app.app_context():
+        _same(response, *old.audit(fmt, 50000, resource_type=['eqx']))
 
 
-def test_templates_turned_system_while_read_are_no_file(auth_client, park, monkeypatch):
-    _changing(monkeypatch, CertificateTemplate, CertificateTemplate.name == f'{MARK}9 é', is_system=True)
-    _refused(auth_client.get('/api/v2/templates/export'))
+@pytest.mark.parametrize('fmt', ['json', 'csv'])
+@pytest.mark.parametrize('which, left', [(f'{MARK}9.example', 16), (f'{MARK}%', 0)], ids=['one', 'all'])
+def test_discovered_removed_while_read_are_left_out(app, auth_client, park, monkeypatch, fmt, which, left):
+    _at_first_pause(monkeypatch, _gone(DiscoveredCertificate, DiscoveredCertificate.target.like(which)))
+    details = _discovery_as_asked_after(app, auth_client, fmt, f'search={MARK}', search=MARK)
+    assert details.endswith(f': {left} certificates')
+
+
+def test_discovered_leaving_the_filter_while_read_is_left_out(app, auth_client, park, monkeypatch):
+    _at_first_pause(monkeypatch, _changed(DiscoveredCertificate,
+                                          DiscoveredCertificate.target == f'{MARK}9.example', status='managed'))
+    _discovery_as_asked_after(app, auth_client, 'csv', f'search={MARK}&status=unmanaged',
+                              search=MARK, status=['unmanaged'])
+
+
+def test_discovered_count_past_the_cap(app, park, monkeypatch):
+    """The audit entry says how many match, not how many the file caps at."""
+    from services.discovery_service import DiscoveryService
+    with app.app_context():
+        _at_first_pause(monkeypatch, _gone(DiscoveredCertificate, DiscoveredCertificate.target == f'{MARK}0.example'))
+        items, count = DiscoveryService().export_items(5, search=MARK)
+        assert (len(list(items)), count()) == (4, 17)
+
+
+@pytest.mark.parametrize('fmt', ['pem', 'p7b'])
+@pytest.mark.parametrize('statement', [
+    lambda: _gone(TrustedCertificate, TrustedCertificate.fingerprint_sha256 == f'{15:064x}'),
+    lambda: _changed(TrustedCertificate, TrustedCertificate.fingerprint_sha256 == f'{15:064x}', purpose='system'),
+], ids=['removed', 'leaves the purpose'])
+def test_an_anchor_gone_while_read_is_left_out(app, auth_client, park, monkeypatch, fmt, statement):
+    _at_first_pause(monkeypatch, statement())
+    response = auth_client.get(f'/api/v2/truststore/export?format={fmt}&purpose=root_ca')
+    with app.app_context():
+        _same(response, *old.truststore(fmt, ['root_ca']))
+
+
+def test_every_anchor_gone_while_read(auth_client, park, monkeypatch):
+    _at_first_pause(monkeypatch, _changed(TrustedCertificate, TrustedCertificate.purpose == 'root_ca',
+                                          purpose='system'))
+    response = auth_client.get('/api/v2/truststore/export?purpose=root_ca')
+    assert (response.status_code, response.get_json()['message']) == (404, 'No certificates found matching criteria')
+
+
+@pytest.mark.parametrize('statement', [
+    lambda: _gone(CertificateTemplate, CertificateTemplate.name == f'{MARK}9 é'),
+    lambda: _changed(CertificateTemplate, CertificateTemplate.name == f'{MARK}9 é', is_system=True),
+    lambda: _gone(CertificateTemplate, CertificateTemplate.is_system.is_(False)),
+], ids=['removed', 'turned system', 'all'])
+def test_a_template_gone_while_read_is_left_out(app, auth_client, park, monkeypatch, statement):
+    _at_first_pause(monkeypatch, statement())
+    response = auth_client.get('/api/v2/templates/export')
+    with app.app_context():
+        _same(response, *old.templates())
 
 
 @pytest.mark.parametrize('url, rows', [

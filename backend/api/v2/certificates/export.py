@@ -353,8 +353,8 @@ def export_all_certificates():
                     select(Certificate.id, Certificate.crt).where(conditions, Certificate.id.in_(part))).all())
                     for row in chunk)
                 pems, skipped = readable_pems(((c.id, c.crt) for c in rows))
-                if not pems:
-                    return nothing_readable(skipped)
+                if not pems:  # every row read is in one of the two: neither, none was left to read
+                    return nothing_readable(skipped) if skipped else error_response('No certificates to export', 404)
                 headers = {**skipped_headers(skipped), **told}
                 if export_format == 'pem':
                     headers['Content-Disposition'] = 'attachment; filename="certificates.pem"'

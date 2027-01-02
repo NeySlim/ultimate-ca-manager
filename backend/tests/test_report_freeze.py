@@ -11,11 +11,10 @@ from sqlalchemy import insert
 
 from models import Certificate, db
 from services.pdf_report_service import PDFReportService
-from services import report_service
 from services.report_service import ReportService
 from services.reporting import formatters
 from tests import report_dataset
-from utils import cooperative
+from utils import cooperative, export_slices
 from utils.datetime_utils import utc_now
 
 CERTIFICATES, REQUESTS = 20_000, 1_000
@@ -88,14 +87,14 @@ def test_the_worker_is_never_held_long(app, park, monkeypatch, name):
 
 @pytest.mark.parametrize('name, module, least', [
     ('pdf', formatters, REQUESTS + CERTIFICATES // 2000),  # each request scored, each range of ids
-    ('certificate_inventory.csv', report_service, CERTIFICATES // 100),
-    ('expiring_certificates.csv', report_service, 100),
-    ('revoked_certificates.csv', report_service, 15),
+    ('certificate_inventory.csv', export_slices, CERTIFICATES // 100),
+    ('expiring_certificates.csv', export_slices, 100),
+    ('revoked_certificates.csv', export_slices, 15),
 ])
 def test_a_turn_is_given_between_slices(app, park, monkeypatch, name, module, least):
     turns = []
     monkeypatch.setattr(module, 'give_turn', lambda: turns.append(True))
-    if module is report_service:
+    if module is export_slices:
         monkeypatch.setattr(module, 'SLICE', 100)
     with app.app_context():
         REPORTS[name]()

@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 from models import AuditLog, CA, Certificate, db
 from services.compliance_sql import lifetime_days
 from services.report_service import ReportService
-from services import report_service
+from utils import export_slices
 from services.reporting import formatters
 from services.reporting.pdf_generator import build_pdf
 from tests import report_dataset, report_old_code
@@ -216,7 +216,7 @@ def test_the_lifetime_is_counted_to_the_microsecond(park, micro):
 @pytest.mark.parametrize('change', ['leaves the scope', 'stops matching'])
 def test_a_row_changed_between_two_slices_is_not_reported(park, monkeypatch, report_type, change):
     where, ca_where = _of_one_authority(park)
-    monkeypatch.setattr(report_service, 'SLICE', 5)
+    monkeypatch.setattr(export_slices, 'SLICE', 5)
     params = {'format': 'json', 'days': 400}
 
     def ids():
@@ -240,5 +240,5 @@ def test_a_row_changed_between_two_slices_is_not_reported(park, monkeypatch, rep
             done.append(True)
             db.session.execute(update(Certificate.__table__).where(Certificate.id == changed).values(**values))
             db.session.commit()
-    monkeypatch.setattr(report_service, 'give_turn', move)
+    monkeypatch.setattr(export_slices, 'give_turn', move)
     assert ids() == before[:-1]
