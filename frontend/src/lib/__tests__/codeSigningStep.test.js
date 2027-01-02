@@ -1,4 +1,4 @@
-/** The step of a CI, run by sh as it is shown: only osslsigncode and curl are stand-ins, with the behaviours that matter. */
+/** The step of a CI, run by sh as it is shown: only osslsigncode, curl and base64 are stand-ins, with the behaviours that matter. */
 import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,20 +17,30 @@ if [ "$verb" = extract-data ]; then cat "$in" > "$out"; else [ -s "$sig" ] || { 
 const CURL = `#!/bin/sh
 if [ -n "$REFUSAL" ]; then cat > /dev/null; printf '%s' "$REFUSAL"; else jq '{data: {signature: ("for " + .profile + ":" + (.request | @base64d) | @base64)}}'; fi
 `
+// The options each system takes; an old macOS reads -d as "debug", and encodes
+const BASE64 = `#!${process.execPath}
+const [option, ...more] = process.argv.slice(2)
+const decode = { gnu: ['-d', '--decode'], busybox: ['-d'], oldMac: ['-D', '--decode'] }[process.env.SYSTEM]
+const encode = { gnu: [undefined, '-w0'], busybox: [undefined, '-w0'], oldMac: [undefined, '-d'] }[process.env.SYSTEM]
+if (more.length || ![...decode, ...encode].includes(option)) { console.error('base64: invalid option'); process.exit(1) }
+const input = require('node:fs').readFileSync(0)
+if (decode.includes(option)) process.stdout.write(Buffer.from(input.toString(), 'base64'))
+else process.stdout.write(process.env.SYSTEM === 'oldMac' || option === '-w0' ? input.toString('base64') : input.toString('base64').replace(/.{76}/g, '$&\\n') + '\\n')
+`
 const MODES = [['sh'], ['bash', '-eo', 'pipefail']]
 const hasJq = spawnSync('jq', ['--version']).status === 0
 let dir
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'ci-step-'))
   mkdirSync(join(dir, 'bin'))
-  for (const [name, text] of [['osslsigncode', OSSLSIGNCODE], ['curl', CURL]]) { writeFileSync(join(dir, 'bin', name), text); chmodSync(join(dir, 'bin', name), 0o755) }
+  for (const [name, text] of [['osslsigncode', OSSLSIGNCODE], ['curl', CURL], ['base64', BASE64]]) { writeFileSync(join(dir, 'bin', name), text); chmodSync(join(dir, 'bin', name), 0o755) }
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 const run = ([shell, ...options], content, env = {}) => {
   writeFileSync(join(dir, 'setup.exe'), content)
   return spawnSync(shell, [...options, '-c', ciStep({ origin: 'https://ucm.example.com', profile: `Bob's "x"` })], {
-    cwd: dir, encoding: 'utf8', env: { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, UCM_KEY: 'k', ...env } })
+    cwd: dir, encoding: 'utf8', env: { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, UCM_KEY: 'k', SYSTEM: 'gnu', ...env } })
 }
 const signed = () => readFileSync(join(dir, 'setup-signed.exe'), 'utf8')
 
@@ -42,6 +52,12 @@ describe.skipIf(!hasJq).each(MODES)('the step of a CI under %s %s %s', (...mode)
     expect(signed()).toBe(`firstfor Bob's "x":first`)
     expect(run(shell, 'second').status).toBe(0)
     expect(signed()).toBe(`secondfor Bob's "x":second`)
+  })
+
+  it.each(['gnu', 'busybox', 'oldMac'])('encodes and decodes with the base64 of %s', (SYSTEM) => {
+    const long = 'x'.repeat(200)
+    expect(run(shell, long, { SYSTEM }).status).toBe(0)
+    expect(signed()).toBe(`${long}for Bob's "x":${long}`)
   })
 
   it('a refusal stops it with the words of UCM, and leaves no signed file, not even an earlier one', () => {

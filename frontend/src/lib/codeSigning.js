@@ -73,7 +73,8 @@ const shellQuoted = (text) => text.replace(/'/g, `'\\''`)
 
 /**
  * The step of a CI, as the administration guide gives it, for this instance and this profile. The key is never in it.
- * Plain sh. The files of an earlier run go first: osslsigncode overwrites none, and an old request would sign the
+ * Plain sh, and the options of base64 that GNU, BusyBox (`-d` only) and every macOS (no `-w`; `-d` was debug) share.
+ * The files of an earlier run go first: osslsigncode overwrites none, and an old request would sign the
  * digest of another file. A refusal of UCM is printed in its own words, and no signed file is written.
  */
 export function ciStep({ origin, profile, algorithm = 'sha256', fileType = 'pe' }) {
@@ -81,8 +82,9 @@ export function ciStep({ origin, profile, algorithm = 'sha256', fileType = 'pe' 
   return `set -e
 rm -f setup.req setup.p7 setup-signed.${ext}
 osslsigncode extract-data -h ${algorithm} -in setup.${ext} -out setup.req
-base64 -w0 setup.req | jq -R '{profile: ${shellQuoted(JSON.stringify(profile))}, request: ., file_name: "setup.${ext}"}' |
+base64 < setup.req | tr -d '\\n' | jq -R '{profile: ${shellQuoted(JSON.stringify(profile))}, request: ., file_name: "setup.${ext}"}' |
   curl -sS -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \\
-    ${origin}/api/v2/code-signing/sign | jq -r '.data.signature // error(.message)' | base64 -d > setup.p7
+    ${origin}/api/v2/code-signing/sign | jq -r '.data.signature // error(.message)' |
+  { base64 --decode 2>/dev/null || base64 -d; } > setup.p7
 osslsigncode attach-signature -h ${algorithm} -sigin setup.p7 -in setup.${ext} -out setup-signed.${ext}`
 }

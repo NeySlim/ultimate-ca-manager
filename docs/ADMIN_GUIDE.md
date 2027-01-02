@@ -958,9 +958,10 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
    set -e
    rm -f setup.req setup.p7 setup-signed.exe
    osslsigncode extract-data -h sha256 -in setup.exe -out setup.req
-   base64 -w0 setup.req | jq -R '{profile: "Releases", request: ., file_name: "setup.exe"}' |
+   base64 < setup.req | tr -d '\n' | jq -R '{profile: "Releases", request: ., file_name: "setup.exe"}' |
      curl -sS -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \
-       https://ucm.example.com/api/v2/code-signing/sign | jq -r '.data.signature // error(.message)' | base64 -d > setup.p7
+       https://ucm.example.com/api/v2/code-signing/sign | jq -r '.data.signature // error(.message)' |
+     { base64 --decode 2>/dev/null || base64 -d; } > setup.p7
    osslsigncode attach-signature -h sha256 -sigin setup.p7 -in setup.exe -out setup-signed.exe
    ```
    `curl` must trust the HTTPS certificate of UCM: if a private CA issued it, give that CA in `CURL_CA_BUNDLE`. On a refusal, the step fails with the message of UCM and leaves no signed file.
