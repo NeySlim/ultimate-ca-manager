@@ -360,6 +360,20 @@ def test_an_order_replaced_since_does_not_quicken_the_daily_pace(bench):
     bench.client.create_order.assert_not_called()
 
 
+def test_a_wait_ended_before_the_last_failure_does_not_quicken_the_daily_pace(bench):
+    """A third of 48 hours is 16: the failure at 18 hours came after it, and the next attempt a day later."""
+    _left(bench, 403)
+    bench.parent().expires_at = utc_now() + timedelta(hours=48)
+    db.session.commit()
+    _elapse(bench, timedelta(hours=18))
+    parent = bench.parent()
+    parent.renewal_failures, parent.last_error_at = 9, utc_now()
+    db.session.commit()
+    _elapse(bench, timedelta(hours=4))
+    _passes(bench, 1)
+    bench.client.create_order.assert_not_called()
+
+
 # ---- the orders stay bounded -----------------------------------------------------------------------
 
 @pytest.mark.parametrize('case', ANSWERS)
