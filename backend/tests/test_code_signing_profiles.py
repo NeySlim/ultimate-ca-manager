@@ -230,6 +230,31 @@ def test_every_other_route_refuses_a_linked_key(app, api, refid):
     assert api.sign(key['key'], made).status_code == 200
 
 
+def test_a_signing_key_that_lost_its_link_stays_one(app, api, refid):
+    """A restore can drop the profile and leave the key: it opens nothing, and only a session manages it."""
+    made = api.profile(refid)
+    key = api.key(made)
+    mine = f"/api/v2/account/apikeys/{key['id']}"
+    star = api.call('POST', '/api/v2/account/apikeys', {
+        'name': 'star', 'permissions': ['*'], 'password': PASSWORD}).get_json()['data']
+    try:
+        with app.app_context():
+            CodeSigningProfileKey.query.delete()
+            db.session.commit()
+        for method, path in (('GET', mine), ('DELETE', mine), ('GET', '/api/v2/auth/verify')):
+            r = api.call(method, path, key=key['key'])
+            assert r.status_code == 403 and 'only signs' in r.get_json()['message'], (method, path, r.data)
+        r = api.sign(key['key'], made)
+        assert r.status_code == 403 and _reason(r) == 'not_linked'
+        for method, path, body in (('PATCH', mine, {'name': 'taken'}), ('POST', f'{mine}/regenerate', {}),
+                                   ('DELETE', mine, None)):
+            r = api.call(method, path, body, key=star['key'])
+            assert r.status_code == 403 and 'code signing profile' in r.get_json()['message'], (method, r.data)
+        assert api.call('DELETE', mine).status_code == 200
+    finally:
+        _drop_key(api, star['id'])
+
+
 def test_its_owner_and_an_administrator_manage_it_from_a_session_only(app, api, refid, drop_new_users):
     made = api.profile(refid)
     key = api.key(made)
