@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Btn, Fold, FormModal, Input, LoadCause, Select } from '../../components/atelier'
 import { NumberInput } from '../../components/atelier/Form'
 import { useNotification } from '../../contexts'
+import { certificateKeyLabel } from '../../lib/certificateDetail'
 import { CERTIFICATE_REASONS, ISSUE_STATE, TIMESTAMP, certificateName, certificateReason, digestName } from '../../lib/codeSigning'
 import { certificateLabel } from '../../lib/utils'
 import { codeSigningService } from '../../services'
@@ -63,7 +64,7 @@ export default function ProfileForm({ profile, onClose, onSaved }) {
 
   // The certificate in use stays a choice, whatever became of it
   const offered = (certificates || []).map((c) => ({
-    value: c.refid, label: `${certificateLabel(c)} · ${c.key_type} · ${t('codeSigning.keyUntil', { date: dateOf(c.valid_to, locale) })}`,
+    value: c.refid, label: `${certificateLabel(c)} · ${certificateKeyLabel(c, t)} · ${t('codeSigning.keyUntil', { date: dateOf(c.valid_to, locale) })}`,
   }))
   const current = profile?.certificate_refid
   if (current && !offered.some((o) => o.value === current)) {

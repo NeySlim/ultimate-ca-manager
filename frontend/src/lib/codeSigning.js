@@ -25,10 +25,10 @@ export function hasCodeSigningUsage(cert) {
   return false
 }
 
-// RSA 2048 to 4096 and the NIST curves, as the server accepts them
+// RSA 2048 to 4096 and the NIST curves, in the spelling of the API (`key_type`): "RSA 3072", "EC secp256r1"
 const signingKey = (type = '') => {
-  const rsa = /^RSA\D*(\d+)$/i.exec(type)
-  return rsa ? rsa[1] >= 2048 && rsa[1] <= 4096 : /^EC\W*P-?(256|384|521)$/i.test(type)
+  const rsa = /^RSA (\d+)$/.exec(type)
+  return rsa ? rsa[1] >= 2048 && rsa[1] <= 4096 : /^EC secp(256|384|521)r1$/.test(type)
 }
 
 /** A certificate worth offering to a profile; the server has the last word. */
