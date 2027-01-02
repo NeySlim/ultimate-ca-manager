@@ -6,16 +6,19 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ciStep } from '../codeSigning'
 
-// Like 2.17: overwrites no file, refuses an empty signature
+// Like 2.17: overwrites no file, refuses an empty signature; fails to read the file when told
 const OSSLSIGNCODE = `#!/bin/sh
 verb=$1; shift
 while [ $# -gt 0 ]; do case $1 in -in) in=$2;; -out) out=$2;; -sigin) sig=$2;; esac; shift 2; done
 [ ! -e "$out" ] || { echo "Overwriting an existing file is not supported." >&2; exit 255; }
+if [ "$verb$UNREADABLE" = extract-data1 ]; then echo "Unrecognized file type" >&2; exit 255; fi
 if [ "$verb" = extract-data ]; then cat "$in" > "$out"; else [ -s "$sig" ] || { echo "file is too short: $sig" >&2; exit 255; }; cat "$in" "$sig" > "$out"; fi
 `
-// Signs by echoing what was asked, or gives the refusal it was told
+// Signs by echoing what was asked, or gives the refusal it was told: with -f, exit 22 and no body
 const CURL = `#!/bin/sh
-if [ -n "$REFUSAL" ]; then cat > /dev/null; printf '%s' "$REFUSAL"; else jq '{data: {signature: ("for " + .profile + ":" + (.request | @base64d) | @base64)}}'; fi
+: > curl-called
+for a in "$@"; do case $a in --fail) fail=1;; --*) ;; -*f*) fail=1;; esac; done
+if [ -n "$REFUSAL" ]; then cat > /dev/null; [ -z "$fail" ] || { echo 'curl: (22) The requested URL returned error' >&2; exit 22; }; printf '%s' "$REFUSAL"; else jq '{data: {signature: ("for " + .profile + ":" + (.request | @base64d) | @base64)}}'; fi
 `
 // The options each system takes; an old macOS reads -d as "debug", and encodes
 const BASE64 = `#!${process.execPath}
@@ -66,5 +69,12 @@ describe.skipIf(!hasJq).each(MODES)('the step of a CI under %s %s %s', (...mode)
     expect(status).not.toBe(0)
     expect(stderr).toContain('The profile signs at most 4 files an hour')
     expect(existsSync(join(dir, 'setup-signed.exe'))).toBe(false)
+  })
+
+  it('a file it cannot read stops it before anything is asked of UCM', () => {
+    const { status, stderr } = run(shell, 'not a program', { UNREADABLE: '1' })
+    expect(status).not.toBe(0)
+    expect(stderr).toContain('Unrecognized file type')
+    expect(existsSync(join(dir, 'curl-called'))).toBe(false)
   })
 })
