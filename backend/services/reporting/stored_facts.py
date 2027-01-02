@@ -21,6 +21,16 @@ def stored_key_type(key_algo):
     return key_algo if key_algo.startswith(CLASSICAL) else None
 
 
+def columns_say(key_type, key_bits, sig_hash) -> bool:
+    """Whether a row with a certificate and this ``stored_key_type`` is described without its PEM.
+
+    An unreadable certificate keeps ``key_algo`` but neither ``key_bits`` nor ``sig_hash``: a row
+    missing both is read, as is a classical key with no size."""
+    if key_type is None:
+        return False
+    return key_bits is not None or (not key_type.startswith(CLASSICAL) and sig_hash is not None)
+
+
 class PemRow:
     """A row of selected columns that parses its certificate or request as the model does."""
     _crt_or_csr = Certificate._crt_or_csr

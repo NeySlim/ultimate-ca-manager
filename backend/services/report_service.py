@@ -16,7 +16,7 @@ from models import db, Certificate, CA, User, AuditLog, SystemConfig
 from services.email_service import EmailService
 from utils.config_cas import config_compare_and_set
 import logging
-from services.reporting.stored_facts import PemRow, stored_key_type
+from services.reporting.stored_facts import PemRow, columns_say, stored_key_type
 from utils.cert_status import current_condition, holds_certificate
 from utils.cooperative import give_turn
 from utils.datetime_utils import utc_now, utc_isoformat
@@ -44,8 +44,11 @@ def _slices(columns, conditions, order=()):
 
 
 def _key_types(rows):
-    """``{id: key_type}``; the PEM is read only where ``key_algo`` does not say it."""
-    known = {r.id: stored_key_type(r.key_algo) if r.has_certificate else None for r in rows}
+    """``{id: key_type}``; the PEM is read only where the columns do not say it."""
+    known = {}
+    for r in rows:
+        key_type = stored_key_type(r.key_algo) if r.has_certificate else None
+        known[r.id] = key_type if columns_say(key_type, r.key_bits, r.sig_hash) else None
     unread = [i for i, key_type in known.items() if key_type is None]
     if unread:
         for row in db.session.execute(select(Certificate.id, Certificate.crt, Certificate.csr)
@@ -230,7 +233,7 @@ class ReportService:
         columns = (Certificate.id, Certificate.subject, Certificate.san_dns, Certificate.descr,
                    Certificate.serial_number, Certificate.issuer, Certificate.valid_from, Certificate.valid_to,
                    Certificate.revoked, Certificate.source, Certificate.created_at, Certificate.key_algo,
-                   holds_certificate().label('has_certificate'))
+                   Certificate.key_bits, Certificate.sig_hash, holds_certificate().label('has_certificate'))
 
         def items():
             for rows in _slices(columns, (current_condition(), *where)):

@@ -148,9 +148,12 @@ def add_park(seed, now, n, certs, requests, carefs):
     db.session.flush()
     # In every authority and in none: each sort of row the columns do not describe
     odd = []
+    unreadable = base64.b64encode(b'not a certificate').decode()  # key_algo stays, key_bits does not
     for i, caref in enumerate([*carefs, None]):
         for sort, (crt, key_algo) in enumerate((
-                (certs['sm2'], 'SM2'), (certs['p256'], None), (certs['rsa2048'], 'HOMEBREW 1'), (None, None))):
+                (certs['sm2'], 'SM2'), (certs['p256'], None), (certs['rsa2048'], 'HOMEBREW 1'), (None, None),
+                (unreadable, 'RSA 2048'), (unreadable, 'EC P-256'), (unreadable, 'DSA 2048'),
+                (unreadable, 'Ed25519'))):
             cert = Certificate(refid=str(uuid.uuid4()), descr=f'{PREFIX}{seed}-odd-{i}-{sort}', caref=caref,
                                subject=f'CN=odd{i}{sort}.example', source='manual', revoked=False,
                                valid_to=now + timedelta(days=3 + sort, hours=i),

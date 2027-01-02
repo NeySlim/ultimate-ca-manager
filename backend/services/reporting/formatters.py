@@ -5,14 +5,14 @@ from datetime import timedelta
 from collections import Counter, namedtuple
 from types import SimpleNamespace
 
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import defer
 
 from models import db, Certificate, CA, AuditLog
 from services.compliance_service import calculate_compliance_score
 from services.compliance_sql import grade_of, lifetime_days
 from services.dashboard_aggregates import SCORE_PARTS, score_parts, utc_day
-from services.reporting.stored_facts import PemRow, stored_key_type
+from services.reporting.stored_facts import PemRow, columns_say, stored_key_type
 from utils.cert_status import current_condition, holds_certificate
 from utils.cooperative import give_turn
 from utils.datetime_utils import utc_isoformat, utc_now
@@ -92,7 +92,12 @@ def _certificate_groups(now, dialect, conditions, known):
     """The groups of ``score_parts``, split by status, source, algorithm, lifetime and expiry,
     each row only its PEM can describe and each of the twenty first to expire being a group of
     its own."""
-    described = and_(holds_certificate(), Certificate.key_algo.in_(known))
+    sized = [s for s in known if columns_say(stored_key_type(s), 1, None)]
+    hashed = [s for s in known if columns_say(stored_key_type(s), None, 'sha256')]
+    # columns_say, in SQL
+    described = and_(holds_certificate(), or_(
+        and_(Certificate.key_algo.in_(sized), Certificate.key_bits.isnot(None)),
+        and_(Certificate.key_algo.in_(hashed), Certificate.sig_hash.isnot(None))))
     due = (Certificate.revoked.isnot(True), Certificate.valid_to > now,
            Certificate.valid_to <= now + timedelta(days=30))
     listed = Certificate.id.in_(select(Certificate.id).where(*conditions, *due)

@@ -116,7 +116,7 @@ def _of_one_authority(park):
 
 def test_the_pdf_data_of_a_limited_caller_is_unchanged(park):
     where, ca_where = _of_one_authority(park)
-    for sort in range(4):  # each undescribed sort is in the scope and outside it
+    for sort in range(8):  # each undescribed sort is in the scope and outside it
         named = Certificate.descr.like(f'{report_dataset.PREFIX}%-odd-%-{sort}')
         assert 0 < Certificate.query.filter(named, *where).count() < Certificate.query.filter(named).count()
     old = _comparable(report_old_code.collect_report_data(where, ca_where))
