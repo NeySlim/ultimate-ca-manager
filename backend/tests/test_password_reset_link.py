@@ -4,6 +4,8 @@ import pytest
 
 from models import db, SystemConfig, User
 
+pytestmark = pytest.mark.usefixtures('outside_unreachable')
+
 
 @pytest.fixture
 def mailbox(app, monkeypatch):
