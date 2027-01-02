@@ -71,12 +71,18 @@ export const filesText = (t, { signed, maybe }) => (!signed && maybe > 0 ? t('co
 
 const shellQuoted = (text) => text.replace(/'/g, `'\\''`)
 
-/** The step of a CI, as the administration guide gives it, for this instance and this profile. The key is never in it. */
+/**
+ * The step of a CI, as the administration guide gives it, for this instance and this profile. The key is never in it.
+ * Plain sh. The files of an earlier run go first: osslsigncode overwrites none, and an old request would sign the
+ * digest of another file. A refusal of UCM is printed in its own words, and no signed file is written.
+ */
 export function ciStep({ origin, profile, algorithm = 'sha256', fileType = 'pe' }) {
   const ext = fileType === 'msi' ? 'msi' : 'exe'
-  return `osslsigncode extract-data -h ${algorithm} -in setup.${ext} -out setup.req
-jq -n --rawfile r <(base64 -w0 setup.req) '{profile: ${shellQuoted(JSON.stringify(profile))}, request: $r, file_name: "setup.${ext}"}' |
-  curl -sf -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \\
-    ${origin}/api/v2/code-signing/sign | jq -r .data.signature | base64 -d > setup.p7
+  return `set -e
+rm -f setup.req setup.p7 setup-signed.${ext}
+osslsigncode extract-data -h ${algorithm} -in setup.${ext} -out setup.req
+base64 -w0 setup.req | jq -R '{profile: ${shellQuoted(JSON.stringify(profile))}, request: ., file_name: "setup.${ext}"}' |
+  curl -sS -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \\
+    ${origin}/api/v2/code-signing/sign | jq -r '.data.signature // error(.message)' | base64 -d > setup.p7
 osslsigncode attach-signature -h ${algorithm} -sigin setup.p7 -in setup.${ext} -out setup-signed.${ext}`
 }
