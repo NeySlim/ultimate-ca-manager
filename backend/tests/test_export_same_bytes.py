@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
-from sqlalchemy import insert
+from sqlalchemy import delete, insert
 
 from auth.ca_scope import ALL
 from models import AuditLog, Certificate, CertificateTemplate, DiscoveredCertificate, db
@@ -186,3 +186,27 @@ def test_templates(app, auth_client, park):
         headers, body = old.templates()
     assert body.count(b'"name"') >= 10
     _same(auth_client.get('/api/v2/templates/export'), headers, body)
+
+
+def _removing(monkeypatch, model, condition):
+    """The first pause of an export removes a row it listed."""
+    import utils.export_slices as export_slices
+    done = []
+
+    def remove():
+        if not done:
+            done.append(True)
+            db.session.execute(delete(model).where(condition))
+            db.session.commit()
+    monkeypatch.setattr(export_slices, 'give_turn', remove)
+
+
+def _refused(response):
+    assert response.status_code == 500, response.data[:200]
+    assert 'Content-Disposition' not in response.headers
+
+
+@pytest.mark.parametrize('fmt', ['pem', 'p7b'])
+def test_certificates_removed_while_read_are_no_file(auth_client, park, monkeypatch, fmt):
+    _removing(monkeypatch, Certificate, Certificate.descr == f'{MARK}12')
+    _refused(auth_client.get(f'/api/v2/certificates/export?format={fmt}'))

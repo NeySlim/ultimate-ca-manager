@@ -17,18 +17,20 @@ from cryptography.hazmat.primitives import serialization, hashes
 from cryptography.hazmat.primitives.asymmetric import rsa, ec
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.serialization import pkcs12
+from sqlalchemy import select
 from utils.pkcs12_export import legacy_flag, pkcs12_encryption
 from utils.algorithm_refusal import refuse_unexportable_key
 from utils.dn_parse import most_specific_common_name
 from utils.kept_keys import refuse_kept_key
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
+from utils.export_slices import in_slices
 from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, not_built, without_chain
 import fips_mode
 from fips_mode import FipsRestricted
 
 from models import db, Certificate, CA
-from utils.cert_status import issued_certificates
+from utils.cert_status import issued_condition
 from models.truststore import TrustedCertificate
 from utils.response import success_response, error_response
 from utils.export_password import (export_password_policy,
@@ -337,13 +339,19 @@ def export_all_certificates():
     if refused:
         return refused
 
-    certificates = issued_certificates(scope=scope_of('read:certificates')).all()
-    if not certificates:
+    # The ids first, in the order of the whole rows (a column no index covers), then their PEM alone
+    conditions = issued_condition(scope=scope_of('read:certificates'))
+    listed = db.session.execute(select(Certificate.id, Certificate.crt.is_(None)).where(conditions)).all()
+    ids = [row.id for row in listed]
+    if not ids:
         return error_response('No certificates to export', 404)
 
     try:
         if export_format in ('pem', 'pkcs7', 'p7b'):
-            pems, skipped = readable_pems(((c.id, c.crt) for c in certificates))
+            rows = (row for chunk in in_slices(ids, lambda part: db.session.execute(
+                select(Certificate.id, Certificate.crt).where(conditions, Certificate.id.in_(part))).all())
+                for row in chunk)
+            pems, skipped = readable_pems(((c.id, c.crt) for c in rows))
             if not pems:
                 return nothing_readable(skipped)
             headers = {**skipped_headers(skipped), **told}
