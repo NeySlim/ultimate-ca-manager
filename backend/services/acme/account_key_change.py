@@ -58,6 +58,8 @@ PROVED, CHOSEN = 'the CA proved the other key', 'the user asked for it'
 BUSY = 'The key of this account is already being changed: try again in a few minutes'
 MOVED = 'The key of this account changed meanwhile: read the account again'
 ORDER_OVERTAKEN = 'The key of the CA account was being changed while this order opened: request the certificate again'
+ORDER_TOO_SOON = ('The key of the CA account is being changed: no order was opened. Try again in {minutes} minute(s), '
+                  'when UCM knows the outcome')
 NO_KEY_CHANGE = ('This CA does not offer key changes (no keyChange in its directory): nothing was changed. '
                  'To use another key, add a new account')
 UNCONFIRMED = ('The CA did not confirm the new key{why}. The account keeps working and UCM asks again by itself. If the '
@@ -477,12 +479,17 @@ def settle(account_id, directory=None, finish=False, username='system'):
 def finish_before_order(account):
     """Before the account opens an order, whose proofs depend on the key, settle on the one the CA holds.
     True when a change was under way: what the caller loaded of the key is to be read again. Raises
-    KeyChangeRefused when the CA has an account with neither: only the user opens another."""
+    KeyChangeRefused when the CA has an account with neither: only the user opens another; and while a request may
+    be on its way, which would lose the order (``same_keys``)."""
     look = _look_at(account)
     if look is None:
         return False
     if look.coming == HELD and _nothing_pending():
         _take(look, 'system')
+    _present, coming, at = read_keys(account)
+    if coming and _may_be_sent(at):
+        left = at + LEASE_DURATION - cluster_utc_now()
+        raise KeyChangeRefused(ORDER_TOO_SOON.format(minutes=-(-left // timedelta(minutes=1))), 409)
     if look.present == ABSENT and look.coming in (*_NOT_THIS, UNUSABLE):
         raise _refusal(look)
     return True

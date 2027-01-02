@@ -1192,7 +1192,8 @@ Until the change is settled, UCM keeps both keys, and the account shows **Key ch
   says that the key itself is bad;
 - or you decide it, as below.
 
-UCM asks the CA again within about 25 minutes, then at each pass for a day, then every three days.
+UCM asks the CA again within about 25 minutes, then at each pass for a day, then every three days. If UCM stops while it
+sends the change, the account opens no order for 10 minutes at most; the message says how long.
 
 | The change does not end | What to do |
 |---|---|

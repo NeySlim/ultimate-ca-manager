@@ -306,7 +306,7 @@ def test_a_cut_change_leaves_both_keys_and_the_next_order_works(app, auth_client
         assert present == before and staged not in (None, before)
         assert ca.accounts[_row(account_id).account_url].jwk in (present, staged)
         if how == 'stopped before sending':      # taken for running until then
-            assert _orders(account_id)[1] == account_key_change.ORDER_OVERTAKEN
+            assert _orders(account_id)[1] == account_key_change.ORDER_TOO_SOON.format(minutes=10)
             AcmeClientAccount.query.filter_by(id=account_id).update(
                 {'key_change_at': utc_now() - account_key_change.LEASE_DURATION})
             db.session.commit()

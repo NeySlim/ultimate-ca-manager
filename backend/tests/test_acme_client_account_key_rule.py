@@ -14,7 +14,7 @@ from security.encryption import encrypt_text
 from services.acme import account_key_change
 from tests.acme_jose_support import ERROR, Answer, StrictCa, unb64u
 from tests.test_acme_client_account_key_change import (  # noqa: F401  (fixtures)
-    ACCOUNTS, KEY_CHANGE, _change, _jwk, _keys, _next_pass, _orders, _row, _rows_leave, account, ca, fips, needs_mldsa)
+    ACCOUNTS, KEY_CHANGE, _change, _jwk, _keys, _next_pass, _orders, _proxy, _row, _rows_leave, account, ca, fips, needs_mldsa)
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
 
@@ -362,6 +362,30 @@ def test_the_task_asks_again_soon_then_seldom(bench):
     _days_pass(bench, timedelta(days=1))
     assert _days_pass(bench, timedelta(days=9)) == 3
     assert bench.kept() == {'P', 'N'}
+
+
+@pytest.mark.parametrize('ago, minutes', [(0, 10), (200, 7), (590, 1), (601, None)])
+@pytest.mark.parametrize('side', ['client', 'proxy'])
+@pytest.mark.parametrize('coming', ['absent', 'held'])
+def test_no_order_opens_at_the_ca_while_a_request_may_be_on_its_way(bench, monkeypatch, side, ago, minutes, coming):
+    """It would be lost there, its proof made with a key about to change. The message says how long."""
+    from types import SimpleNamespace
+    monkeypatch.setattr('api.v2.acme_domains.find_provider_for_domain',
+                        lambda _d: {'provider': SimpleNamespace(id=None, provider_type='manual')})
+    bench.set('sent', 'held' if coming == 'absent' else 'absent', coming)
+    with bench.app.app_context():
+        AcmeClientAccount.query.filter_by(id=bench.id).update({'key_change_at': utc_now() - timedelta(seconds=ago)})
+        db.session.commit()
+        if side == 'client':
+            done, message, _order = _orders(bench.id)
+        else:
+            try:
+                done, message = bool(_proxy(bench.id).new_order([{'type': 'dns', 'value': 'p.example.com'}])), ''
+            except RuntimeError as exc:
+                done, message = False, str(exc)
+    opens = coming == 'held' or minutes is None                    # the change is over: nothing to wait for
+    assert (bool(done), len(bench.ca.orders)) == (opens, int(opens)), message
+    assert opens or f'{minutes} minute(s)' in message, message
 
 
 @pytest.mark.parametrize('coming', ['absent', 'refused'])
