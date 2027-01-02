@@ -164,7 +164,7 @@ def delete_profile(profile_id):
     if missing:
         return missing
     was, refid = {'id': profile.id, 'name': profile.name}, profile.certificate_refid
-    revoked = profiles.delete(profile)
+    revoked = profiles.remove_profile(profile)
     ok, err = safe_commit(logger, 'Failed to delete the code signing profile')
     if not ok:
         return err

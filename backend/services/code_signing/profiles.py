@@ -311,7 +311,7 @@ def freed(refid) -> str:
     return f'{named}: its private key can be exported again'
 
 
-def delete(profile) -> int:
+def remove_profile(profile) -> int:
     """Stage the deletion of *profile*; its keys are revoked, its signatures keep its name."""
     from services.api_key_revocation import end_descendants
     hashes = [link.key_hash for link in CodeSigningProfileKey.query.filter_by(profile_id=profile.id)]
