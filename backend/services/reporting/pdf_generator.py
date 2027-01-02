@@ -8,6 +8,7 @@ Assembles the PDF by delegating to focused submodules:
 """
 import io
 
+from utils.cooperative import give_turn
 from .report_document import UCMReport
 from .sections_cover import _add_cover_page, _add_toc
 from .sections_cert import (
@@ -42,8 +43,10 @@ def build_pdf(data, sections=None):
     pdf = UCMReport()
     pdf.alias_nb_pages()
 
+    give_turn()
     _add_cover_page(pdf, data)
     _add_toc(pdf, data)
+    give_turn()
     pdf.add_page()
 
     selected = sections if sections else list(_SECTION_MAP.keys())
@@ -51,6 +54,7 @@ def build_pdf(data, sections=None):
         builder = _SECTION_MAP.get(section_id)
         if builder:
             builder(pdf, data)
+            give_turn()
 
     buf = io.BytesIO()
     pdf.output(buf)

@@ -546,6 +546,7 @@ def export_discovered():
     import io
     from flask import Response
     from utils.csv_cells import csv_dict
+    from utils.export_slices import json_array, one_database
 
     fmt = request.args.get('format', 'csv')
     profile_id = request.args.get('profile_id', type=int)
@@ -554,41 +555,34 @@ def export_discovered():
     expiry, err = _expiry_arg()
     if err:
         return err
-    svc = _get_service()
-    items, total = svc.get_all(limit=10000, offset=0, profile_id=profile_id,
-                               status=status_list if status_list else None,
-                               search=search or None, expiry=expiry)
+    with one_database():
+        items, count = _get_service().export_items(
+            10000, profile_id=profile_id, status=status_list if status_list else None,
+            search=search or None, expiry=expiry)
+        if fmt == 'json':
+            body = json_array(items, default=str)
+        else:
+            output = io.StringIO()
+            # New columns go last: a consumer that reads by position keeps its columns
+            fields = ['target', 'port', 'sni_hostname', 'dns_hostname', 'subject', 'issuer', 'serial_number',
+                      'not_before', 'not_after', 'fingerprint_sha256', 'status',
+                      'first_seen', 'last_seen', 'is_expired', 'days_until_expiry',
+                      'san_dns_names', 'san_ip_addresses', 'scan_error', 'protocol']
+            writer = csv.DictWriter(output, fieldnames=fields, extrasaction='ignore')
+            writer.writeheader()
+            for row in items:
+                # Flatten SAN lists for CSV
+                row['san_dns_names'] = ', '.join(row.get('san_dns_names') or [])
+                row['san_ip_addresses'] = ', '.join(row.get('san_ip_addresses') or [])
+                writer.writerow(csv_dict(row))
+            body = output.getvalue()
 
-    if fmt == 'json':
-        import json
-        _audit('discovery_export', details=f"JSON export: {total} certificates")
-        return Response(
-            json.dumps(items, indent=2, default=str),
-            mimetype='application/json',
-            headers={'Content-Disposition': 'attachment; filename=discovered_certificates.json'}
-        )
-
-    # CSV export
-    output = io.StringIO()
-    # New columns go last: a consumer that reads by position keeps its columns
-    fields = ['target', 'port', 'sni_hostname', 'dns_hostname', 'subject', 'issuer', 'serial_number',
-              'not_before', 'not_after', 'fingerprint_sha256', 'status',
-              'first_seen', 'last_seen', 'is_expired', 'days_until_expiry',
-              'san_dns_names', 'san_ip_addresses', 'scan_error', 'protocol']
-    writer = csv.DictWriter(output, fieldnames=fields, extrasaction='ignore')
-    writer.writeheader()
-    for item in items:
-        row = dict(item)
-        # Flatten SAN lists for CSV
-        row['san_dns_names'] = ', '.join(row.get('san_dns_names') or [])
-        row['san_ip_addresses'] = ', '.join(row.get('san_ip_addresses') or [])
-        writer.writerow(csv_dict(row))
-
-    _audit('discovery_export', details=f"CSV export: {total} certificates")
+    kind = 'json' if fmt == 'json' else 'csv'
+    _audit('discovery_export', details=f"{kind.upper()} export: {count()} certificates")
     return Response(
-        output.getvalue(),
-        mimetype='text/csv',
-        headers={'Content-Disposition': 'attachment; filename=discovered_certificates.csv'}
+        body,
+        mimetype='application/json' if kind == 'json' else 'text/csv',
+        headers={'Content-Disposition': f'attachment; filename=discovered_certificates.{kind}'}
     )
 
 

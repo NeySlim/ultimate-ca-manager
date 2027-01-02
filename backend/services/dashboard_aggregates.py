@@ -1285,28 +1285,56 @@ def _compliance_rules(dialect):
             'incomplete_chain': orphan_condition(), 'no_private_key': no_key_condition()}
 
 
-def score_groups(session, now, *where):
-    """The live certificates grouped by every attribute their score and rule counters depend on
+# The parts of the score, in the order of calculate_compliance_score, with their maximum
+SCORE_PARTS = (('key_strength', 30), ('signature', 25), ('validity', 25), ('san', 10), ('lifetime', 10))
+
+
+def score_parts(session, now, conditions, rules, extra=None):
+    """The rows of *conditions* grouped by every attribute their score and the *rules* depend on
     (key, signature hash, and the validity, SAN, lifetime and rule outcomes at *now*), each group
-    scored once: ``[(score, count, {rule: 0 or 1})]``. The score is not stored, it moves with now."""
+    scored once: ``[((points per SCORE_PARTS), count, {rule: 0 or 1})]``. With *extra*
+    (``{name: expression}``), grouped on those too, each row ending with their values, the groups
+    in the order of their first id."""
     from services import compliance_sql
     dialect = session.get_bind().dialect.name
-    rules = _compliance_rules(dialect)
     flag = lambda cond: case((cond, 1), else_=0)  # noqa: E731
+    first = [Certificate.id.label('row_id')] if extra else []
     per_row = select(Certificate.key_algo.label('key_algo'), Certificate.key_bits.label('key_bits'),
                      Certificate.sig_hash.label('sig_hash'),
                      compliance_sql.validity_points(now).label('validity'),
                      compliance_sql.san_points().label('san'),
                      compliance_sql.lifetime_points(dialect).label('lifetime'),
-                     *[flag(c).label(name) for name, c in rules.items()]
-                     ).select_from(Certificate).where(*live_conditions(now), *where).subquery()
-    keys = list(per_row.c)
-    grouped = select(*keys, func.count().label('n')).group_by(*keys).subquery()
+                     *[flag(c).label(name) for name, c in rules.items()],
+                     *[value.label(name) for name, value in (extra or {}).items()], *first
+                     ).select_from(Certificate).where(*conditions).subquery()
+    keys = [c for c in per_row.c if c.name != 'row_id']
+    order = [func.min(per_row.c.row_id).label('first_id')] if extra else []
+    grouped = select(*keys, func.count().label('n'), *order).group_by(*keys).subquery()
     g = grouped.c
-    score = (compliance_sql.key_points(g.key_algo, g.key_bits) + compliance_sql.signature_points(g.sig_hash)
-             + g.validity + g.san + g.lifetime)
-    rows = session.execute(select(score, g.n, *[g[name] for name in rules])).all()
-    return [(int(r[0]), int(r[1]), dict(zip(rules, (int(v) for v in r[2:]), strict=True))) for r in rows]
+    parts = (compliance_sql.key_points(g.key_algo, g.key_bits), compliance_sql.signature_points(g.sig_hash),
+             g.validity, g.san, g.lifetime)
+    names = [*rules, *(extra or {})]
+    statement = select(*parts, g.n, *[g[name] for name in names])
+    if extra:
+        statement = statement.order_by(g.first_id)
+    at = len(parts)
+    out = []
+    for r in session.execute(statement).all():
+        values = r[at + 1:]
+        group = (tuple(int(v) for v in r[:at]), int(r[at]),
+                 dict(zip(rules, (int(v) for v in values[:len(rules)]), strict=True)))
+        if extra:
+            group += (dict(zip(extra, values[len(rules):], strict=True)),)
+        out.append(group)
+    return out
+
+
+def score_groups(session, now, *where):
+    """The live certificates' ``[(score, count, {rule: 0 or 1})]``. The score is not stored, it
+    moves with now."""
+    rules = _compliance_rules(session.get_bind().dialect.name)
+    groups = score_parts(session, now, (*live_conditions(now), *where), rules)
+    return [(sum(parts), n, flags) for parts, n, flags in groups]
 
 
 def _scored(session, now, where=()):

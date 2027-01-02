@@ -176,11 +176,11 @@ def _add_recommendations(pdf, data):
             'HIGH', C['danger']
         ))
 
-    if len(data['expiring_30']) > 0:
+    if data['expiring_30_count'] > 0:
         recs.append((
             'Renew Expiring Certificates',
             '%d certificate(s) expire within 30 days. '
-            'Enable auto-renewal via ACME where possible to prevent outages.' % len(data['expiring_30']),
+            'Enable auto-renewal via ACME where possible to prevent outages.' % data['expiring_30_count'],
             'HIGH', C['warning']
         ))
 

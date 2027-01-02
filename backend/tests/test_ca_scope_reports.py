@@ -57,15 +57,15 @@ def test_the_pdf_data_holds_its_cas_only(auth_client, scoped, monkeypatch):  # n
     seen = []
 
     def build(data, sections=None):
-        seen.append(({c.id for c in data['all_certs']}, {c.id for c in data['ca_list']}))
+        seen.append((data['total_certs'], {c.id for c in data['expiring_30']}, {c.id for c in data['ca_list']}))
         return b'%PDF'
     monkeypatch.setattr(pdf_report_service, 'build_pdf', build)
     client = scoped.client(scoped=READ, permissions=AUDIT)
     assert client.get('/api/v2/reports/executive-pdf').status_code == 200
     assert auth_client.get('/api/v2/reports/executive-pdf').status_code == 200
-    (certs, cas), (all_certs, all_cas) = seen
-    assert certs == {scoped.cert1} and cas == {scoped.ca1}
-    assert {scoped.cert1, scoped.cert2} <= all_certs and {scoped.ca1, scoped.ca2} <= all_cas
+    (count, due, cas), (every, _, all_cas) = seen
+    assert count == 1 and due == {scoped.cert1} and cas == {scoped.ca1}
+    assert every >= 2 and {scoped.ca1, scoped.ca2} <= all_cas
 
 
 @pytest.fixture

@@ -41,10 +41,10 @@ def _add_executive_summary(pdf, data):
     pdf.ln(1)
 
     findings = []
-    if len(data['expiring_7']) > 0:
-        findings.append(('%d certificate(s) expiring within 7 days' % len(data['expiring_7']), C['danger']))
-    if len(data['expiring_30']) > 0:
-        findings.append(('%d certificate(s) expiring within 30 days' % len(data['expiring_30']), C['warning']))
+    if data['expiring_7_count'] > 0:
+        findings.append(('%d certificate(s) expiring within 7 days' % data['expiring_7_count'], C['danger']))
+    if data['expiring_30_count'] > 0:
+        findings.append(('%d certificate(s) expiring within 30 days' % data['expiring_30_count'], C['warning']))
     if data['expired_certs'] > 0:
         findings.append(('%d expired certificate(s) in inventory' % data['expired_certs'], C['danger']))
     if data['revoked_certs'] > 0:
@@ -126,7 +126,7 @@ def _add_certificate_status(pdf, data):
 
     statuses = [
         ('Valid', data['active_certs'], C['success']),
-        ('Expiring', len(data['expiring_30']), C['warning']),
+        ('Expiring', data['expiring_30_count'], C['warning']),
         ('Expired', data['expired_certs'], C['danger']),
         ('Revoked', data['revoked_certs'], C['slate500']),
     ]
@@ -201,20 +201,20 @@ def _add_certificate_status(pdf, data):
 
 
 def _add_expiry_section(pdf, data):
-    if not data['expiring_30']:
+    if not data['expiring_30_count']:
         return
     if pdf.get_y() > 210:
         pdf.add_page()
 
     pdf.section_title('5. Expiring Certificates',
-                      '%d certificate(s) expiring within 30 days' % len(data['expiring_30']))
+                      '%d certificate(s) expiring within 30 days' % data['expiring_30_count'])
 
     now = utc_now()
     widths = [65, 45, 20, 30, 30]
     headers = ['Certificate', 'Issuer', 'Days', 'Expires', 'Algorithm']
     pdf.table_header(widths, headers)
 
-    for i, cert in enumerate(sorted(data['expiring_30'], key=lambda c: c.valid_to or now)[:20]):
+    for i, cert in enumerate(data['expiring_30']):
         days_left = days_remaining(cert.valid_to, now)
         name = (cert.descr or cert.subject_cn or 'N/A')[:30]
         issuer = (cert.issuer or 'N/A')[:22]
@@ -246,10 +246,10 @@ def _add_expiry_section(pdf, data):
         pdf.cell(widths[4], 6, algo, fill=True)
         pdf.ln()
 
-    if len(data['expiring_30']) > 20:
+    if data['expiring_30_count'] > 20:
         pdf.set_font(UCMReport.FONT, 'I', 7)
         pdf.set_text_color(*C['slate500'])
-        pdf.cell(0, 5, '  ... and %d more' % (len(data['expiring_30']) - 20), new_x='LMARGIN', new_y='NEXT')
+        pdf.cell(0, 5, '  ... and %d more' % (data['expiring_30_count'] - 20), new_x='LMARGIN', new_y='NEXT')
 
     pdf.ln(6)
 
