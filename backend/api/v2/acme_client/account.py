@@ -6,7 +6,7 @@ POST /api/v2/acme/client/account
 import logging
 from flask import request
 
-from api.v2.acme_client import bp, _set_config
+from api.v2.acme_client import asked_by, bp, _set_config
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -48,7 +48,7 @@ def register_account():
 
     try:
         client = AcmeClientService.for_issuance(environment=environment)
-        success, message, account_url = client.register_account(email)
+        success, message, account_url = client.register_account(email, chosen=asked_by())
 
         if success:
             # Save email as default

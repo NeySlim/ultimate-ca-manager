@@ -1183,14 +1183,20 @@ orders and its certificates stay. It takes the right `delete:acme`, as the deact
 | The CA does not offer key changes (no `keyChange` in its directory) | Add another account |
 | The CA refuses the key type | Choose another type |
 | FIPS mode is on and the present key is an ML-DSA key its module does not approve: it cannot sign its own replacement | Add another account |
-| FIPS mode was turned on during a change to such a key: UCM cannot ask the CA about it | Change the key again a day after that request: UCM drops the new key if the CA still holds the present one. Otherwise, add another account |
+| FIPS mode was turned on during a change to such a key: UCM cannot send it any more | Change the key again a day after that request: UCM makes another key if the CA still holds the present one. Otherwise, turn FIPS mode off to finish the change, or add another account |
 
-UCM drops a key only when the CA proves which one it holds. If its answer is lost, or a proxy answers in its place, UCM
-keeps both keys. At the next use of the account, or within about 25 minutes, it asks the CA again and finishes the
-change; until then the account shows **Key change** and cannot be registered again.
+Until the change is settled, UCM keeps both keys, and the account shows **Key change**. One goes only when:
 
-If the CA answers that it has no account with either key, UCM keeps both for ten minutes after the last request, as the CA
-may be late on the change. Then it keeps the new one: **Register** finds the account again with it, or opens a new one.
+- the CA proves that it holds the other: it finds the account by that key, or it answers the change with the account. A
+  page, an empty answer or a silence proves nothing. The new key goes only once the CA has refused it too;
+- or you decide it, as below.
+
+UCM asks the CA again within about 25 minutes, then at each pass for a day, then every three days.
+
+| The change does not end | What to do |
+|---|---|
+| The CA holds the present key but never takes the new one | **Change the key** again two days later: UCM makes another key |
+| The CA has no account with either key | **Register Account**: UCM asks about both keys again, then finds the account or opens a new one, with the new key unless the CA refuses it. Orders and the ACME proxy open none: they fail until you do |
 
 The audit log has an entry for the request (`acme_ca_account_key_change_request`) and one for its outcome
 (`acme_ca_account_key_change`), with the key types and public thumbprints. An archive made before the change holds the
@@ -1209,6 +1215,11 @@ A CA that answers 404 for an order proves nothing either: once its request was s
 **Error**. The same holds for any order a renewal opened and could not finish, whatever the CA answers about it. An answer
 that is not the CA's, from a firewall or a maintenance page, changes nothing: UCM reads the order again. If no request was
 sent, such an order ends at its expiry, or a week after its creation when the CA gave none.
+
+Automatic renewals run every 6 hours. Without a renewal window from the CA (ARI), nor a number of days shorter than two
+thirds of its life in the settings, a certificate is renewed in its last third. One of two days or less is due 15 hours
+before its end, and 9 hours after its issue at the earliest: a 24-hour certificate has two tries at least. UCM promises
+nothing for a shorter life.
 
 The next automatic renewals treat an order left unfinished this way:
 

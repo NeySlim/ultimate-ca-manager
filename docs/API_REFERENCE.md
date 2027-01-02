@@ -5658,7 +5658,7 @@ Content-Type: application/json
 
 `renewal_days` (1 to 60) applies when the CA suggests no renewal window (ARI). When it is more
 than two thirds of a certificate's lifetime, that certificate is renewed in the last third of
-its lifetime instead.
+its lifetime instead; one of two days or less, 15 hours before its end, and 9 hours after its issue at the earliest.
 
 `proxy_acme_account_id` is the id of the CA account the ACME proxy uses upstream, or `null` for
 none; an id no account has answers `404` and changes nothing.
@@ -5995,9 +5995,9 @@ POST /api/v2/acme/client/accounts/{account_id}/register
 | `400` | The account is not registered, the CA offers no key change, the type is unknown, or FIPS mode refuses the type or the present key |
 | `404` | No such account, or it was deleted during the change |
 | `409` | Orders of the account await validation (the message counts them), another change is running, or FIPS mode refuses the new key of an unfinished one |
-| `502` | The CA refused, and the present key stays; or it did not confirm, and UCM finishes the change by itself; or it has no account with either key: try again in ten minutes, then register the account |
+| `502` | The CA refused, and the present key stays; or it did not confirm, and UCM finishes the change by itself; or it has no account with either key: UCM keeps both, and `register` finds the account or opens another |
 
-Each account has `key_change_pending`: the type of the new key while the CA has not confirmed it, otherwise `null`. `register` answers `400` while the CA has not said which key it holds.
+Each account has `key_change_pending`: the type of the new key while the CA has not confirmed it, otherwise `null`. Meanwhile `register` only finds the account the CA has under one of the two keys; it opens another when the CA has none under either, and answers `400` while the CA does not say.
 
 ### ACME Client Preflight
 ```http

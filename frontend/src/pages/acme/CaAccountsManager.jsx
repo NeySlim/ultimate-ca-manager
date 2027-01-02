@@ -171,7 +171,8 @@ export default function CaAccountsManager({
       <DockBody icon="server" title={open.label} badge={pill(open)} section={shown} onSection={setSection}
         sectionsLabel={t('atelier.sectionsOf', { name: open.label })} sections={sections}
         actions={canWrite && <>
-          {!open.is_registered && <Btn icon="key" write onClick={() => onRegister(open.id, open.email)}>{t('acme.registerAccount')}</Btn>}
+          {/* Registered too while its key changes: the way out when the CA knows neither key */}
+          {(!open.is_registered || open.key_change_pending) && <Btn icon="key" write onClick={() => onRegister(open.id, open.email)}>{t('acme.registerAccount')}</Btn>}
           <Btn icon="edit" write onClick={() => openEdit(open)}>{t('common.edit')}</Btn>
           <ActionMenu label={t('inspector.moreActions', { name: open.label })} name={open.label} items={[
             !open.is_default && { id: 'default', icon: 'check', label: t('acme.setDefault'), write: true, onClick: () => onSetDefault(open.id) },

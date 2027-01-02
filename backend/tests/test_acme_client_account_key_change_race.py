@@ -141,12 +141,12 @@ def test_two_nodes_finishing_the_same_change_agree(app, account_id, ca, monkeypa
         account_key_change.change_key(account_id, 'RS256')
     ca.how = None
     staged = _keys(account_id)[1]
-    both, runs, send = threading.Barrier(2, timeout=30), _Runs(app), account_key_change._send
+    both, runs, stage = threading.Barrier(2, timeout=30), _Runs(app), account_key_change._stage
 
     def together(*args):
         both.wait()
-        return send(*args)
-    monkeypatch.setattr(account_key_change, '_send', together)
+        return stage(*args)
+    monkeypatch.setattr(account_key_change, '_stage', together)
     db.session.rollback()
     for name in ('first', 'second'):
         runs.start(name, lambda: account_key_change.settle(account_id, finish=True))

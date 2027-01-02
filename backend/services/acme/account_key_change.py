@@ -1,13 +1,15 @@
 """Replace the key of an ACME account UCM holds at a CA (RFC 8555 §7.3.5) without ever losing the account.
 
-The rule: a key is dropped, or replaced by the other, only on a positive proof from the CA, an answer of
-the right form to a request that key signed (``_proof``). Without one, both keys stay. The next key is
-stored beside the present one before the CA is told; while both are, whoever needs the key asks the CA
-which one it holds (``settle``). No database lock is held during a request.
+The rule: UCM keeps the present key P and the next one N until the CA proves one of them, P only once it refused N;
+or until the user registers an account the CA has under neither, or wants another key while the CA holds P. No delay,
+silence or absence makes a key leave by itself. ``_store``, the only writer, asks for the reason.
+
+No database lock is held during a request.
 """
 import logging
 import time
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 from cryptography.hazmat.primitives import serialization
 from sqlalchemy import and_, false, inspect as sa_inspect, or_
@@ -31,8 +33,10 @@ logger = logging.getLogger(__name__)
 
 # How long a change is taken for running, its request on the way, when nothing says it ended
 LEASE_DURATION = timedelta(minutes=10)
-# How long the CA may still take a request it never answered
-LATE = timedelta(days=1)
+# How long the CA may still take a request it never answered. The time kept of one is LEASE_DURATION early
+LATE = timedelta(days=1) + LEASE_DURATION
+# The task sends a request again at each pass while the next key is new, then seldom enough for LATE to go by
+SOON, SELDOM = timedelta(hours=20), timedelta(days=3)
 # An order in one of these may still have a challenge to answer, whose proof is made from the key (§8.1)
 _MAY_AWAIT = ('pending', 'processing', 'validating', 'error')
 # Time one try spends reading orders at the CA; those left count as awaiting, the next try reads them
@@ -40,32 +44,40 @@ READ_FOR_SECONDS = 30
 _clock = time.monotonic
 # What is kept of a text of the CA, for an answer or the audit
 _SAID = 300
-_ABSENT = f'{ca_word.PROBLEM}accountDoesNotExist'
-# The CA judged the new key itself: asked again or late, it refuses it all the same
-_KEY_JUDGED = (f'{ca_word.PROBLEM}badSignatureAlgorithm', f'{ca_word.PROBLEM}badPublicKey')
+
+# What the CA says of a key: it holds the account, another one, or none; it refuses the key itself, or the request
+HELD, ELSEWHERE, ABSENT, JUDGED, REFUSED = 'held', 'elsewhere', 'absent', 'judged', 'refused'
+UNSAID, UNUSABLE = 'nothing', 'not approved by FIPS mode'
+_PROBLEMS = {f'{ca_word.PROBLEM}accountDoesNotExist': ABSENT,
+             f'{ca_word.PROBLEM}badSignatureAlgorithm': JUDGED, f'{ca_word.PROBLEM}badPublicKey': JUDGED}
+# The key does not hold this account
+_NOT_THIS = (ABSENT, ELSEWHERE, JUDGED)
+# Why a key may leave
+PROVED, CHOSEN = 'the CA proved the other key', 'the user asked for it'
 
 BUSY = 'The key of this account is already being changed: try again in a few minutes'
 MOVED = 'The key of this account changed meanwhile: read the account again'
 ORDER_OVERTAKEN = 'The key of the CA account was being changed while this order opened: request the certificate again'
 NO_KEY_CHANGE = ('This CA does not offer key changes (no keyChange in its directory): nothing was changed. '
                  'To use another key, add a new account')
-UNCONFIRMED = ('The CA did not confirm the new key{why}. The account keeps working: UCM finds out which key the CA '
-               'holds, and finishes the change by itself')
+UNCONFIRMED = ('The CA did not confirm the new key{why}. The account keeps working and UCM asks again by itself. If the '
+               'change is still pending in two days, change the key again: UCM makes another one')
 GONE = 'This account was deleted while its key was being changed'
 UNDECIDED = ('The key of this account is being changed and the CA has not said which key it holds: nothing was '
-             'registered, which could open another account. Try again in ten minutes, once the CA answers')
+             'registered, which could open another account. Try again once the CA answers')
 NO_ACCOUNT = ('The CA has no account any more with the present key of this account: its key was not changed. '
               'Register the account again')
-_NEITHER = 'the CA has an account with neither key'
-NEITHER_YET = ('The CA answers that it has no account with the present key nor with the new one. It may be late, so UCM keeps '
-               'both. Try again in ten minutes: if the CA still has none, the account can be registered again')
-NEXT_KEY_FIPS = ('FIPS mode does not let UCM use the new key asked for before. If the CA still holds the present key a day '
-                 'after that request, UCM drops the new one: change the key again then. Otherwise, add a new account')
+NEITHER = ('The CA has no account with the present key nor with the new one: UCM keeps both. If this lasts, '
+           'use Register Account: UCM finds the account again or opens a new one')
+FIPS_LATER = ('FIPS mode does not let UCM send the new key asked for before. Change the key again a day after that '
+              'request: UCM then makes another one')
+FIPS_NEVER = ('FIPS mode does not let UCM ask the CA about the new key, and the CA does not confirm the present one: '
+              'nothing was changed. Turn FIPS mode off to finish the change, or add another account')
 REGISTRATION_OVERTAKEN = ('The key of this account changed during its registration: nothing was written. Read the '
                           'account again')
 
 
-class KeyChangeRefused(Exception):
+class KeyChangeRefused(RuntimeError):
     """The change did not happen, or not yet; the text says what to do, *status* is the API's."""
 
     def __init__(self, message, status):
@@ -100,7 +112,12 @@ def read_keys(account):
 
 def _may_be_sent(at):
     """Whether the request made at *at* may still be on its way."""
-    return at is not None and at >= cluster_utc_now() - LEASE_DURATION
+    return at is not None and at > cluster_utc_now() - LEASE_DURATION
+
+
+def _too_old(at):
+    """Whether the CA will not take any more the last request it left without an answer."""
+    return at is not None and at <= cluster_utc_now() - LATE
 
 
 def _load(pem):
@@ -123,14 +140,6 @@ def _client(account, pem, directory=None):
     return client
 
 
-def _proof(resp):
-    """What an answer proves of the key that signed the request: the account is open to it (True), or
-    closed to it (False). None: nothing, as any answer that has not the form of the CA's (§7.1.2)."""
-    if resp.status_code == 200:
-        return {'valid': True, 'deactivated': False, 'revoked': False}.get(ca_word.member(resp, 'status'))
-    return False if ca_word.refused(resp) else None
-
-
 def _said(resp):
     if resp.status_code == 200:
         status = ca_word.member(resp, 'status')
@@ -139,24 +148,68 @@ def _said(resp):
     return AcmeClientService._problem_detail(resp)[:_SAID]
 
 
-def _accepted(client):
-    """What the CA proves of the key of *client* for its account (``_proof``), and what it says."""
-    return _ask(client)[:2]
+def _proof(resp):
+    """What an answer says of the key that signed the request. An answer that has not the form of the CA's
+    (§7.1.2, §6.7) says nothing."""
+    if resp.status_code == 200:
+        return {'valid': HELD, 'deactivated': REFUSED, 'revoked': REFUSED}.get(ca_word.member(resp, 'status'), UNSAID)
+    return _PROBLEMS.get(ca_word.member(resp, 'type'), REFUSED) if ca_word.refused(resp) else UNSAID
 
 
 def _ask(client):
-    """``_accepted``, and the problem the CA answers to this key (``_ABSENT``: no account has it). Asked by the key (§7.3.1); a CA
-    that does not name the account so is asked for the account itself."""
+    """(what the CA says of the key of *client* for its account, its words). Asked by the key (§7.3.1); a CA that
+    does not name the account so is asked for the account itself."""
+    if client is None:
+        return UNUSABLE, ''
     try:
         url = client._get_account_url()
         resp = client._post(client._fetch_directory()['newAccount'], {'onlyReturnExisting': True}, use_jwk=True)
-        named = _proof(resp) is not None and resp.headers.get('Location') == url
-        problem = ca_word.member(resp, 'type') if ca_word.refused(resp) else ''
-        if url and not (named or problem == _ABSENT):
-            resp = client._post(url, '')  # POST-as-GET (§6.3), signed for this account
+        says = _proof(resp)
+        if not url or says in (ABSENT, JUDGED) or says == HELD and resp.headers.get('Location') == url:
+            return says, _said(resp)
+        resp = client._post(url, '')  # POST-as-GET (§6.3), signed for this account
+        own = _proof(resp)
+        return ELSEWHERE if says == HELD and own in (ABSENT, REFUSED) else own, _said(resp)
     except Exception as exc:
-        return None, str(exc)[:_SAID], ''
-    return _proof(resp), _said(resp), problem
+        return UNSAID, str(exc)[:_SAID]
+
+
+def _look(look, both=True):
+    """Ask the CA about the next key then, unless it holds it, the present one. When it does not know that one, the
+    next is asked about again: the CA may have made the change since the first answer."""
+    look.present, look.coming, look.why = None, _ask(look.new)[0], ''
+    if both and look.coming != HELD:
+        look.present, look.why = _ask(look.old)
+        if look.present in (ABSENT, REFUSED):
+            look.coming = _ask(look.new)[0]
+    return look
+
+
+def _look_at(account, directory=None, both=True):
+    """The change under way of *account* and what the CA says of its keys (``_look``), None without one."""
+    old_pem, new_pem, at = read_keys(account)
+    if not (old_pem and new_pem):
+        return None
+
+    def client(pem):
+        try:
+            return _client(account, pem, directory)
+        except FipsRestricted:
+            return None
+    return _look(SimpleNamespace(account_id=sa_inspect(account).identity[0], old=client(old_pem), new=client(new_pem),
+                                 old_pem=old_pem, new_pem=new_pem, at=at), both)
+
+
+def _refusal(look, why=''):
+    """Why the change is not finished, and what to do."""
+    if look.coming == UNUSABLE:
+        return KeyChangeRefused(FIPS_LATER if look.present == HELD else FIPS_NEVER, 409)
+    if look.present == ABSENT and look.coming in _NOT_THIS:
+        return KeyChangeRefused(NEITHER, 502)
+    if look.present not in (HELD, UNSAID, None) and look.coming != UNSAID:
+        return KeyChangeRefused(f'The CA accepts neither the present key ({look.why}) nor the new one: UCM keeps both. '
+                                'If this lasts, add another account', 502)
+    return KeyChangeRefused(UNCONFIRMED.format(why=f' ({why})' if why else ''), 502)
 
 
 def _same_account(account_id):
@@ -249,134 +302,144 @@ def _audit(row, action, old_pem, new_pem, username, success=True, why=''):
         details=f'Key of ACME CA account {row.label}: {_told(old_pem)} to {_told(new_pem)}' + (f': {why}' if why else ''))
 
 
-def _stage(account_id, old_pem, new_key, past, username):
-    """Store the next key, unless an order or another change came first; the token of this change."""
-    from models.generated_key import remember_generated_key
-    new_pem = new_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                    serialization.NoEncryption()).decode()
+def _store(rows, present, coming, at, why=None, url=None):
+    """Write the keys of *rows*, *present* None to leave it. The only writer: a key leaves PROVED or CHOSEN."""
+    for row in rows:
+        keys = plain(row.account_key), plain(row.next_account_key)
+        if {*keys} - {None, present or keys[0], coming} and why not in (PROVED, CHOSEN):
+            raise RuntimeError('a key of an ACME account leaves without a reason')
+        if present and present != keys[0]:
+            row.account_key, row.account_key_algorithm = encrypt_text(present), jws_alg_for_key(_load(present))
+        if coming != keys[1]:
+            row.next_account_key = encrypt_text(coming) if coming else None
+        row.key_change_at, row.account_url = at, url or row.account_url
+
+
+def _still_ours(account_id, new_pem, at):
+    """The rows of the account, locked, unless the change went on without the caller."""
+    lock_accounts()
+    return [row for row in _same_account(account_id)
+            if row.key_change_at == at and plain(row.next_account_key) == new_pem]
+
+
+def _keep(look, pem, why, username, said='', url=None):
+    """End the change with the key *pem*; whether it still was this one. A next key the CA proved takes over
+    whatever happened meanwhile."""
+    if pem == look.new_pem and why == PROVED:
+        lock_accounts()
+        rows = [row for row in _same_account(look.account_id)
+                if {look.old_pem, pem} & {plain(row.account_key), plain(row.next_account_key)}]
+    else:
+        rows = _still_ours(look.account_id, look.new_pem, look.at)
+    news = [row for row in rows if plain(row.account_key) != pem or row.next_account_key]
+    _store(rows, pem, None, None, why, url)
+    if news:
+        _audit(news[0], 'acme_ca_account_key_change', look.old_pem, look.new_pem, username, pem == look.new_pem, said)
+    db.session.commit()
+    return bool(rows)
+
+
+def _stage(look, new_pem, past, username):
+    """Store the key about to be sent, the one under way or another, unless an order or a change came first."""
     lock_accounts()  # an order is stored under the same lock: the later of the two sees the other
-    rows = _same_account(account_id)
+    rows = _same_account(look.account_id)
     if not rows:
         raise KeyChangeRefused(GONE, 404)
-    if plain(rows[0].account_key) != old_pem:
+    if plain(rows[0].account_key) != look.old_pem:
         raise KeyChangeRefused(MOVED, 409)
-    if any(row.next_account_key for row in rows):
+    if rows[0].key_change_at != look.at or any(plain(r.next_account_key) not in (None, look.new_pem) for r in rows) \
+            or plain(rows[0].next_account_key) != look.new_pem:
         raise KeyChangeRefused(BUSY, 409)
     waiting = [order for order in _open_orders(rows) if order.id not in past]
     if waiting:
         raise _held_by(len(waiting))
-    remember_generated_key(new_key.public_key())  # a key pair UCM generated (BR 6.1.1.3)
-    stored, token = encrypt_text(new_pem), cluster_utc_now()
-    for row in rows:
-        row.next_account_key, row.key_change_at = stored, token
-    _audit(rows[0], 'acme_ca_account_key_change_request', old_pem, new_pem, username)
-    db.session.commit()
-    return new_pem, token
-
-
-def _claim(account_id, new_pem, past):
-    """Take over a change left unfinished: (new token, when it was last asked, orders that came first). No
-    token when such an order holds it, or when it ended."""
-    lock_accounts()
-    rows = [row for row in _same_account(account_id) if plain(row.next_account_key) == new_pem]
-    came = len([order for order in _open_orders(rows) if order.id not in past]) if rows else 0
-    if came or not rows:
-        db.session.commit()
-        return None, None, came
-    token, before = cluster_utc_now(), rows[0].key_change_at
-    for row in rows:
-        row.key_change_at = token
-    db.session.commit()
-    return token, before, 0
-
-
-def _promote(account_id, old_pem, new_pem, username):
-    """The CA accepted the next key: it becomes the key of every row of the account."""
-    lock_accounts()
-    written = None
-    for row in _same_account(account_id):
-        present, coming = plain(row.account_key), plain(row.next_account_key)
-        if new_pem not in (present, coming) and present != old_pem:
-            continue  # its registration was forgotten or replaced meanwhile
-        if present != new_pem:
-            row.account_key = row.next_account_key if coming == new_pem else encrypt_text(new_pem)
-            row.account_key_algorithm = jws_alg_for_key(_load(new_pem))
-            written = written or row
-        row.next_account_key = row.key_change_at = None
-    if written is not None:
-        _audit(written, 'acme_ca_account_key_change', old_pem, new_pem, username)
-    db.session.commit()
-    if written is not None:
-        logger.info('ACME CA account %s: key changed', account_id)
-
-
-def _end(account_id, new_pem, token, drop, audit=None, since=None):
-    """Give the change back while it is still this one's; *drop*: the CA refused the next key for good.
-    *since*: kept with a key that stays, when a request without an answer was made."""
-    rows = _still_ours(account_id, new_pem, token)
-    for row in rows:
-        row.key_change_at = None if drop else since
-        if drop:
-            row.next_account_key = None
-    if audit and rows:
-        audit(rows[0])
+    another, look.at = new_pem != look.new_pem, cluster_utc_now()
+    if another:
+        from models.generated_key import remember_generated_key
+        remember_generated_key(_load(new_pem).public_key())  # a key pair UCM generated (BR 6.1.1.3)
+        _audit(rows[0], 'acme_ca_account_key_change_request', look.old_pem, new_pem, username)
+    _store(rows, None, new_pem, look.at, CHOSEN if another else None)
+    look.new_pem = new_pem
     db.session.commit()
 
 
-def _still_ours(account_id, new_pem, token):
-    """The rows of the account, locked, unless the change went on without the caller."""
-    lock_accounts()
-    return [row for row in _same_account(account_id)
-            if row.key_change_at == token and plain(row.next_account_key) == new_pem]
-
-
-def _known_by_neither(account_id, old_pem, new_pem, at, judged, username):
-    """The CA knows neither key: it lost the account, or those who answer are late on a change it took. Nothing
-    goes before LEASE_DURATION after the last request (*at*; a request without a time is given one). Then the
-    next key takes over: if the CA took it, registering with it finds the account again, and if not, either key
-    opens a new one. Only a key the CA refuses itself (*judged*) leaves the present one."""
-    now = cluster_utc_now()
-    if at is None:
-        _end(account_id, new_pem, at, False, since=now)
-    if at is None or at >= now - LEASE_DURATION:
-        return old_pem
-    if judged:
-        _end(account_id, new_pem, at, True, audit=lambda row: _audit(
-            row, 'acme_ca_account_key_change', old_pem, new_pem, username, False, _NEITHER))
-        return old_pem
-    rows = _still_ours(account_id, new_pem, at)
-    for row in rows:
-        row.account_key, row.account_key_algorithm = row.next_account_key, jws_alg_for_key(_load(new_pem))
-        row.next_account_key = row.key_change_at = None
-    if rows:
-        _audit(rows[0], 'acme_ca_account_key_change', old_pem, new_pem, username,
-               why=f'{_NEITHER}, the new one is kept to register the account again')
-    db.session.commit()
-    return new_pem if rows else None
-
-
-def _send(client, new_pem):
-    """Ask the CA for the change: (whether it refused it, why, whether it judged the new key itself). Its
-    agreement is not a proof: ``_accepted`` says which key it holds."""
-    new_key = _load(new_pem)
+def _send(look):
+    """Ask the CA for the change: what it says of the next key (§7.3.5), and its words. HELD: it answers the account
+    itself, or a conflict that names it. A 200 without the account proves nothing."""
+    client, new_key = look.old, _load(look.new_pem)
     url = client._fetch_directory().get('keyChange')
     if not url:
-        return True, NO_KEY_CHANGE, False
-    # §7.3.5: signed by the new key, its jwk, the url of the outer JWS and no nonce
+        return REFUSED, NO_KEY_CHANGE
+    # Signed by the new key, its jwk, the url of the outer JWS and no nonce
+    jwk = client._build_jwk(new_key)
     inner = client._flattened_jws(
-        new_key, {'alg': client._detect_key_algorithm(new_key), 'jwk': client._build_jwk(new_key), 'url': url},
+        new_key, {'alg': client._detect_key_algorithm(new_key), 'jwk': jwk, 'url': url},
         {'account': client._get_account_url(), 'oldKey': client._build_jwk(client._get_account_key())})
     try:
         resp = client._post(url, inner)
     except Exception as exc:
-        return False, str(exc)[:_SAID], False
-    why = _said(resp)
-    if resp.status_code == 200 or not ca_word.refused(resp):
-        return False, '' if resp.status_code == 200 else why, False
-    if resp.status_code == 409:
-        return True, f'The CA already has an account with this new key ({why}): try again, UCM makes another key', False
-    return (True, f'The CA refused the new key: {why}. Choose another key type, or ask the CA',
-            ca_word.member(resp, 'type') in _KEY_JUDGED)
+        return UNSAID, str(exc)[:_SAID]
+    says, why = _proof(resp), _said(resp)
+    if resp.status_code == 200:
+        told = ca_word.body_of(resp).get('key')
+        return (HELD if says == HELD and told in (None, jwk) else UNSAID), ''
+    if resp.status_code == 409 and says != UNSAID:
+        if resp.headers.get('Location') == client._get_account_url():
+            return HELD, ''
+        return REFUSED, f'The CA already has an account with this new key ({why}): try again, UCM makes another key'
+    return says, why if says == UNSAID else f'The CA refused the new key: {why}. Choose another key type, or ask the CA'
+
+
+def _ask_for_it(look, new_pem, username):
+    """Send the next key *new_pem*, kept beside the present one which the CA holds: None once the CA proved it, else
+    the refusal to give."""
+    waiting, past = _awaiting(look.old, _same_account(look.account_id))
+    if waiting:
+        return _held_by(waiting)
+    unanswered = look.at or (cluster_utc_now() if look.new_pem else None)
+    try:
+        _stage(look, new_pem, past, username)
+    except KeyChangeRefused as exc:
+        db.session.rollback()
+        return exc
+    says, why = _send(look)
+    if says == HELD or _look(look).coming == HELD:
+        look.coming = HELD
+        return None if _take(look, username) else _refusal(
+            look, 'the CA took the new key, the database did not record it')
+    # A request without an answer may still be taken after this refusal, unless the CA judged the key itself
+    if look.present == HELD and (says == JUDGED or says == REFUSED and (unanswered is None or _too_old(unanswered))):
+        _keep(look, look.old_pem, PROVED, username, why)
+        return KeyChangeRefused(why, 502)
+    rows, at = _still_ours(look.account_id, new_pem, look.at), look.at - LEASE_DURATION  # nobody is sending any more
+    _store(rows, None, new_pem, min(at, unanswered or at) if says in (REFUSED, JUDGED) else at)
+    if rows and username != 'system':
+        _audit(rows[0], 'acme_ca_account_key_change', look.old_pem, new_pem, username, False,
+               why or 'not confirmed by the CA')
+    db.session.commit()
+    return _refusal(look, why)
+
+
+def _take(look, username):
+    """The CA holds the next key: it is the one to sign with even when the database refuses the write (False)."""
+    try:
+        if _keep(look, look.new_pem, PROVED, username):
+            logger.info('ACME CA account %s: key changed', look.account_id)
+        return True
+    except Exception as exc:
+        db.session.rollback()
+        logger.error('ACME CA account %s: new key not recorded yet: %s', look.account_id, type(exc).__name__)
+        return False
+
+
+def _finish(look, username):
+    """Go on with the change under way: None once it is made, else the refusal to give."""
+    if look.coming == HELD:
+        _take(look, username)
+        return None
+    if look.present != HELD or look.new is None:
+        return _refusal(look)
+    return _ask_for_it(look, look.new_pem, username)
 
 
 def _nothing_pending():
@@ -386,114 +449,73 @@ def _nothing_pending():
 
 
 def settle(account_id, directory=None, finish=False, username='system'):
-    """Find out which of the two stored keys the CA holds, and the PEM to sign with; None without a next key.
+    """The PEM to sign with, the next key once the CA holds it; None without a change under way.
 
-    *finish*: when it still holds the present one, ask for the change again, so that both sides end on the
-    same key. For a caller with changes of its own in the session, it only tells the key: nothing is
-    written, committed or rolled back. Never raises: what fails is left for the next use."""
-    return _settle(account_id, directory, finish, username)[0]
-
-
-def _settle(account_id, directory, finish, username):
-    """``settle``, and what holds the change back: the refusal to give, or None."""
-    new_pem, ours = None, False
+    *finish*: when it still holds the present one, ask for the change again. For a caller with changes of its own in
+    the session, nothing is written, committed or rolled back. Never raises: what fails is left for the next use."""
+    ours = False
     try:
         ours = _nothing_pending()
         account = db.session.get(AcmeClientAccount, account_id)
-        old_pem, new_pem, at = read_keys(account) if account is not None else (None, None, None)
-        if not (old_pem and new_pem):
-            return None, None
-        try:
-            new = _client(account, new_pem, directory)
-        except FipsRestricted:
-            if finish and ours:
-                _judge_present_alone(account, old_pem, new_pem, at, directory, username)
-            return old_pem, None
-        if _accepted(new)[0]:
-            return (_taken(account_id, old_pem, new_pem, username) if ours else new_pem), None
-        if not (finish and ours):
-            return old_pem, None
-        old = _client(account, old_pem, new.directory)
-        held, _why, problem = _ask(old)
-        if problem == _ABSENT:
-            # The next key is asked about again: the CA may have made the change since the first answer
-            held_next, _why, problem = _ask(new)
-            if held_next:
-                return _taken(account_id, old_pem, new_pem, username), None
-            if problem == _ABSENT or problem in _KEY_JUDGED:
-                return _known_by_neither(account_id, old_pem, new_pem, at, problem != _ABSENT, username), (
-                    KeyChangeRefused(NEITHER_YET, 502))
-        if not (held and account.account_url):
-            return old_pem, None
-        waiting, past = _awaiting(old, _same_account(account_id))
-        if waiting:
-            return old_pem, _held_by(waiting)
-        token, before, came = _claim(account_id, new_pem, past)
-        if token is None:
-            return None, _held_by(came) if came else None
-        refused, why, judged = _send(old, new_pem)
-        if _accepted(new)[0]:
-            return _taken(account_id, old_pem, new_pem, username), None
-        # An earlier request without an answer may still be taken, unless the CA judged the key itself
-        drop = refused and (judged or before is not None and before < token - LATE) and bool(_accepted(old)[0])
-        # Kept as no longer on its way: nobody is sending
-        since = (before or token - LEASE_DURATION) if refused else None
-        _end(account_id, new_pem, token, drop, since=since,
-             audit=(lambda row: _audit(row, 'acme_ca_account_key_change', old_pem, new_pem, username, False, why))
-             if drop else None)
-        return old_pem, None
+        if account is None or not account.next_account_key:
+            return None
+        look = _look_at(account, directory, both=finish and ours)
+        if ours and (finish or look.coming == HELD):
+            _finish(look, username)
+        return look.new_pem if look.coming == HELD else look.old_pem
     except Exception as exc:
         if ours:
             db.session.rollback()
         logger.error('ACME CA account %s: unfinished key change not settled: %s', account_id, type(exc).__name__)
-        return None, None
-
-
-def _judge_present_alone(account, old_pem, new_pem, at, directory, username):
-    """FIPS mode lets the next key sign nothing, so the CA cannot be asked about it. It goes once the CA holds the
-    present one LATE after the last request (*at*); a request without a time is given one."""
-    if not _accepted(_client(account, old_pem, directory))[0]:
-        return
-    now = cluster_utc_now()
-    drop = at is not None and at < now - LATE
-    _end(account.id, new_pem, at, drop, since=at or now - LEASE_DURATION, audit=(lambda row: _audit(
-        row, 'acme_ca_account_key_change', old_pem, new_pem, username, False, 'FIPS mode refuses the new key'))
-        if drop else None)
-
-
-def _taken(account_id, old_pem, new_pem, username):
-    """The CA holds the next key: it is the one to sign with even when the database refuses the write."""
-    try:
-        _promote(account_id, old_pem, new_pem, username)
-    except Exception as exc:
-        db.session.rollback()
-        logger.error('ACME CA account %s: new key not recorded yet: %s', account_id, type(exc).__name__)
-    return new_pem
+        return None
 
 
 def finish_before_order(account):
-    """An unfinished change ends before the account opens an order, whose proofs depend on the key.
-    True when there was one: what the caller loaded of the key is to be read again."""
-    if not stored_keys(account)[1]:
+    """Before the account opens an order, whose proofs depend on the key, settle on the one the CA holds.
+    True when a change was under way: what the caller loaded of the key is to be read again. Raises
+    KeyChangeRefused when the CA has an account with neither: only the user opens another."""
+    look = _look_at(account)
+    if look is None:
         return False
-    settle(sa_inspect(account).identity[0], finish=True)
+    if look.coming == HELD and _nothing_pending():
+        _take(look, 'system')
+    if look.present == ABSENT and look.coming in (*_NOT_THIS, UNUSABLE):
+        raise _refusal(look)
     return True
 
 
-def registration_refusal(client):
-    """Why the account of *client* cannot register now, else None: signed with a key the CA replaced, the
-    registration would open another account."""
-    account = client.account
-    if not finish_before_order(account):
-        return None
+def registration(client, directory, chosen):
+    """How the account of *client* registers now: (refusal, change, keys). Without a change under way, as any
+    account: (None, None, None). With one, no account is opened as long as the CA may hold one of the two keys:
+    *keys* is None to only find it. Under neither, the keys to open one with, in turn, when a user has *chosen*
+    it (their name); ``registered`` then ends the change."""
+    look = _look_at(client.account, directory)
+    if look is None:
+        return None, None, None
     client.account_key = None
-    present, coming, _at = read_keys(account)
-    if not coming:
-        return None
-    # Without its URL, the account the CA holds under the present key is found again by registering
-    if not account.account_url and _accepted(_client(account, present))[0]:
-        return None
-    return UNDECIDED
+    if look.coming == HELD or look.present == HELD:
+        if _nothing_pending() and (chosen or look.coming == HELD):
+            _finish(look, chosen or 'system')
+        return None, look, None
+    if look.coming == UNUSABLE or look.old is None:
+        return FIPS_NEVER, None, None
+    if look.present not in (ABSENT, ELSEWHERE) or look.coming not in _NOT_THIS:
+        return UNDECIDED if UNSAID in (look.present, look.coming) else str(_refusal(look)), None, None
+    if not chosen:
+        return NEITHER, None, None
+    return None, look, ([look.new_pem] if look.coming == ELSEWHERE
+                        else [look.old_pem] if look.coming == JUDGED or look.present == ELSEWHERE
+                        else [look.new_pem, look.old_pem])
+
+
+def registered(look, pem, url, username):
+    """The user opened the account *url* with the key *pem*, as the CA had neither. False: the change went on."""
+    return _keep(look, pem, CHOSEN, username, 'the CA had an account with neither key, registered again', url)
+
+
+def refuses_the_key(resp):
+    """Whether the CA refuses the key that signed, whatever was asked."""
+    return _proof(resp) == JUDGED
 
 
 def same_keys(account, keys):
@@ -510,18 +532,34 @@ def same_keys(account, keys):
 def finish_left_changes():
     """Scheduler: the changes nobody is making any more. Returns how many ended."""
     now = cluster_utc_now()
-    left = [n for (n,) in db.session.query(AcmeClientAccount.id).filter(
+    left = AcmeClientAccount.query.filter(
         AcmeClientAccount.next_account_key.isnot(None),
-        or_(AcmeClientAccount.key_change_at.is_(None), AcmeClientAccount.key_change_at < now - LEASE_DURATION))]
-    for account_id in left:
-        settle(account_id, finish=True)
+        or_(AcmeClientAccount.key_change_at.is_(None), AcmeClientAccount.key_change_at <= now - LEASE_DURATION)).all()
+    left = [(row.id, row.key_change_at is None or row.key_change_at <= now - SELDOM or _made_since(row, now - SOON))
+            for row in left]
+    for account_id, again in left:
+        settle(account_id, finish=again)
+    ids = [account_id for account_id, _again in left]
     return len(left) - AcmeClientAccount.query.filter(
-        AcmeClientAccount.id.in_(left), AcmeClientAccount.next_account_key.isnot(None)).count() if left else 0
+        AcmeClientAccount.id.in_(ids), AcmeClientAccount.next_account_key.isnot(None)).count() if left else 0
+
+
+def _made_since(row, when):
+    """Whether the next key of *row* was made after *when*."""
+    from models.generated_key import GeneratedKeyRecord, generated_key_digest
+    try:
+        digest = generated_key_digest(_load(plain(row.next_account_key)).public_key())
+    except Exception:  # unreadable here: settle says so
+        return False
+    return db.session.query(GeneratedKeyRecord.id).filter(
+        GeneratedKeyRecord.public_key_sha256 == digest, GeneratedKeyRecord.created_at > when).count() > 0
 
 
 def change_key(account_id, key_type=None, username=None):
     """Replace the key of a registered account by a new one of *key_type*, by default the present type."""
-    if db.session.get(AcmeClientAccount, account_id) is None:
+    def deleted():
+        return not db.session.query(AcmeClientAccount.id).filter(AcmeClientAccount.id == account_id).count()
+    if deleted():
         raise KeyChangeRefused('ACME account not found', 404)
     try:
         _change_key(account_id, key_type, username)
@@ -529,27 +567,10 @@ def change_key(account_id, key_type=None, username=None):
         raise
     except Exception:
         db.session.rollback()
-        if _deleted(account_id):
-            raise KeyChangeRefused(GONE, 404) from None
-        raise
-    if _deleted(account_id):
+        if not deleted():
+            raise
+    if deleted():
         raise KeyChangeRefused(GONE, 404)
-
-
-def _deleted(account_id):
-    return not db.session.query(AcmeClientAccount.id).filter(AcmeClientAccount.id == account_id).count()
-
-
-def _unconfirmed(why):
-    return KeyChangeRefused(UNCONFIRMED.format(why=f' ({why})' if why else ''), 502)
-
-
-def _fips_refuses(pem):
-    try:
-        key_algorithms.refuse_unapproved_mldsa([_load(pem)], 'an ACME account')
-    except FipsRestricted:
-        return True
-    return False
 
 
 def _signer(account, old_pem):
@@ -575,21 +596,23 @@ def _change_key(account_id, key_type, username):
     if account.next_account_key:
         if _may_be_sent(account.key_change_at):
             raise KeyChangeRefused(BUSY, 409)
-        coming, asked_for = plain(account.next_account_key), account.next_key_algorithm()
-        held_back = _settle(account_id, None, True, username)[1]
-        present, left, _at = read_keys(account)
-        if left and held_back:
-            raise held_back
-        if left:
-            _signer(account, present)  # refused: nothing finishes the change
-            if _fips_refuses(left):
-                raise KeyChangeRefused(NEXT_KEY_FIPS, 409)
-            raise _unconfirmed('')
-        if present == coming and key_type in (None, asked_for) and not held_back:
-            return  # the change asked before, finished now
-        db.session.refresh(account)
+        coming, look = account.next_key_algorithm(), _look_at(account)
+        if look.coming != HELD:
+            _signer(account, look.old_pem)
+            if look.present != HELD:
+                raise _refusal(look)
+        # The CA holds the present key and will not take the next one any more: the user asks for another
+        if look.coming == HELD or not _too_old(look.at):
+            refusal, wanted = _finish(look, username), key_type in (None, coming)
+            if refusal and (wanted or read_keys(account)[1]):
+                raise refusal
+            if wanted:
+                return
+            db.session.refresh(account)
+        elif key_type is None and not account_key_type_refusal(coming):
+            key_type = coming
 
-    old_pem = plain(account.account_key)
+    old_pem, new_pem, at = read_keys(account)
     client = _signer(account, old_pem)
     if key_type is None:
         key_type = account.held_key_algorithm()
@@ -604,44 +627,16 @@ def _change_key(account_id, key_type, username):
                                502) from None
     if not offered:
         raise KeyChangeRefused(NO_KEY_CHANGE, 400)
-    accepted, why, problem = _ask(client)
-    if problem == _ABSENT:
-        raise KeyChangeRefused(NO_ACCOUNT, 502)
-    if not accepted:
+    says, why = _ask(client)
+    if says != HELD:
         raise KeyChangeRefused(
-            f'The CA does not accept the present key of this account ({why}): nothing was changed' if accepted is False
-            else f'The CA did not confirm the present key ({why}): nothing was changed. Try again later', 502)
-    waiting, past = _awaiting(client, _same_account(account_id))
-    if waiting:
-        raise _held_by(waiting)
-
-    new_key = key_algorithms.generate(ACCOUNT_KEY_TYPES[key_type])
-    try:
-        new_pem, token = _stage(account_id, old_pem, new_key, past, username)
-    except Exception:
-        db.session.rollback()
-        raise
-    refused, why, _judged = _send(client, new_pem)
-    new = _client(account, new_pem, client.directory)
-    accepted = _accepted(new)[0]
-    held, _said_of_old, problem = (None, '', '') if accepted else _ask(client)
-    if problem == _ABSENT:  # asked again, as in _settle
-        accepted, _said_of_new, problem = _ask(new)
-    absent = problem == _ABSENT
-    if accepted:
-        try:
-            _promote(account_id, old_pem, new_pem, username)
-            return
-        except Exception as exc:
-            db.session.rollback()
-            logger.error('ACME CA account %s: new key not recorded yet: %s', account_id, type(exc).__name__)
-            refused, why = False, 'the CA took the new key, the database did not record it'
-    # Every request made was answered, but one replayed on the way may have been taken before the refusal. A
-    # CA that knows neither key may be late on the change it just took: no key goes for that
-    drop = refused and bool(held)
-    why = _NEITHER if absent else why
-    _end(account_id, new_pem, token, drop, since=token if absent else None, audit=lambda row: _audit(
-        row, 'acme_ca_account_key_change', old_pem, new_pem, username, False, why or 'not confirmed by the CA'))
-    if absent:
-        raise KeyChangeRefused(NEITHER_YET, 502)
-    raise KeyChangeRefused(why, 502) if drop else _unconfirmed(why)
+            (NEITHER if new_pem else NO_ACCOUNT) if says == ABSENT
+            else f'The CA did not confirm the present key ({why}): nothing was changed. Try again later' if says == UNSAID
+            else f'The CA does not accept the present key of this account ({why}): nothing was changed', 502)
+    made = key_algorithms.generate(ACCOUNT_KEY_TYPES[key_type]).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+    refusal = _ask_for_it(SimpleNamespace(
+        account_id=account_id, old=client, new=_client(account, made, client.directory), old_pem=old_pem,
+        new_pem=new_pem, at=at, present=says, why=''), made, username)
+    if refusal:
+        raise refusal

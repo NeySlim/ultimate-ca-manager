@@ -1092,7 +1092,7 @@ class AcmeClientService:
     # Account Management
     # =========================================================================
     
-    def register_account(self, email: Optional[str]) -> Tuple[bool, str, Optional[str]]:
+    def register_account(self, email: Optional[str], chosen: Optional[str] = None) -> Tuple[bool, str, Optional[str]]:
         """
         Register or retrieve existing ACME account.
         Supports External Account Binding (EAB) per RFC 8555 §7.3.4.
@@ -1101,34 +1101,30 @@ class AcmeClientService:
             email: Contact email address, or None to register without a
                 contact (RFC 8555 makes `contact` optional; Let's Encrypt
                 accepts contact-less registrations)
+            chosen: the user who asked for it, None for UCM itself. Only a user opens an
+                account again while its key is being changed
 
         Returns:
             Tuple of (success, message, account_url)
         """
         try:
             directory = self._fetch_directory()
-            new_account_url = directory['newAccount']
-            refusal = account_key_change.registration_refusal(self)
+            refusal, change, keys = account_key_change.registration(self, directory, chosen)
             if refusal:
                 return False, refusal, None
+            for pem in keys or [None]:
+                if pem:
+                    self.account_key = serialization.load_pem_private_key(pem.encode(), password=None)
+                refusal, resp = self._register_with_key(directory, email, only_find=bool(change and not keys))
+                if refusal:
+                    return False, refusal, None
+                if not account_key_change.refuses_the_key(resp):
+                    break
 
-            payload = {"termsOfServiceAgreed": True}
-            if email:
-                payload["contact"] = [f"mailto:{email}"]
-            
-            # External Account Binding (EAB) — RFC 8555 §7.3.4
-            eab_kid, eab_hmac_key = self._get_eab_credentials()
-            if eab_kid and eab_hmac_key:
-                eab_payload = self._build_eab_payload(eab_kid, eab_hmac_key, new_account_url)
-                payload["externalAccountBinding"] = eab_payload
-            elif directory.get('meta', {}).get('externalAccountRequired'):
-                return False, "This ACME server requires External Account Binding (EAB). Configure eab_kid and eab_hmac_key in settings.", None
-            
-            resp = self._post(new_account_url, payload, use_jwk=True)
-            
             if resp.status_code in [200, 201]:
                  account_url = resp.headers.get('Location')
-                 if not account_key_change.same_keys(self.account, self.keys_read):
+                 if not (account_key_change.registered(change, pem, account_url, chosen) if pem
+                         else account_key_change.same_keys(self.account, self.keys_read)):
                      db.session.rollback()
                      return False, account_key_change.REGISTRATION_OVERTAKEN, None
                  self._save_account_url(account_url)
@@ -1156,7 +1152,24 @@ class AcmeClientService:
         except Exception as e:
             logger.error(f"Account registration error: {e}")
             return False, str(e), None
-    
+
+    def _register_with_key(self, directory, email, only_find=False):
+        """newAccount (RFC 8555 §7.3) signed with the account key: (refusal before asking, answer)."""
+        if only_find:  # §7.3.1
+            return None, self._post(directory['newAccount'], {"onlyReturnExisting": True}, use_jwk=True)
+        payload = {"termsOfServiceAgreed": True}
+        if email:
+            payload["contact"] = [f"mailto:{email}"]
+
+        # External Account Binding (EAB) — RFC 8555 §7.3.4
+        eab_kid, eab_hmac_key = self._get_eab_credentials()
+        if eab_kid and eab_hmac_key:
+            payload["externalAccountBinding"] = self._build_eab_payload(eab_kid, eab_hmac_key, directory['newAccount'])
+        elif directory.get('meta', {}).get('externalAccountRequired'):
+            return ("This ACME server requires External Account Binding (EAB). Configure eab_kid and eab_hmac_key "
+                    "in settings."), None
+        return None, self._post(directory['newAccount'], payload, use_jwk=True)
+
     def _get_eab_credentials(self) -> Tuple[Optional[str], Optional[str]]:
         """Get EAB credentials for this account"""
         kid = self.account.eab_kid or None

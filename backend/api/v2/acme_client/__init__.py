@@ -6,12 +6,17 @@ split into thematic modules.
 """
 
 import logging
-from flask import Blueprint
+from flask import Blueprint, g
 from models import db, SystemConfig
 
 logger = logging.getLogger(__name__)
 
 bp = Blueprint('acme_client', __name__)
+
+
+def asked_by() -> str:
+    """The name of the user who makes this request."""
+    return getattr(getattr(g, 'current_user', None), 'username', None) or 'unknown'
 
 
 def _set_config(key: str, value: str, description: str = ''):
