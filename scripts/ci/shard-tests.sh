@@ -8,6 +8,8 @@
 # or SHARD_DEFAULT seconds when the durations file only measures a few of the files dealt.
 # The shards together are the whole set, once each.
 set -eu
+# A locale with a decimal comma reads 0.01 as 0 and deals other shards
+export LC_ALL=C
 k=$1 n=$2 list=${3:-}
 durations=${SHARD_DURATIONS:-$(dirname "$0")/test-durations.txt}
 if [ "$k" -lt 1 ] || [ "$k" -gt "$n" ]; then echo "shard $k of $n: out of range" >&2; exit 2; fi

@@ -14,7 +14,7 @@ function list(part) {
   const env = { ...process.env, UCM_E2E_MANAGED: '1', UCM_LAB: '', UCM_E2E_PART: part }
   const out = execFileSync(join(root, 'node_modules/.bin/playwright'), ['test', '--list'],
     { cwd: root, env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
-  return out.split('\n').filter((line) => /^\s+\[\w+\] ›/.test(line)).map((line) => line.trim())
+  return out.split('\n').filter((line) => /^\s+\[[\w-]+\] ›/.test(line)).map((line) => line.trim())
 }
 
 describe('end-to-end parts', () => {
