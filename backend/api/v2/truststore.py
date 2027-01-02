@@ -10,7 +10,7 @@ from utils.response import success_response, error_response, created_response, n
 from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
-from utils.export_slices import in_slices, one_database
+from utils.export_slices import RestoredWhileRead, in_slices, one_database
 from utils.cooperative import give_turn
 from sqlalchemy import select
 from models import db
@@ -652,6 +652,8 @@ def export_trust_bundle():
         p7b = pkcs7.serialize_certificates(certs, serialization.Encoding.DER)
         return Response(p7b, mimetype='application/x-pkcs7-certificates', headers=headers)
 
+    except RestoredWhileRead:
+        raise
     except Exception as e:
         logger.error(f'Failed to export trust store bundle: {e}')
         return error_response('Failed to export bundle', 500)

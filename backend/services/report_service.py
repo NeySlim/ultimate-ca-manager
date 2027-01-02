@@ -21,7 +21,7 @@ from utils.cert_status import current_condition, holds_certificate
 from utils.cooperative import give_turn
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
-from utils.export_slices import in_slices, one_database
+from utils.export_slices import RestoredWhileRead, in_slices, one_database
 from utils.validity import is_no_expiry
 
 logger = logging.getLogger(__name__)
@@ -571,6 +571,8 @@ Ultimate Certificate Manager
                 cls.ATTACHMENT_TYPES[fmt],
             )
             return cls._mail_each(recipients, subject, body, attachment, report_type)
+        except RestoredWhileRead:
+            raise
         except Exception as e:
             logger.error(f"Failed to generate scheduled report {report_type}: {e}")
             return False
@@ -595,6 +597,8 @@ Ultimate Certificate Manager
             """
             attachment = (f"ucm-report-{template}-{today}.pdf", pdf_bytes, 'application/pdf')
             return cls._mail_each(recipients, subject, body, attachment, f'pdf_{template}')
+        except RestoredWhileRead:
+            raise
         except Exception as e:
             logger.error(f"Failed to generate scheduled PDF report: {e}")
             return False

@@ -1521,6 +1521,10 @@ def create_app(config_name=None):
             return response, 400
         if isinstance(e, (OverflowError, ValueError)):
             return _json_error(400, 'Invalid parameter value')
+        from utils.export_slices import RestoredWhileRead, restored_refusal
+        if isinstance(e, RestoredWhileRead):
+            app.logger.warning("Database restored while %s was read: answered 503", request.path)
+            return restored_refusal()
         # A SQLite lock this request may not wait for is a 503 with Retry-After, never a 500
         from utils.sqlite_wait import locked_refusal
         refused = locked_refusal(e)

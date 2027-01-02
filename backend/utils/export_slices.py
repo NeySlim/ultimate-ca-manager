@@ -8,8 +8,27 @@ from utils.cooperative import give_turn
 SLICE = 500
 
 
-class ExportIncomplete(RuntimeError):
-    """What was read is not one state of the database: nothing of it is to be sent."""
+RESTORED_MESSAGE = 'The database was restored while this was read: export again.'
+
+
+class RestoredWhileRead(RuntimeError):
+    """What was read is two databases: nothing of it is to be sent. A route that catches
+    everything lets this through, to the application's answer (``restored_refusal``)."""
+
+    def __init__(self):
+        super().__init__(RESTORED_MESSAGE)
+
+
+def restored_refusal():
+    """The 503 with Retry-After of a database held by another write, saying to ask again."""
+    from flask import jsonify
+    from utils.response import PROBLEM_CONTENT_TYPE, build_problem
+    from utils.sqlite_wait import BUSY_RETRY_AFTER_SECONDS
+    response = jsonify(build_problem(RESTORED_MESSAGE, 503))
+    response.mimetype = PROBLEM_CONTENT_TYPE
+    response.status_code = 503
+    response.headers['Retry-After'] = str(BUSY_RETRY_AFTER_SECONDS)
+    return response
 
 
 @contextmanager
@@ -20,7 +39,7 @@ def one_database():
     before = current_generation()
     yield
     if current_generation() != before:
-        raise ExportIncomplete('the database was restored while the export was read')
+        raise RestoredWhileRead()
 
 
 def in_slices(ids, fetch):

@@ -5,6 +5,7 @@ Endpoints for generating and scheduling reports.
 from flask import Blueprint, request, Response
 from auth import ca_scope
 from auth.unified import require_auth
+from utils.export_slices import RestoredWhileRead
 from utils.json_body import optional_json_object
 from utils.request_fields import BOOL, CHECKED, OBJECT, Body
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
@@ -89,6 +90,8 @@ def generate_report():
         where, ca_where = _scope_where()
         report = ReportService.generate_report(report_type, params, where=where, ca_where=ca_where)
         return success_response(data=report)
+    except RestoredWhileRead:
+        raise
     except Exception as e:
         logger.error(f'Report generation failed: {e}')
         return error_response("Report generation failed", 500)
@@ -137,6 +140,8 @@ def download_report(report_type):
                     'Content-Disposition': content_disposition(report_type, '.json', prefix='ucm-report-')
                 }
             )
+    except RestoredWhileRead:
+        raise
     except Exception as e:
         logger.error(f'Report download generation failed: {e}')
         return error_response("Report generation failed", 500)
@@ -160,6 +165,8 @@ def download_executive_pdf():
                 'Content-Disposition': f'attachment; filename=ucm-executive-report.pdf'
             }
         )
+    except RestoredWhileRead:
+        raise
     except ImportError as e:
         logger.error(f'PDF dependencies missing: {e}')
         return error_response("PDF generation is not available", 500)
@@ -218,6 +225,8 @@ def generate_custom_pdf():
                 'Content-Disposition': content_disposition(filename)
             }
         )
+    except RestoredWhileRead:
+        raise
     except ImportError as e:
         logger.error(f'PDF dependencies missing: {e}')
         return error_response("PDF generation is not available", 500)
@@ -365,6 +374,8 @@ def send_test_report():
                 return test_verdict_response(SMTP_NOT_CONFIGURED, reason='not_configured')
             return test_verdict_response("Failed to send test report")
         return test_passed_response("Test report sent successfully")
+    except RestoredWhileRead:
+        raise
     except Exception as e:
         logger.error(f'Failed to send test report: {e}')
         return error_response("Failed to send test report", 500)

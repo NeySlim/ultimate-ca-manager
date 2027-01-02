@@ -24,7 +24,7 @@ from utils.dn_parse import most_specific_common_name
 from utils.kept_keys import refuse_kept_key
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
-from utils.export_slices import in_slices, one_database
+from utils.export_slices import RestoredWhileRead, in_slices, one_database
 from utils.delivered_chain import chain_gap, complete_chain, deliver_chain, not_built, without_chain
 import fips_mode
 from fips_mode import FipsRestricted
@@ -366,6 +366,8 @@ def export_all_certificates():
             else:
                 return error_response(f'Bulk export only supports PEM and P7B formats. Use individual export for DER/PKCS12/PFX', 400)
 
+    except RestoredWhileRead:
+        raise
     except Exception as e:
         logger.error(f"Bulk export failed: {e}")
         return error_response('Export failed', 500)
