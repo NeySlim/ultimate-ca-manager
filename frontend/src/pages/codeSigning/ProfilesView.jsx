@@ -30,7 +30,7 @@ export default function ProfilesView({ profiles, loading, error, writable, onRel
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { showConfirm } = useNotification()
-  const { username } = usePermission()
+  const { username, canWrite } = usePermission()
   const { openId, setOpenId } = useDockId()
   const { run, confirmed } = useServiceActions(onReload)
   const [busy, hold] = useInFlight()
@@ -55,6 +55,8 @@ export default function ProfilesView({ profiles, loading, error, writable, onRel
     // One gesture, without a question: it is the emergency stop
     onToggle: () => hold(() => run(() => codeSigningService.updateProfile(opened.id, { enabled: !opened.enabled }),
       [opened.enabled ? 'codeSigning.disabledDone' : 'codeSigning.enabledDone', { name: opened.name }], 'common.saveFailed')),
+    // A colleague's key is revoked by who manages the users
+    mayRevokeKey: (key) => key.owner === username || canWrite('users'),
     onRevokeKey: async (key) => {
       if (!await confirmed(t('codeSigning.revokeKeyText'), t('codeSigning.revokeKeyTitle', { name: key.name }), t('common.revoke'))) return
       await run(() => revokeKey(key, username), ['codeSigning.keyRevoked', { name: key.name }], 'codeSigning.keyRevokeFailed')

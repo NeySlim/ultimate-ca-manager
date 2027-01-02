@@ -1886,7 +1886,7 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
 4. Open the profile, then **New key**. Store the key among the secrets of the CI: it is shown once
 5. Paste in the CI the commands shown with the key
 
-The CI needs \`osslsigncode\` 2.17 and \`jq\`.
+The CI needs \`osslsigncode\` 2.17 and \`jq\`. If a private CA issued the HTTPS certificate of UCM, give that CA to \`curl\` in \`CURL_CA_BUNDLE\`. On a refusal, the commands stop with the message of UCM and leave no signed file.
 
 ## Profiles
 

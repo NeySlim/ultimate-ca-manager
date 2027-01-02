@@ -46,7 +46,7 @@ CI 用 UCM 中的证书签名 Windows 程序 (EXE、DLL、MSI)。文件保留在
 4. 打开配置文件，点击**新密钥**。密钥只显示一次，请存入 CI 的机密变量
 5. 将随密钥显示的命令粘贴到 CI 中
 
-CI 需要 \`osslsigncode\` 2.17 和 \`jq\`。
+CI 需要 \`osslsigncode\` 2.17 和 \`jq\`。如果 UCM 的 HTTPS 证书由私有 CA 签发，请通过 \`CURL_CA_BUNDLE\` 向 \`curl\` 提供该 CA。被拒绝时，命令会停止并显示 UCM 的消息，不会留下已签名的文件。
 
 ## 配置文件
 

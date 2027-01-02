@@ -11336,6 +11336,8 @@
     "chooseCertificate": "Escolha um certificado",
     "keyReserved": "Sua chave privada não poderá mais ser exportada.",
     "noCertificate": "Nenhum certificado pode assinar código. Emita um com o uso de assinatura de código e uma chave RSA (2048 a 4096) ou ECDSA do NIST mantida pelo UCM.",
+    "partialCertificates": "{{shown}} de {{total}} certificados examinados, os mais recentes primeiro: um mais antigo pode faltar.",
+    "incompleteCertificates": "A lista de certificados está incompleta.",
     "errors": {
       "name": "Dê um nome ao perfil",
       "nameTaken": "Outro perfil já tem esse nome",
@@ -11381,7 +11383,7 @@
     "warnings": {
       "key_exported": "A chave privada já foi exportada: uma cópia pode assinar fora do UCM. Prefira um certificado novo.",
       "key_deployed": "Uma implantação enviou esta chave privada: uma cópia pode assinar fora do UCM.",
-      "key_imported": "Este certificado, ou outro com a mesma chave, foi importado: a chave privada pode existir em outro lugar.",
+      "key_imported": "O UCM não gerou esta chave, ou não tem como saber: pode existir uma cópia em outro lugar.",
       "no_timestamp": "Sem carimbo de tempo, as assinaturas deixam de ser válidas quando o certificado expira.",
       "rsa_2048": "Recomenda-se RSA 3072 ou superior para assinar código.",
       "timestamp_unavailable": "O serviço de carimbo de tempo não está pronto"

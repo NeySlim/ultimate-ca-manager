@@ -951,17 +951,26 @@ A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file 
 
 1. Issue a **code signing** certificate, RSA 3072 or ECDSA P-256. UCM must hold its key.
 2. In **Enrollment > Timestamping**, set a dedicated RSA or ECDSA certificate and enable the service.
-3. In **Enrollment > Code Signing**, create a profile with the certificate. By API: `POST /api/v2/code-signing/profiles`.
+3. In **Enrollment > Code Signing**, create a profile with the certificate. By API: `POST /api/v2/code-signing/profiles`. The form checks the 5,000 newest certificates whose key UCM holds: name an older one by API.
 4. Open the profile, then **New key**. The key is shown once: store it among the secrets of the CI. Its reference, in the profile, names it for good.
 5. Paste in the CI the commands shown with the key. They need `osslsigncode` 2.17 and `jq`:
    ```bash
+   set -e
+   rm -f setup.req setup.p7 setup-signed.exe
    osslsigncode extract-data -h sha256 -in setup.exe -out setup.req
-   jq -n --rawfile r <(base64 -w0 setup.req) '{profile: "Releases", request: $r, file_name: "setup.exe"}' |
-     curl -sf -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \
-       https://ucm.example.com/api/v2/code-signing/sign | jq -r .data.signature | base64 -d > setup.p7
+   base64 < setup.req | tr -d '\n' | jq -R '{profile: "Releases", request: ., file_name: "setup.exe"}' |
+     curl -sS -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \
+       https://ucm.example.com/api/v2/code-signing/sign | jq -r '.data.signature // error(.message)' |
+     { base64 --decode 2>/dev/null || base64 -d; } > setup.p7
    osslsigncode attach-signature -h sha256 -sigin setup.p7 -in setup.exe -out setup-signed.exe
    ```
-   Check the result on Windows, or with `osslsigncode verify` and the CA certificate. Before 2.14, `attach-signature` also asks for the CA and CRL files.
+   `curl` must trust the HTTPS certificate of UCM: if a private CA issued it, give that CA in `CURL_CA_BUNDLE`. On a refusal, the step fails with the message of UCM and leaves no signed file.
+
+   Check the result on Windows, or with the root of the signing certificate and the root of the timestamp certificate:
+   ```bash
+   osslsigncode verify -CAfile root.pem -TSA-CAfile tsa-root.pem -in setup-signed.exe
+   ```
+   It downloads the CRLs the certificates name. Offline, give them in PEM and turn the download off: `-CRLfile crl.pem -TSA-CRLfile tsa-crl.pem -ignore-cdp`. They are still checked. Before 2.14, `attach-signature` also asks for the CA and CRL files.
 
 **Who signs.** Only an API key created from a profile, with that profile. That key does nothing else. A session never signs, not even an administrator's.
 

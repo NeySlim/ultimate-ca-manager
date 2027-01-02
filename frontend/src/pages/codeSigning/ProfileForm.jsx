@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Btn, Fold, FormModal, Input, LoadCause, Select } from '../../components/atelier'
 import { NumberInput } from '../../components/atelier/Form'
 import { useNotification } from '../../contexts'
+import { certificateKeyLabel } from '../../lib/certificateDetail'
 import { CERTIFICATE_REASONS, ISSUE_STATE, TIMESTAMP, certificateName, certificateReason, digestName } from '../../lib/codeSigning'
 import { certificateLabel } from '../../lib/utils'
 import { codeSigningService } from '../../services'
@@ -37,7 +38,7 @@ export default function ProfileForm({ profile, onClose, onSaved }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { showSuccess, showError } = useNotification()
-  const { certificates, failure, reload } = useSigningCertificates()
+  const { certificates, partial, failure, reload } = useSigningCertificates()
   const [draft, setDraft] = useState(() => draftOf(profile))
   const [tried, setTried] = useState(false)
   // What the server refused, under its field, until that field changes
@@ -63,13 +64,17 @@ export default function ProfileForm({ profile, onClose, onSaved }) {
 
   // The certificate in use stays a choice, whatever became of it
   const offered = (certificates || []).map((c) => ({
-    value: c.refid, label: `${certificateLabel(c)} · ${c.key_type} · ${t('codeSigning.keyUntil', { date: dateOf(c.valid_to, locale) })}`,
+    value: c.refid, label: `${certificateLabel(c)} · ${certificateKeyLabel(c, t)} · ${t('codeSigning.keyUntil', { date: dateOf(c.valid_to, locale) })}`,
   }))
   const current = profile?.certificate_refid
   if (current && !offered.some((o) => o.value === current)) {
     offered.unshift({ value: current, label: certificateName(profile) })
   }
   const none = certificates && !offered.length
+  const cut = partial && !partial.failed && t('codeSigning.partialCertificates', { shown: partial.loaded, total: partial.total })
+  const unread = (failure || partial?.failed) && (
+    <Notice tone="warn" role="alert">{failure ? <LoadCause error={failure} /> : t('codeSigning.incompleteCertificates')}{' '}<button type="button" className="text-link" onClick={reload}>{t('table.retry')}</button></Notice>
+  )
 
   const submit = async () => {
     setTried(true)
@@ -101,14 +106,14 @@ export default function ProfileForm({ profile, onClose, onSaved }) {
       {none ? (
         <div className="field full" id="cs-no-certificate">
           <span>{t('common.certificate')}</span>
-          <Notice tone="warn">{t('codeSigning.noCertificate')}</Notice>
+          {unread || <Notice tone="warn">{cut || t('codeSigning.noCertificate')}</Notice>}
           <div><Btn icon="plus" write to="/certificates" state={ISSUE_STATE}>{t('codeSigning.steps.certificate.action')}</Btn></div>
         </div>
       ) : (
         <Select id="cs-certificate" full label={t('common.certificate')} value={draft.certificate_refid} onChange={set('certificate_refid')} options={offered}
           placeholder={certificates ? t('codeSigning.chooseCertificate') : failure ? '' : t('common.loading')} disabled={!certificates && !failure}
           hint={t('codeSigning.keyReserved')} hintMode="inline" error={errorOf('certificate_refid')}
-          after={failure && <Notice tone="warn" role="alert"><LoadCause error={failure} />{' '}<button type="button" className="text-link" onClick={reload}>{t('table.retry')}</button></Notice>} />
+          after={unread || (cut && <small>{cut}</small>)} />
       )}
       <Input id="cs-program" label={t('codeSigning.programName')} value={draft.program_name} onChange={typed('program_name')} maxLength={256} hint={t('codeSigning.programHint')} />
       <Input id="cs-url" label={t('codeSigning.programUrl')} value={draft.program_url} onChange={typed('program_url')} placeholder="https://www.example.com" error={errorOf('program_url')} />

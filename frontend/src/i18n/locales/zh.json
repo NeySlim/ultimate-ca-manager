@@ -11336,6 +11336,8 @@
     "chooseCertificate": "选择证书",
     "keyReserved": "其私钥将无法再导出。",
     "noCertificate": "没有可签名代码的证书。请签发一张带代码签名用途、私钥由 UCM 持有的 RSA (2048 至 4096) 或 NIST ECDSA 证书。",
+    "partialCertificates": "已检查 {{total}} 张证书中最新的 {{shown}} 张：较早的证书可能未列出。",
+    "incompleteCertificates": "证书列表不完整。",
     "errors": {
       "name": "请为配置文件命名",
       "nameTaken": "已有同名配置文件",
@@ -11381,7 +11383,7 @@
     "warnings": {
       "key_exported": "私钥曾被导出：副本可能在 UCM 之外签名。建议使用新证书。",
       "key_deployed": "某次部署发送过此私钥：副本可能在 UCM 之外签名。",
-      "key_imported": "此证书或同密钥的另一张证书是导入的：其私钥可能存在于别处。",
+      "key_imported": "此私钥不是由 UCM 生成的，或 UCM 无法确定：别处可能存在副本。",
       "no_timestamp": "没有时间戳时，证书过期后签名即失效。",
       "rsa_2048": "代码签名建议使用 RSA 3072 或更高。",
       "timestamp_unavailable": "时间戳服务未就绪"

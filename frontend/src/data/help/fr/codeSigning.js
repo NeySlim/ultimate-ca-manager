@@ -46,7 +46,7 @@ Une CI signe des programmes Windows (EXE, DLL, MSI) avec un certificat d’UCM. 
 4. Ouvrez le profil, puis **Nouvelle clé**. Rangez la clé parmi les secrets de la CI : elle n’est affichée qu’une fois
 5. Collez dans la CI les commandes affichées avec la clé
 
-La CI a besoin d’\`osslsigncode\` 2.17 et de \`jq\`.
+La CI a besoin d’\`osslsigncode\` 2.17 et de \`jq\`. Si une AC privée a émis le certificat HTTPS d’UCM, donnez cette AC à \`curl\` dans \`CURL_CA_BUNDLE\`. En cas de refus, les commandes s’arrêtent avec le message d’UCM et ne laissent aucun fichier signé.
 
 ## Profils
 

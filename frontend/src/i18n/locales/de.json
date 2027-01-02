@@ -11336,6 +11336,8 @@
     "chooseCertificate": "Zertifikat wählen",
     "keyReserved": "Sein privater Schlüssel kann nicht mehr exportiert werden.",
     "noCertificate": "Kein Zertifikat kann Code signieren. Stellen Sie eines mit der Verwendung Codesignierung und einem von UCM gehaltenen RSA-Schlüssel (2048 bis 4096) oder NIST-ECDSA-Schlüssel aus.",
+    "partialCertificates": "{{shown}} von {{total}} Zertifikaten geprüft, die neuesten zuerst: Ein älteres kann fehlen.",
+    "incompleteCertificates": "Die Zertifikatsliste ist unvollständig.",
     "errors": {
       "name": "Geben Sie dem Profil einen Namen",
       "nameTaken": "Ein anderes Profil hat diesen Namen",
@@ -11381,7 +11383,7 @@
     "warnings": {
       "key_exported": "Der private Schlüssel wurde schon exportiert: Eine Kopie kann außerhalb von UCM signieren. Besser ein neues Zertifikat.",
       "key_deployed": "Eine Bereitstellung hat diesen privaten Schlüssel versendet: Eine Kopie kann außerhalb von UCM signieren.",
-      "key_imported": "Dieses Zertifikat oder ein anderes mit demselben Schlüssel wurde importiert: Sein privater Schlüssel kann anderswo existieren.",
+      "key_imported": "UCM hat diesen Schlüssel nicht erzeugt oder kann es nicht feststellen: Eine Kopie kann anderswo existieren.",
       "no_timestamp": "Ohne Zeitstempel werden Signaturen mit Ablauf des Zertifikats ungültig.",
       "rsa_2048": "Zum Signieren von Code wird RSA 3072 oder mehr empfohlen.",
       "timestamp_unavailable": "Der Zeitstempeldienst ist nicht bereit"

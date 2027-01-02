@@ -11337,6 +11337,8 @@
     "chooseCertificate": "Elija un certificado",
     "keyReserved": "Su clave privada ya no podrá exportarse.",
     "noCertificate": "Ningún certificado puede firmar código. Emita uno con el uso de firma de código y una clave RSA (2048 a 4096) o ECDSA del NIST guardada en UCM.",
+    "partialCertificates": "Se examinaron {{shown}} de {{total}} certificados, primero los más recientes: puede faltar uno más antiguo.",
+    "incompleteCertificates": "La lista de certificados está incompleta.",
     "errors": {
       "name": "Dé un nombre al perfil",
       "nameTaken": "Otro perfil tiene este nombre",
@@ -11382,7 +11384,7 @@
     "warnings": {
       "key_exported": "La clave privada ya se exportó: una copia puede firmar fuera de UCM. Mejor use un certificado nuevo.",
       "key_deployed": "Un despliegue envió esta clave privada: una copia puede firmar fuera de UCM.",
-      "key_imported": "Se importó este certificado, u otro con la misma clave: su clave privada puede existir en otro lugar.",
+      "key_imported": "UCM no generó esta clave, o no puede saberlo: puede existir una copia en otro lugar.",
       "no_timestamp": "Sin sello de tiempo, las firmas dejan de ser válidas cuando caduca el certificado.",
       "rsa_2048": "Para firmar código se recomienda RSA 3072 o superior.",
       "timestamp_unavailable": "El servicio de sellado de tiempo no está listo"

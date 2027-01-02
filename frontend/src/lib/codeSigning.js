@@ -25,10 +25,10 @@ export function hasCodeSigningUsage(cert) {
   return false
 }
 
-// RSA 2048 to 4096 and the NIST curves, as the server accepts them
+// RSA 2048 to 4096 and the NIST curves, in the spelling of the API (`key_type`): "RSA 3072", "EC secp256r1"
 const signingKey = (type = '') => {
-  const rsa = /^RSA\D*(\d+)$/i.exec(type)
-  return rsa ? rsa[1] >= 2048 && rsa[1] <= 4096 : /^EC\W*P-?(256|384|521)$/i.test(type)
+  const rsa = /^RSA (\d+)$/.exec(type)
+  return rsa ? rsa[1] >= 2048 && rsa[1] <= 4096 : /^EC secp(256|384|521)r1$/.test(type)
 }
 
 /** A certificate worth offering to a profile; the server has the last word. */
@@ -71,12 +71,20 @@ export const filesText = (t, { signed, maybe }) => (!signed && maybe > 0 ? t('co
 
 const shellQuoted = (text) => text.replace(/'/g, `'\\''`)
 
-/** The step of a CI, as the administration guide gives it, for this instance and this profile. The key is never in it. */
+/**
+ * The step of a CI, as the administration guide gives it, for this instance and this profile. The key is never in it.
+ * Plain sh, and the options of base64 that GNU, BusyBox (`-d` only) and every macOS (no `-w`; `-d` was debug) share.
+ * The files of an earlier run go first: osslsigncode overwrites none, and an old request would sign the
+ * digest of another file. A refusal of UCM is printed in its own words, and no signed file is written.
+ */
 export function ciStep({ origin, profile, algorithm = 'sha256', fileType = 'pe' }) {
   const ext = fileType === 'msi' ? 'msi' : 'exe'
-  return `osslsigncode extract-data -h ${algorithm} -in setup.${ext} -out setup.req
-jq -n --rawfile r <(base64 -w0 setup.req) '{profile: ${shellQuoted(JSON.stringify(profile))}, request: $r, file_name: "setup.${ext}"}' |
-  curl -sf -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \\
-    ${origin}/api/v2/code-signing/sign | jq -r .data.signature | base64 -d > setup.p7
+  return `set -e
+rm -f setup.req setup.p7 setup-signed.${ext}
+osslsigncode extract-data -h ${algorithm} -in setup.${ext} -out setup.req
+base64 < setup.req | tr -d '\\n' | jq -R '{profile: ${shellQuoted(JSON.stringify(profile))}, request: ., file_name: "setup.${ext}"}' |
+  curl -sS -H "X-API-Key: $UCM_KEY" -H 'Content-Type: application/json' -d @- \\
+    ${origin}/api/v2/code-signing/sign | jq -r '.data.signature // error(.message)' |
+  { base64 --decode 2>/dev/null || base64 -d; } > setup.p7
 osslsigncode attach-signature -h ${algorithm} -sigin setup.p7 -in setup.${ext} -out setup-signed.${ext}`
 }

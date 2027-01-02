@@ -11336,6 +11336,8 @@
     "chooseCertificate": "Choose a certificate",
     "keyReserved": "Its private key can no longer be exported.",
     "noCertificate": "No certificate can sign code. Issue one with the code signing usage and an RSA (2048 to 4096) or NIST ECDSA key held by UCM.",
+    "partialCertificates": "Checked {{shown}} of {{total}} certificates, newest first: an older one may be missing.",
+    "incompleteCertificates": "The list of certificates is incomplete.",
     "errors": {
       "name": "Give the profile a name",
       "nameTaken": "Another profile has this name",
@@ -11381,7 +11383,7 @@
     "warnings": {
       "key_exported": "The private key was exported before: a copy may sign outside UCM. Prefer a new certificate.",
       "key_deployed": "A deployment sent this private key: a copy may sign outside UCM.",
-      "key_imported": "This certificate, or another with the same key, was imported: its private key may exist elsewhere.",
+      "key_imported": "UCM did not generate this private key, or cannot tell: a copy may exist elsewhere.",
       "no_timestamp": "Without a timestamp, signatures are no longer valid once the certificate expires.",
       "rsa_2048": "RSA 3072 or more is recommended to sign code.",
       "timestamp_unavailable": "The timestamp service is not ready"
