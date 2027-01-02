@@ -1188,7 +1188,8 @@ orders and its certificates stay. It takes the right `delete:acme`, as the deact
 Until the change is settled, UCM keeps both keys, and the account shows **Key change**. One goes only when:
 
 - the CA proves that it holds the other: it finds the account by that key, or it answers the change with the account. A
-  page, an empty answer or a silence proves nothing. The new key goes only once the CA has refused it too;
+  page, an empty answer or a silence proves nothing. The new key goes only once the CA has refused it too: twice, a pass apart, unless it
+  says that the key itself is bad;
 - or you decide it, as below.
 
 UCM asks the CA again within about 25 minutes, then at each pass for a day, then every three days.

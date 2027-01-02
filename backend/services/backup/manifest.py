@@ -354,7 +354,8 @@ SECTIONS: Dict[str, Section] = {
         # (directory_url, account_url) and renames it when its label clashes.
         identity=('label',),
         # A key change under way travels: the CA may hold either key
-        exclude={**_SURROGATE, 'key_change_at': 'when the source last asked for a key change, meaningless elsewhere'},
+        exclude={**_SURROGATE, 'key_change_at': 'when the source last asked for a key change, meaningless elsewhere',
+                 'key_change_refused_at': 'when the CA refused it to the source: asked again after a restore'},
         secrets=('account_key', 'next_account_key', 'eab_hmac_key'),
         # eab_hmac_key is a property that writes under the KEK itself: no layer to name
         stored={'account_key': 'master', 'next_account_key': 'master'},

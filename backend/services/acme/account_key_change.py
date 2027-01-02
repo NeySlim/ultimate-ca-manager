@@ -62,6 +62,7 @@ NO_KEY_CHANGE = ('This CA does not offer key changes (no keyChange in its direct
                  'To use another key, add a new account')
 UNCONFIRMED = ('The CA did not confirm the new key{why}. The account keeps working and UCM asks again by itself. If the '
                'change is still pending in two days, change the key again: UCM makes another one')
+ONCE_MORE = '. UCM first asks the CA once more, within 25 minutes'
 GONE = 'This account was deleted while its key was being changed'
 UNDECIDED = ('The key of this account is being changed and the CA has not said which key it holds: nothing was '
              'registered, which could open another account. Try again once the CA answers')
@@ -302,7 +303,7 @@ def _audit(row, action, old_pem, new_pem, username, success=True, why=''):
         details=f'Key of ACME CA account {row.label}: {_told(old_pem)} to {_told(new_pem)}' + (f': {why}' if why else ''))
 
 
-def _store(rows, present, coming, at, why=None, url=None):
+def _store(rows, present, coming, at, why=None, url=None, refused=None):
     """Write the keys of *rows*, *present* None to leave it. The only writer: a key leaves PROVED or CHOSEN."""
     for row in rows:
         keys = plain(row.account_key), plain(row.next_account_key)
@@ -312,7 +313,7 @@ def _store(rows, present, coming, at, why=None, url=None):
             row.account_key, row.account_key_algorithm = encrypt_text(present), jws_alg_for_key(_load(present))
         if coming != keys[1]:
             row.next_account_key = encrypt_text(coming) if coming else None
-        row.key_change_at, row.account_url = at, url or row.account_url
+        row.key_change_at, row.key_change_refused_at, row.account_url = at, refused, url or row.account_url
 
 
 def _still_ours(account_id, new_pem, at):
@@ -354,6 +355,7 @@ def _stage(look, new_pem, past, username):
     if waiting:
         raise _held_by(len(waiting))
     another, look.at = new_pem != look.new_pem, cluster_utc_now()
+    look.refused = None if another else rows[0].key_change_refused_at
     if another:
         from models.generated_key import remember_generated_key
         remember_generated_key(_load(new_pem).public_key())  # a key pair UCM generated (BR 6.1.1.3)
@@ -407,17 +409,20 @@ def _ask_for_it(look, new_pem, username):
         look.coming = HELD
         return None if _take(look, username) else _refusal(
             look, 'the CA took the new key, the database did not record it')
-    # A request without an answer may still be taken after this refusal, unless the CA judged the key itself
-    if look.present == HELD and (says == JUDGED or says == REFUSED and (unanswered is None or _too_old(unanswered))):
+    # Unless the CA judges the key itself, a request it never answered may still be taken after this refusal, which may
+    # be that of a copy of one it took: the key goes at the second in a row, a pass later
+    refused = look.present == HELD and says == REFUSED and (look.refused or unanswered is None or _too_old(unanswered))
+    if look.present == HELD and says == JUDGED or refused and look.refused and not _may_be_sent(look.refused):
         _keep(look, look.old_pem, PROVED, username, why)
         return KeyChangeRefused(why, 502)
     rows, at = _still_ours(look.account_id, new_pem, look.at), look.at - LEASE_DURATION  # nobody is sending any more
-    _store(rows, None, new_pem, min(at, unanswered or at) if says in (REFUSED, JUDGED) else at)
+    _store(rows, None, new_pem, at if refused or says == UNSAID else min(at, unanswered or at),
+           refused=(look.refused or look.at) if refused else None)
     if rows and username != 'system':
         _audit(rows[0], 'acme_ca_account_key_change', look.old_pem, new_pem, username, False,
                why or 'not confirmed by the CA')
     db.session.commit()
-    return _refusal(look, why)
+    return KeyChangeRefused(why + ONCE_MORE, 502) if refused else _refusal(look, why)
 
 
 def _take(look, username):
@@ -535,8 +540,8 @@ def finish_left_changes():
     left = AcmeClientAccount.query.filter(
         AcmeClientAccount.next_account_key.isnot(None),
         or_(AcmeClientAccount.key_change_at.is_(None), AcmeClientAccount.key_change_at <= now - LEASE_DURATION)).all()
-    left = [(row.id, row.key_change_at is None or row.key_change_at <= now - SELDOM or _made_since(row, now - SOON))
-            for row in left]
+    left = [(row.id, row.key_change_at is None or row.key_change_refused_at is not None
+             or row.key_change_at <= now - SELDOM or _made_since(row, now - SOON)) for row in left]
     for account_id, again in left:
         settle(account_id, finish=again)
     ids = [account_id for account_id, _again in left]

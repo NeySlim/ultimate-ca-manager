@@ -156,8 +156,8 @@ def _order_row(account_id, ca, **fields):
 def _next_pass(account_id):
     """The scheduled task goes by, once nobody is taken for sending a change any more."""
     late = utc_now() - account_key_change.LEASE_DURATION - timedelta(seconds=1)
-    AcmeClientAccount.query.filter(AcmeClientAccount.id == account_id, AcmeClientAccount.key_change_at > late).update(
-        {'key_change_at': late})
+    for asked in (AcmeClientAccount.key_change_at, AcmeClientAccount.key_change_refused_at):
+        AcmeClientAccount.query.filter(AcmeClientAccount.id == account_id, asked > late).update({asked: late})
     db.session.commit()
     account_key_change.finish_left_changes()
 
@@ -612,7 +612,12 @@ def test_a_ca_that_refuses_the_type_says_which_it_takes(app, auth_client, ca, ac
 def test_a_new_key_the_ca_already_knows(app, auth_client, ca, account):
     account_id = account()
     ca.how = Answer({'type': f'{ERROR}malformed', 'detail': 'New key is already in use'}, 409)
-    _refused(app, auth_client, account_id, 502, 'already', 'again')
+    r = _change(auth_client, account_id, 'RS256')
+    assert r.status_code == 502 and 'already' in r.get_json()['message'] and 'again' in r.get_json()['message']
+    with app.app_context():
+        present, _next = _keys(account_id)
+        _next_pass(account_id)
+        assert _keys(account_id) == (present, None)
 
 
 def test_an_account_the_ca_closed(app, auth_client, ca, account):

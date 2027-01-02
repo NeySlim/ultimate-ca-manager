@@ -14,12 +14,12 @@ from security.encryption import encrypt_text
 from services.acme import account_key_change
 from tests.acme_jose_support import ERROR, Answer, StrictCa, unb64u
 from tests.test_acme_client_account_key_change import (  # noqa: F401  (fixtures)
-    ACCOUNTS, KEY_CHANGE, _change, _jwk, _keys, _orders, _row, _rows_leave, account, ca, fips, needs_mldsa)
+    ACCOUNTS, KEY_CHANGE, _change, _jwk, _keys, _next_pass, _orders, _row, _rows_leave, account, ca, fips, needs_mldsa)
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
 
 NEW_ACCOUNT = f'{StrictCa.BASE}/newAccount'
-STATES = ('P alone', 'never sent', 'sent', 'taken')
+STATES = ('P alone', 'never sent', 'sent', 'taken', 'refused once')
 SAID = ('held', 'absent', 'refused', 'silent', 'foreign')
 WHO = ('change', 'order', 'task', 'register')
 AGES = {'recent': timedelta(hours=3), 'old': timedelta(days=4)}
@@ -33,11 +33,11 @@ def _problem(kind, status=400, **headers):
     return Answer({'type': ERROR + kind, 'detail': kind}, status, headers)
 
 
-def _after_a_request(reply, old_request, present, coming):
-    """A request signed by P, which the CA holds: N when proved, P alone when N is refused for good."""
+def _after_a_request(reply, refused_before, present, coming):
+    """A request signed by P, which the CA holds: N when proved, P alone when N is judged, or refused twice."""
     if reply in PROVES:
         return {coming}
-    if reply == 'judged' or reply in REFUSES and not old_request:
+    if reply == 'judged' or reply in REFUSES and refused_before:
         return {present}
     return {present, coming}
 
@@ -53,7 +53,7 @@ def _rule(state, present, coming, who, age, reply):
             return {'P', 'N'}                                      # signs, and asks for nothing
         if who == 'change' and age == 'old':
             return _after_a_request(reply, False, 'P', 'M')        # the user wants a key, the CA holds P
-        return _after_a_request(reply, age == 'recent', 'P', 'N')
+        return _after_a_request(reply, state == 'refused once', 'P', 'N')
     if who == 'register' and present == 'absent' and coming in ('absent', 'refused'):
         return {'N'} if coming == 'absent' else {'P'}              # the user opens an account again
     return {'P', 'N'}
@@ -96,7 +96,8 @@ class _Bench:
                 'account_url': self.url if url else None, 'account_key_algorithm': 'ES256',
                 'account_key': encrypt_text(self.pems['P']),
                 'next_account_key': None if alone else encrypt_text(self.pems['N']),
-                'key_change_at': None if alone else when})
+                'key_change_at': None if alone else when,
+                'key_change_refused_at': when if state == 'refused once' else None})
             db.session.commit()
         return self
 
@@ -204,6 +205,42 @@ def test_a_200_that_is_not_the_account_proves_nothing(bench, reply):
     status, message = bench.act('change')
     assert status == 502 and 'keeps working' in message
     assert bench.kept() == {'P', 'M'}
+
+
+@pytest.mark.parametrize('reply', REFUSES)
+@pytest.mark.parametrize('state, who, age', [('P alone', 'change', 'recent'), ('sent', 'task', 'old')])
+def test_a_request_taken_then_refused_when_replayed_loses_no_key(bench, state, who, age, reply):
+    """The CA took the next key; its answer is the refusal of a second copy, and its replicas still know the
+    present key. Only a second refusal, a pass later, makes the next key leave."""
+    status, message = bench.set(state, 'held', 'absent', age, reply).act(who)
+    assert len(bench.kept()) == 2, message
+    assert who == 'task' or (status == 502 and 'once more, within 25 minutes' in message), message
+    both = bench.kept()
+    bench.act('change')                                            # too soon: the same replicas answer
+    assert bench.kept() == both
+    with bench.app.app_context():
+        _next_pass(bench.id)
+    assert bench.kept() == {'P'}
+
+
+def test_clicks_do_not_put_off_the_end_of_a_refused_key(bench):
+    """The pass is counted from the first refusal."""
+    bench.set('refused once', 'held', 'absent', 'recent', 'refused')
+    for minutes, kept in ((0, {'P', 'N'}), (6, {'P', 'N'}), (12, {'P'})):
+        with bench.app.app_context():
+            row = _row(bench.id)
+            row.key_change_refused_at = row.key_change_refused_at - timedelta(minutes=6) if minutes else utc_now()
+            db.session.commit()
+        bench.act('change')
+        assert bench.kept() == kept, minutes
+
+
+def test_only_refusals_in_a_row_make_the_next_key_leave(bench):
+    """An answer lost since the refusal: the CA may have taken that request."""
+    bench.set('refused once', 'held', 'absent', 'recent', 'silent').act('change')
+    bench.reply = 'refused'
+    bench.act('change')
+    assert bench.kept() == {'P', 'N'}
 
 
 @pytest.mark.parametrize('when', ['asked', 'opening'])

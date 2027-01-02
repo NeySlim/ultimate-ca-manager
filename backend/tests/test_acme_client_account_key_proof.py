@@ -11,8 +11,8 @@ from services.acme import account_key_change
 from services.acme.acme_client_service import AcmeClientService
 from tests.acme_jose_support import ERROR, Answer, StrictCa
 from tests.test_acme_client_account_key_change import (  # noqa: F401  (fixtures)
-    ACCOUNTS, KEY_CHANGE, _change, _keys, _order_row, _orders, _proxy, _row, _rows_leave, _works_with_one_key,
-    account, ca, fips, needs_mldsa)
+    ACCOUNTS, KEY_CHANGE, _change, _keys, _next_pass, _order_row, _orders, _proxy, _row, _rows_leave,
+    _works_with_one_key, account, ca, fips, needs_mldsa)
 from utils.datetime_utils import utc_now
 
 NEW_ACCOUNT = f'{StrictCa.BASE}/newAccount'
@@ -139,8 +139,8 @@ def test_a_request_replayed_on_the_way_keeps_both_keys(app, auth_client, ca, acc
 
 
 @pytest.mark.parametrize('age, kept', [(timedelta(hours=3), True), (timedelta(days=2), False)])
-def test_a_refusal_that_does_not_judge_the_key_waits_a_day(app, auth_client, ca, account, age, kept):
-    """The first request had no answer: the CA may still take it."""
+def test_refusals_that_do_not_judge_the_key_wait_a_day(app, auth_client, ca, account, age, kept):
+    """The first request had no answer: the CA may still take it. Then two refusals, a pass apart."""
     account_id = account()
     both = _staged(app, auth_client, ca, account_id)
     with app.app_context():
@@ -148,6 +148,8 @@ def test_a_refusal_that_does_not_judge_the_key_waits_a_day(app, auth_client, ca,
         db.session.commit()
         ca.how = Answer({'type': f'{ERROR}unauthorized', 'detail': 'not today'}, 403)
         account_key_change.settle(account_id, finish=True)
+        assert _keys(account_id) == both
+        _next_pass(account_id)
         assert _keys(account_id) == (both if kept else (both[0], None))
 
 

@@ -31,9 +31,10 @@ class AcmeClientAccount(db.Model):
     account_key = db.Column(db.Text, nullable=True)  # PEM, encrypted at rest (ENC:...)
     account_key_algorithm = db.Column(db.String(20), nullable=False, default='ES256')  # RS256/ES256/ES384/ML-DSA-*
     # Key change under way (services/acme/account_key_change.py): the key that takes over once the CA
-    # accepts it, stored like account_key, and when it was last asked for
+    # accepts it, stored like account_key, when it was last asked for, and when the CA first refused it
     next_account_key = db.Column(db.Text, nullable=True)
     key_change_at = db.Column(db.DateTime, nullable=True)
+    key_change_refused_at = db.Column(db.DateTime, nullable=True)
     eab_kid = db.Column(db.String(255), nullable=True)
     _eab_hmac_key = db.Column('eab_hmac_key', db.Text, nullable=True)
     is_default = db.Column(db.Boolean, default=False, nullable=False)

@@ -5995,7 +5995,7 @@ POST /api/v2/acme/client/accounts/{account_id}/register
 | `400` | The account is not registered, the CA offers no key change, the type is unknown, or FIPS mode refuses the type or the present key |
 | `404` | No such account, or it was deleted during the change |
 | `409` | Orders of the account await validation (the message counts them), another change is running, or FIPS mode refuses the new key of an unfinished one |
-| `502` | The CA refused, and the present key stays; or it did not confirm, and UCM finishes the change by itself; or it has no account with either key: UCM keeps both, and `register` finds the account or opens another |
+| `502` | The CA refused, and the present key stays (UCM may ask once more, within 25 minutes, before it gives the new one up); or it did not confirm, and UCM finishes the change by itself; or it has no account with either key: UCM keeps both, and `register` finds the account or opens another |
 
 Each account has `key_change_pending`: the type of the new key while the CA has not confirmed it, otherwise `null`. Meanwhile `register` only finds the account the CA has under one of the two keys; it opens another when the CA has none under either, and answers `400` while the CA does not say.
 
