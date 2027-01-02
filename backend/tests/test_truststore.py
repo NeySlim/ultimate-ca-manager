@@ -16,6 +16,9 @@ Tests all truststore endpoints:
 Uses shared conftest fixtures: app, client, auth_client, create_ca.
 """
 import json
+
+import pytest
+
 from tests.conftest import get_json, assert_success, assert_error
 
 CONTENT_JSON = 'application/json'
@@ -177,13 +180,21 @@ class TestTruststoreSync:
 class TestTruststoreExport:
     """GET /api/v2/truststore/export"""
 
-    def test_export_pem_format(self, auth_client):
-        r = auth_client.get(f'{TS}/export?format=pem')
-        assert r.status_code == 200
+    @pytest.fixture
+    def anchor(self, auth_client, create_ca):
+        """An anchor of its own: the export of an empty store is a 404."""
+        refid = create_ca(cn='Exported Anchor')['refid']
+        made = post_json(auth_client, f'{TS}/add-from-ca/{refid}', {})
+        assert made.status_code in (200, 201), made.data
+        anchor = get_json(made)['data']
+        yield anchor
+        auth_client.delete(f"{TS}/{anchor['id']}")
 
-    def test_export_default_format(self, auth_client):
-        r = auth_client.get(f'{TS}/export')
-        assert r.status_code == 200
+    @pytest.mark.parametrize('query', ['?format=pem', ''], ids=['pem', 'default'])
+    def test_export_holds_the_anchor(self, auth_client, anchor, query):
+        r = auth_client.get(f'{TS}/export{query}')
+        assert r.status_code == 200, r.data
+        assert f"# {anchor['name']}\n-----BEGIN CERTIFICATE-----" in r.get_data(as_text=True)
 
 
 # ============================================================
