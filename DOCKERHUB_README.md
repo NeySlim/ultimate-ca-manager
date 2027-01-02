@@ -79,6 +79,7 @@ volumes:
 - **OCSP** -- RFC 6960, delegated responders, multi-certificate requests
 - **CRL/CDP** -- Distribution with delta CRL, per-CA schedule, externally signed CRL upload for offline CAs
 - **TSA** -- RFC 3161 timestamping with a dedicated signing certificate
+- **Remote code signing** -- A CI signs and timestamps Windows programs (EXE, DLL, MSI); the private key stays in UCM
 - **SSH CA** -- User and host certificate signing, KRL revocation, setup scripts for Linux and Windows
 
 ### Operations
