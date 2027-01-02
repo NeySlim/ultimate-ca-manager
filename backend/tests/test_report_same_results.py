@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from models import CA, Certificate, db
+from models import AuditLog, CA, Certificate, db
 from services.report_service import ReportService
 from services.reporting import formatters
 from services.reporting.pdf_generator import build_pdf
@@ -148,3 +148,41 @@ def test_the_reason_filter_and_an_empty_export(park):
             new = ReportService.generate_report('certificate_inventory', dict(params), where=w,
                                                 ca_where=ca_where)
             assert new['content'] == old_content
+
+
+@pytest.mark.parametrize('size', [7, 2000])
+def test_the_pdf_figures_agree_when_rows_go_while_they_are_read(park, monkeypatch, size):
+    where, ca_where = park
+    monkeypatch.setattr(formatters, 'SLICE', size)
+
+    def remove_some():
+        """A described row, an undescribed one and the next to expire, at each pause."""
+        mine = Certificate.query.filter(*where, Certificate.version_of_id.is_(None))
+        for query in (mine.filter(Certificate.descr.notlike('%-odd-%')).order_by(Certificate.id),
+                      mine.filter(Certificate.descr.like('%-odd-%')).order_by(Certificate.id),
+                      mine.filter(Certificate.valid_to > NOW).order_by(Certificate.valid_to)):
+            row = query.first()
+            if row is not None:
+                db.session.delete(row)
+        db.session.add(AuditLog(action='login_failed', timestamp=utc_now() - timedelta(days=1), details='eqr'))
+        db.session.commit()
+    monkeypatch.setattr(formatters, 'give_turn', remove_some)
+    data = formatters.collect_report_data(where, ca_where)
+    total = data['total_certs']
+    assert total == sum(data['status_counts'].values()) == sum(data['grade_counts'].values())
+    assert {c['count'] for c in data['category_scores'].values()} == {total}
+    assert sum(data['source_counts'].values()) == total
+    assert len(data['expiring_30']) == min(20, data['expiring_30_count'])
+    assert data['expiring_7_count'] <= data['expiring_30_count'] <= data['status_counts']['expiring']
+    assert data['total_audit_events'] == sum(data['daily_activity'].values())
+    assert data['total_audit_events'] >= data['failed_logins'] == data['action_counts'].get('login_failed', 0)
+
+
+def test_the_pdf_data_read_in_many_ranges_is_unchanged(park, monkeypatch):
+    where, ca_where = park
+    monkeypatch.setattr(formatters, 'SLICE', 7)
+    old = _comparable(report_old_code.collect_report_data(where, ca_where))
+    db.session.remove()
+    new = _comparable(formatters.collect_report_data(where, ca_where))
+    for key in sorted(set(old) | set(new)):
+        assert new.get(key) == old.get(key), key

@@ -30,4 +30,4 @@ class PemRow:
     san_entries = Certificate.san_entries
 
     def __init__(self, row):
-        self.__dict__.update(row._mapping)
+        self.__dict__.update(getattr(row, '_mapping', None) or vars(row))

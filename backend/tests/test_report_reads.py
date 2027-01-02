@@ -79,13 +79,13 @@ def _scope():
 def test_the_pdf_reads_as_much_whatever_the_park(park):
     where, ca_where = _scope()
     data = lambda: collect_report_data(where, ca_where)  # noqa: E731
-    park(2)
+    park(25)  # more copies of a kind than the twenty rows listed one by one
     small = _reads(data)
     assert data()['expiring_30_count'] > 20
     Certificate.query.filter(Certificate.descr.like(f'{report_dataset.PREFIX}%')).delete(synchronize_session=False)
     db.session.commit()
-    park(20)
-    assert data()['total_certs'] == 600
+    park(40)
+    assert data()['total_certs'] == 1200
     large = _reads(data)
     assert [rows for _, rows in large] == [rows for _, rows in small]
     assert sum(rows for _, rows in large) < 200
