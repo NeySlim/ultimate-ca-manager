@@ -263,3 +263,11 @@ def _changing(monkeypatch, model, condition, **values):
             db.session.execute(update(model.__table__).where(condition).values(**values))
             db.session.commit()
     monkeypatch.setattr(export_slices, 'give_turn', change)
+
+
+def test_discovered_counts_beyond_what_it_writes(app, park):
+    """The audit entry says how many match, not how many the file caps at."""
+    from services.discovery_service import DiscoveryService
+    with app.app_context():
+        items, total = DiscoveryService().export_items(5, search=MARK)
+        assert (len(list(items)), total) == (5, 17)
