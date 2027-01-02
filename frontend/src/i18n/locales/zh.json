@@ -3035,7 +3035,7 @@
     "changeKeyText": "UCM 生成新密钥，CA 用它替换当前密钥。账户、其订单和证书均保留。",
     "newKeyType": "新密钥类型",
     "keyChange": "密钥更换",
-    "keyChangePending": "更换为 {{name}}，CA 尚未确认：UCM 会自行完成",
+    "keyChangePending": "更换为 {{name}}，CA 尚未确认。如持续如此：“注册账户”",
     "caAccountKeyChanged": "账户密钥已更换",
     "caAccountKeyChangeFailed": "账户密钥未更换",
     "accountKeyPostQuantum": "{{name}}（后量子）",

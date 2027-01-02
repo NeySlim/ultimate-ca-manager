@@ -662,7 +662,7 @@
     "changeKeyText": "UCM crée une nouvelle clé et l’AC la met à la place de l’actuelle. Le compte, ses commandes et ses certificats restent.",
     "newKeyType": "Type de la nouvelle clé",
     "keyChange": "Changement de clé",
-    "keyChangePending": "Vers {{name}}, pas encore confirmé par l’AC : UCM le termine seul",
+    "keyChangePending": "Vers {{name}}, pas encore confirmé par l’AC. Si cela dure : « Enregistrer le compte »",
     "caAccountKeyChanged": "Clé du compte changée",
     "caAccountKeyChangeFailed": "La clé du compte n’a pas été changée",
     "accountKeyPostQuantum": "{{name}} (post-quantique)",

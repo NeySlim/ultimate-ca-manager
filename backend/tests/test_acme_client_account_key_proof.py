@@ -11,8 +11,8 @@ from services.acme import account_key_change
 from services.acme.acme_client_service import AcmeClientService
 from tests.acme_jose_support import ERROR, Answer, StrictCa
 from tests.test_acme_client_account_key_change import (  # noqa: F401  (fixtures)
-    ACCOUNTS, KEY_CHANGE, _change, _keys, _order_row, _orders, _proxy, _row, _rows_leave, _works_with_one_key,
-    account, ca, fips, needs_mldsa)
+    ACCOUNTS, KEY_CHANGE, _change, _keys, _next_pass, _order_row, _orders, _proxy, _row, _rows_leave,
+    _works_with_one_key, account, ca, fips, needs_mldsa)
 from utils.datetime_utils import utc_now
 
 NEW_ACCOUNT = f'{StrictCa.BASE}/newAccount'
@@ -139,8 +139,8 @@ def test_a_request_replayed_on_the_way_keeps_both_keys(app, auth_client, ca, acc
 
 
 @pytest.mark.parametrize('age, kept', [(timedelta(hours=3), True), (timedelta(days=2), False)])
-def test_a_refusal_that_does_not_judge_the_key_waits_a_day(app, auth_client, ca, account, age, kept):
-    """The first request had no answer: the CA may still take it."""
+def test_refusals_that_do_not_judge_the_key_wait_a_day(app, auth_client, ca, account, age, kept):
+    """The first request had no answer: the CA may still take it. Then two refusals, a pass apart."""
     account_id = account()
     both = _staged(app, auth_client, ca, account_id)
     with app.app_context():
@@ -148,6 +148,8 @@ def test_a_refusal_that_does_not_judge_the_key_waits_a_day(app, auth_client, ca,
         db.session.commit()
         ca.how = Answer({'type': f'{ERROR}unauthorized', 'detail': 'not today'}, 403)
         account_key_change.settle(account_id, finish=True)
+        assert _keys(account_id) == both
+        _next_pass(account_id)
         assert _keys(account_id) == (both if kept else (both[0], None))
 
 
@@ -210,6 +212,40 @@ def test_an_account_registers_nothing_while_its_key_is_undecided(app, auth_clien
     done, _message = _register(path, app, auth_client, account_id)      # the CA answers again
     assert done and list(ca.accounts) == [url]
     with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
+HERE = {'Location': f'{StrictCa.BASE}/acct/elsewhere'}
+
+
+@pytest.mark.parametrize('under_way', [False, 'held', 'unknown'])
+@pytest.mark.parametrize('said', [
+    PAGE, Answer('<html>Hi</html>', 200, HERE), Answer('<html>Hi</html>', 201, HERE), Answer({'status': 'valid'}),
+    Answer({'status': 'valid'}, 201), Answer({'status': 'deactivated'}, 200, HERE), Answer('', 200, HERE)],
+    ids=['page', 'page with a location', 'page 201', 'no location', 'no location 201', 'deactivated', 'empty'])
+def test_a_registration_needs_the_account_and_its_url(app, auth_client, ca, account, monkeypatch, said, under_way):
+    """RFC 8555 §7.3: anything else is a failure, and nothing is written."""
+    account_id = account()
+    if under_way:
+        _staged(app, auth_client, ca, account_id)
+        ca.how = Answer('', 503)
+
+    def state():
+        row = _row(account_id)
+        return _keys(account_id), row.account_url, row.email
+
+    def questions(url, jws, _on):
+        return NO_ACCOUNT if under_way == 'unknown' and _is_question(url, jws) else None
+    with app.app_context():
+        before = state()
+    with monkeypatch.context() as patch:
+        _between(ca, patch, questions)
+        patch.setattr(AcmeClientService, '_register_with_key', lambda *_a, **_k: (None, said))
+        r = auth_client.post(f'{ACCOUNTS}/{account_id}/register', json={'email': 'other@example.com'})
+    assert r.status_code == 400 and 'nothing was changed' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        assert state() == before
+        ca.how = None
         _works_with_one_key(account_id, ca)
 
 
@@ -313,6 +349,48 @@ def test_a_change_taken_late_between_the_questions_that_follow_it(app, auth_clie
     r = _change(auth_client, account_id, 'RS256')
     assert r.status_code == 200 and len(asked) == 3, r.get_json()
     with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
+@pytest.mark.parametrize('taken', [True, False])
+def test_a_slow_answer_leaves_the_change_asked_for_since(app, auth_client, ca, account, monkeypatch, taken):
+    """The CA takes N; before its answer comes, the task finds N, and the user asks for a third key, whose answer is
+    lost. The slow answer proves N, which is the present key already."""
+    account_id, slow = account(), []
+
+    def slowly(url, _jws, pass_on):
+        if url != KEY_CHANGE or slow:
+            return None
+        slow.append(pass_on())
+        account_key_change.settle(account_id, finish=True)
+        ca.how = 'answer lost' if taken else 'not received'
+        with pytest.raises(account_key_change.KeyChangeRefused):
+            account_key_change.change_key(account_id, 'ES384', username='admin')
+        slow.extend(_keys(account_id))
+        ca.how = None
+        return slow[0]
+    _between(ca, monkeypatch, slowly)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert _keys(account_id) == tuple(slow[1:]) and None not in slow
+        _works_with_one_key(account_id, ca)
+        assert _keys(account_id) == (slow[2], None)
+
+
+def test_a_slow_answer_brings_back_the_key_given_up_since(app, auth_client, ca, account, monkeypatch):
+    """Two refusals of stale replicas made N leave; the slow answer proves it."""
+    account_id, proved = account(), []
+
+    def slowly(url, _jws, pass_on):
+        if url == KEY_CHANGE:
+            proved.append(_keys(account_id)[1])
+            AcmeClientAccount.query.filter_by(id=account_id).update({'next_account_key': None, 'key_change_at': None})
+            db.session.commit()
+            return pass_on()
+    _between(ca, monkeypatch, slowly)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        assert _keys(account_id) == (proved[0], None)
         _works_with_one_key(account_id, ca)
 
 

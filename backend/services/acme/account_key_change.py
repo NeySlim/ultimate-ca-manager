@@ -58,10 +58,13 @@ PROVED, CHOSEN = 'the CA proved the other key', 'the user asked for it'
 BUSY = 'The key of this account is already being changed: try again in a few minutes'
 MOVED = 'The key of this account changed meanwhile: read the account again'
 ORDER_OVERTAKEN = 'The key of the CA account was being changed while this order opened: request the certificate again'
+ORDER_TOO_SOON = ('The key of the CA account is being changed: no order was opened. Try again in {minutes} minute(s), '
+                  'when UCM knows the outcome')
 NO_KEY_CHANGE = ('This CA does not offer key changes (no keyChange in its directory): nothing was changed. '
                  'To use another key, add a new account')
 UNCONFIRMED = ('The CA did not confirm the new key{why}. The account keeps working and UCM asks again by itself. If the '
                'change is still pending in two days, change the key again: UCM makes another one')
+ONCE_MORE = '. UCM first asks the CA once more, within 25 minutes'
 GONE = 'This account was deleted while its key was being changed'
 UNDECIDED = ('The key of this account is being changed and the CA has not said which key it holds: nothing was '
              'registered, which could open another account. Try again once the CA answers')
@@ -256,21 +259,13 @@ def _record_read(client, order, was, state, certificate):
     order_id, proxy = order.id, order.is_proxy_order
     if state == 'gone':
         client._record_order_gone(order)
-    elif state == 'invalid':
-        _move_order(order_id, was, state)
-    elif state == 'ready' and not proxy:
-        _move_order(order_id, was, state)
+    elif state == 'invalid' or state == 'ready' and not proxy:  # unless the order moved on since it was read
+        AcmeClientOrder.query.filter(AcmeClientOrder.id == order_id, AcmeClientOrder.status == was).update(
+            {'status': state}, synchronize_session=False)
+        db.session.commit()
     elif state == 'valid' and proxy and isinstance(certificate, str) and certificate:
         from services.acme.acme_proxy_service import AcmeProxyService
         AcmeProxyService._persist_certificate_url(order, certificate, issued=True)
-
-
-def _move_order(order_id, was, state):
-    """Unless the order moved on since it was read."""
-    AcmeClientOrder.query.filter(
-        AcmeClientOrder.id == order_id, AcmeClientOrder.status == was,
-    ).update({'status': state}, synchronize_session=False)
-    db.session.commit()
 
 
 def _open_orders(rows):
@@ -302,7 +297,7 @@ def _audit(row, action, old_pem, new_pem, username, success=True, why=''):
         details=f'Key of ACME CA account {row.label}: {_told(old_pem)} to {_told(new_pem)}' + (f': {why}' if why else ''))
 
 
-def _store(rows, present, coming, at, why=None, url=None):
+def _store(rows, present, coming, at, why=None, url=None, refused=None):
     """Write the keys of *rows*, *present* None to leave it. The only writer: a key leaves PROVED or CHOSEN."""
     for row in rows:
         keys = plain(row.account_key), plain(row.next_account_key)
@@ -312,7 +307,7 @@ def _store(rows, present, coming, at, why=None, url=None):
             row.account_key, row.account_key_algorithm = encrypt_text(present), jws_alg_for_key(_load(present))
         if coming != keys[1]:
             row.next_account_key = encrypt_text(coming) if coming else None
-        row.key_change_at, row.account_url = at, url or row.account_url
+        row.key_change_at, row.key_change_refused_at, row.account_url = at, refused, url or row.account_url
 
 
 def _still_ours(account_id, new_pem, at):
@@ -324,17 +319,16 @@ def _still_ours(account_id, new_pem, at):
 
 def _keep(look, pem, why, username, said='', url=None):
     """End the change with the key *pem*; whether it still was this one. A next key the CA proved takes over
-    whatever happened meanwhile."""
+    whatever happened meanwhile, but where it did already: another may be on its way since."""
     if pem == look.new_pem and why == PROVED:
         lock_accounts()
         rows = [row for row in _same_account(look.account_id)
-                if {look.old_pem, pem} & {plain(row.account_key), plain(row.next_account_key)}]
+                if plain(row.account_key) == look.old_pem or plain(row.next_account_key) == pem]
     else:
         rows = _still_ours(look.account_id, look.new_pem, look.at)
-    news = [row for row in rows if plain(row.account_key) != pem or row.next_account_key]
     _store(rows, pem, None, None, why, url)
-    if news:
-        _audit(news[0], 'acme_ca_account_key_change', look.old_pem, look.new_pem, username, pem == look.new_pem, said)
+    if rows:
+        _audit(rows[0], 'acme_ca_account_key_change', look.old_pem, look.new_pem, username, pem == look.new_pem, said)
     db.session.commit()
     return bool(rows)
 
@@ -354,6 +348,7 @@ def _stage(look, new_pem, past, username):
     if waiting:
         raise _held_by(len(waiting))
     another, look.at = new_pem != look.new_pem, cluster_utc_now()
+    look.refused = None if another else rows[0].key_change_refused_at
     if another:
         from models.generated_key import remember_generated_key
         remember_generated_key(_load(new_pem).public_key())  # a key pair UCM generated (BR 6.1.1.3)
@@ -407,17 +402,20 @@ def _ask_for_it(look, new_pem, username):
         look.coming = HELD
         return None if _take(look, username) else _refusal(
             look, 'the CA took the new key, the database did not record it')
-    # A request without an answer may still be taken after this refusal, unless the CA judged the key itself
-    if look.present == HELD and (says == JUDGED or says == REFUSED and (unanswered is None or _too_old(unanswered))):
+    # Unless the CA judges the key itself, a request it never answered may still be taken after this refusal, which may
+    # be that of a copy of one it took: the key goes at the second in a row, a pass later
+    refused = look.present == HELD and says == REFUSED and (look.refused or unanswered is None or _too_old(unanswered))
+    if look.present == HELD and says == JUDGED or refused and look.refused and not _may_be_sent(look.refused):
         _keep(look, look.old_pem, PROVED, username, why)
         return KeyChangeRefused(why, 502)
     rows, at = _still_ours(look.account_id, new_pem, look.at), look.at - LEASE_DURATION  # nobody is sending any more
-    _store(rows, None, new_pem, min(at, unanswered or at) if says in (REFUSED, JUDGED) else at)
+    _store(rows, None, new_pem, at if refused or says == UNSAID else min(at, unanswered or at),
+           refused=(look.refused or look.at) if refused else None)
     if rows and username != 'system':
         _audit(rows[0], 'acme_ca_account_key_change', look.old_pem, new_pem, username, False,
                why or 'not confirmed by the CA')
     db.session.commit()
-    return _refusal(look, why)
+    return KeyChangeRefused(why + ONCE_MORE, 502) if refused else _refusal(look, why)
 
 
 def _take(look, username):
@@ -473,12 +471,17 @@ def settle(account_id, directory=None, finish=False, username='system'):
 def finish_before_order(account):
     """Before the account opens an order, whose proofs depend on the key, settle on the one the CA holds.
     True when a change was under way: what the caller loaded of the key is to be read again. Raises
-    KeyChangeRefused when the CA has an account with neither: only the user opens another."""
+    KeyChangeRefused when the CA has an account with neither: only the user opens another; and while a request may
+    be on its way, which would lose the order (``same_keys``)."""
     look = _look_at(account)
     if look is None:
         return False
     if look.coming == HELD and _nothing_pending():
         _take(look, 'system')
+    _present, coming, at = read_keys(account)
+    if coming and _may_be_sent(at):
+        left = at + LEASE_DURATION - cluster_utc_now()
+        raise KeyChangeRefused(ORDER_TOO_SOON.format(minutes=-(-left // timedelta(minutes=1))), 409)
     if look.present == ABSENT and look.coming in (*_NOT_THIS, UNUSABLE):
         raise _refusal(look)
     return True
@@ -535,13 +538,12 @@ def finish_left_changes():
     left = AcmeClientAccount.query.filter(
         AcmeClientAccount.next_account_key.isnot(None),
         or_(AcmeClientAccount.key_change_at.is_(None), AcmeClientAccount.key_change_at <= now - LEASE_DURATION)).all()
-    left = [(row.id, row.key_change_at is None or row.key_change_at <= now - SELDOM or _made_since(row, now - SOON))
-            for row in left]
+    left = [(row.id, row.key_change_at is None or row.key_change_refused_at is not None
+             or row.key_change_at <= now - SELDOM or _made_since(row, now - SOON)) for row in left]
     for account_id, again in left:
         settle(account_id, finish=again)
-    ids = [account_id for account_id, _again in left]
-    return len(left) - AcmeClientAccount.query.filter(
-        AcmeClientAccount.id.in_(ids), AcmeClientAccount.next_account_key.isnot(None)).count() if left else 0
+    return sum(not db.session.query(AcmeClientAccount.next_account_key).filter_by(id=account_id).scalar()
+               for account_id, _again in left)
 
 
 def _made_since(row, when):

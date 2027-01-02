@@ -3035,7 +3035,7 @@
     "changeKeyText": "UCM makes a new key and the CA puts it in place of the present one. The account, its orders and its certificates stay.",
     "newKeyType": "New key type",
     "keyChange": "Key change",
-    "keyChangePending": "To {{name}}, not confirmed by the CA yet: UCM finishes it by itself",
+    "keyChangePending": "To {{name}}, not confirmed by the CA yet. If this lasts: “Register Account”",
     "caAccountKeyChanged": "Account key changed",
     "caAccountKeyChangeFailed": "The account key was not changed",
     "accountKeyPostQuantum": "{{name}} (post-quantum)",
