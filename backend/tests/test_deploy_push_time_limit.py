@@ -24,6 +24,9 @@ from utils.response import connection_failure_reason
 
 pytestmark = pytest.mark.usefixtures('drop_new_users')
 
+# The servers here close a connection after this: a push whose limit is broken then fails its test, not hangs it
+SERVER_GIVES_UP = 20
+
 
 class _Files(paramiko.SFTPServerInterface):
     """An SFTP server that accepts every file, or never answers a write."""
@@ -91,6 +94,9 @@ def sshd():
                 return
             transport = paramiko.Transport(conn)
             transports.append(transport)
+            giving_up = threading.Timer(SERVER_GIVES_UP, transport.close)
+            giving_up.daemon = True
+            giving_up.start()
             transport.add_server_key(host_key)
             transport.set_subsystem_handler('sftp', paramiko.SFTPServer, _Files)
             try:
@@ -115,16 +121,19 @@ def slow_api():
     api = type('Api', (), {'port': listener.getsockname()[1], 'requests': []})()
 
     def drip(conn):
+        ends = time.monotonic() + SERVER_GIVES_UP
         try:
             received = conn.recv(65536)
             if received:
                 api.requests.append(received)
             conn.sendall(b'HTTP/1.1 200 OK\r\n' + (b'Content-Length: 9999\r\n\r\n' if b' /body ' in received
                                                   else b'X-Slow: '))
-            while not stop.wait(0.1):
+            while time.monotonic() < ends and not stop.wait(0.1):
                 conn.sendall(b'a')
         except OSError:
             pass
+        finally:
+            conn.close()
 
     def serve():
         while True:
