@@ -23,6 +23,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Reports: generating one no longer stalls the server; with 100,000 certificates the executive PDF could hold ACME, OCSP and CRL requests for over 20 seconds.
 - ACME server and proxy: a request signed with an algorithm UCM does not accept is answered `badSignatureAlgorithm` with the accepted ones (RFC 8555 §6.2), no longer `malformed` (#539).
 - ACME server and proxy: a key sent with any private member is refused, `badPublicKey` (an account UCM already has keeps working by its URL), and a key change with an invalid inner payload is `malformed`; some were accepted or got a server error (#539).
 - ACME client and proxy: a 404 or a page from a firewall or a maintenance no longer closes an order, nor lets the cleanup delete the key of a certificate the CA may have issued; only an ACME answer does.
