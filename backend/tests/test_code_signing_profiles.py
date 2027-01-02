@@ -5,6 +5,10 @@ import re
 from datetime import timedelta
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding
 
 from auth.permissions import (
     CA_SCOPABLE_PERMISSIONS, CUSTOM_ROLE_GRANTABLE_PERMISSIONS, GROUP_GRANTABLE_PERMISSIONS, ROLE_PERMISSIONS,
@@ -582,12 +586,20 @@ def test_an_untimestamped_signature_takes_a_profile_that_allows_it(app, api, ref
     assert len(api.journal()) == 1
 
 
+def _made_here(pki, **columns):  # noqa: F811
+    """``_row`` whose key UCM recorded as its own, as each of its generations does."""
+    from models.generated_key import remember_generated_key
+    key = ec.generate_private_key(ec.SECP256R1())
+    remember_generated_key(key.public_key())
+    return _row(pki, key, **columns)
+
+
 def _same_key(app, refid, model, **columns):
     """Another row holding the certificate and key of *refid*; its id."""
     import uuid
     with app.app_context():
         row = Certificate.query.filter_by(refid=refid).one()
-        copy = model(refid=str(uuid.uuid4()), descr='same key', crt=row.crt, prv=row.prv, **columns)
+        copy = model(**{'refid': str(uuid.uuid4()), 'descr': 'same key', 'crt': row.crt, 'prv': row.prv, **columns})
         db.session.add(copy)
         db.session.commit()
         return copy.id
@@ -597,7 +609,7 @@ def _same_key(app, refid, model, **columns):
 def test_a_key_that_left_by_another_row_is_a_warning(app, api, tsa, left):
     from models.deploy import DeployBinding, DeployTarget
     with app.app_context():
-        refid = _row(tsa)
+        refid = _made_here(tsa)
     wanted, targets = {'key_exported'}, []
     if left == 'copy':
         other = _same_key(app, refid, Certificate)
@@ -646,6 +658,65 @@ def test_a_key_that_left_by_another_row_is_a_warning(app, api, tsa, left):
             db.session.commit()
 
 
+def _signed_csr(app, api, tsa, key=None):
+    """The refid of a code signing certificate issued on a request UCM made, or on one from outside whose
+    *key* is then attached to it."""
+    if key is None:
+        r = api.call('POST', '/api/v2/csrs', {'cn': 'Code request', 'key_type': 'RSA 3072'})
+    else:
+        r = api.call('POST', '/api/v2/csrs/upload', {'pem': x509.CertificateSigningRequestBuilder().subject_name(
+            x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, 'Code from outside')])).sign(
+                key, hashes.SHA256()).public_bytes(Encoding.PEM).decode()})
+    assert r.status_code in (200, 201), r.data
+    csr_id = r.get_json()['data']['id']
+    if key is not None:
+        r = api.call('POST', f'/api/v2/csrs/{csr_id}/key', {'key': key.private_bytes(
+            Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()})
+        assert r.status_code == 200, r.data
+    with app.app_context():
+        issuing = CA.query.filter_by(refid=tsa['cas']['issuing']).one().id
+    r = api.call('POST', f'/api/v2/csrs/{csr_id}/sign', {
+        'ca_id': issuing, 'cert_type': 'code_signing', 'validity_days': 30})
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        return db.session.get(Certificate, csr_id).refid
+
+
+def _codes(api, refid, name='Profile'):
+    return {w['code'] for w in api.profile(refid, name)['warnings']}
+
+
+def test_a_key_ucm_generated_is_not_an_imported_one(app, api, tsa):
+    """Whatever row says so: its request, the CA signed on it, a Microsoft CA, a re-keyed import."""
+    refid = _signed_csr(app, api, tsa)
+    assert _codes(api, refid) == set()
+    _same_key(app, refid, CA, imported_from='csr_signed')
+    assert _codes(api, refid, 'CA') == set()
+    with app.app_context():
+        microsoft = _made_here(tsa, imported_from='msca:Corp')
+        rekeyed = _made_here(tsa, imported_from='manual', renewed_at=utc_now())
+        # The certificate alone, imported beside the one whose key was made here
+        alone = _made_here(tsa)
+    _same_key(app, alone, Certificate, imported_from='manual', prv=None)
+    for number, made in enumerate((microsoft, rekeyed, alone)):
+        assert _codes(api, made, f'made {number}') == set(), number
+
+
+def test_a_key_that_came_from_outside_is_told(app, api, tsa):
+    from models.generated_key import remember_generated_key
+    attached = _signed_csr(app, api, tsa, key=ec.generate_private_key(ec.SECP256R1()))
+    assert _codes(api, attached) == {'key_imported'}
+    known = ec.generate_private_key(ec.SECP256R1())
+    with app.app_context():
+        on_a_ca = _row(tsa)  # its key attached to the request a CA was signed on
+        brought_back = _made_here(tsa, imported_from='manual')
+        remember_generated_key(known.public_key(), origin='presumed')  # held before 3.7: nobody knows
+        unknown = _row(tsa, known)
+    _same_key(app, on_a_ca, CA, imported_from='csr_signed')
+    for number, refid in enumerate((on_a_ca, brought_back, unknown)):
+        assert _codes(api, refid, f'outside {number}') == {'key_imported'}, number
+
+
 def test_warnings_say_when_the_key_already_left(app, api, create_cert, pki):  # noqa: F811
     with app.app_context():
         issuing = CA.query.filter_by(refid=pki['cas']['issuing']).one().id
@@ -659,7 +730,7 @@ def test_warnings_say_when_the_key_already_left(app, api, create_cert, pki):  # 
 def test_a_deployed_key_is_a_warning(app, api, tsa, monkeypatch):
     from models.deploy import DeployBinding, DeployTarget
     with app.app_context():
-        refid = _row(tsa)
+        refid = _made_here(tsa)
         target = DeployTarget(name='cs-target', host='h.example.test', username='u', private_key='x')
         db.session.add(target)
         db.session.flush()
