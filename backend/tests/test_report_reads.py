@@ -88,7 +88,8 @@ def test_the_pdf_reads_as_much_whatever_the_park(park):
     assert data()['total_certs'] == 1200
     large = _reads(data)
     assert [rows for _, rows in large] == [rows for _, rows in small]
-    assert sum(rows for _, rows in large) < 200
+    # The audit figures ('part') grow with the journal other tests leave, not with the park: tested below
+    assert sum(rows for columns, rows in large if 'part' not in columns) < 100
 
 
 def test_the_pdf_loads_no_key_and_no_certificate(park):
