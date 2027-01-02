@@ -215,6 +215,40 @@ def test_an_account_registers_nothing_while_its_key_is_undecided(app, auth_clien
         _works_with_one_key(account_id, ca)
 
 
+HERE = {'Location': f'{StrictCa.BASE}/acct/elsewhere'}
+
+
+@pytest.mark.parametrize('under_way', [False, 'held', 'unknown'])
+@pytest.mark.parametrize('said', [
+    PAGE, Answer('<html>Hi</html>', 200, HERE), Answer('<html>Hi</html>', 201, HERE), Answer({'status': 'valid'}),
+    Answer({'status': 'valid'}, 201), Answer({'status': 'deactivated'}, 200, HERE), Answer('', 200, HERE)],
+    ids=['page', 'page with a location', 'page 201', 'no location', 'no location 201', 'deactivated', 'empty'])
+def test_a_registration_needs_the_account_and_its_url(app, auth_client, ca, account, monkeypatch, said, under_way):
+    """RFC 8555 §7.3: anything else is a failure, and nothing is written."""
+    account_id = account()
+    if under_way:
+        _staged(app, auth_client, ca, account_id)
+        ca.how = Answer('', 503)
+
+    def state():
+        row = _row(account_id)
+        return _keys(account_id), row.account_url, row.email
+
+    def questions(url, jws, _on):
+        return NO_ACCOUNT if under_way == 'unknown' and _is_question(url, jws) else None
+    with app.app_context():
+        before = state()
+    with monkeypatch.context() as patch:
+        _between(ca, patch, questions)
+        patch.setattr(AcmeClientService, '_register_with_key', lambda *_a, **_k: (None, said))
+        r = auth_client.post(f'{ACCOUNTS}/{account_id}/register', json={'email': 'other@example.com'})
+    assert r.status_code == 400 and 'nothing was changed' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        assert state() == before
+        ca.how = None
+        _works_with_one_key(account_id, ca)
+
+
 def test_an_account_whose_url_was_lost_registers_nothing_either(app, auth_client, ca, account, monkeypatch):
     """A node of the version before clears the URL alone; each key then finds its account by itself."""
     account_id = account()

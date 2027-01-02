@@ -1121,8 +1121,11 @@ class AcmeClientService:
                 if not account_key_change.refuses_the_key(resp):
                     break
 
+            account_url, status = resp.headers.get('Location'), ca_word.member(resp, 'status')
+            if resp.status_code in [200, 201] and not (account_url and status == 'valid'):  # RFC 8555 §7.3
+                return False, ('Account registration failed: the CA did not answer with a valid account and its address '
+                               f'(status: {status[:20] or "none"}), nothing was changed'), None
             if resp.status_code in [200, 201]:
-                 account_url = resp.headers.get('Location')
                  if not (account_key_change.registered(change, pem, account_url, chosen) if pem
                          else account_key_change.same_keys(self.account, self.keys_read)):
                      db.session.rollback()
