@@ -283,3 +283,13 @@ def test_anchors_leaving_the_purpose_while_read_are_no_file(auth_client, park, m
     _changing(monkeypatch, TrustedCertificate, TrustedCertificate.fingerprint_sha256 == f'{15:064x}',
               purpose='system')
     _refused(auth_client.get('/api/v2/truststore/export?purpose=root_ca'))
+
+
+def test_templates_removed_while_read_are_no_file(auth_client, park, monkeypatch):
+    _removing(monkeypatch, CertificateTemplate, CertificateTemplate.name == f'{MARK}9 é')
+    _refused(auth_client.get('/api/v2/templates/export'))
+
+
+def test_templates_turned_system_while_read_are_no_file(auth_client, park, monkeypatch):
+    _changing(monkeypatch, CertificateTemplate, CertificateTemplate.name == f'{MARK}9 é', is_system=True)
+    _refused(auth_client.get('/api/v2/templates/export'))

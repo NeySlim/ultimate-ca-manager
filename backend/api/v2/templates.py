@@ -15,6 +15,7 @@ from utils.issuance_defaults import default_issue_key_type
 from utils.db_transaction import safe_commit
 from utils.file_validation import validate_upload, JSON_EXTENSIONS
 from utils.sanitize import content_disposition
+from utils.export_slices import in_slices, json_array, one_database
 from models import db, Certificate, CA
 from models.certificate_template import CertificateTemplate
 from models.policy import CertificatePolicy
@@ -821,12 +822,15 @@ def export_all_templates():
     GET /api/v2/templates/export
     """
     
-    templates = CertificateTemplate.query.filter_by(is_system=False).all()
-    
-    export_data = [_template_export_dict(template) for template in templates]
-    
+    own = CertificateTemplate.query.filter_by(is_system=False)
+    with one_database():
+        # The ids first, by the access path of the whole rows (a column no index covers)
+        ids = [row.id for row in own.with_entities(CertificateTemplate.id, CertificateTemplate.description).all()]
+        body = json_array(_template_export_dict(template) for chunk in in_slices(
+            ids, lambda part: own.filter(CertificateTemplate.id.in_(part)).all()) for template in chunk)
+
     return Response(
-        json.dumps(export_data, indent=2),
+        body,
         mimetype='application/json',
         headers={'Content-Disposition': f'attachment; filename="templates_export.json"'}
     )

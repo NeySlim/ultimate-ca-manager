@@ -5,7 +5,7 @@ import uuid
 import pytest
 from sqlalchemy import func, insert
 
-from models import AuditLog, Certificate, DiscoveredCertificate, db
+from models import AuditLog, Certificate, DiscoveredCertificate, CertificateTemplate, db
 from models.truststore import TrustedCertificate
 from services import report_service
 from services.file_regen_service import advance_generation
@@ -33,6 +33,9 @@ def rows(app):
         db.session.execute(insert(TrustedCertificate.__table__), [dict(
             name=f'{MARK}{i}', certificate_pem=base64.b64decode(crt).decode(), fingerprint_sha256=f'{8800 + i:064x}',
             purpose='root_ca', subject='CN=guard') for i in range(11)])
+        db.session.execute(insert(CertificateTemplate.__table__), [dict(
+            name=f'{MARK}{i}', template_type='custom', key_type='RSA-2048', validity_days=90, digest='sha256',
+            dn_template='{}', extensions_template='{}', is_system=False) for i in range(11)])
         db.session.commit()
         db.session.remove()
         try:
@@ -44,6 +47,8 @@ def rows(app):
             DiscoveredCertificate.query.filter(DiscoveredCertificate.target.like(f'{MARK}%')).delete(
                 synchronize_session=False)
             TrustedCertificate.query.filter(TrustedCertificate.name.like(f'{MARK}%')).delete(
+                synchronize_session=False)
+            CertificateTemplate.query.filter(CertificateTemplate.name.like(f'{MARK}%')).delete(
                 synchronize_session=False)
             db.session.commit()
 
@@ -65,7 +70,8 @@ def _restoring(monkeypatch, module):
 @pytest.mark.parametrize('url', ['/api/v2/certificates/export?format=pem', '/api/v2/certificates/export?format=p7b',
                                  '/api/v2/audit/export?format=json', '/api/v2/audit/export?format=csv',
                                  '/api/v2/discovery/export?format=csv&search=eqg-',
-                                 '/api/v2/truststore/export?format=pem', '/api/v2/truststore/export?format=p7b'])
+                                 '/api/v2/truststore/export?format=pem', '/api/v2/truststore/export?format=p7b',
+                                 '/api/v2/templates/export'])
 def test_a_restore_while_exporting_is_no_file(auth_client, rows, monkeypatch, url):
     done = _restoring(monkeypatch, export_slices)
     response = auth_client.get(url)
