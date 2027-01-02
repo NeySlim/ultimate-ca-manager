@@ -39,6 +39,7 @@ STEPS = (
     '221_kept_revocations', '222_crl_number_bigint',
     '223_discovery_host_results', '224_discovered_certificate_handshake',
     '225_acme_order_sent_csr', '226_acme_client_account_key_change',
+    '227_code_signing',
 )
 
 

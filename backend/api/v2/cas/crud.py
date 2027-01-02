@@ -26,6 +26,7 @@ from services.hsm.key_binding import HsmKeyBound
 from utils.process_lock import LockBusyError
 from utils.protocol_url import get_protocol_base_url
 from utils.decorators import require_json_body
+from utils.kept_keys import refuse_kept_key
 from utils.signing_ca import chain_refusal
 from utils.validity import coerce_validity_days, days_rule, validity_days_in_range
 from utils.db_transaction import DEADLOCK_RETRY, is_deadlock, safe_commit
@@ -1744,6 +1745,9 @@ def take_ca_offline(ca_id):
     if mode == 'file_exported' and not has_permission('read:private_keys', g.permissions):
         return error_response(
             'Exporting the CA key to a file requires the read:private_keys permission', 403)
+    kept = refuse_kept_key(ca) if mode == 'file_exported' else None
+    if kept:
+        return kept
 
     # Password complexity (canonical UCM policy)
     ok, errs = validate_password(password)

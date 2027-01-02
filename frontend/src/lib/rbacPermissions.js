@@ -27,6 +27,7 @@ const CATEGORY_LABELS = [
   ['policies', 'policies.title'],
   ['approvals', 'common.approvals'],
   ['key_recovery', 'common.keyRecovery'],
+  ['code_signing', 'common.codeSigning'],
   ['audit', 'rbac.categories.auditLogs'],
   ['users', 'rbac.categories.userManagement'],
   ['groups', 'rbac.categories.groups'],
@@ -93,6 +94,7 @@ export function appliedPermissions(stored = [], grantable = []) {
 export const ACTION_LABEL_KEYS = {
   read: 'groups.actions.read', write: 'groups.actions.write', delete: 'groups.actions.delete',
   export: 'groups.actions.export', admin: 'groups.actions.admin',
+  sign: 'common.sign',
 }
 
 /** Columns of a permission grid: read, write, delete, then any other action the list holds. */

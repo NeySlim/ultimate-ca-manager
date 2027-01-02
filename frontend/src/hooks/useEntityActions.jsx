@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { useNotification } from '../contexts'
 import { useWebSocket } from './useWebSocket'
 import { usePermission } from './index'
+import { useCertificateProfiles, useSignedFiles } from './useCodeSigning'
 import { useCertificateCaId } from './useCertificateCa'
 import { CertificateLintModal } from '../components/CertificateLintModal'
 import { KeyRecoveryRequestModal } from '../components/KeyRecoveryRequestModal'
@@ -119,6 +120,9 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const data = entity
   const isCert = type === 'certificate'
   const isUserCert = type === 'user_certificate'
+  // The key of a code signing profile never leaves UCM
+  const signing = useCertificateProfiles(isCert ? data : null, ambient.hasPermission('read:code_signing'))
+  const signedFiles = useSignedFiles(isCert && revokeOpen ? data : null, ambient.hasPermission('read:code_signing'))
   const isCA = type === 'ca'
   const onHold = isOnHold(data)
   const title = data ? entityTitle(type, data, t) : ''
@@ -477,7 +481,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       onClick: () => setLintOpen(true), visible: lintable }),
     row({ id: 'keyRecovery', label: t('keyRecovery.requestShort', 'Recover key'), icon: 'archive',
       onClick: () => setKeyRecoveryOpen(true),
-      visible: lintable && hasPrivateKey && !keyKept(data) && hasPermission('write:key_recovery') }),
+      visible: lintable && hasPrivateKey && !keyKept(data) && !signing.length && hasPermission('write:key_recovery') }),
     row({ id: 'pins', label: t('templates.managePins', 'Manage Pins'), icon: 'pin',
       onClick: handleManagePins,
       visible: isCA && canWrite('cas') && canWrite('templates') && !data.pending }),
@@ -551,6 +555,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
         chainVariantsFor={isCA || isCert ? { type: isCA ? 'ca' : 'certificate', id } : undefined}
         relatedCertificateId={isCert ? (data.related_certificate_id ?? null) : null}
         keyKept={isCert && keyKept(data)}
+        reservedTo={signing[0]?.name}
       />
       {lintable && (
         <CertificateLintModal certId={id} certName={title} open={lintOpen} onClose={() => setLintOpen(false)} />
@@ -560,6 +565,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           allowHold={!isCA && !onHold && !deleteAfterRevoke}
           caCertificate={isCA}
           keyCertificatesOf={isCA ? data : undefined}
+          signedFiles={signedFiles}
           open={revokeOpen}
           suggested={keyExposed ? 'keyCompromise' : undefined}
           onClose={() => { setRevokeOpen(false); setDeleteAfterRevoke(false); setKeyExposed(false) }}

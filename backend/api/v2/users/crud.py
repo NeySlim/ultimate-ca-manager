@@ -172,6 +172,8 @@ def _purge_user_dependencies(user_id):
     # API keys
     try:
         from models import APIKey
+        from services.code_signing import profiles
+        profiles.drop_links(h for (h,) in db.session.query(APIKey.key_hash).filter_by(user_id=user_id))
         APIKey.query.filter_by(user_id=user_id).delete()
     except Exception as e:
         logger.debug(f"APIKey cleanup skipped for user {user_id}: {e}")

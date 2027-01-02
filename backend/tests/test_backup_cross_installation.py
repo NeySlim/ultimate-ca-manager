@@ -668,6 +668,13 @@ def _seed_source():
     add('scep_ra_certs', profile_id=scep.id, certificate_id=leaves[1].id, role='current',
         serial_number=str(issued['xinst-cert-b'].serial_number), issuer_fingerprint='xinst-ra-ca')
 
+    signing = [add('code_signing_profiles', name=f'xinst-signing-{suffix}', certificate_refid='xinst-cert-b',
+                   digest_algorithms='["sha256"]', file_types='["pe"]') for suffix in 'ab']
+    db.session.flush()
+    add('code_signing_profile_keys', profile_id=signing[1].id, key_hash='xinst-signing-key')
+    add('code_signatures', refid='xinst-signature', state='signed', requested_at=now, profile_id=signing[1].id,
+        profile_name='xinst-signing-b', file_type='pe', digest_algorithm='sha256', digest='11' * 32)
+
     deploy_targets = [add('deploy_targets', name=f'xinst-deploy-{suffix}',
                           host=f'deploy-{suffix}.example.test', username='ucm',
                           private_key='x') for suffix in 'ab']
@@ -798,7 +805,7 @@ RESTORABLE_SECTIONS = tuple(
         'acme_client_orders', 'acme_dns_update_keys',
         'ssh_cas', 'ssh_certificates', 'ssh_hosts', 'ssh_revocation_tombstones', 'microsoft_cas', 'msca_requests',
         'scep_profiles', 'scep_ra_certs', 'scep_requests', 'deploy_targets', 'scan_profiles', 'scan_runs',
-        'intune_apps',
+        'intune_apps', 'code_signing_profiles', 'code_signing_profile_keys', 'code_signatures',
         'discovered_certificates', 'smtp_config', 'ad_connector',
         'windows_enrollment_profiles', 'windows_profile_templates',
         'webhook_endpoints',

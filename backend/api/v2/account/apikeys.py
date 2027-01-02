@@ -12,6 +12,7 @@ from utils.json_body import optional_json_object
 from utils.request_fields import CHECKED, CHECKED_SECRET, Body, accepts, nullable, number, whole_number
 from utils.response import success_response, error_response, created_response
 from utils.db_transaction import safe_commit
+from services.code_signing import profiles
 from services.api_key_revocation import created_suffix, end_descendants, revoke_or_delete
 from auth.session_reverify import confirm_account_holder
 from auth import api_key_networks
@@ -203,6 +204,8 @@ def create_api_key():
 
         if isinstance(perm, str) and ':' in perm:
             category, resource = perm.split(':', 1)
+            if perm == profiles.PERMISSION:
+                return error_response('The API key that signs code is created from its code signing profile', 400)
             if category not in valid_categories and category not in ['*']:
                 return error_response(f'Invalid permission category: {category}', 400)
             if resource not in valid_resources and resource not in ['*']:
@@ -349,6 +352,9 @@ def update_api_key(key_id):
         return error_response('API key not found', 404)
     if not _caller_covers(api_key):
         return error_response(_NOT_COVERED, 403)
+    refused = profiles.session_only(api_key)
+    if refused:
+        return refused
 
     data, refused = optional_json_object()
     if refused:
@@ -441,6 +447,10 @@ def regenerate_api_key(key_id):
     if caller is not None and not by_itself \
             and api_key.key_hash in {a.key_hash for a in caller.ancestors() or []}:
         return error_response(_ANCESTOR, 403)
+    # Its new secret signs code: a wide key does not get by this route what it cannot do itself (#537)
+    refused = profiles.session_only(api_key)
+    if refused:
+        return refused
 
     try:
         perms = json.loads(api_key.permissions)
@@ -498,6 +508,7 @@ def regenerate_api_key(key_id):
         api_key.allowed_networks = json.dumps(networks) if networks else None
         db.session.flush()  # the row leaves the old hash before the retired row takes it
         db.session.add(retired)
+        profiles.move_link(old_hash, key_hash)
         db.session.commit()
     except Exception as e:
         db.session.rollback()
@@ -509,7 +520,7 @@ def regenerate_api_key(key_id):
         resource_type='api_key',
         resource_id=str(key_id),
         resource_name=api_key.name,
-        details=f'Regenerated API key: {api_key.name}'
+        details=f'Regenerated API key: {api_key.name}' + profiles.reference_suffix(api_key)
                 + (f' by API key {caller.id}' if caller and not by_itself else '')
                 + created_suffix(ended),
         success=True

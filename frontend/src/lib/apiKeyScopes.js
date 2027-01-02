@@ -25,7 +25,7 @@ export function apiKeyScopePermissions(scope, holds = () => true, held = ['*']) 
   const wanted = API_KEY_SCOPES[scope] || ['*']
   if (held.includes('*')) return wanted.filter(p => p.includes('*') || holds(p))
   const named = wanted.flatMap((p) => {
-    if (p === '*') return held
+    if (p === '*') return held.filter((h) => !h.startsWith('sign:')) // given with a code signing profile only
     if (p.endsWith(':*')) return held.filter((h) => h.startsWith(p.slice(0, -1)))
     return holds(p) ? [p] : []
   })

@@ -191,9 +191,11 @@ class Beside(NamedTuple):
 
 def told_beside(cert_id, previous_outcome) -> Beside:
     from services.cert import same_key, versions
+    from services.code_signing import journal
     fields, left = versions.outcome_fields(previous_outcome), same_key.still_valid([cert_id])
-    return Beside({**fields, 'same_key_certificates': left or None},
-                  versions.outcome_sentence(fields) + same_key.sentence(left))
+    signed = journal.reach([cert_id, *(version_id for version_id, _serial, revoked in previous_outcome if revoked)])
+    return Beside({**fields, 'same_key_certificates': left or None, 'code_signatures': signed},
+                  versions.outcome_sentence(fields) + same_key.sentence(left) + journal.reach_sentence(signed))
 
 
 # RFC 9608 §2: what a revocation of a noRevAvail certificate reaches (#477)

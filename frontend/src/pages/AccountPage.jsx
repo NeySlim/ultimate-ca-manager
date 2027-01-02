@@ -14,6 +14,7 @@ import { holdSignOut } from '../services/apiClient'
 import { loginUrl } from '../navigation/safeNext'
 import { useClipboard, usePermission } from '../hooks'
 import { permits } from '../hooks/usePermission'
+import { SIGN_PERMISSION, useSigningProfiles } from '../hooks/useCodeSigning'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { canExportPrivateKey } from '../lib/exportPermissions'
 import { downloadExport } from '../lib/exportDownload'
@@ -454,6 +455,7 @@ export default function AccountPage() {
     }
   }
 
+  const signingProfiles = useSigningProfiles(hasPermission('read:code_signing') && apiKeys.some((key) => key.permissions?.includes(SIGN_PERMISSION)))
   const apiKeyName = (id) => apiKeys.find((key) => key.id === id)?.name || `#${id}`
 
   const handleRevokeApiKey = async (keyId) => {
@@ -798,7 +800,7 @@ export default function AccountPage() {
   const keys = (
     <SettingsGroup legend={t('account.yourAPIKeys')} grid={false} wide>
       <p className="group-hint">{t('account.apiKeyHint')}</p>
-      <ApiKeyList keys={apiKeys} loading={apiKeysLoading} onRevoke={handleRevokeApiKey} onDelete={handleDeleteApiKey}
+      <ApiKeyList keys={apiKeys} profiles={signingProfiles} loading={apiKeysLoading} onRevoke={handleRevokeApiKey} onDelete={handleDeleteApiKey}
         onCopy={(prefix) => { copy(prefix); showSuccess(t('common.copied')) }} />
     </SettingsGroup>
   )

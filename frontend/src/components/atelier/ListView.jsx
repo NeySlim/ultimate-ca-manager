@@ -14,6 +14,7 @@ import { cardFacts } from './cardFacts'
  * @param {string} p.label  the module, naming the section and the table
  * @param {string} p.icon  the module's icon, before each name
  * @param {(row) => string} p.title
+ * @param {string} [p.nameLabel]  the heading of that first column, « Nom » without it
  * @param {(row) => import('react').ReactNode} p.status
  * @param {Array<{id, label, cell(row), kind?, priority?, grow?, sort?, labelled?, labelFull?, muted?} | {status: true, label?}>} p.columns  the column
  *   contract of DataTable (or its old flags fit, fold); the state is priority 1
@@ -28,7 +29,7 @@ import { cardFacts } from './cardFacts'
  * @param {boolean} [p.blank]  nothing exists yet: `empty` alone, without toolbar, header nor footer
  * @param {boolean} [p.cardActions]  the phone records carry the row actions (a list whose detail is a form without them)
  */
-export function ListView({ label, caption, icon, rows: allRows, rowKey, title, status, columns, openedId, onOpen, footer, toolbar, batch, loading, empty, error, selection, rowActions, sort: serverSort, onSort: serverOnSort, nameSort, nameExtra, list, storageKey, scrollId = 'module-scroll', cardActions = false, blank = false }) {
+export function ListView({ label, caption, icon, nameLabel, rows: allRows, rowKey, title, status, columns, openedId, onOpen, footer, toolbar, batch, loading, empty, error, selection, rowActions, sort: serverSort, onSort: serverOnSort, nameSort, nameExtra, list, storageKey, scrollId = 'module-scroll', cardActions = false, blank = false }) {
   const { t } = useTranslation()
   if (blank) return <section className="table-workspace module-workspace" aria-label={label}>{empty}</section>
   const rows = list ? list.rows : allRows
@@ -38,7 +39,7 @@ export function ListView({ label, caption, icon, rows: allRows, rowKey, title, s
   // A list that declares the column contract (priority) gives the state priority 1; otherwise the old flag keeps it
   const migrated = columns.some((c) => c.priority !== undefined)
   const cols = [
-    { id: 'name', label: t('atelier.name'), entity: true, icon: () => icon, cell: title, sort: nameSort, extra: nameExtra, skeleton: { base: 55, spread: 35 } },
+    { id: 'name', label: nameLabel || t('atelier.name'), entity: true, icon: () => icon, cell: title, sort: nameSort, extra: nameExtra, skeleton: { base: 55, spread: 35 } },
     ...columns.map((c, i) => (c.status
       ? { id: 'status', label: c.label || t('atelier.state'), cell: status, sort: c.sort, ...(migrated ? { kind: 'fit', priority: 1 } : { fold: c.fold ?? false }), skeleton: { width: '74px', kind: 'pill' } }
       : {

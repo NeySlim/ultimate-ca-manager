@@ -32,6 +32,8 @@ KEPT_STATES = {
     'ca_previous_certificates': (lambda row: bool(row.revoked), ('revoked', 'revoked_at', 'revoke_reason'), {}),
     'api_keys': (lambda row: row.is_active is False, ('is_active',), {}),
     'auth_certificates': (lambda row: row.enabled is False, ('enabled',), {}),
+    # Disabled to stop its signatures: only an administrator opens it again
+    'code_signing_profiles': (lambda row: row.enabled is False, ('enabled',), {}),
     # RFC 8555 §7.3.6: a deactivated account is never reactivated; 'revoked' is the server's
     'acme_accounts': (lambda row: row.status in ('deactivated', 'revoked'), ('status',), {}),
     # Single-use: a credential consumed here never registers a second account
@@ -59,6 +61,21 @@ KEPT_STATES = {
 
 # Kept by a replacement as well: restore/revocations.py keeps the issuer's record or the KRL line beside them
 KEPT_IN_BOTH_MODES = ('ca_cross_certificates', 'ca_previous_certificates', 'ssh_certificates')
+
+
+def left_as_it_is(section_name: str, merging: bool) -> bool:
+    """Sections whose rows here an archive never writes over, it only adds those missing: a line of the
+    signature journal, in either mode; in a merge, the profile a signing key is bound to."""
+    return section_name == 'code_signatures' or (merging and section_name == 'code_signing_profile_keys')
+
+
+def superseded_here(section_name: str, row: Dict[str, Any]) -> bool:
+    """Whether a restore leaves *row*, not found here, out: the link of a signing key whose secret was
+    regenerated here since, which its reference still names. A replacement has removed the link here first."""
+    if section_name != 'code_signing_profile_keys' or not row.get('key_reference'):
+        return False
+    from models.code_signing import CodeSigningProfileKey
+    return CodeSigningProfileKey.query.filter_by(key_reference=row['key_reference']).first() is not None
 
 
 def held_here(section_name: str, row: Any, merging: bool) -> Optional[Dict[str, Any]]:

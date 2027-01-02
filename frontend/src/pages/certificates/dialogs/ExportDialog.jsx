@@ -29,17 +29,17 @@ const UNKNOWN = 'unknown'
 
 export function ExportDialog({
   open, onClose, entityType = 'certificate', entityName = '', hasPrivateKey = false, canExportKey = false, isHsmBacked = false,
-  keyAlgorithm = null, defaultFormat = 'pem', relatedCertificateId = null, onExport, chainVariantsFor, keyKept = false,
+  keyAlgorithm = null, defaultFormat = 'pem', relatedCertificateId = null, onExport, chainVariantsFor, keyKept = false, reservedTo = null,
 }) {
   if (!open) return null
   return (
     <ExportBody onClose={onClose} entityType={entityType} entityName={entityName} hasPrivateKey={hasPrivateKey} canExportKey={canExportKey}
-      keyKept={keyKept} isHsmBacked={isHsmBacked} keyAlgorithm={keyAlgorithm} defaultFormat={defaultFormat} relatedCertificateId={relatedCertificateId}
+      keyKept={keyKept || !!reservedTo} reservedTo={reservedTo} isHsmBacked={isHsmBacked} keyAlgorithm={keyAlgorithm} defaultFormat={defaultFormat} relatedCertificateId={relatedCertificateId}
       onExport={onExport} chainVariantsFor={chainVariantsFor} />
   )
 }
 
-function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportKey, keyKept, isHsmBacked, keyAlgorithm, defaultFormat, relatedCertificateId, onExport, chainVariantsFor }) {
+function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportKey, keyKept, reservedTo, isHsmBacked, keyAlgorithm, defaultFormat, relatedCertificateId, onExport, chainVariantsFor }) {
   const { t } = useTranslation()
   const allowed = (key) => isExportFormatAllowed(keyAlgorithm, key)
   const keyFormat = (key) => FORMATS.some((f) => f.key === key && (f.requiresKey || f.requiresRelated))
@@ -86,7 +86,7 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
   const carriesKey = format !== 'der' && format !== 'pkcs7'
   const keyOffered = hasPrivateKey && canExportKey && !keyKept && (!bundle || relatedHasKey === true || relatedHasKey === UNKNOWN)
   const effectiveKey = withKey || keyOnly ? true : includeKey && keyOffered && carriesKey
-  // A key UCM keeps (an RA's) leaves with no format: the server refuses them all (403)
+  // A key UCM keeps (an RA's, a code signing profile's) leaves with no format: the server refuses them all (403)
   const formats = FORMATS.filter((f) => (f.requiresRelated ? relatedCertificateId != null : true) && !(keyKept && (f.requiresKey || f.requiresRelated)))
   // A format that needs the key stays listed, greyed, as the mockup's « Clé privée absente »
   const unavailable = (f) => (f.requiresKey && !(hasPrivateKey && canExportKey)) || !allowed(f.key)
@@ -168,7 +168,7 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
         {withKey && <div className="notice"><Icon name="lock" />{t(format === 'pkcs12' ? 'export.pkcs12Note' : 'export.jksNote')}</div>}
         {bundle && hasPrivateKey && canExportKey && relatedHasKey === false && <div className="notice"><Icon name="lock" />{t('export.bundleRelatedHasNoKey')}</div>}
         {hasPrivateKey && !canExportKey && !keyKept && <div className="notice"><Icon name="lock" />{t('export.noKeyPermission')}</div>}
-        {keyKept && <div className="notice"><Icon name="lock" />{t('export.keyKept')}</div>}
+        {keyKept && <div className="notice"><Icon name="lock" />{reservedTo ? t('codeSigning.exportKept', { name: reservedTo }) : t('export.keyKept')}</div>}
         {isHsmBacked && <div className="notice"><Icon name="lock" />{t('cas.detail.exportBlockedHsm')}</div>}
         <div className="modal-actions">
           <button type="button" className="btn" data-action="close-modal" onClick={onClose}>{t('common.cancel')}</button>

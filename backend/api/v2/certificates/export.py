@@ -79,6 +79,9 @@ def _hybrid_bundle(certificate, include_key, password):
             'This certificate and its related certificate no longer form a pair: neither names the other', 400)
     members = [certificate, partner]
     if include_key:
+        kept = refuse_kept_key(certificate) or refuse_kept_key(partner)
+        if kept:
+            return kept
         missing = [row.id for row in members if not row.prv]
         if missing:
             return error_response(

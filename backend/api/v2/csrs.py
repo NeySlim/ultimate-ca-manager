@@ -30,6 +30,7 @@ from utils.san_parse import is_valid_san_email
 from utils.san_search import san_search_terms
 from utils.request_names import RequestRejected
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
+from utils.kept_keys import refuse_kept_key
 from utils.sanitize import content_disposition
 from models import db, Certificate, CA
 from models.ca_parent_lock import ParentGone
@@ -565,9 +566,10 @@ def create_csr():
                 return error_response(NOT_IN_SCOPE, 403)
         # A kept key (an RA's) signs nothing outside its own use, relatedCertRequest included
         if related_to is not None:
-            from utils.kept_keys import KEY_KEPT_RELATED, key_kept
-            if key_kept(db.session.get(Certificate, related_to)):
-                return error_response(KEY_KEPT_RELATED, 403)
+            from utils.kept_keys import RELATED, kept_message
+            kept = kept_message(db.session.get(Certificate, related_to), RELATED)
+            if kept:
+                return error_response(kept, 403)
 
         # Parse SANs - frontend sends ["DNS:example.com", "IP:1.2.3.4", ...]
         from utils.san_parse import parse_csr_san_entries
@@ -899,6 +901,11 @@ def resubmit_csr(csr_id):
     if signed.prv and keys is not ALL and limited and not covers_certificate(signed, 'read:private_keys'):
         return error_response(NOT_IN_SCOPE, 403)
 
+    # The copy would be a pending request, whose key is exported like any other
+    kept = refuse_kept_key(signed) if signed.prv else None
+    if kept:
+        return kept
+
     # Already waiting to be signed again: answer with that row
     waiting = _pending().filter(Certificate.csr == signed.csr).first()
     if waiting is not None:
@@ -987,6 +994,9 @@ def export_csr(csr_id):
         # Held on some CAs: the signing CA's for a signed request, the author's own pending one
         if scope_of('read:private_keys') is not ALL:
             readable_request(csr_id, 'read:private_keys')
+        kept = refuse_kept_key(cert)
+        if kept:
+            return kept
         # An empty password means an unencrypted key; any other must follow the shared rule
         pw_err = validate_export_password(password, allow_empty=True)
         if pw_err:

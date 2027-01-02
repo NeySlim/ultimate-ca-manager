@@ -5,6 +5,7 @@
  */
 import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Icon, Facts, CodeValue, RowAction } from '../../../components/atelier'
 import { Breakable } from '../../../components/atelier/Breakable'
 import { formatDate, extractCN } from '../../../lib/utils'
@@ -16,6 +17,8 @@ import { serverMs } from '../../../lib/serverTime'
 import { signatureHashName } from '../../../lib/signatureName'
 import { sourceLabel, sourceOf, SOURCE_LABEL_KEYS } from '../certificateSources'
 import { usePermission } from '../../../hooks'
+import { useCertificateProfiles, useSignedFiles } from '../../../hooks/useCodeSigning'
+import { filesText, profilePath, signaturesPath } from '../../../lib/codeSigning'
 import { useCertificateCaId } from '../../../hooks/useCertificateCa'
 import { acmeService } from '../../../services/acme.service'
 import { PublicationNotice } from '../../../components/PublicationNotice'
@@ -169,6 +172,9 @@ function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
   const canComment = scoped ? canOnCa('write:certificates', caId) : hasPermission('write:certificates')
   // A detached window shows the same certificate as the dock: its ids carry the window's prefix
   const editId = `${idPrefix}cert-comment-edit-${cert.id}`
+  const readsSigning = hasPermission('read:code_signing')
+  const signing = useCertificateProfiles(cert, readsSigning)
+  const signed = useSignedFiles(cert, readsSigning)
   const sans = sanLines(cert)
   const sig = cert.signature_algorithm ? signatureHashName(cert.signature_algorithm) : null
   const weakSig = /sha-?1|md5/i.test(cert.signature_algorithm || '')
@@ -207,6 +213,12 @@ function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
         serial ? { label: t('inspector.cert.serial'), value: serial, kind: 'hex', long: serial.length > 23 } : [t('inspector.cert.serial'), '—'],
         // The product's own facts, after the mockup's
         cert.has_private_key ? [t('common.privateKey'), t('inspector.cert.keyHeld')] : { label: t('common.privateKey'), absent: t('inspector.cert.keyNotHeld') },
+        // The profile that signs with it, and what this certificate signed
+        (signing.length > 0 || (signed && signed.signed + signed.maybe > 0)) && {
+          label: t('common.codeSigning'),
+          value: signing.length ? signing.map((p, i) => <Fragment key={p.id}>{i > 0 && ', '}<Link className="text-link" to={profilePath(p.id)}>{p.name}</Link></Fragment>) : t('codeSigning.noProfileNow'),
+          sub: signed && (signed.signed + signed.maybe > 0 ? <Link className="text-link" to={signaturesPath({ certificate: cert.thumbprint_sha256 })}>{filesText(t, signed)}</Link> : t('codeSigning.noSignature')),
+        },
         cert.client_renews && [t('inspector.cert.renewal'), t('inspector.cert.clientRenews')],
         cert.replaced_by_id != null && [t('inspector.cert.replacedBy'), (
           <a className="text-link" href={`/certificates/${cert.replaced_by_id}`} onClick={onOpenRelated ? (e) => { e.preventDefault(); onOpenRelated(cert.replaced_by_id) } : undefined}>

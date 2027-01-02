@@ -118,6 +118,8 @@ const BASE_GUARDS = {
   '/ssh/cas': 'read:ssh_cas', '/ssh/certificates': 'read:ssh', '/ssh/hosts': 'read:ssh',
   // Sections of the settings before: their guard came with them
   '/windows': 'admin', '/deployment': 'admin',
+  // Pages added since
+  '/code-signing': 'read:code_signing',
 }
 const BASE_REDIRECTS = {
   '/import': '/operations', '/groups': '/users?tab=groups', '/sso': '/settings?tab=sso',
@@ -288,7 +290,7 @@ describe('visibility (e)', () => {
     expect(drawn(adminCan)).toEqual({
       top: ['dashboard', 'approvals'],
       pki: ['certificates', 'cas', 'csrs', 'templates', 'truststore', 'crl-ocsp', 'discovery'],
-      protocols: ['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa'],
+      protocols: ['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa', 'code-signing'],
       ssh: ['ssh-cas'],
       governance: ['policies', 'reports', 'audit'],
       admin: ['users', 'hsm', 'operations', 'settings', 'tools'],
@@ -300,7 +302,7 @@ describe('visibility (e)', () => {
     const at = MODULES.findIndex(m => m.id === 'tsa')
     const extra = { id: 'cmp', path: '/cmp', paths: [], labelKey: 'cmp', group: 'protocols', guard: { permission: 'read:settings' } }
     const modules = [...MODULES.slice(0, at), extra, ...MODULES.slice(at)]
-    expect(drawn(adminCan, modules).protocols).toEqual(['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'cmp', 'tsa'])
+    expect(drawn(adminCan, modules).protocols).toEqual(['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'cmp', 'tsa', 'code-signing'])
     expect(drawn(makeCan(['read:acme', 'read:settings']), modules).protocols).toEqual(['acme', 'acme-client', 'cmp', 'tsa'])
     expect(drawn(makeCan(['read:acme']), modules).protocols).toEqual(['acme', 'acme-client'])
   })
@@ -346,15 +348,15 @@ describe('visibility (e)', () => {
     'read:truststore', 'read:crl', 'read:acme', 'read:scep', 'read:est', 'read:hsm', 'read:ssh', 'read:ssh_cas',
     'read:policies', 'read:approvals', 'read:key_recovery', 'read:audit', 'read:settings', 'read:groups']
   const auditor = ['read:certificates', 'read:cas', 'read:csrs', 'read:templates', 'read:truststore', 'read:crl',
-    'read:acme', 'read:scep', 'read:est', 'read:hsm', 'read:ssh', 'read:ssh_cas', 'read:policies', 'read:approvals', 'read:audit']
+    'read:acme', 'read:scep', 'read:est', 'read:hsm', 'read:ssh', 'read:ssh_cas', 'read:policies', 'read:approvals', 'read:audit', 'read:code_signing']
   const viewer = ['read:certificates', 'read:cas', 'read:csrs', 'read:templates', 'read:truststore', 'read:ssh', 'read:ssh_cas']
 
   // What the old sidebar listed per role, plus the entries it reached from elsewhere
   // (settings from its bottom link, user certificates from no entry at all)
   it.each([
-    ['admin', ['*'], ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa', 'crl-ocsp', 'truststore', 'operations', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'users', 'rbac', 'hsm', 'audit', 'logs', 'user-certificates', 'settings']],
+    ['admin', ['*'], ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa', 'code-signing', 'crl-ocsp', 'truststore', 'operations', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'users', 'rbac', 'hsm', 'audit', 'logs', 'user-certificates', 'settings']],
     ['operator', operator, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'tsa', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'hsm', 'audit', 'user-certificates']],
-    ['auditor', auditor, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'reports', 'discovery', 'hsm', 'audit']],
+    ['auditor', auditor, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'code-signing', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'reports', 'discovery', 'hsm', 'audit']],
     ['viewer', viewer, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'truststore', 'tools', 'discovery']],
   ])('the side menu and its tabs reach what the old navigation gave %s', (_role, perms, expected) => {
     expect(menuIds(perms)).toEqual([...expected].sort())
@@ -386,7 +388,7 @@ describe('palette', () => {
     expect(paletteCommands().map(c => `${c.id} ${c.path}`)).toEqual([
       'dashboard /', 'approvals /approvals',
       'certificates /certificates', 'cas /cas', 'csrs /csrs', 'templates /templates', 'truststore /truststore', 'crl-ocsp /crl-ocsp', 'discovery /discovery',
-      'acme /acme', 'acme-client /acme-client', 'scep /scep-config', 'est /est-config', 'windows /windows', 'deployment /deployment', 'tsa /tsa-config',
+      'acme /acme', 'acme-client /acme-client', 'scep /scep-config', 'est /est-config', 'windows /windows', 'deployment /deployment', 'tsa /tsa-config', 'code-signing /code-signing',
       'ssh-cas /ssh/cas',
       'policies /policies', 'reports /reports', 'audit /audit',
       'users /users', 'hsm /hsm', 'operations /operations', 'settings /settings', 'tools /tools',
@@ -446,7 +448,7 @@ describe('palette', () => {
       '/acme-client?tab=accounts', '/acme-client?tab=dns', '/acme-client?tab=domains', '/acme-client?tab=proxy', '/acme-client?tab=history', '/acme-client?tab=config',
       '/scep-config?tab=requests', '/scep-config?tab=intune', '/scep-config?tab=config',
       '/est-config?tab=config', '/windows?tab=adConnector', '/windows?tab=microsoftCA',
-      '/deployment?tab=history', '/deployment?tab=renewal', '/tsa-config?tab=config',
+      '/deployment?tab=history', '/deployment?tab=renewal', '/tsa-config?tab=config', '/code-signing?tab=signatures',
     ])
     const dns = paletteViews().find(c => c.path === '/acme-client?tab=dns')
     expect(dns).toMatchObject({ labelKey: 'acme.views.dns', pageKey: 'common.acmeClient', categoryKey: 'common.navProtocols' })
@@ -460,6 +462,6 @@ describe('palette', () => {
     expect(pagesOf(makeCan(['read:acme']))).toEqual(['/acme', '/acme-client'])
     expect(pagesOf(makeCan(['read:scep', 'read:est']))).toEqual(['/scep-config', '/est-config'])
     expect(pagesOf(makeCan(['read:certificates']))).toEqual([])
-    expect(pagesOf(adminCan)).toEqual(['/acme', '/acme-client', '/scep-config', '/est-config', '/windows', '/deployment', '/tsa-config'])
+    expect(pagesOf(adminCan)).toEqual(['/acme', '/acme-client', '/scep-config', '/est-config', '/windows', '/deployment', '/tsa-config', '/code-signing'])
   })
 })

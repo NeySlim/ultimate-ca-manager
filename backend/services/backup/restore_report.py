@@ -14,7 +14,8 @@ from typing import Any, Dict
 
 # What a renamed row is, in the restore message.
 _RENAMED_KIND = {'dns_providers': 'DNS provider', 'acme_client_accounts': 'ACME account',
-                 'webhook_endpoints': 'webhook'}
+                 'webhook_endpoints': 'webhook',
+                 'code_signing_profiles': 'code signing profile'}
 
 
 def _listing(entries, shown=5) -> str:

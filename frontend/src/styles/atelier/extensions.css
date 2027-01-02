@@ -720,3 +720,7 @@
 .atl [data-testid=renew-form] :is(.notice,.advanced){margin-top:18px}
 /* The hosts of a scan: the outcomes, the search and the list, one under the other */
 .atl .run-hosts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+/* Code signing: why a profile cannot sign beside its name, the choices of a group side by side */
+.atl .rl-meta.row-why{margin-left:10px;color:var(--bad)}
+.atl fieldset.check-group{display:flex;flex-flow:row wrap;gap:4px 32px}
+.atl fieldset.check-group>.field-error{flex-basis:100%}

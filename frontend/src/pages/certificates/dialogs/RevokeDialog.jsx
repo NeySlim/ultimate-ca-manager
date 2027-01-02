@@ -6,7 +6,7 @@
  * member of a pair the server would act on; issuer: the issuing CA, looked up from certificate.caref when
  * absent; suggested: the reason it opens on: under a CA in the CA/Browser Forum mode only the reasons BR 7.2.2 allows are offered.
  * keyCertificatesOf: the CA whose other certificates of the same key are offered with it, onConfirm(reason,
- * { certificates }); othersOnly: those alone are revoked.
+ * { certificates }); othersOnly: those alone are revoked. signedFiles: { signed, maybe, since }, what a code signing certificate signed.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -17,6 +17,8 @@ import { effectsOf } from '../../../lib/revocationEffect'
 import { KeyCertificatesChoice } from '../../../components/cas/KeyCertificatesChoice'
 import { useKeyCertificates } from '../../../hooks/useKeyCertificates'
 import { BulkItemList } from '../../../components/bulk/BulkDialogs'
+import { filesText } from '../../../lib/codeSigning'
+import { formatDate } from '../../../lib/utils'
 
 export function RevokeDialog(props) {
   if (!props.open) return null
@@ -25,7 +27,7 @@ export function RevokeDialog(props) {
 
 function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, warning, allowHold = true,
   pairs = false, items = null, caCertificate = false, issuer: givenIssuer, suggested = 'unspecified',
-  keyCertificatesOf, othersOnly = false }) {
+  keyCertificatesOf, othersOnly = false, signedFiles = null }) {
   const { t } = useTranslation()
   const revoked = useMemo(() => (items ? items.map((item) => item.certificate).filter(Boolean) : certificate ? [certificate] : []), [items, certificate])
   const cas = useIssuers(givenIssuer, revoked)
@@ -87,6 +89,7 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
                 {effects.length > 1 && <strong>{t('revocation.effectCount', { count, total: revoked.length })} </strong>}{t(`revocation.effect.${effect}`)}
               </p>
             ))}
+            {signedFiles && signedFiles.signed + signedFiles.maybe > 0 && <p data-testid="revoke-signed-files"><strong>{t('codeSigning.signedSince', { files: filesText(t, signedFiles), date: formatDate(signedFiles.since) })}</strong></p>}
             <p>{t(hold ? 'revocation.temporary' : 'revocation.permanent')}</p>
           </div>
         </div>

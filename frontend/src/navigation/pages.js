@@ -43,6 +43,7 @@ export const pages = {
   windows: lazyWithRetry(() => import('../pages/WindowsPage')),
   deployment: lazyWithRetry(() => import('../pages/DeploymentPage')),
   tsa: lazyWithRetry(() => import('../pages/TSAPage')),
+  'code-signing': lazyWithRetry(() => import('../pages/CodeSigningPage')),
   settings: lazyWithRetry(() => import('../pages/SettingsPage')),
   audit: lazyWithRetry(() => import('../pages/AuditLogsPage')),
   logs: lazyWithRetry(() => import('../pages/SystemLogsPage')),

@@ -4,9 +4,29 @@
 scopes, held on every CA or on some CAs only (#464). ``/auth/verify`` tells a key what it is,
 never its owner's account details.
 """
-from flask import jsonify
+from flask import has_request_context, jsonify, request
 
 from utils.datetime_utils import utc_isoformat
+
+
+# What the key of a code signing profile opens (#537); any other route refuses it, a new one included
+SIGNING_ENDPOINTS = frozenset({'code_signing_v2.sign'})
+
+
+class SigningKeyOnly(Exception):
+    """The key of a code signing profile was presented to a route that is not for signing: answered 403."""
+
+    def __init__(self):
+        super().__init__('This API key only signs code, with the profile it was created for')
+
+
+def hold_signing_key(api_key) -> None:
+    """Raise SigningKeyOnly when *api_key*, made to sign code, is used for anything else."""
+    from services.code_signing import profiles
+    if has_request_context() and request.endpoint in SIGNING_ENDPOINTS:
+        return
+    if profiles.signs_code(api_key):
+        raise SigningKeyOnly()
 
 
 def key_scope_refusal(key_scopes, auth_result):

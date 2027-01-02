@@ -262,6 +262,7 @@ tests/test_migration_221*.py
 tests/test_migration_223*.py
 tests/test_migration_225*.py
 tests/test_migration_226*.py
+tests/test_migration_227*.py
 tests/test_compromised_key*.py
 tests/test_builtin_role_parent.py
 tests/test_ca_tag.py
@@ -327,3 +328,8 @@ tests/test_sso_strict_bodies.py
 tests/test_discovery_inventory_link.py
 tests/test_hostile_encodings.py
 tests/test_public_request_bounds.py
+tests/test_code_signing.py
+tests/test_code_signing_profiles.py
+tests/test_code_signing_journal.py
+tests/test_code_signing_reserved_key.py
+tests/test_code_signing_backup.py

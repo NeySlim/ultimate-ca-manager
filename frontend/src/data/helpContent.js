@@ -846,6 +846,42 @@ export const helpContent = {
     related: ['CAs', 'Certificates', 'CRL & OCSP']
   },
 
+  // ===== CODE SIGNING =====
+  codeSigning: {
+    title: 'Code Signing',
+    subtitle: 'Sign programs from a CI',
+    overview: 'A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. It sends the digest of the file only, and the private key stays in UCM.',
+    sections: [
+      {
+        title: 'Profiles',
+        icon: ListChecks,
+        items: [
+          { label: 'Profile', text: 'One certificate, what may be signed with it, and the API keys it accepts' },
+          { label: 'New key', text: 'The API key of a CI, shown once with the commands to paste. It signs with this profile and does nothing else' },
+          { label: 'Disable', text: 'Takes effect at once: no key of the profile signs any more' },
+          { label: 'Delete', text: 'Revokes its keys. The private key of its certificate can be exported again if no other profile uses it' },
+        ]
+      },
+      {
+        title: 'Signatures',
+        icon: Clock,
+        items: [
+          { label: 'Search', text: 'By the digest of the file first, then by profile, key, certificate, state and date' },
+          { label: 'File', text: 'The name the CI declared. UCM never sees the file, so it does not verify it' },
+          { label: 'Maybe signed', text: 'A signature may have been made, but UCM did not return it. It is not counted as signed' },
+        ]
+      },
+    ],
+    tips: [
+      'Renew the certificate in place: the profile follows it',
+      'Give each CI its own key, limited to its addresses',
+    ],
+    warnings: [
+      'If a key leaks, revoke it, then search what it signed',
+    ],
+    related: ['Certificates', 'TSA', 'My Account']
+  },
+
   // ===== ACME =====
   acme: {
     title: 'ACME server',

@@ -102,7 +102,7 @@ def scoped(app, create_ca):
         made['certs'].append(cid)
         return cid
 
-    make.cert = cert
+    make.cert, make.policies = cert, made['policies']
     yield make
     for pid in made['policies']:
         _drop_policy(app, pid)

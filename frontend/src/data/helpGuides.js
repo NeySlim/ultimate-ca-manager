@@ -1871,6 +1871,48 @@ curl -s -H "Content-Type: application/timestamp-query" \\
   },
 
   // ===================================================================
+  codeSigning: {
+    title: 'Code Signing',
+    content: `
+## Overview
+
+A CI signs Windows programs (EXE, DLL, MSI) with a certificate of UCM. The file stays on the CI and the private key stays in UCM.
+
+## Setting Up
+
+1. Issue a **code signing** certificate, RSA 3072 or ECDSA P-256. UCM must hold its key
+2. In **Timestamping**, set a dedicated RSA or ECDSA certificate and enable the service
+3. In **Code Signing**, create a profile with the certificate
+4. Open the profile, then **New key**. Store the key among the secrets of the CI: it is shown once
+5. Paste in the CI the commands shown with the key
+
+The CI needs \`osslsigncode\` 2.17 and \`jq\`.
+
+## Profiles
+
+- **Who signs**: only an API key created from the profile. A session never signs, not even an administrator's
+- **Reserved key**: as long as a profile names the certificate, no export, recovery or deployment gives its private key out
+- **Cannot sign**: the panel of the profile says why, an expired certificate for instance
+- **Options**: the types of files, the digests, the timestamp and the number of signatures per hour
+- **Timestamp**: without one, a signature is no longer valid once the certificate expires
+
+## Signatures
+
+Every signature is recorded before UCM returns it. The journal is never purged.
+
+- Search first by the digest the CI sent: \`osslsigncode verify\` shows it. The digest of the complete file does not match
+- The name of the file is the one the CI declared, **not verified**
+- **Maybe signed**: a signature may have been made, but UCM did not return it. It is never counted as signed
+
+## If a Key Leaks
+
+1. Revoke the key, or **Disable** the profile: both take effect at once
+2. Open **Its signatures** under the key. The search uses its reference, which never changes
+3. If a file should not have been signed, revoke the certificate. The dialog says how many files it signed, and since when
+`
+  },
+
+  // ===================================================================
   truststore: {
     title: 'Trust Store',
     content: `

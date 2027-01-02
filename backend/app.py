@@ -1423,6 +1423,13 @@ def create_app(config_name=None):
     def handle_out_of_scope(e):
         return e.response()
 
+    from auth.key_scopes import SigningKeyOnly
+
+    @app.errorhandler(SigningKeyOnly)
+    def handle_signing_key_only(e):
+        from utils.response import error_response
+        return error_response(str(e), 403)
+
     from auth.session_start import SessionNotKept
 
     @app.errorhandler(SessionNotKept)

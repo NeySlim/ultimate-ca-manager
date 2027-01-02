@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { ListView, Toolbar, SearchField, EmptyBlock, NoMatch, Pill, IconBtn, useClientList, useSortParam } from '../../components/atelier'
 import ApiKeyScope from '../../components/ApiKeyScope'
+import { SIGN_PERMISSION } from '../../hooks/useCodeSigning'
+import { profilePath } from '../../lib/codeSigning'
 import { formatDate } from '../../lib/utils'
 
 // The keys in use first, then the expired and the revoked ones: the default order, in the address under this list's scope
@@ -10,8 +13,11 @@ const SORT_KEYS = ['name', 'prefix', 'created', 'used', 'expires', 'state']
 const stateOf = (key) => (!key.is_active ? 2 : key.is_expired ? 1 : 0)
 const date = (v) => (v ? Date.parse(v) : null)
 
-/** The account's API keys as the settings tables: revoke a key in use, delete one that no longer works. */
-export default function ApiKeyList({ keys, loading, onRevoke, onDelete, onCopy }) {
+/**
+ * The account's API keys as the settings tables: revoke a key in use, delete one that no longer works.
+ * `profiles`: the signing profiles the account may read, named beside the keys bound to them.
+ */
+export default function ApiKeyList({ keys, loading, onRevoke, onDelete, onCopy, profiles = [] }) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const needle = search.trim().toLowerCase()
@@ -34,6 +40,12 @@ export default function ApiKeyList({ keys, loading, onRevoke, onDelete, onCopy }
       <IconBtn icon="copy" quiet label={t('common.copy')} onClick={(e) => { e.stopPropagation(); onCopy(key.key_prefix) }} />
     </span>
   ) : <span className="muted">{t('account.apiKeyPrefixUnavailable')}</span>)
+  const scope = (key) => {
+    if (!key.permissions) return '—'
+    if (!key.permissions.includes(SIGN_PERMISSION)) return <ApiKeyScope id={key.id} name={key.name} permissions={key.permissions} />
+    const profile = profiles.find((p) => p.keys.some((k) => k.id === key.id))
+    return profile ? <>{t('codeSigning.boundKey')} <Link className="text-link" to={profilePath(profile.id)}>{profile.name}</Link></> : t('common.codeSigning')
+  }
   const rowActions = (key) => (stateOf(key) === 0
     ? [{ icon: 'block', label: t('common.revoke'), danger: true, write: true, onClick: () => onRevoke(key.id) }]
     : [{ icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => onDelete(key.id) }])
@@ -48,7 +60,7 @@ export default function ApiKeyList({ keys, loading, onRevoke, onDelete, onCopy }
       )}
       columns={[
         { id: 'prefix', label: t('account.apiKeyPrefix'), cell: prefix, kind: 'fit', priority: 2, sort: 'prefix' },
-        { id: 'scope', label: t('common.permissions'), cell: (key) => (key.permissions ? <ApiKeyScope id={key.id} name={key.name} permissions={key.permissions} /> : '—'), kind: 'text', priority: 3, grow: true },
+        { id: 'scope', label: t('common.permissions'), cell: scope, kind: 'text', priority: 3, grow: true },
         { id: 'networks', label: t('account.apiKeyAllowedFrom'), cell: (key) => (key.allowed_networks?.length
           ? <span className="mono">{key.allowed_networks.join(', ')}</span> : t('account.apiKeyAnyAddress')), kind: 'text', priority: 4 },
         { id: 'created', label: t('common.created'), cell: (key) => formatDate(key.created_at), kind: 'fit', priority: 4, sort: 'created' },

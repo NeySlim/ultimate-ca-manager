@@ -50,6 +50,10 @@ def test_a_key_takes_everything_its_owner_is_told_it_holds(account, role, extra)
     assert held and '*' not in held
     if extra:
         assert set(held) >= set(extra)
+        # But signing code: only the key made from a code signing profile does (#537)
+        r = _create(client, held)
+        assert r.status_code == 400 and 'code signing profile' in r.get_json()['message'], r.data
+    held = [p for p in held if p != 'sign:code_signing']
     r = _create(client, held)
     assert r.status_code == 201, r.data
     assert set(r.get_json()['data']['permissions']) == set(held)
