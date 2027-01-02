@@ -313,32 +313,104 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $status
 
-  # Two parts side by side, each with its own PostgreSQL service and unprivileged role:
-  # together they run the two commands the single job ran, once each.
-  test-backend-postgres:
-    name: Backend Tests (PostgreSQL ${{ matrix.part }})
+  # Anything marked `postgres` anywhere in the suite: every test file is dealt, so a test added
+  # later is picked up without editing this file. Each part has its own PostgreSQL service.
+  test-backend-postgres-marked:
+    name: Backend Tests (PostgreSQL marked ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Anything marked `postgres` anywhere in the suite, so a test added
-          # later is picked up without editing this file.
-          - part: marked
-            tests: -m postgres tests/
-          # The files whose PostgreSQL half is opt-in rather than marked: a backup
-          # restored onto another installation, the references it resolves, the
-          # migration matrix both ways, a migration at scale, the migration routes.
-          - part: opt-in
-            tests: >-
-              tests/test_backup_cross_installation.py
-              tests/test_restore_reference_resolution_pg.py
-              tests/test_database_migration_matrix.py
-              tests/test_database_migration_scale.py
-              tests/test_database_admin.py
-              tests/test_migration_runner_pg.py
-              tests/test_scep_intune_ca_lock_pg.py
+        shard: [1, 2, 3]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ucm
+          POSTGRES_PASSWORD: ucm_ci_password
+          POSTGRES_DB: ucm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+
+      - name: Install system dependencies
+        run: scripts/ci/apt-install.sh libkrb5-dev libpq-dev postgresql-client
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+          pip install --no-deps pyjks==20.0.0
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 30); do
+            pg_isready -h localhost -p 5432 -U ucm && break
+            sleep 1
+          done
+
+      # The role the service creates is a superuser, and a superuser can
+      # disable foreign keys during a migration. Every installation that runs
+      # a managed PostgreSQL cannot, and the fallback that handles it went
+      # unexercised for thirty releases. These tests get a role that is
+      # deliberately ordinary, with a database of its own to reset.
+      - name: Create the unprivileged role the migration tests need
+        env:
+          PGPASSWORD: ucm_ci_password
+        run: |
+          psql -h localhost -U ucm -d ucm_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE ucm_migtest LOGIN PASSWORD 'ucm_migtest_ci' NOSUPERUSER;
+          CREATE DATABASE ucm_migtest OWNER ucm_migtest;
+          SQL
+
+      - name: Run PostgreSQL-targeted tests
+        env:
+          SECRET_KEY: test-secret-key-for-ci
+          UCM_ENV: test
+          HTTP_REDIRECT: 'false'
+          INITIAL_ADMIN_PASSWORD: changeme123
+          CSRF_DISABLED: 'true'
+          UCM_DEV_MODE: 'true'
+          # No DATABASE_URL here on purpose: these tests keep their own SQLite
+          # instance and reach PostgreSQL through the two variables below, each
+          # building its own engine. The application on PostgreSQL is the next
+          # job, through UCM_TEST_APP_PG_URL.
+          UCM_TEST_POSTGRES_URL: postgresql://ucm:ucm_ci_password@localhost:5432/ucm_test
+          UCM_TEST_PG_URL: postgresql://ucm_migtest:ucm_migtest_ci@localhost:5432/ucm_migtest
+        run: |
+          cd backend
+          # Skipped without the two variables above, hence this job.
+          # A failed or empty list stops the step: pytest without files runs the whole suite
+          files=$(SHARD_DURATIONS=../scripts/ci/pg-marked-durations.txt SHARD_DEFAULT=0.01 ../scripts/ci/shard-tests.sh ${{ matrix.shard }} 3)
+          [ -n "$files" ]
+          # tests/ less the other parts' files: naming this part's files collects several times slower
+          all=$(../scripts/ci/shard-tests.sh 1 1)
+          others=$(printf '%s\n' "$all" | grep -v -x -F -e "$files" | sed 's/^/--ignore=/')
+          pytest --tb=short -m postgres tests/ $others
+
+  # The files whose PostgreSQL half is opt-in rather than marked: a backup restored onto another
+  # installation, the references it resolves, the migration matrix both ways, a migration at
+  # scale, the migration routes.
+  test-backend-postgres:
+    name: Backend Tests (PostgreSQL opt-in)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)
 
     services:
       postgres:
@@ -412,18 +484,25 @@ jobs:
         run: |
           cd backend
           # Skipped without the two variables above, hence this job
-          pytest --tb=short ${{ matrix.tests }}
+          pytest --tb=short \
+            tests/test_backup_cross_installation.py \
+            tests/test_restore_reference_resolution_pg.py \
+            tests/test_database_migration_matrix.py \
+            tests/test_database_migration_scale.py \
+            tests/test_database_admin.py \
+            tests/test_migration_runner_pg.py \
+            tests/test_scep_intune_ca_lock_pg.py
 
-  # The application suite on PostgreSQL, in four shards of scripts/ci/pg-app-tests.txt,
+  # The application suite on PostgreSQL, in five shards of scripts/ci/pg-app-tests.txt,
   # each with a PostgreSQL service of its own.
   test-backend-postgres-app:
-    name: Backend Tests (PostgreSQL app ${{ matrix.shard }}/4)
+    name: Backend Tests (PostgreSQL app ${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
 
     services:
       postgres:
@@ -497,7 +576,7 @@ jobs:
           UCM_TEST_APP_PG_URL: postgresql://ucm_migtest:ucm_migtest_ci@localhost:5432/ucm_migtest
         run: |
           cd backend
-          files=$(../scripts/ci/shard-tests.sh ${{ matrix.shard }} 4 ../scripts/ci/pg-app-tests.txt)
+          files=$(SHARD_DURATIONS=../scripts/ci/pg-app-durations.txt ../scripts/ci/shard-tests.sh ${{ matrix.shard }} 5 ../scripts/ci/pg-app-tests.txt)
           [ -n "$files" ]
           pytest --tb=short $files
 
@@ -777,14 +856,19 @@ jobs:
           npm run check:i18n
   
   # Playwright against a real instance: backend from this checkout, fresh SQLite, built
-  # interface, all set up by scripts/ci/e2e.sh (the same script runs it locally).
+  # interface, all set up by scripts/ci/e2e.sh (the same script runs it locally). In parts, one
+  # instance each, dealt by spec file (frontend/e2e/support/parts.ts).
   test-e2e:
-    name: End-to-end (browser)
+    name: End-to-end (browser ${{ matrix.part }}/3)
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && github.ref == 'refs/heads/dev')
     timeout-minutes: 75
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
 
     steps:
       - name: Checkout code
@@ -823,13 +907,15 @@ jobs:
           npx playwright install-deps chromium
 
       - name: Run the end-to-end suite
+        env:
+          UCM_E2E_PART: ${{ matrix.part }}/3
         run: bash scripts/ci/e2e.sh
 
       - name: Upload the report and traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.part }}
           path: |
             frontend/playwright-report/
             frontend/test-results/

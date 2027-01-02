@@ -8,7 +8,7 @@ UCM uses a comprehensive testing strategy with unit tests and E2E tests.
 |-----------|-----------|--------|
 | Unit Tests (Frontend) | Vitest + React Testing Library | Active |
 | Unit Tests (Backend) | pytest | Active |
-| E2E Tests | Playwright, against a real instance | Active (CI job "End-to-end (browser)") |
+| E2E Tests | Playwright, against a real instance | Active (CI jobs "End-to-end (browser k/3)") |
 | Linting (Frontend) | ESLint v10 | Active |
 | Linting (Backend) | Ruff | Active |
 
@@ -107,6 +107,7 @@ Each test file covers 3 levels per endpoint:
 - The CI deals the test files to its parts by measured duration (`scripts/ci/test-durations.txt`, longest first, each to the lightest part); when the parts drift apart, regenerate the file from the logs of both families of jobs, "Backend Tests (k/N)" and "Backend Tests (fault scenarios k/N)", with `scripts/ci/test_durations.py`
 - The jobs "Backend Tests (k/N)" run every file but the fault scenarios, a file per worker (`--dist loadfile`); the jobs "Backend Tests (fault scenarios k/N)" run the files that `scripts/ci/fault-scenario-tests.txt` lists (`tests/test_package_leftover_retry_*.py`), test by test (`--dist load`), since one of these files lasts up to 24 minutes on one worker. On a push of `dev` they run only when a path that `scripts/ci/fault-scenario-paths.txt` lists (the whole backend but its tests, since the conftest imports the application, and the scenarios, their harness and helpers) changed since the commit before the push (`scripts/ci/impact.sh`), and only once the `tests.yml` of `main` runs them every night (`scripts/ci/nightly-scheduled.sh`: GitHub schedules the workflow of the default branch, `main`); every other run plays them, the nightly run of `dev` and every manual run included. A red fault job is replayed only by the next push that touches their paths, the nightly run or a manual run: a later push that touches none of them shows the job green with its steps skipped
 - To replay a failed part, list its files as the job does, from `backend/`: `SHARD_EXCLUDE=../scripts/ci/fault-scenario-tests.txt ../scripts/ci/shard-tests.sh K 3` for "Backend Tests (K/3)", `../scripts/ci/shard-tests.sh K 7 ../scripts/ci/fault-scenario-tests.txt` for "Backend Tests (fault scenarios K/7)", then run `pytest -n 4 --dist loadfile` (`--dist load` for the fault scenarios) on that list. A test that fails in its part and passes alone depends on a file run before it on its worker: run the list without xdist (`-p no:xdist`) to keep the order, then halve the files before the failing one, keeping the failing file last, until one file is left. The list moves with `scripts/ci/test-durations.txt`: replay a part from the commit that failed.
+- The PostgreSQL jobs have their own durations: `pg-app-durations.txt` for "Backend Tests (PostgreSQL app k/5)", `pg-marked-durations.txt` for "Backend Tests (PostgreSQL marked k/3)", which deals every test file and keeps the `postgres` ones; regenerate each, and `e2e-durations.txt`, with `scripts/ci/test_durations.py -o <file>` from the logs of those jobs
 - A push of `dev` runs every job but the one-process suite and the HA bench, which run every night on `dev` (the HA bench once `main` carries the `tests.yml` that schedules it); on other branches the E2E job and the FIPS image build (`dev` and `main` only) are skipped too; a manual run of `tests.yml` runs the one-process suite and the fault scenarios (and the HA bench with `ha`), and the jobs of a push too with `full`, the FIPS image build excepted
 
 #### Optional backends: SoftHSM, GSSAPI, Redis
@@ -227,7 +228,7 @@ Without `UCM_E2E_MANAGED=1`, which only `scripts/ci/e2e.sh` sets, and always wit
 
 ## CI/CD Integration
 
-The "End-to-end (browser)" job of `tests.yml` runs on pull requests, on each push of `dev`, and on a manual run with `full`. It installs the backend and frontend dependencies and the browser libraries, then calls `scripts/ci/e2e.sh`; on failure the Playwright report, the traces and the server's whole logs are kept as the `e2e-report` artifact. `backend/tests/test_workflow_e2e.py` pins when the job runs and what it runs.
+The "End-to-end (browser k/3)" jobs of `tests.yml` run on pull requests, on each push of `dev`, and on a manual run with `full`. Each installs the dependencies and calls `scripts/ci/e2e.sh` with `UCM_E2E_PART=k/3`: its own instance and its share of the spec files, dealt by `scripts/ci/e2e-durations.txt`; `overview`, `mtls` and `restore` run on the last part. On failure the Playwright report, the traces and the server's whole logs are kept as the `e2e-report-k` artifact. To replay a part: `UCM_E2E_PART=k/3 bash scripts/ci/e2e.sh`. `backend/tests/test_workflow_e2e.py` pins when the job runs and what it runs.
 
 ## Troubleshooting
 
@@ -237,7 +238,7 @@ The "End-to-end (browser)" job of `tests.yml` runs on pull requests, on each pus
 
 ### A test fails in the CI only
 
-Download the `e2e-report` artifact and open a trace with `npx playwright show-trace <trace.zip>`; the console log of the job also holds the accessibility tree of the page at the failure.
+Download the `e2e-report-k` artifact and open a trace with `npx playwright show-trace <trace.zip>`; the console log of the job also holds the accessibility tree of the page at the failure.
 
 ### A request stays without an answer
 
