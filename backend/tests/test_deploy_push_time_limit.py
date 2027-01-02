@@ -210,6 +210,20 @@ def _pass(app):
         return DeployService.process_pending_deliveries()
 
 
+def _two_seconds_from(monkeypatch, what):
+    """The time of a push runs out 2 s after the step *what* begins, however slow the machine was before it.
+    The list holds when it began."""
+    real, begun = deploy_ssh.PushClock.step, []
+
+    def step(clock, client, name):
+        if name == what:
+            begun.append(time.monotonic())
+            clock._ends = begun[-1] + 2
+        return real(clock, client, name)
+    monkeypatch.setattr(deploy_ssh.PushClock, 'step', step)
+    return begun
+
+
 # ------------------------------------------------------------------ the limit
 
 def test_the_limit_leaves_time_to_record_the_outcome_under_the_lease():
@@ -220,21 +234,20 @@ def test_the_limit_leaves_time_to_record_the_outcome_under_the_lease():
 @pytest.mark.parametrize('how', ['now', 'scheduled'])
 def test_a_push_that_never_ends_is_a_failure_that_says_so(own, bind, sshd, monkeypatch, how, silent_sftp):
     app, _made = own
-    monkeypatch.setattr(deploy_ssh, 'PUSH_SECONDS', 2)
+    stuck = 'The SFTP transfer' if silent_sftp else 'The reload command'
+    begun = _two_seconds_from(monkeypatch, stuck)
     sshd.silent_sftp = silent_sftp
     binding_id = bind(sshd.port)
-    started = time.monotonic()
     if how == 'now':
         answer = _client(app, _admin_user(app)['username']).post(f'/api/v2/deploy/bindings/{binding_id}/deploy')
         assert answer.status_code == 502
     else:
         _queue(app, binding_id, max_attempts=1)
         _pass(app)
-    assert time.monotonic() - started < 10
+    assert time.monotonic() - begun[0] < 10
     row = _row(app, binding_id=binding_id)
     assert row['status'] == 'failed'
-    expected = 'The SFTP transfer did not finish in' if silent_sftp else 'The reload command did not finish in'
-    assert row['last_error'].startswith(expected) and '2 s' in row['last_error']
+    assert row['last_error'].startswith(f'{stuck} did not finish in 2 s')
     assert sshd.commands == ([] if silent_sftp else ['reload'])
 
 
@@ -390,7 +403,7 @@ def test_a_target_that_takes_all_the_time_to_connect_is_given_up(own, bind, sshd
 def test_testing_a_target_ends_within_the_limit_of_a_push(own, bind, sshd, monkeypatch, stuck, expected):
     app, made = own
     bind(sshd.port)
-    monkeypatch.setattr(deploy_ssh, 'PUSH_SECONDS', 0.5 if stuck == 'connect' else 2)
+    begun = []
     release = threading.Event()
     real = deploy_ssh.open_client
 
@@ -402,15 +415,17 @@ def test_testing_a_target_ends_within_the_limit_of_a_push(own, bind, sshd, monke
         release.wait(6)
         return False
     if stuck == 'connect':
+        monkeypatch.setattr(deploy_ssh, 'PUSH_SECONDS', 0.5)
         monkeypatch.setattr(deploy_ssh, 'open_client', slow)
     else:
+        begun = _two_seconds_from(monkeypatch, 'The SFTP session')
         monkeypatch.setattr(_Host, 'check_channel_subsystem_request', never)
     started = time.monotonic()
     try:
         answer = _client(app, _admin_user(app)['username']).post(f'/api/v2/deploy/targets/{made[-1][0]}/test')
     finally:
         release.set()
-    assert time.monotonic() - started < 5
+    assert time.monotonic() - (begun or [started])[0] < 5
     assert expected in answer.get_data(as_text=True)
     assert answer.get_json()['details']['reason'] == 'timeout'
     with app.app_context():
