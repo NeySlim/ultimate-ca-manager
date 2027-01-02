@@ -1,0 +1,117 @@
+"""The reports give the results they gave when they loaded whole tables (tests/report_old_code.py).
+
+Named differences of the PDF data: ``all_certs`` is gone (no section read it); the expiring
+certificates are ``expiring_30_count``, ``expiring_7_count`` and the first twenty in
+``expiring_30``; ``lifetime_days`` comes sorted; ties of equal dates follow the ids."""
+from datetime import timedelta
+
+import pytest
+
+from models import CA, Certificate, db
+from services.report_service import ReportService
+from services.reporting import formatters
+from services.reporting.pdf_generator import build_pdf
+from tests import report_dataset, report_old_code
+from utils.datetime_utils import utc_now
+
+NOW = utc_now().replace(microsecond=0)
+PARK = 330
+
+
+@pytest.fixture(scope='module')
+def material():
+    return report_dataset.pems(), report_dataset.csrs()
+
+
+@pytest.fixture
+def frozen(monkeypatch):
+    clock = lambda: NOW  # noqa: E731
+    for name in ('services.reporting.formatters', 'services.report_service', 'utils.days_remaining',
+                 'utils.cert_status', 'models.certificate', 'models.ca'):
+        monkeypatch.setattr(f'{name}.utc_now', clock)
+    monkeypatch.setattr(report_old_code, 'utc_now', clock)
+
+
+@pytest.fixture(params=[1, 2, 3])
+def park(app, request, material, frozen):
+    certs, requests = material
+    with app.app_context():
+        report_dataset.cleanup()
+        cas = report_dataset.add_authorities()
+        report_dataset.add_park(request.param, NOW, PARK, certs, requests, [c.refid for c in cas])
+        report_dataset.add_audit(request.param, NOW)
+        db.session.commit()
+        db.session.remove()
+        try:
+            where = (Certificate.descr.like(f'{report_dataset.PREFIX}%'),)
+            ca_where = (CA.descr.like(f'{report_dataset.PREFIX}%'),)
+            yield where, ca_where
+        finally:
+            db.session.rollback()
+            report_dataset.cleanup()
+
+
+def _comparable(data):
+    data = dict(data)
+    data.pop('all_certs', None)
+    data.pop('version', None)
+    rows = data['expiring_30']
+    data['expiring_30_count'] = data.get('expiring_30_count', len(rows))
+    sevens = data.pop('expiring_7', None)
+    data['expiring_7_count'] = data.get('expiring_7_count', len(sevens or ()))
+    data['expiring_30'] = [
+        (c.id, c.descr, c.subject_cn, c.issuer, c.key_algo, c.valid_to)
+        for c in sorted(rows, key=lambda c: (c.valid_to, c.id))[:20]]
+    data['lifetime_days'] = sorted(data['lifetime_days'])
+    data['ca_list'] = [(c.id, c.descr, c.key_type, c.is_root, c.common_name, c.subject) for c in data['ca_list']]
+    return data
+
+
+def test_the_pdf_data_is_unchanged(park):
+    where, ca_where = park
+    old = _comparable(report_old_code.collect_report_data(where, ca_where))
+    db.session.remove()
+    new = _comparable(formatters.collect_report_data(where, ca_where))
+    # the park reaches what it claims to
+    assert old['total_certs'] >= 270 and old['expiring_30_count'] > 20 and old['expiring_7_count'] > 0
+    assert set(old['status_counts']) == {'valid', 'expiring', 'expired', 'revoked'}
+    assert set(old['grade_counts']) >= {'A+', 'A', 'B', 'C', 'D'}
+    for key in sorted(set(old) | set(new)):
+        assert new.get(key) == old.get(key), key
+    assert build_pdf(formatters.collect_report_data(where, ca_where)).startswith(b'%PDF')
+
+
+def test_an_empty_park(app, frozen):
+    where, ca_where = (Certificate.id < 0,), (CA.id < 0,)
+    with app.app_context():
+        old = _comparable(report_old_code.collect_report_data(where, ca_where))
+        new = _comparable(formatters.collect_report_data(where, ca_where))
+        assert new == old and old['total_certs'] == 0 and old['category_scores'] == {}
+
+
+@pytest.mark.parametrize('report_type', sorted(ReportService.REPORT_TYPES))
+@pytest.mark.parametrize('fmt', ['csv', 'json'])
+def test_the_exported_bytes_are_unchanged(park, report_type, fmt):
+    where, ca_where = park
+    params = {'format': fmt, 'days': 400 if report_type != 'audit_summary' else 40}
+    old_content, old_summary = report_old_code.content(report_type, params, where, ca_where)
+    db.session.remove()
+    new = ReportService.generate_report(report_type, dict(params), where=where, ca_where=ca_where)
+    assert new['summary'] == old_summary
+    assert new['content'] == old_content
+    if report_type == 'certificate_inventory':
+        assert new['summary']['total'] >= 270
+
+
+def test_the_reason_filter_and_an_empty_export(park):
+    where, ca_where = park
+    for extra, w in (({'reason': 'superseded'}, where), ({}, (Certificate.id < 0,))):
+        for fmt in ('csv', 'json'):
+            params = {'format': fmt, 'days': 100, **extra}
+            old_content, _ = report_old_code.content('revoked_certificates', params, w, ca_where)
+            new = ReportService.generate_report('revoked_certificates', dict(params), where=w, ca_where=ca_where)
+            assert new['content'] == old_content
+            old_content, _ = report_old_code.content('certificate_inventory', params, w, ca_where)
+            new = ReportService.generate_report('certificate_inventory', dict(params), where=w,
+                                                ca_where=ca_where)
+            assert new['content'] == old_content

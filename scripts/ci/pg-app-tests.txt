@@ -334,3 +334,4 @@ tests/test_code_signing_profiles.py
 tests/test_code_signing_journal.py
 tests/test_code_signing_reserved_key.py
 tests/test_code_signing_backup.py
+tests/test_report*.py
