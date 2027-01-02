@@ -11337,6 +11337,7 @@
     "keyReserved": "La sua chiave privata non sarà più esportabile.",
     "noCertificate": "Nessun certificato può firmare codice. Emettine uno con l'uso firma del codice e una chiave RSA (da 2048 a 4096) o ECDSA NIST custodita da UCM.",
     "partialCertificates": "{{shown}} certificati esaminati su {{total}}, dai più recenti: uno più vecchio può mancare.",
+    "incompleteCertificates": "L'elenco dei certificati è incompleto.",
     "errors": {
       "name": "Dai un nome al profilo",
       "nameTaken": "Un altro profilo ha questo nome",

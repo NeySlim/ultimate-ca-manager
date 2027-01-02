@@ -11337,6 +11337,7 @@
     "keyReserved": "Sua chave privada não poderá mais ser exportada.",
     "noCertificate": "Nenhum certificado pode assinar código. Emita um com o uso de assinatura de código e uma chave RSA (2048 a 4096) ou ECDSA do NIST mantida pelo UCM.",
     "partialCertificates": "{{shown}} de {{total}} certificados examinados, os mais recentes primeiro: um mais antigo pode faltar.",
+    "incompleteCertificates": "A lista de certificados está incompleta.",
     "errors": {
       "name": "Dê um nome ao perfil",
       "nameTaken": "Outro perfil já tem esse nome",

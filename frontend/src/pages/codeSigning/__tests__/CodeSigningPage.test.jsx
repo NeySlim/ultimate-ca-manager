@@ -243,6 +243,20 @@ describe('the form', () => {
     })
   })
 
+  it.each([['one that may sign', signingCertificate()], ['none that may sign', webCertificate()]])('a page that fails, with %s read: only that the list is incomplete, and a new try reads it whole', async (_, read) => {
+    const pages = (second) => m.certificates.mockImplementation(({ page }) => (page === 1 ? Promise.resolve({ data: [read], meta: { total: 101 } }) : second()))
+    pages(() => Promise.reject(Object.assign(new Error('down'), { status: 500 })))
+    await openForm()
+    const notice = await dialog().findByRole('alert')
+    expect(notice).toHaveTextContent(T('incompleteCertificates'))
+    expect(dialog().queryByText(T('partialCertificates', { shown: 1, total: 101 }))).toBeNull()
+    expect(dialog().queryByText(T('noCertificate'))).toBeNull()
+    pages(() => Promise.resolve({ data: Array.from({ length: 100 }, (_, i) => signingCertificate({ id: 100 + i, refid: `late-${i}` })), meta: { total: 101 } }))
+    fireEvent.click(within(notice).getByRole('button', { name: enT('table.retry') }))
+    await waitFor(() => expect(dialog().getAllByRole('option').some((o) => o.value === 'late-0')).toBe(true))
+    expect(dialog().queryByRole('alert')).toBeNull()
+  })
+
   it('sends nothing while a field is wrong, and opens the options that hold it', async () => {
     await openForm()
     fireEvent.change(document.getElementById('cs-quota'), { target: { value: '0' } })

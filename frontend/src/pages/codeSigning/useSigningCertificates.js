@@ -8,7 +8,8 @@ const NONE = { certificates: null, partial: null, failure: null }
 
 /**
  * The certificates in force whose key UCM holds and that may sign code; null while they are read. The server lists no
- * usage, so each is opened here: `partial` ({ loaded, total }) says when the newest MAX were, and not the others.
+ * usage, so each is opened here: `partial` ({ loaded, total, failed }) says when the newest MAX were, and not the others,
+ * or when a page could not be read (`failed`).
  */
 export function useSigningCertificates() {
   const [state, setState] = useState(NONE)

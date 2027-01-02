@@ -71,7 +71,10 @@ export default function ProfileForm({ profile, onClose, onSaved }) {
     offered.unshift({ value: current, label: certificateName(profile) })
   }
   const none = certificates && !offered.length
-  const notAll = partial && t('codeSigning.partialCertificates', { shown: partial.loaded, total: partial.total })
+  const cut = partial && !partial.failed && t('codeSigning.partialCertificates', { shown: partial.loaded, total: partial.total })
+  const unread = (failure || partial?.failed) && (
+    <Notice tone="warn" role="alert">{failure ? <LoadCause error={failure} /> : t('codeSigning.incompleteCertificates')}{' '}<button type="button" className="text-link" onClick={reload}>{t('table.retry')}</button></Notice>
+  )
 
   const submit = async () => {
     setTried(true)
@@ -103,14 +106,14 @@ export default function ProfileForm({ profile, onClose, onSaved }) {
       {none ? (
         <div className="field full" id="cs-no-certificate">
           <span>{t('common.certificate')}</span>
-          <Notice tone="warn">{notAll || t('codeSigning.noCertificate')}</Notice>
+          {unread || <Notice tone="warn">{cut || t('codeSigning.noCertificate')}</Notice>}
           <div><Btn icon="plus" write to="/certificates" state={ISSUE_STATE}>{t('codeSigning.steps.certificate.action')}</Btn></div>
         </div>
       ) : (
         <Select id="cs-certificate" full label={t('common.certificate')} value={draft.certificate_refid} onChange={set('certificate_refid')} options={offered}
           placeholder={certificates ? t('codeSigning.chooseCertificate') : failure ? '' : t('common.loading')} disabled={!certificates && !failure}
           hint={t('codeSigning.keyReserved')} hintMode="inline" error={errorOf('certificate_refid')}
-          after={notAll ? <small>{notAll}</small> : failure && <Notice tone="warn" role="alert"><LoadCause error={failure} />{' '}<button type="button" className="text-link" onClick={reload}>{t('table.retry')}</button></Notice>} />
+          after={unread || (cut && <small>{cut}</small>)} />
       )}
       <Input id="cs-program" label={t('codeSigning.programName')} value={draft.program_name} onChange={typed('program_name')} maxLength={256} hint={t('codeSigning.programHint')} />
       <Input id="cs-url" label={t('codeSigning.programUrl')} value={draft.program_url} onChange={typed('program_url')} placeholder="https://www.example.com" error={errorOf('program_url')} />
