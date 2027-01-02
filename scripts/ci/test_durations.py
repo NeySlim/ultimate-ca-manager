@@ -2,10 +2,10 @@
 """Write scripts/ci/test-durations.txt, the weights shard-tests.sh deals the test files by.
 
 Usage: test_durations.py [-o OUT] LOG...
-  LOG: either the logs of the CI's backend jobs, the shards and the fault scenarios (pytest -v -n 4, each
-       line stamped by GitHub: a worker's time between two results goes to the later test's
-       file), or the output of a run with `--durations=0 --durations-min=0` (setup, call and
-       teardown summed per file);
+  LOG: a CI job's log, each line stamped by GitHub, of `pytest -v -n 4` (a worker's time between
+       two results goes to the later test's file), of `pytest` alone (a line ends with its
+       file) or of the end-to-end job (the time Playwright gives each test); or the output of
+       a run with `--durations=0 --durations-min=0` (setup, call and teardown summed per file);
   OUT: the weights file (default: test-durations.txt beside this script).
 """
 import argparse
@@ -18,9 +18,15 @@ DURATION = re.compile(r'^\s*(\d+(?:\.\d+)?)s\s+(?:setup|call|teardown)\s+(tests/
 STAMP = r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?Z '
 WORKERS_UP = re.compile('^' + STAMP + r'\d+ workers \[\d+ items?\]')
 RESULT = re.compile('^' + STAMP + r'\[(gw\d+)\] \[\s*\d+%\] [A-Z]+ (tests/\S+?\.py)::')
+STAMPED = re.compile('^' + STAMP + '(.*)$')
+COLLECTED = re.compile(r'^collected \d+ items?')
+PROGRESS_FILE = re.compile(r'^(tests/\S+?\.py) [.sFExX]*')
+PROGRESS_MORE = re.compile(r'^[.sFExX]+\s*(\[\s*\d+%\])?\s*$')
+SESSION_END = re.compile(r'^=+ .* in \d+(\.\d+)?s')
+PLAYWRIGHT = re.compile(r'\s\d+ \[[\w-]+\] \u203a (e2e/[^:]+):\d+:\d+ .*\((\d+(?:\.\d+)?)(ms|s|m)\)\s*$')
 HA_MARK = re.compile(r'^pytestmark\s*=.*\bpytest\.mark\.ha\b', re.M)
-HEADER = ('# Seconds per backend test file, read by shard-tests.sh to balance the CI shards.\n'
-          '# Regenerate with scripts/ci/test_durations.py from the logs of the shard jobs.\n')
+HEADER = ('# Seconds per test file, read to balance the parts of a CI job.\n'
+          '# Regenerate with scripts/ci/test_durations.py from the logs of that job.\n')
 
 
 def _seconds(whole, fraction):
@@ -54,6 +60,41 @@ def from_ci_log(lines):
     return dict(totals)
 
 
+def from_quiet_log(lines):
+    """{path: seconds} of a job running pytest without xdist nor -v: a line ends with its file."""
+    totals, current, last = defaultdict(float), None, None
+    for line in lines:
+        match = STAMPED.match(line)
+        if not match:
+            continue
+        now, text = _seconds(match.group(1), match.group(2)), match.group(3)
+        if COLLECTED.match(text):
+            current, last = None, now
+        elif last is None:
+            continue
+        elif SESSION_END.match(text):
+            last = None
+        else:
+            file = PROGRESS_FILE.match(text)
+            if file:
+                current = file.group(1)
+            elif not (current and PROGRESS_MORE.match(text)):
+                continue
+            totals[current] += max(0.0, now - last)
+            last = now
+    return dict(totals)
+
+
+def from_playwright_log(lines):
+    """{spec: seconds} of the list reporter's result lines."""
+    totals = defaultdict(float)
+    for line in lines:
+        match = PLAYWRIGHT.search(line)
+        if match:
+            totals[match.group(1)] += float(match.group(2)) * {'ms': 0.001, 's': 1, 'm': 60}[match.group(3)]
+    return dict(totals)
+
+
 def deselected_files(backend):
     """{path: 0.0} of the HA bench files `-m 'not ha'` only collects: no result line ever weighs them."""
     ha = backend / 'tests' / 'ha'
@@ -73,12 +114,14 @@ def main(argv=None):
     totals = defaultdict(float)
     for log in args.logs:
         lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
-        for path, seconds in (from_ci_log(lines) or from_durations(lines)).items():
+        found = from_ci_log(lines) or from_playwright_log(lines) or from_quiet_log(lines) or from_durations(lines)
+        for path, seconds in found.items():
             totals[path] += seconds
     if not totals:
         parser.error('no result or duration line in the logs')
-    for path, seconds in deselected_files(Path(__file__).resolve().parents[2] / 'backend').items():
-        totals.setdefault(path, seconds)
+    if any(path.startswith('tests/') for path in totals):  # not a Playwright log
+        for path, seconds in deselected_files(Path(__file__).resolve().parents[2] / 'backend').items():
+            totals.setdefault(path, seconds)
     args.out.write_text(render(totals), encoding='utf-8')
     print(f'{args.out}: {len(totals)} files, {sum(totals.values()):.0f} s')
 
