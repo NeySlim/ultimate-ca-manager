@@ -41,6 +41,9 @@ def park(app, request, material, frozen):
         report_dataset.add_park(request.param, NOW, PARK, certs, requests, [c.refid for c in cas])
         report_dataset.add_audit(request.param, NOW)
         db.session.commit()
+        if db.engine.dialect.name == 'postgresql':  # one plan for both reads: no order is asked of some
+            with db.engine.connect().execution_options(isolation_level='AUTOCOMMIT') as connection:
+                connection.exec_driver_sql('ANALYZE certificates, certificate_authorities')
         db.session.remove()
         try:
             where = (Certificate.descr.like(f'{report_dataset.PREFIX}%'),)
