@@ -71,7 +71,7 @@ export function ProfileDock({ profile: p, badge, why, actions, busy, onClose }) 
           </Section>
           <Section title={t('codeSigning.keys')}>
             <RecordList label={t('codeSigning.keys')} empty={t('codeSigning.noKey')}>
-              {p.keys.map((k) => <KeyRow key={k.id} keyRow={k} locale={locale} onRevoke={actions?.onRevokeKey} />)}
+              {p.keys.map((k) => <KeyRow key={k.id} keyRow={k} locale={locale} onRevoke={actions && actions.mayRevokeKey(k) && actions.onRevokeKey} />)}
             </RecordList>
           </Section>
         </div>

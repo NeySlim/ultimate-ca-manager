@@ -177,6 +177,15 @@ describe('the profiles', () => {
     expect(m.users.getAll).not.toHaveBeenCalled()
   })
 
+  it('a colleague\'s key has no revocation without write:users, its own key keeps it', async () => {
+    m.permissions = ['read:code_signing', 'write:code_signing']
+    m.signing.getProfiles.mockResolvedValue({ data: [profile({ keys: [key(), key({ id: 32, name: 'Theirs', owner: 'bob', owner_id: 3 })] })] })
+    const panel = await openDock()
+    expect(panel.getByText('Theirs')).toBeVisible()
+    expect(panel.queryByRole('button', { name: `${enT('common.revoke')} Theirs` })).toBeNull()
+    expect(panel.getByRole('button', { name: `${enT('common.revoke')} Release pipeline` })).toBeVisible()
+  })
+
   it('an account that only reads sees everything and is offered no action', async () => {
     m.permissions = ['read:code_signing']
     const panel = await openDock()
