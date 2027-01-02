@@ -90,6 +90,20 @@ def held_here(section_name: str, row: Any, merging: bool) -> Optional[Dict[str, 
     return {**{column: getattr(row, column) for column in columns}, **implied}
 
 
+def forget_key_dates(account: Any, row: Dict[str, Any]) -> None:
+    """An ACME CA account whose keys the archive replaces: when the CA was asked for a key change, and refused
+    it, is said of the keys here. Called before the archive's are written."""
+    from services.acme.account_key_change import plain
+
+    def here(name):
+        try:
+            return plain(getattr(account, name))
+        except Exception:  # encrypted under a key this installation lost
+            return ''
+    if any(here(name) != (row.get(name) or None) for name in ('account_key', 'next_account_key')):
+        account.key_change_at = account.key_change_refused_at = None
+
+
 def put_back(section_name: str, row: Any, held: Optional[Dict[str, Any]], plan=None) -> None:
     """Write the state held here back, but for what an outranking archive state replaces.
     *plan* records the columns written: relink_references leaves them as they are."""

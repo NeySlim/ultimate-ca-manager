@@ -1122,8 +1122,8 @@ class AcmeClientService:
                     break
 
             account_url, status = resp.headers.get('Location'), ca_word.member(resp, 'status')
-            if resp.status_code in [200, 201] and not (account_url and status == 'valid'):  # RFC 8555 §7.3
-                return False, ('Account registration failed: the CA did not answer with a valid account and its address '
+            if resp.status_code in [200, 201] and not ca_word.gives_account(resp):
+                return False, ('Account registration failed: the CA did not give the address of a valid account '
                                f'(status: {status[:20] or "none"}), nothing was changed'), None
             if resp.status_code in [200, 201]:
                  if not (account_key_change.registered(change, pem, account_url, chosen) if pem

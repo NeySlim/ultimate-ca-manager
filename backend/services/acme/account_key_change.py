@@ -168,6 +168,9 @@ def _ask(client):
         url = client._get_account_url()
         resp = client._post(client._fetch_directory()['newAccount'], {'onlyReturnExisting': True}, use_jwk=True)
         says = _proof(resp)
+        # The address alone will do; of an account without one here, to be compared with, not from a page
+        if ca_word.gives_account(resp) and (url or resp.text.strip()[:1] in ('', '{')):
+            says = HELD
         if not url or says in (ABSENT, JUDGED) or says == HELD and resp.headers.get('Location') == url:
             return says, _said(resp)
         resp = client._post(url, '')  # POST-as-GET (§6.3), signed for this account

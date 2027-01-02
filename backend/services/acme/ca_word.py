@@ -31,6 +31,13 @@ def member(resp, name) -> str:
     return value if isinstance(value, str) else ''
 
 
+def gives_account(resp) -> bool:
+    """Whether the answer to a newAccount gives an account: its address, and no status but ``valid``. Some CAs
+    (acme2certifier) leave the object of §7.3 out for an account they have."""
+    return (resp.status_code in (200, 201) and bool(resp.headers.get('Location'))
+            and body_of(resp).get('status') in (None, 'valid'))
+
+
 def refused(resp) -> bool:
     """Whether the answer is a refusal by the CA itself, of the request and not of the moment."""
     kind = member(resp, 'type')

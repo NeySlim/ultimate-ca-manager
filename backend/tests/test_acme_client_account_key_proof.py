@@ -220,11 +220,11 @@ HERE = {'Location': f'{StrictCa.BASE}/acct/elsewhere'}
 
 @pytest.mark.parametrize('under_way', [False, 'held', 'unknown'])
 @pytest.mark.parametrize('said', [
-    PAGE, Answer('<html>Hi</html>', 200, HERE), Answer('<html>Hi</html>', 201, HERE), Answer({'status': 'valid'}),
-    Answer({'status': 'valid'}, 201), Answer({'status': 'deactivated'}, 200, HERE), Answer('', 200, HERE)],
-    ids=['page', 'page with a location', 'page 201', 'no location', 'no location 201', 'deactivated', 'empty'])
-def test_a_registration_needs_the_account_and_its_url(app, auth_client, ca, account, monkeypatch, said, under_way):
-    """RFC 8555 §7.3: anything else is a failure, and nothing is written."""
+    PAGE, Answer(''), Answer({}), Answer({'status': 'valid'}), Answer({'status': 'valid'}, 201),
+    Answer({'status': 'deactivated'}, 200, HERE), Answer({'status': 'revoked'}, 201, HERE), Answer({'status': 7}, 200, HERE)],
+    ids=['page', 'empty', 'no object', 'no location', 'no location 201', 'deactivated', 'revoked 201', 'no status of ACME'])
+def test_a_registration_needs_the_url_of_an_account_still_valid(app, auth_client, ca, account, monkeypatch, said, under_way):
+    """RFC 8555 §7.3: without the address, or with an account not valid, it fails and nothing is written."""
     account_id = account()
     if under_way:
         _staged(app, auth_client, ca, account_id)
@@ -247,6 +247,91 @@ def test_a_registration_needs_the_account_and_its_url(app, auth_client, ca, acco
         assert state() == before
         ca.how = None
         _works_with_one_key(account_id, ca)
+
+
+def _acme2certifier(ca, monkeypatch):
+    """acme2certifier, 0.27 for instance: of an account it has, newAccount gives the address and ``{}``; so does a key
+    change, with an address that is not the account's."""
+    def answer(url, _jws, pass_on):
+        got = pass_on() if url in (NEW_ACCOUNT, KEY_CHANGE) else None
+        if got is None or got.status_code != 200:
+            return got
+        return Answer({}, 200, got.headers if url == NEW_ACCOUNT else {**got.headers, 'Location': f'{ca.BASE}/acct/None'})
+    _between(ca, monkeypatch, answer)
+
+
+@pytest.mark.parametrize('path', ['api', 'service'])
+@pytest.mark.parametrize('url_kept', [True, False])
+def test_an_account_acme2certifier_has_registers_again(app, auth_client, ca, account, monkeypatch, path, url_kept):
+    account_id = account()
+    (url,) = ca.accounts
+    with app.app_context():
+        AcmeClientAccount.query.filter_by(id=account_id).update({'account_url': url if url_kept else None})
+        db.session.commit()
+    _acme2certifier(ca, monkeypatch)
+    done, message = _register(path, app, auth_client, account_id)
+    assert done, message
+    with app.app_context():
+        assert _row(account_id).account_url == url and list(ca.accounts) == [url]
+        _works_with_one_key(account_id, ca)
+
+
+@pytest.mark.parametrize('url_kept', [True, False])
+@pytest.mark.parametrize('how', ['not received', 'answer lost'])
+def test_acme2certifier_says_which_key_it_holds(app, auth_client, ca, account, monkeypatch, how, url_kept):
+    """The address of an account answers for the key that asked, without the object."""
+    account_id = account()
+    (url,) = ca.accounts
+    _acme2certifier(ca, monkeypatch)
+    _, staged = _staged(app, auth_client, ca, account_id, how)
+    with app.app_context():
+        AcmeClientAccount.query.filter_by(id=account_id).update({'account_url': url if url_kept else None})
+        db.session.commit()
+    done, message = _register('api', app, auth_client, account_id)
+    assert done, message
+    with app.app_context():
+        assert _row(account_id).account_url == url and list(ca.accounts) == [url]
+        _works_with_one_key(account_id, ca)
+        assert _keys(account_id) == (staged, None)
+
+
+def test_the_address_alone_answers_for_the_key(app, auth_client, ca, account, monkeypatch):
+    """A CA whose account cannot be read: the address given to the key that asks is enough."""
+    account_id = account()
+    _acme2certifier(ca, monkeypatch)
+    _between(ca, monkeypatch, lambda url, _jws, _on: Answer({}) if '/acct/' in url else None)
+    assert _change(auth_client, account_id, 'RS256').status_code == 200
+    with app.app_context():
+        _works_with_one_key(account_id, ca)
+
+
+def test_an_address_without_the_account_does_not_prove_a_key_change(app, auth_client, ca, account, monkeypatch):
+    """The CA did not take the request: the 200 without the object is no proof, even with an address."""
+    account_id = account()
+    with app.app_context():
+        before, _ = _keys(account_id)
+    with monkeypatch.context() as patch:
+        _between(ca, patch, lambda url, _jws, _on: Answer({}, 200, HERE) if url == KEY_CHANGE else None)
+        assert _change(auth_client, account_id, 'RS256').status_code == 502
+    with app.app_context():
+        assert _keys(account_id)[0] == before and _keys(account_id)[1]
+        _works_with_one_key(account_id, ca)
+
+
+@pytest.mark.parametrize('said', [Answer({}, 200, HERE), Answer('<html>Hi</html>', 200, HERE)], ids=['other', 'page'])
+def test_the_address_of_another_account_or_a_page_proves_no_key(app, auth_client, ca, account, monkeypatch, said):
+    account_id = account()
+    both = _staged(app, auth_client, ca, account_id)
+    url_kept = said.text == '{}'
+    with app.app_context():
+        if not url_kept:
+            _row(account_id).account_url = None
+            db.session.commit()
+        with monkeypatch.context() as patch:
+            _between(ca, patch, lambda url, jws, _on: said if _is_question(url, jws) and url == NEW_ACCOUNT else
+                     Answer('', 503) if '/acct/' in url else None)
+            account_key_change.settle(account_id, finish=True)
+        assert _keys(account_id) == both
 
 
 def test_an_account_whose_url_was_lost_registers_nothing_either(app, auth_client, ca, account, monkeypatch):
